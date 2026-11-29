@@ -96,6 +96,16 @@ describe('runPreflight', () => {
       expected: [{ tool: 'git', message: 'git is not on PATH' }],
     },
     {
+      name: 'the VM unreachable over ssh',
+      codes: {},
+      vmCodes: { 'claude --version': 255, 'git --version': 255, 'tmux -V': 255 },
+      envPath: presentEnv,
+      expected: ['claude', 'git', 'tmux'].map((tool) => ({
+        tool: tool as PreflightProblem['tool'],
+        message: `checking ${tool} in the VM: exit code 255`,
+      })),
+    },
+    {
       name: 'everything missing',
       codes: { 'gh --version': 127, 'gh auth status': 127, 'ssh -V': 127 },
       vmCodes: { 'claude --version': 127, 'git --version': 127, 'tmux -V': 127 },
@@ -112,8 +122,10 @@ describe('runPreflight', () => {
   ])('reports $name', async ({ codes, vmCodes, envPath, expected }) => {
     // given
     const run = fakeRunner(codes);
+
     // when
     const problems = await runPreflight(run, remoteRunner(vmCodes), home, envPath, []);
+
     // then
     expect(problems).toEqual(expected);
   });
@@ -121,8 +133,10 @@ describe('runPreflight', () => {
   test('logs each problem at warn', async () => {
     // given
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
     // when
     await runPreflight(fakeRunner({}), remoteRunner({ 'claude --version': 127 }), home, missingEnv, [], logger);
+
     // then
     expect(logger.warn.mock.calls).toEqual([
       ['preflight', 'problem', { tool: 'claude', message: 'claude is not on PATH' }],
@@ -133,8 +147,10 @@ describe('runPreflight', () => {
   test('logs passed when there are no problems', async () => {
     // given
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
     // when
     await runPreflight(fakeRunner({}), remoteRunner(), home, presentEnv, [], logger);
+
     // then
     expect(logger.info).toHaveBeenCalledWith('preflight', 'passed');
     expect(logger.warn).not.toHaveBeenCalled();
@@ -143,8 +159,10 @@ describe('runPreflight', () => {
   test('reports a tool it could not check because the VM is unreachable', async () => {
     // given
     const remote = fakeRemoteRunner({ exec: vi.fn().mockRejectedValue(new Error('link down')) });
+
     // when
     const problems = await runPreflight(fakeRunner({}), remote, home, presentEnv, []);
+
     // then
     expect(problems).toEqual(
       ['claude', 'git', 'tmux'].map((tool) => ({ tool, message: `checking ${tool} in the VM: link down` })),
@@ -162,8 +180,10 @@ describe('runPreflight', () => {
       Promise.resolve({ code: 0, stdout: '', stderr: '' }),
     );
     const remote = fakeRemoteRunner({ exec, readFile: vi.fn().mockResolvedValue(Buffer.from('{}')) });
+
     // when
     await runPreflight(run, remote, home, presentEnv, []);
+
     // then
     expect(desktop).toEqual(['gh --version', 'ssh -V', 'gh auth status']);
     expect(exec.mock.calls.map(([cmd]) => cmd)).toEqual([
@@ -228,8 +248,10 @@ describe('runPreflight claude trust', () => {
   ])('reports $name', async ({ contents, plannerDirs, untrustedDirs }) => {
     // given
     const remote = remoteRunner({}, contents);
+
     // when
     const problems = await runPreflight(fakeRunner({}), remote, home, presentEnv, plannerDirs);
+
     // then
     expect(problems).toEqual(untrustedDirs.map((d) => ({ tool: 'claude-trust', message: message(d) })));
   });
@@ -238,8 +260,10 @@ describe('runPreflight claude trust', () => {
     // given
     const readFile = vi.fn().mockResolvedValue(Buffer.from(contents));
     const remote = fakeRemoteRunner({ exec: vi.fn().mockResolvedValue({ code: 0, stdout: '', stderr: '' }), readFile });
+
     // when
     await runPreflight(fakeRunner({}), remote, home, presentEnv, [trusted]);
+
     // then
     expect(readFile).toHaveBeenCalledWith('/home/dev/.claude.json');
   });
@@ -247,8 +271,10 @@ describe('runPreflight claude trust', () => {
   test('logs each untrusted dir at warn', async () => {
     // given
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
     // when
     await runPreflight(fakeRunner({}), remoteRunner({}, contents), home, presentEnv, [untrusted], logger);
+
     // then
     expect(logger.warn.mock.calls).toEqual([
       ['preflight', 'problem', { tool: 'claude-trust', message: message(untrusted) }],
@@ -269,8 +295,10 @@ describe('defaultRunner', () => {
   ])('reports $name', async ({ cmd, args, code, stdout }) => {
     // given
     const run = defaultRunner;
+
     // when
     const result = await run(cmd, args);
+
     // then
     expect(result).toMatchObject({ code, stdout });
   });
@@ -278,8 +306,10 @@ describe('defaultRunner', () => {
   test('stops a command that runs past the timeout', async () => {
     // given
     const run = defaultRunner;
+
     // when
     const result = await run(process.execPath, ['-e', 'setTimeout(() => undefined, 5000)'], undefined, 50);
+
     // then
     expect(result.code).not.toBe(0);
     expect(result.stderr).toBe('timing out after 50ms');
@@ -289,8 +319,10 @@ describe('defaultRunner', () => {
     // given
     timeout.ms = 50;
     const run = defaultRunner;
+
     // when
     const result = await run(process.execPath, ['-e', 'setTimeout(() => undefined, 5000)']);
+
     // then
     expect(result.code).not.toBe(0);
     expect(result.stderr).toBe('timing out after 50ms');
@@ -299,8 +331,10 @@ describe('defaultRunner', () => {
   test('runs in the given working directory', async () => {
     // given
     const run = defaultRunner;
+
     // when
     const result = await run(process.execPath, ['-e', 'process.stdout.write(process.cwd())'], dir);
+
     // then
     expect(result).toMatchObject({ code: 0, stdout: dir });
   });

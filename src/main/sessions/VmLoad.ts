@@ -22,6 +22,7 @@ export function parseLoad(stdout: string): HostLoad | null {
 
 export class VmLoad {
   private last: HostLoad | null = null;
+  private reading = false;
   private readonly log: Logger;
 
   constructor(private readonly deps: { runner: Runner; logger?: Logger }) {
@@ -33,16 +34,24 @@ export class VmLoad {
   }
 
   async read(): Promise<void> {
+    if (this.reading) {
+      return;
+    }
+
+    this.reading = true;
     try {
       const result = await this.deps.runner.exec(LOAD_COMMAND);
       const load = parseLoad(result.stdout);
       if (load === null) {
-        throw new Error(`parsing VM load: exit code ${String(result.code)}`);
+        const detail = result.stderr.trim();
+        throw new Error(`parsing VM load: exit code ${String(result.code)}${detail ? `: ${detail}` : ''}`);
       }
 
       this.last = load;
     } catch (err) {
       this.log.warn('remote', 'failed', { operation: 'vmLoad', error: errorText(err) });
+    } finally {
+      this.reading = false;
     }
   }
 

@@ -14,6 +14,7 @@ describe('parseLoad', () => {
     { name: 'a good reading', stdout: good, expected: goodLoad },
     { name: 'empty output', stdout: '', expected: null },
     { name: 'a missing memory line', stdout: '0.5 0.4 0.3 1/2 3\n8\n', expected: null },
+    { name: 'an empty core count line', stdout: '0.5 0.4 0.3 1/2 3\n\nMemAvailable: 1 kB\n', expected: null },
     { name: 'a load average that is not a number', stdout: 'x y z\n8\nMemAvailable: 1 kB\n', expected: null },
   ])('parses $name', ({ stdout, expected }) => {
     // when
@@ -78,7 +79,7 @@ describe('VmLoad', () => {
     const exec = vi
       .fn()
       .mockResolvedValueOnce({ stdout: good, stderr: '', code: 0 })
-      .mockResolvedValueOnce({ stdout: '', stderr: 'nproc: not found', code: 127 });
+      .mockResolvedValueOnce({ stdout: '', stderr: 'nproc: not found\n', code: 127 });
     const vmLoad = new VmLoad({ runner: fakeRunner({ exec }), logger: log });
     await vmLoad.read();
 
@@ -87,7 +88,32 @@ describe('VmLoad', () => {
 
     // then
     expect(vmLoad.current()).toEqual(goodLoad);
-    expect(log.warn).toHaveBeenCalledWith('remote', 'failed', expect.objectContaining({ operation: 'vmLoad' }));
+    expect(log.warn).toHaveBeenCalledWith('remote', 'failed', {
+      operation: 'vmLoad',
+      error: 'parsing VM load: exit code 127: nproc: not found',
+    });
+  });
+
+  test('read skips while an earlier read is still running', async () => {
+    // given
+    let finish: (value: { stdout: string; stderr: string; code: number }) => void = () => undefined;
+    const exec = vi.fn(
+      () =>
+        new Promise<{ stdout: string; stderr: string; code: number }>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const vmLoad = new VmLoad({ runner: fakeRunner({ exec }) });
+    const first = vmLoad.read();
+
+    // when
+    await vmLoad.read();
+    finish({ stdout: good, stderr: '', code: 0 });
+    await first;
+
+    // then
+    expect(exec).toHaveBeenCalledTimes(1);
+    expect(vmLoad.current()).toEqual(goodLoad);
   });
 
   test('start polls every fifteen seconds until it is stopped', async () => {

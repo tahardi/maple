@@ -23,6 +23,8 @@ export const defaultRunner: Runner = (cmd, args, cwd, timeoutMs = COMMAND_TIMEOU
     });
   });
 
+const SSH_FAILED = 255;
+
 const desktopTools = [
   { tool: 'gh', args: ['--version'] },
   { tool: 'ssh', args: ['-V'] },
@@ -54,8 +56,11 @@ export async function runPreflight(
 
   for (const { tool, args } of vmTools) {
     try {
-      if ((await remote.exec([tool, ...args])).code === 127) {
+      const result = await remote.exec([tool, ...args]);
+      if (result.code === 127) {
         problems.push({ tool, message: `${tool} is not on PATH` });
+      } else if (result.code === SSH_FAILED) {
+        problems.push({ tool, message: `checking ${tool} in the VM: ${result.stderr.trim() || 'exit code 255'}` });
       }
     } catch (err) {
       problems.push({ tool, message: `checking ${tool} in the VM: ${errorText(err)}` });

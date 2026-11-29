@@ -168,11 +168,14 @@ async function start(): Promise<Zoom> {
       },
     });
   }
+  const vmLoad = new VmLoad({ runner });
   let stopQueue: () => void = () => undefined;
+  let stopLoad: () => void = () => undefined;
   const gate = createConfigGate(
     loaded.data,
     async ({ worktreesDir }) => {
       await restoreTabs(state, sessions, (key) => findWorktrees(worktreesDir, key));
+      stopLoad = vmLoad.start();
       stopQueue = startQueue.start();
     },
     async ({ worktreesDir }) => {
@@ -256,8 +259,6 @@ async function start(): Promise<Zoom> {
     ),
     waitLimitMs: () => (config()?.backgroundWaitMinutes ?? DEFAULT_WAIT_MINUTES) * 60_000,
   });
-  const vmLoad = new VmLoad({ runner });
-  const stopLoad = vmLoad.start();
   const startQueue = new StartQueue({
     sessions,
     status,
