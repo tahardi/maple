@@ -9,7 +9,7 @@ const EVENT_FILTER =
 
 export function hookCommand(event: HookEvent['event']): string {
   const target = '"${MAPLE_HOOKS_FILE:-/dev/null}"';
-  return `jq -c --arg tabId "$MAPLE_TAB_ID" --arg event ${event} '${EVENT_FILTER}' >> ${target}`;
+  return `/usr/bin/jq -c --arg tabId "$MAPLE_TAB_ID" --arg event ${event} '${EVENT_FILTER}' >> ${target}`;
 }
 
 export async function writeHooksFile(dir: string, findingsDir: string, eventsFile: string): Promise<string> {

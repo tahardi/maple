@@ -14,7 +14,7 @@ const EVENTS: HookEvent['event'][] = ['UserPromptSubmit', 'Stop', 'SessionStart'
 
 function jqCommand(event: string): string {
   return (
-    `jq -c --arg tabId "$MAPLE_TAB_ID" --arg event ${event} ` +
+    `/usr/bin/jq -c --arg tabId "$MAPLE_TAB_ID" --arg event ${event} ` +
     `'{tabId:$tabId,event:$event,notificationType:((.notification_type|strings)//null),` +
     `backgroundTasks:[(.background_tasks//[])[].type|strings],crons:((.session_crons//[])|length),` +
     `sessionId:((.session_id|strings)//null),source:((.source|strings)//null)}' ` +
