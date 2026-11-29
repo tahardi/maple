@@ -16,6 +16,7 @@ export function trustDecisions(file: FindingsFile, stored: readonly StoredDecisi
         decision: record?.decision ?? null,
         severityOverride: record?.severityOverride ?? null,
         handedOver: record?.handedOver ?? false,
+        applied: record === undefined ? null : (record.applied ?? (record.handedOver ? finding.applied : null)),
       };
     }),
   };

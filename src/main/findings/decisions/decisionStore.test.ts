@@ -13,6 +13,7 @@ const record: StoredDecision = {
   severityOverride: 'medium',
   fingerprint: 'a'.repeat(64),
   handedOver: true,
+  applied: { at: '2026-11-14T12:00:00.000Z', commit: 'abc1234', cardKey: null },
 };
 
 describe('decision store', () => {
@@ -50,7 +51,7 @@ describe('decision store', () => {
     // when
     const got = await readDecisions(dir, 'MPL-1');
     // then
-    expect(got).toEqual([{ ...record, fingerprint: null, handedOver: false }]);
+    expect(got).toEqual([{ ...record, fingerprint: null, handedOver: false, applied: null }]);
   });
 
   test('reads a record saved before handovers as not handed over', async () => {
@@ -61,7 +62,18 @@ describe('decision store', () => {
     // when
     const got = await readDecisions(dir, 'MPL-1');
     // then
-    expect(got).toEqual([{ ...record, handedOver: false }]);
+    expect(got).toEqual([{ ...record, handedOver: false, applied: null }]);
+  });
+
+  test('reads a record saved before applied marks as not applied', async () => {
+    // given
+    const { id, identity, decision, severityOverride, fingerprint, handedOver } = record;
+    const old = { id, identity, decision, severityOverride, fingerprint, handedOver };
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify([old]));
+    // when
+    const got = await readDecisions(dir, 'MPL-1');
+    // then
+    expect(got).toEqual([{ ...record, applied: null }]);
   });
 
   test('replaces the saved decisions', async () => {

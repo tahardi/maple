@@ -117,6 +117,14 @@ function register(findingsDir: string, decisionsDir: string, statuses: TabStatus
   };
 }
 
+const applied = { at: '2026-11-17T12:30:00.000Z', commit: 'abc1234', cardKey: null };
+
+async function markApplied(dir: string, id: string, mark: Finding['applied']): Promise<void> {
+  const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
+  const findings = saved.findings.map((f) => (f.id === id ? { ...f, applied: mark } : f));
+  await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...saved, findings }));
+}
+
 const file = {
   version: 1,
   card: 'MPL-1',
@@ -507,6 +515,124 @@ describe('registerFindings', () => {
     expect(logger.warn).toHaveBeenCalledWith('findings', 'failed', { operation: 'findings:apply', tabId, error });
     expect(sendPrompt).not.toHaveBeenCalled();
     expect(await readFile(join(decisions, 'MPL-1.json'), 'utf8').catch(() => null)).toBe(before);
+  });
+
+  test('findings:get records the applied mark of a handed-over finding', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, decisions, [statusOf('idle')]);
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:apply', 'card');
+    await markApplied(dir, 'F1', applied);
+    // when
+    const got = await invoke('findings:get', 'card');
+    // then
+    expect(got).toMatchObject({ data: { findings: [{ id: 'F1', applied }] } });
+    const stored = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as StoredDecision[];
+    expect(stored.map((r) => r.applied)).toEqual([applied]);
+  });
+
+  test('findings:get ignores an applied mark on a finding never handed over', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, decisions, [statusOf('idle')]);
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await markApplied(dir, 'F1', applied);
+    // when
+    const got = await invoke('findings:get', 'card');
+    // then
+    expect(got).toMatchObject({ data: { findings: [{ id: 'F1', applied: null }] } });
+    const stored = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as StoredDecision[];
+    expect(stored.map((r) => r.applied)).toEqual([null]);
+  });
+
+  test('findings:get keeps showing applied after the file drops the mark', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, decisions, [statusOf('idle')]);
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:apply', 'card');
+    await markApplied(dir, 'F1', applied);
+    await invoke('findings:get', 'card');
+    await markApplied(dir, 'F1', null);
+    // when
+    const got = await invoke('findings:get', 'card');
+    // then
+    expect(got).toMatchObject({ data: { findings: [{ id: 'F1', applied }] } });
+  });
+
+  test('findings:get ignores a mark made after Taylor changed a handed-over decision', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, decisions, [statusOf('idle')]);
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:apply', 'card');
+    await invoke('findings:decide', 'card', 'F1', { kind: 'not-real', reason: null });
+    await markApplied(dir, 'F1', applied);
+    // when
+    const got = await invoke('findings:get', 'card');
+    // then
+    expect(got).toMatchObject({ data: { findings: [{ id: 'F1', applied: null }] } });
+  });
+
+  test('findings:decide works on a finding marked applied only in the file', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, decisions, [statusOf('idle')]);
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await markApplied(dir, 'F1', applied);
+    // when
+    await invoke('findings:decide', 'card', 'F1', { kind: 'not-real', reason: null });
+    // then
+    const stored = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as StoredDecision[];
+    expect(stored.map((r) => [r.decision?.kind, r.applied])).toEqual([['not-real', null]]);
+  });
+
+  test('findings:decide refuses a finding Maple recorded as applied', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, decisions, [statusOf('idle')]);
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:apply', 'card');
+    await markApplied(dir, 'F1', applied);
+    await invoke('findings:get', 'card');
+    await markApplied(dir, 'F1', null);
+    // when
+    const run = invoke('findings:decide', 'card', 'F1', { kind: 'not-real', reason: null });
+    // then
+    await expect(run).rejects.toThrow('deciding finding: F1 is already applied');
+  });
+
+  test('findings:decide keeps the session applied mark in the findings file', async () => {
+    // given
+    const findings = [finding({ id: 'F1' }), finding({ id: 'F2', title: 'Token printed to the log' })];
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings }));
+    const invoke = register(dir, decisions, [statusOf('idle')]);
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await markApplied(dir, 'F1', applied);
+    // when
+    await invoke('findings:decide', 'card', 'F2', { kind: 'not-real', reason: null });
+    // then
+    const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
+    expect(saved.findings.map((f) => f.applied)).toEqual([applied, null]);
+  });
+
+  test('findings:apply skips a finding the file marks applied but Maple does not', async () => {
+    // given
+    const findings = [finding({ id: 'F1' }), finding({ id: 'F2', title: 'Token printed to the log' })];
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings }));
+    const invoke = register(dir, decisions, [statusOf('idle')]);
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F2', { kind: 'fix-now', reason: null });
+    await markApplied(dir, 'F2', applied);
+    // when
+    await invoke('findings:apply', 'card');
+    // then
+    const stored = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as StoredDecision[];
+    expect(stored.map((r) => [r.id, r.handedOver, r.applied])).toEqual([
+      ['F1', true, null],
+      ['F2', false, null],
+    ]);
   });
 
   test('findings:decide with null clears the decision', async () => {
