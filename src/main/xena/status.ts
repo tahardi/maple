@@ -80,7 +80,7 @@ export async function xenaStatus(
 
   const parsed = parse(result.stdout);
   if (parsed === null) {
-    logger.warn('app', 'reading xena status', { code: result.code, stderr: result.stderr.trim() });
+    logger.warn('app', 'failed', { operation: 'xenaStatus', code: result.code, stderr: result.stderr.trim() });
   }
 
   const reasons = parsed ?? [fallback(result.code, result.stderr)];
@@ -102,7 +102,7 @@ export function watchXenaStatus(
     running = xenaStatus(run)
       .then(onStatus)
       .catch((err: unknown) => {
-        appLogger.warn('app', 'checking xena status', { error: errorText(err) });
+        appLogger.warn('app', 'failed', { operation: 'watchXenaStatus', error: errorText(err) });
       })
       .finally(() => {
         running = null;

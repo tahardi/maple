@@ -324,6 +324,31 @@ describe('useMaple', () => {
     expect(useMaple.getState().xenaStatus).toEqual(later);
   });
 
+  test('init keeps a Xena status pushed while it loads', async () => {
+    // given
+    const stale: XenaStatus = { red: true, reasons: ['VM network is cut'], checkedAt: '2026-11-29T12:00:00.000Z' };
+    const pushed: XenaStatus = { red: false, reasons: [], checkedAt: '2026-11-29T12:00:30.000Z' };
+    let push: (s: XenaStatus) => void = () => undefined;
+    let resolve: (s: XenaStatus) => void = () => undefined;
+    setup(undefined, {
+      xenaStatus: () =>
+        new Promise((r) => {
+          resolve = r;
+        }),
+      onXenaStatus: (cb) => {
+        push = cb;
+        return () => undefined;
+      },
+    });
+    // when
+    const loading = useMaple.getState().init();
+    push(pushed);
+    resolve(stale);
+    await loading;
+    // then
+    expect(useMaple.getState().xenaStatus).toEqual(pushed);
+  });
+
   test('init loads the kept tabs', async () => {
     // given
     const kept = [keptTab('old-1', 'project DIG is not in config')];

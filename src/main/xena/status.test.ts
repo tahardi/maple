@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Runner as CommandRunner } from '@main/app/preflight';
-import type { Logger } from '@main/app/log/log';
+import { appLogger, type Logger } from '@main/app/log/log';
 import { XENA_STATUS_MS, watchXenaStatus, xenaStatus } from './status';
 
 const checkedAt = '2026-11-29T12:00:00.000Z';
@@ -141,15 +141,28 @@ describe('xenaStatus', () => {
     expect(got).toEqual({ red: true, reasons: ['reading xena status: unknown version 2'], checkedAt });
   });
 
-  test('is red on unreadable output', async () => {
+  test('reads the status even when xena exits non-zero', async () => {
     // given
-    const run = runner('oops', 1, 'boom');
+    const run = runner(JSON.stringify({ ...fine, cut: true }), 1, 'boom');
+    // when
+    const got = await xenaStatus(run, fakeLogger(), now);
+    // then
+    expect(got).toEqual({ red: true, reasons: ['VM network is cut'], checkedAt });
+  });
+
+  test.each([
+    { name: 'text', stdout: 'oops' },
+    { name: 'JSON with no version', stdout: '{}' },
+    { name: 'a version 1 body with the wrong shape', stdout: JSON.stringify({ version: 1, cut: 'no' }) },
+  ])('is red on unreadable output: $name', async ({ stdout }) => {
+    // given
+    const run = runner(stdout, 1, 'boom');
     const logger = fakeLogger();
     // when
     const got = await xenaStatus(run, logger, now);
     // then
     expect(got).toEqual({ red: true, reasons: ['reading xena status: unreadable output'], checkedAt });
-    expect(logger.warn).toHaveBeenCalledWith('app', expect.any(String), expect.objectContaining({ stderr: 'boom' }));
+    expect(logger.warn).toHaveBeenCalledWith('app', 'failed', { operation: 'xenaStatus', code: 1, stderr: 'boom' });
   });
 });
 
@@ -188,6 +201,31 @@ describe('watchXenaStatus', () => {
     expect(run).toHaveBeenCalledOnce();
     expect(onStatus).not.toHaveBeenCalled();
     stop();
+  });
+
+  test('keeps polling after a check fails', async () => {
+    // given
+    const warn = vi.spyOn(appLogger, 'warn').mockImplementation(() => undefined);
+    const run = vi
+      .fn<CommandRunner>()
+      .mockRejectedValueOnce(new Error('spawning xena: broken'))
+      .mockResolvedValue({ code: 0, stdout: JSON.stringify(fine), stderr: '' });
+    const onStatus = vi.fn();
+    // when
+    const stop = watchXenaStatus(run, onStatus);
+    await vi.advanceTimersByTimeAsync(0);
+    const afterFailure = onStatus.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(XENA_STATUS_MS);
+    // then
+    expect(afterFailure).toBe(0);
+    expect(warn).toHaveBeenCalledWith('app', 'failed', {
+      operation: 'watchXenaStatus',
+      error: 'spawning xena: broken',
+    });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(onStatus).toHaveBeenCalledOnce();
+    stop();
+    warn.mockRestore();
   });
 
   test('the stop function ends polling', async () => {
