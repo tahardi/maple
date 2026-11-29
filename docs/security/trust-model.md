@@ -166,6 +166,7 @@ Risks accepted from findings:
 - A decided finding's likelihood, attacker, or recommendation can change while Taylor's decision stays (MPL-419 F1): Those fields are known to not be trusted. We fingerprint what we can control
 - Sessions can write Maple's decisions record directly and give it a matching fingerprint (MPL-419 F3): This is the known gap, accepted until Xena, that lets sessions write anywhere Taylor can. The fingerprint method is public and has no secret, so only moving sessions into the VM closes it.
 - With the local escape hatch on, Claude sessions run on the desktop with permissions skipped and no forced sandbox (XENA-39 F1): This is only used for testing. You explicitly have to set the flag. Normal Maple runs do not do this
+- Desktop vault sessions now start in the vault, so they load Claude settings any session can plant there (MPL-471 F1): This only applies with the hand-set local switch, and card sessions there already start in folders sessions can write. It is the same gap as the accepted settings-merge finding, until Xena.
 
 ## Severity Overrides
 
