@@ -141,6 +141,26 @@ describe('registerRepo', () => {
     });
   });
 
+  test('repo:changes still reads the worktree when the watcher cannot start', async () => {
+    // given
+    watchWorktree.mockImplementationOnce(() => {
+      throw new Error("ENOENT: no such file or directory, watch '/wt'");
+    });
+    changes.mockResolvedValue({ files: [] });
+    await invoke('repo:changes', 't1');
+    // when
+    const got = await invoke('repo:changes', 't1');
+    // then
+    expect(got).toEqual({ files: [] });
+    expect(watchWorktree).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith('repo', 'failed', {
+      operation: 'watchWorktree',
+      args: ['t1'],
+      error: "ENOENT: no such file or directory, watch '/wt'",
+    });
+  });
+
   test('repo:changes returns the change set without logging', async () => {
     // given
     changes.mockResolvedValue({ files: [] });

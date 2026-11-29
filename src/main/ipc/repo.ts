@@ -5,6 +5,7 @@ import { listFiles, readFilePair, searchFiles, writeWorktreeFile } from '@main/g
 import { appLogger, logFailure, type Logger } from '@main/app/log/log';
 import { hasTryTarget } from '@main/git/makeTarget';
 import { watchWorktree } from '@main/git/worktreeWatcher';
+import { errorText } from '@shared/errors/errorText';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
 import { tabIdArg } from './args';
@@ -22,6 +23,18 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
     }
   });
 
+  // ponytail: fs.watch cannot see a VM worktree, so its tab has no live refresh until XENA-172 polls it
+  function startWatcher(tabId: string, path: string): () => void {
+    try {
+      return watchWorktree(path, () => {
+        emit(deps.window(), 'repo', 'onChanged', tabId);
+      });
+    } catch (err) {
+      logger.warn('repo', 'failed', { operation: 'watchWorktree', args: [tabId], error: errorText(err) });
+      return () => undefined;
+    }
+  }
+
   function worktreeFor(tabId: string): string | null {
     const path = deps.worktreeFor(tabId);
     const watcher = watchers.get(tabId);
@@ -30,10 +43,7 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
       watchers.delete(tabId);
     }
     if (path !== null && !watchers.has(tabId)) {
-      const stop = watchWorktree(path, () => {
-        emit(deps.window(), 'repo', 'onChanged', tabId);
-      });
-      watchers.set(tabId, { path, stop });
+      watchers.set(tabId, { path, stop: startWatcher(tabId, path) });
     }
     return path;
   }
