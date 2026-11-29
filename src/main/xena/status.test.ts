@@ -173,6 +173,7 @@ describe('watchXenaStatus', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   test('reports a status at once and every thirty seconds', async () => {
@@ -225,7 +226,6 @@ describe('watchXenaStatus', () => {
     expect(run).toHaveBeenCalledTimes(2);
     expect(onStatus).toHaveBeenCalledOnce();
     stop();
-    warn.mockRestore();
   });
 
   test('the stop function ends polling', async () => {
