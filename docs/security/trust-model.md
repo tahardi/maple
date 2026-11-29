@@ -107,8 +107,8 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
 - `shell-terminals`: trusted with whatever Taylor types, as the VM's dev user. Limited by the VM and an empty
   environment.
 - `local-runner`: trusted with running sessions and shells locally when nothing else is possible. Limited only by
-  being set by hand. On the desktop, sessions start with permissions skipped and Maple forces no sandbox, so only the
-  desktop's own Claude settings keep it on.
+  being set by hand. With no remote block, sessions start with permissions skipped and with Maple's hooks file, which
+  forces the Bash sandbox and adds Maple's findings folder to the paths it may write.
 - `config-dir`: trusted with Maple's settings, state, logs, findings, decisions, and the SSH control socket. Limited
   only by file permissions, the schema checks the main process runs on what it reads back, and a size cap on findings
   files; any session can write it.

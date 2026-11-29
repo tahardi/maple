@@ -33,18 +33,26 @@ function file(findings: Finding[]): FindingsFile {
 }
 
 const fingerprint = findingFingerprint(finding());
+const applied = { at: '2026-11-17T12:00:00.000Z', commit: 'abc1234', cardKey: null };
 
 describe('recordsOf', () => {
   test.each<{ name: string; given: Finding; want: StoredDecision[] }>([
     {
       name: 'keeps a decided finding with its handover',
       given: finding({ decision, handedOver: true }),
-      want: [{ id: 'F1', identity, decision, severityOverride: null, fingerprint, handedOver: true }],
+      want: [{ id: 'F1', identity, decision, severityOverride: null, fingerprint, handedOver: true, applied: null }],
     },
     {
       name: 'keeps a finding with only a severity override',
       given: finding({ severityOverride: 'low' }),
-      want: [{ id: 'F1', identity, decision: null, severityOverride: 'low', fingerprint, handedOver: false }],
+      want: [
+        { id: 'F1', identity, decision: null, severityOverride: 'low', fingerprint, handedOver: false, applied: null },
+      ],
+    },
+    {
+      name: 'keeps the applied mark',
+      given: finding({ decision, handedOver: true, applied }),
+      want: [{ id: 'F1', identity, decision, severityOverride: null, fingerprint, handedOver: true, applied }],
     },
     { name: 'drops a finding with no decision or override', given: finding(), want: [] },
   ])('$name', ({ given, want }) => {

@@ -1,5 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import type { Fetched } from '@shared/types/app/fetched';
+import type { Finding } from '@shared/types/findings/finding';
 import type { FindingsFile } from '@shared/types/findings/findingsFile';
 import { applyDecision, applyOverride } from '@shared/findings/applyDecision';
 import { awaitingHandover } from '@shared/findings/awaitingHandover';
@@ -39,7 +41,7 @@ export function registerFindings(
     tabId: string,
     operation: string,
     doing: string,
-    edit: (file: FindingsFile) => FindingsFile,
+    edit: (file: FindingsFile, raw: FindingsFile) => FindingsFile,
     after: (key: string) => void = () => undefined,
   ): Promise<void> => {
     try {
@@ -59,8 +61,12 @@ export function registerFindings(
         if (file.card !== key) {
           throw new Error(`${doing}: ${key}.json is for ${file.card}`);
         }
-        const edited = edit(await trusted(file, key));
-        const findings = edited.findings.map((f) => ({ ...f, handedOver: undefined }));
+        const edited = edit(await trusted(file, key), file);
+        const findings = edited.findings.map((f, i) => ({
+          ...f,
+          applied: file.findings[i].applied,
+          handedOver: undefined,
+        }));
         await saveFindings(findingsDir, { ...edited, findings }, json);
         await saveDecisions(decisionsDir, key, recordsOf(edited));
         after(key);
@@ -85,8 +91,18 @@ export function registerFindings(
       return { data: null, error: null, fetchedAt: null };
     }
     try {
-      const read = await readFindings(findingsDir, key);
-      const data = read === null ? null : await trusted(read, key);
+      const data = await queueFindings(key, async () => {
+        const read = await readFindings(findingsDir, key);
+        if (read === null) {
+          return null;
+        }
+        const stored = await readDecisions(decisionsDir, key);
+        const trustedFile = trustDecisions(read, stored);
+        if (!isDeepStrictEqual(recordsOf(trustedFile), stored)) {
+          await saveDecisions(decisionsDir, key, recordsOf(trustedFile));
+        }
+        return trustedFile;
+      });
       return { data, error: null, fetchedAt: new Date().toISOString() };
     } catch (err) {
       const error = errorText(err);
@@ -106,14 +122,15 @@ export function registerFindings(
       tabId,
       'findings:apply',
       'applying decisions',
-      (file) => {
+      (file, raw) => {
         if (!sessions.isAlive(tabId)) {
           throw new Error('applying decisions: the session is not running');
         }
-        if (!file.findings.some(awaitingHandover)) {
+        const handing = (f: Finding, i: number): boolean => awaitingHandover(f) && raw.findings[i].applied === null;
+        if (!file.findings.some(handing)) {
           throw new Error('applying decisions: nothing to hand over');
         }
-        return { ...file, findings: file.findings.map((f) => (awaitingHandover(f) ? { ...f, handedOver: true } : f)) };
+        return { ...file, findings: file.findings.map((f, i) => (handing(f, i) ? { ...f, handedOver: true } : f)) };
       },
       (key) => {
         sessions.sendPrompt(tabId, applyDecisionsPrompt(key));

@@ -59,6 +59,7 @@ function setup(closedSessions: Record<string, string> = {}, cfg: MapleConfig = c
     logger,
     runner: fakeRunner({ spawnPty: spawnFn }),
     home: '/home/dev',
+    hooks: null,
   });
   return { manager, ptys, save, spawnFn, logger, endTmux };
 }

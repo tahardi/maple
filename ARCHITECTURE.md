@@ -94,9 +94,12 @@ uses the Jira bot token Xena installs.
 reattaches to the same tmux session, up to three times in a row before it reports the exit. Any output resets the
 count.
 
-**Hooks.** VM sessions get no `--settings`. Xena installs Maple's hooks in the VM as managed settings, which also
-turn the Bash sandbox on, and the hooks append to `~/.xena/hooks.jsonl` keyed on `MAPLE_TAB_ID`; XENA-41 has Maple
-follow that file. Until then, no hook events reach Maple from VM sessions. The hook server,
+**Hooks.** Under the local-runner switch with no remote block, Maple writes its hooks file to the config dir and starts
+each session with `--settings <hooks file>` and `MAPLE_SOCKET`, so hook events reach the hook socket. The hooks file
+also forces the Bash sandbox and lets sessions write to Maple's findings folder, which `MAPLE_FINDINGS_DIR` names for
+card and learning tabs. VM sessions get no `--settings`. Xena installs Maple's hooks in the VM as managed settings,
+which also turn the Bash sandbox on, and the hooks append to `~/.xena/hooks.jsonl` keyed on `MAPLE_TAB_ID`; XENA-41 has
+Maple follow that file. Until then, no hook events reach Maple from VM sessions. The hook server,
 `src/main/sessions/hooks/hookServer.ts`, still listens on its socket, validates each line, and hands it to the status
 engine, the event recorder, and PR events.
 
@@ -221,7 +224,10 @@ user switches away while it is still `queued`.
   fields Taylor judged (severity, title, headline, what, how, impact, defense, chips, visual). One a session writes
   into a findings file is ignored, and a decided finding whose judged text changes shows as undecided again. Each
   record also holds `handedOver`, set only by Apply decisions and cleared when Taylor changes or clears that decision;
-  Maple never reads or writes `handedOver` in the findings file.
+  Maple never reads or writes `handedOver` in the findings file. The record also keeps the applied mark: Maple takes a
+  finding's `applied` from the findings file only while its decision is handed over, stores it the first time it sees
+  it, and keeps showing it even if the session later drops it. Otherwise the file's own `applied` is ignored, though
+  Maple writes it back unchanged so the session still skips work it already did.
 - `electron/`: Electron's own data, only when `MAPLE_CONFIG_DIR` is set.
 
 `config.json` and `state.json` each carry a format `version`; a file without one counts as version 1. `state.json` is
