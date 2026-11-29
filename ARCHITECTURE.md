@@ -172,7 +172,7 @@ The inputs:
   anything else, or a failed lookup, is `waiting`.
 - **Esc or Ctrl+C** typed while `working` (and not waiting on background tasks) runs the Stop check.
 - **Claude exits:** `working` becomes `idle`; other dots stay. Any exit other than a lost ssh link within 5 s of a resume,
-  or of the last keystroke after one, marks the resume failed.
+  or of the last keystroke before its first prompt, marks the resume failed.
 - **Resumed tab:** a card tab spawned with `--resume` gets its dot from Jira and its PRs, like a Stop check, but keeps
   `idle` if the lookup fails. A new tab spawned without a prompt only changes, to `merged`, when its card is Done.
 
