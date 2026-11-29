@@ -1,0 +1,111 @@
+import type { HookEvent } from '@shared/types/tabs/hookEvent';
+import { describe, expect, test, vi } from 'vitest';
+import type { Runner } from '@main/remote/runner';
+import { followHookEvents } from './hookEvents';
+
+function setup() {
+  const stop = vi.fn();
+  let feed: (line: string) => void = () => undefined;
+  const follow = vi.fn((_path: string, onLine: (line: string) => void) => {
+    feed = onLine;
+    return stop;
+  });
+  const runner = { follow } as unknown as Runner;
+  const onEvent = vi.fn<(e: HookEvent) => void>();
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const unfollow = followHookEvents(runner, '/home/dev/.xena/hooks.jsonl', onEvent, logger);
+  return {
+    follow,
+    stop,
+    onEvent,
+    logger,
+    unfollow,
+    feed: (line: string) => {
+      feed(line);
+    },
+  };
+}
+
+describe('followHookEvents', () => {
+  test('follows the events file and emits valid events', () => {
+    // given
+    const { follow, onEvent, logger, feed } = setup();
+
+    // when
+    feed('{"tabId":"t1","event":"Stop","notificationType":null}');
+
+    // then
+    const event = { tabId: 't1', event: 'Stop', notificationType: null };
+    expect(follow).toHaveBeenCalledWith('/home/dev/.xena/hooks.jsonl', expect.any(Function));
+    expect(onEvent).toHaveBeenCalledWith(event);
+    expect(logger.info).toHaveBeenCalledWith('hook', 'received', event);
+  });
+
+  test('keeps the background tasks, cron count, session id, and source', () => {
+    // given
+    const { onEvent, feed } = setup();
+    const event: HookEvent = {
+      tabId: 't1',
+      event: 'SessionStart',
+      notificationType: null,
+      backgroundTasks: ['shell'],
+      crons: 2,
+      sessionId: 's1',
+      source: 'resume',
+    };
+
+    // when
+    feed(JSON.stringify(event));
+
+    // then
+    expect(onEvent).toHaveBeenCalledWith(event);
+  });
+
+  const long = 'x'.repeat(70_000);
+
+  test.each([
+    { name: 'malformed JSON', line: '{"tabId":' },
+    { name: 'the unknown event "Start"', line: '{"tabId":"t1","event":"Start","notificationType":null}' },
+    { name: 'a missing tabId', line: '{"event":"Stop","notificationType":null}' },
+    {
+      name: 'non-string background tasks',
+      line: '{"tabId":"t1","event":"Stop","notificationType":null,"backgroundTasks":[1]}',
+    },
+    { name: 'a string cron count', line: '{"tabId":"t1","event":"Stop","notificationType":null,"crons":"2"}' },
+    { name: 'a 70,000-character line', line: long, log: ['dropped', { bytes: 70_000 }] },
+  ])('drops $name', ({ line, log = ['malformed', { line: line.slice(0, 200) }] }) => {
+    // given
+    const { onEvent, logger, feed } = setup();
+
+    // when
+    feed(line);
+
+    // then
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('hook', ...log);
+  });
+
+  test('ignores blank lines silently', () => {
+    // given
+    const { onEvent, logger, feed } = setup();
+
+    // when
+    feed('');
+    feed('   ');
+
+    // then
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  test('the returned function stops following', () => {
+    // given
+    const { stop, unfollow } = setup();
+
+    // when
+    unfollow();
+
+    // then
+    expect(stop).toHaveBeenCalledOnce();
+  });
+});

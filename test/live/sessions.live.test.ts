@@ -1,14 +1,14 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import type { HookEvent } from '@shared/types/tabs/hookEvent';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { expandHome } from '../../src/main/app/config/config';
 import { createLogger } from '../../src/main/app/log/log';
 import { LocalRunner } from '../../src/main/remote/localRunner';
-import { startHookServer } from '../../src/main/sessions/hooks/hookServer';
+import { followHookEvents } from '../../src/main/sessions/hooks/hookEvents';
 import { writeHooksFile } from '../../src/main/sessions/hooks/hooksFile';
 import { SessionManager } from '../../src/main/sessions/SessionManager';
 import { endTmux, writeTmuxConf } from '../../src/main/sessions/tmux';
@@ -39,26 +39,28 @@ function hookEvent(tabId: string, event: string): unknown {
     backgroundTasks: [],
     crons: 0,
     sessionId: expect.any(String) as unknown,
+    source: null,
   };
 }
 
 describe('SessionManager with a real claude', () => {
   let dir = '';
   let events: HookEvent[] = [];
-  let stop: () => Promise<void> = () => Promise.resolve();
+  let stop: () => void = () => undefined;
   let sessions: SessionManager | null = null;
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'maple-live-'));
     events = [];
-    stop = await startHookServer(join(dir, 'maple.sock'), (e) => events.push(e), silent);
+    await writeFile(join(dir, 'hooks.jsonl'), '');
+    stop = followHookEvents(new LocalRunner(), join(dir, 'hooks.jsonl'), (e) => events.push(e), silent);
   });
 
   afterEach(async () => {
     for (const tab of sessions?.list() ?? []) {
       await sessions?.close(tab.id);
     }
-    await stop();
+    stop();
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -102,8 +104,8 @@ describe('SessionManager with a real claude', () => {
       runner,
       home: homedir(),
       hooks: {
-        file: await writeHooksFile(dir, process.execPath, resolve('resources/maple-hook.mjs'), join(dir, 'findings')),
-        socket: join(dir, 'maple.sock'),
+        file: await writeHooksFile(dir, join(dir, 'findings')),
+        events: join(dir, 'hooks.jsonl'),
         findingsDir: join(dir, 'findings'),
       },
       logger: silent,

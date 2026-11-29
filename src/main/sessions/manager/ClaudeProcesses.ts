@@ -6,7 +6,7 @@ import type { TabState } from '@shared/types/tabs/tabState';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import { errorText } from '@shared/errors/errorText';
 import { appLogger, type Logger } from '@main/app/log/log';
-import { vmFindingsDir } from '@main/remote/vmPaths';
+import { vmFindingsDir, vmHooksFile } from '@main/remote/vmPaths';
 import { tmuxArgs } from '../tmux';
 import type { SessionDeps } from '../SessionManager';
 
@@ -76,7 +76,7 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     }
     const env = {
       MAPLE_TAB_ID: tab.id,
-      ...(hooks && { MAPLE_SOCKET: hooks.socket }),
+      MAPLE_HOOKS_FILE: hooks?.events ?? vmHooksFile(this.deps.home),
       ...((tab.kind === 'card' || tab.kind === 'learning') && {
         MAPLE_FINDINGS_DIR: hooks?.findingsDir ?? vmFindingsDir(this.deps.home),
       }),

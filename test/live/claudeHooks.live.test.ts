@@ -1,13 +1,14 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import type { HookEvent } from '@shared/types/tabs/hookEvent';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { startHookServer } from '../../src/main/sessions/hooks/hookServer';
+import { followHookEvents } from '../../src/main/sessions/hooks/hookEvents';
 import { writeHooksFile } from '../../src/main/sessions/hooks/hooksFile';
 import { createLogger } from '../../src/main/app/log/log';
+import { LocalRunner } from '../../src/main/remote/localRunner';
 
 function runClaude(args: string[], env: Record<string, string>): Promise<{ code: number | null; stdout: string }> {
   return new Promise((done, fail) => {
@@ -26,31 +27,28 @@ function runClaude(args: string[], env: Record<string, string>): Promise<{ code:
 
 describe('claude hooks', () => {
   let dir = '';
-  let socket = '';
+  let eventsFile = '';
   let flags: string[] = [];
-  let stop: () => Promise<void> = () => Promise.resolve();
+  let stop: () => void = () => undefined;
   let events: HookEvent[] = [];
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'maple-live-'));
-    socket = join(dir, 'maple.sock');
+    eventsFile = join(dir, 'hooks.jsonl');
     events = [];
-    stop = await startHookServer(
-      socket,
+    await writeFile(eventsFile, '');
+    stop = followHookEvents(
+      new LocalRunner(),
+      eventsFile,
       (e) => events.push(e),
       createLogger(() => undefined),
     );
-    const hooks = await writeHooksFile(
-      dir,
-      process.execPath,
-      resolve('resources/maple-hook.mjs'),
-      join(dir, 'findings'),
-    );
+    const hooks = await writeHooksFile(dir, join(dir, 'findings'));
     flags = ['--dangerously-skip-permissions', '--settings', hooks];
   });
 
   afterEach(async () => {
-    await stop();
+    stop();
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -60,7 +58,7 @@ describe('claude hooks', () => {
     // when
     const first = await runClaude(['-p', 'Reply with the single word ok.', ...flags, '--session-id', sessionId], {
       MAPLE_TAB_ID: 'live-1',
-      MAPLE_SOCKET: socket,
+      MAPLE_HOOKS_FILE: eventsFile,
     });
     // then
     expect(first.code).toBe(0);
@@ -73,6 +71,7 @@ describe('claude hooks', () => {
         backgroundTasks: [],
         crons: 0,
         sessionId: expect.any(String) as unknown,
+        source: null,
       });
       expect(events).toContainEqual({
         tabId: 'live-1',
@@ -81,12 +80,13 @@ describe('claude hooks', () => {
         backgroundTasks: [],
         crons: 0,
         sessionId: expect.any(String) as unknown,
+        source: null,
       });
     });
     // when
     const second = await runClaude(['-p', 'Reply with the single word again.', ...flags, '--resume', sessionId], {
       MAPLE_TAB_ID: 'live-2',
-      MAPLE_SOCKET: socket,
+      MAPLE_HOOKS_FILE: eventsFile,
     });
     // then
     expect(second.code).toBe(0);
@@ -98,6 +98,7 @@ describe('claude hooks', () => {
         backgroundTasks: [],
         crons: 0,
         sessionId: expect.any(String) as unknown,
+        source: null,
       });
       expect(events).toContainEqual({
         tabId: 'live-2',
@@ -106,6 +107,7 @@ describe('claude hooks', () => {
         backgroundTasks: [],
         crons: 0,
         sessionId: expect.any(String) as unknown,
+        source: null,
       });
     });
   });
@@ -117,7 +119,7 @@ describe('claude hooks', () => {
     // when
     const result = await runClaude(['-p', 'Reply with the single word ok.', ...flags, '--resume', sessionId], {
       MAPLE_TAB_ID: 'live-3',
-      MAPLE_SOCKET: socket,
+      MAPLE_HOOKS_FILE: eventsFile,
     });
     // then
     expect(result.code).not.toBe(0);

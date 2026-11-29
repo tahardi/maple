@@ -82,12 +82,19 @@ const base = ['--dangerously-skip-permissions'];
 
 const TMUX_CONF = '/home/dev/.xena/maple-tmux.conf';
 
+const HOOKS_FILE = '/home/dev/.xena/hooks.jsonl';
+
 function wrapped(tabId: string, claude: string[], cwd = '/tmp/dig-days'): string[] {
-  return ['tmux', ...tmuxArgs(`maple-${tabId}`, TMUX_CONF, cwd, { MAPLE_TAB_ID: tabId }, ['claude', ...claude])];
+  const env = { MAPLE_TAB_ID: tabId, MAPLE_HOOKS_FILE: HOOKS_FILE };
+  return ['tmux', ...tmuxArgs(`maple-${tabId}`, TMUX_CONF, cwd, env, ['claude', ...claude])];
 }
 
 function wrappedCard(tabId: string, claude: string[]): string[] {
-  const env = { MAPLE_TAB_ID: tabId, MAPLE_FINDINGS_DIR: '/home/dev/.local/state/maple/findings' };
+  const env = {
+    MAPLE_TAB_ID: tabId,
+    MAPLE_HOOKS_FILE: HOOKS_FILE,
+    MAPLE_FINDINGS_DIR: '/home/dev/.local/state/maple/findings',
+  };
   return ['tmux', ...tmuxArgs(`maple-${tabId}`, TMUX_CONF, '/tmp/dig-days', env, ['claude', ...claude])];
 }
 
@@ -131,13 +138,13 @@ describe('SessionManager', () => {
   test.each([
     { name: 'planner', open: (manager: SessionManager) => manager.openPlanner('DIG', null) },
     { name: 'vault', open: (manager: SessionManager) => manager.openVault('DIG', null) },
-  ])('gives a $name session no snapshot dir', ({ open }) => {
+  ])('gives a $name session the VM events file', ({ open }) => {
     // given
     const { manager, ptys } = setup({}, vaultConfig);
     // when
     open(manager);
     // then
-    expect(ptys[0].args.join(' ')).not.toContain('MAPLE_SNAPSHOT_DIR');
+    expect(ptys[0].args).toContain(`MAPLE_HOOKS_FILE=${HOOKS_FILE}`);
   });
 
   test('logs spawned with the args', () => {

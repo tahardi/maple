@@ -5,7 +5,7 @@ import { endTmux, tmuxArgs, writeTmuxConf } from './tmux';
 describe('tmuxArgs', () => {
   test('wraps the command in a reattachable session on the maple server', () => {
     // given
-    const env = { MAPLE_TAB_ID: 'tab-1', MAPLE_SOCKET: '/tmp/maple.sock' };
+    const env = { MAPLE_TAB_ID: 'tab-1', MAPLE_HOOKS_FILE: '/tmp/maple/hooks.jsonl' };
     // when
     const args = tmuxArgs('maple-tab-1', '/tmp/maple/tmux.conf', '/tmp/dig', env, ['claude', '--resume', 's-1']);
     // then
@@ -23,7 +23,7 @@ describe('tmuxArgs', () => {
       '-e',
       'MAPLE_TAB_ID=tab-1',
       '-e',
-      'MAPLE_SOCKET=/tmp/maple.sock',
+      'MAPLE_HOOKS_FILE=/tmp/maple/hooks.jsonl',
       'claude',
       '--resume',
       's-1',

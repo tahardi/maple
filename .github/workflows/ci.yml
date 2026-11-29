@@ -73,7 +73,7 @@ jobs:
           cache: 'npm'
 
       - name: Run Check
-        run: make test-unit test-socket
+        run: make test-unit
 
   audit:
     runs-on: ubuntu-latest
