@@ -224,7 +224,10 @@ user switches away while it is still `queued`.
   fields Taylor judged (severity, title, headline, what, how, impact, defense, chips, visual). One a session writes
   into a findings file is ignored, and a decided finding whose judged text changes shows as undecided again. Each
   record also holds `handedOver`, set only by Apply decisions and cleared when Taylor changes or clears that decision;
-  Maple never reads or writes `handedOver` in the findings file.
+  Maple never reads or writes `handedOver` in the findings file. The record also keeps the applied mark: Maple takes a
+  finding's `applied` from the findings file only while its decision is handed over, stores it the first time it sees
+  it, and keeps showing it even if the session later drops it. Otherwise the file's own `applied` is ignored, though
+  Maple writes it back unchanged so the session still skips work it already did.
 - `electron/`: Electron's own data, only when `MAPLE_CONFIG_DIR` is set.
 
 `config.json` and `state.json` each carry a format `version`; a file without one counts as version 1. `state.json` is

@@ -12,5 +12,6 @@ export function recordsOf(file: FindingsFile): StoredDecision[] {
       severityOverride: f.severityOverride,
       fingerprint: findingFingerprint(f),
       handedOver: f.handedOver ?? false,
+      applied: f.applied,
     }));
 }
