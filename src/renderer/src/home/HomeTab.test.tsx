@@ -1336,6 +1336,44 @@ describe('HomeTab', () => {
     expect(backlog.mock.calls.length).toBeGreaterThan(backlogLoads);
   });
 
+  test.each([
+    {
+      name: 'Add to sprint',
+      open: async (emit: (keys: string[]) => void) => {
+        emit([]);
+        await openBacklogCard('DIG-50');
+        await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
+      },
+      confirm: 'Move to sprint',
+    },
+    {
+      name: 'Accept 1 and start all',
+      open: async (emit: (keys: string[]) => void) => {
+        emit(['DIG-50']);
+        await userEvent.click(await screen.findByRole('button', { name: 'Accept 1 and start all' }));
+      },
+      confirm: 'Move and start',
+    },
+  ])('a failed $name still reloads the sprint and backlog and starts nothing', async ({ open, confirm }) => {
+    // given
+    const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: assigning DIG-50: boom')));
+    const { emit, sprint, backlog, startCard } = acceptSetup({ moveToSprint });
+    await screen.findByTestId('claude-pane');
+    await screen.findByText('Backlog (2)');
+    await open(emit);
+    const sprintLoads = sprint.mock.calls.length;
+    const backlogLoads = backlog.mock.calls.length;
+    // when
+    await userEvent.click(screen.getByRole('button', { name: confirm }));
+    // then
+    await screen.findByRole('alert');
+    await waitFor(() => {
+      expect(sprint.mock.calls.length).toBeGreaterThan(sprintLoads);
+    });
+    expect(backlog.mock.calls.length).toBeGreaterThan(backlogLoads);
+    expect(startCard).not.toHaveBeenCalled();
+  });
+
   test('Clear unticks backlog cards too', async () => {
     // given
     acceptSetup();

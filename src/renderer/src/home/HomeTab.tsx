@@ -185,9 +185,10 @@ export function HomeTab({ projectKey }: Props) {
     } catch (err: unknown) {
       setFailure(errorText(err));
       return;
+    } finally {
+      refreshSprint();
+      refreshBacklog();
     }
-    refreshSprint();
-    refreshBacklog();
     if (andStart) {
       await startSelected(startKeys);
     }
@@ -199,10 +200,10 @@ export function HomeTab({ projectKey }: Props) {
       await window.maple.jira.moveToSprint(sprintId, [key]);
     } catch (err: unknown) {
       setFailure(errorText(err));
-      return;
+    } finally {
+      refreshSprint();
+      refreshBacklog();
     }
-    refreshSprint();
-    refreshBacklog();
   };
   const addSelected = async (sprintId: number) => {
     setFailure(null);
