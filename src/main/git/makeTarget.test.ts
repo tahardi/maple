@@ -2,10 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { LocalRunner } from '@main/remote/localRunner';
 import { MAX_BYTES } from '@main/util/paths';
 import { hasTryTarget } from './makeTarget';
 
 describe('hasTryTarget', () => {
+  const runner = new LocalRunner();
   let dir: string;
 
   beforeEach(() => {
@@ -35,7 +37,7 @@ describe('hasTryTarget', () => {
     // given
     writeFileSync(join(dir, 'Makefile'), text);
     // when
-    const got = await hasTryTarget(dir);
+    const got = await hasTryTarget(runner, dir);
     // then
     expect(got).toBe(want);
   });
@@ -44,7 +46,7 @@ describe('hasTryTarget', () => {
     // given
     const empty = dir;
     // when
-    const got = await hasTryTarget(empty);
+    const got = await hasTryTarget(runner, empty);
     // then
     expect(got).toBe(false);
   });
@@ -53,7 +55,7 @@ describe('hasTryTarget', () => {
     // given
     mkdirSync(join(dir, 'Makefile'));
     // when
-    const got = await hasTryTarget(dir);
+    const got = await hasTryTarget(runner, dir);
     // then
     expect(got).toBe(false);
   });
@@ -62,7 +64,7 @@ describe('hasTryTarget', () => {
     // given
     writeFileSync(join(dir, 'plain'), '');
     // when
-    const got = hasTryTarget(join(dir, 'plain'));
+    const got = hasTryTarget(runner, join(dir, 'plain'));
     // then
     await expect(got).rejects.toThrow('ENOTDIR');
   });

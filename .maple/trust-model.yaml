@@ -6,7 +6,9 @@ principles:
       knows it
 assets:
   - id: desktop
-    what: Taylor's machine and home folder, where Maple's main process, git, and gh run unsandboxed
+    what: >-
+      Taylor's machine and home folder, where Maple's main process and gh run unsandboxed; git runs there only under
+      the local-runner switch
     loss: Full control of Taylor's account, keys, browser sessions, and every repo
   - id: jira-token
     what: Jira site, email, and user-rights token in the shared env file, used only by Maple's desktop Jira client
@@ -192,9 +194,12 @@ boundaries:
   - id: sessions-to-main-files
     between: [sessions, main-process]
     crosses: >-
-      Worktrees and their git config, findings files, and vault notes that Maple's main process reads or runs git on
+      Worktrees and their git config, which Maple's main process reads and runs git on through the runner in the VM,
+      and findings files and vault notes
     checks: >-
-      git runs with argument arrays and core.fsmonitor=false; findings files capped at 2 MB, schema-checked, and shown
+      git runs in the VM through the runner with argument arrays, core.fsmonitor=false, and repo filter commands
+      blanked; worktree reads and viewer writes are refused unless realpath, run in the VM, keeps them inside the
+      worktree; findings files capped at 2 MB, schema-checked, and shown
       as plain text. Gap: any session can write any card's findings file, including forged decisions. Gap: a
       worktree's GitHub origin remote picks which repo the card tab's PR and merge come from, even a repo not in the
       project config

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { findWorktrees } from '@main/git/findWorktrees';
 import { watchWorktrees } from '@main/git/worktreeWatcher';
+import { fakeRunner } from '@main/testing/fakeRunner';
 import { WorktreeTracker } from './WorktreeTracker';
 
 vi.mock('@main/git/findWorktrees', () => ({ findWorktrees: vi.fn() }));
@@ -12,11 +13,18 @@ function setup(initial: string[] | null = []) {
     current = paths;
   });
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const tracker = new WorktreeTracker({ worktreesDir: () => '/tmp/wts', current: () => current, found, logger });
+  const runner = fakeRunner();
+  const tracker = new WorktreeTracker({
+    runner,
+    worktreesDir: () => '/tmp/wts',
+    current: () => current,
+    found,
+    logger,
+  });
   const gone = () => {
     current = null;
   };
-  return { tracker, found, logger, gone };
+  return { tracker, found, logger, gone, runner };
 }
 
 function captureWatch(): () => void {
@@ -47,14 +55,14 @@ describe('WorktreeTracker', () => {
   test('track reports found worktrees', async () => {
     // given
     vi.mocked(findWorktrees).mockResolvedValue(['/tmp/wts/dig-44']);
-    const { tracker, found } = setup();
+    const { tracker, found, runner } = setup();
     // when
     tracker.track('t1', 'DIG-44');
     // then
     await vi.waitFor(() => {
       expect(found).toHaveBeenCalledWith('t1', ['/tmp/wts/dig-44']);
     });
-    expect(findWorktrees).toHaveBeenCalledWith('/tmp/wts', 'DIG-44');
+    expect(findWorktrees).toHaveBeenCalledWith(runner, '/tmp/wts', 'DIG-44');
   });
 
   test('an unchanged list reports nothing', async () => {

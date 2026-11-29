@@ -19,8 +19,9 @@ Maple is one Electron app that drives Claude sessions running in tmux on the Xen
   the VM through the runner, outside tmux, with no environment from the desktop, back the `terminal` IPC area, and
   close on quit.
 - **Hook script.** Claude runs `resources/maple-hook.mjs` on each hook. It sends one JSON line to Maple's hook socket.
-- **Outside tools.** `git` and `gh` run as child processes with argument arrays and timeouts. Jira is called over REST
-  by one client, `src/main/jira/JiraClient.ts`. `src/shared/` holds types and pure helpers both sides import.
+- **Outside tools.** `git` runs in the VM through the runner, and so do worktree file reads, metadata, path checks, and
+  writes from the viewer. `gh` runs as a desktop child process. Both take argument arrays and timeouts. Jira is called
+  over REST by one client, `src/main/jira/JiraClient.ts`. `src/shared/` holds types and pure helpers both sides import.
 
 ```mermaid
 flowchart LR

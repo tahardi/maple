@@ -174,13 +174,13 @@ async function start(): Promise<Zoom> {
   const gate = createConfigGate(
     loaded.data,
     async ({ worktreesDir }) => {
-      await restoreTabs(state, sessions, (key) => findWorktrees(worktreesDir, key));
+      await restoreTabs(state, sessions, (key) => findWorktrees(runner, worktreesDir, key));
       stopLoad = vmLoad.start();
       stopQueue = startQueue.start();
     },
     async ({ worktreesDir }) => {
       await restoreTabs({ ...state, tabs: sessions.keptTabs().map((k) => k.tab) }, sessions, (key) =>
-        findWorktrees(worktreesDir, key),
+        findWorktrees(runner, worktreesDir, key),
       );
     },
   );
@@ -246,8 +246,8 @@ async function start(): Promise<Zoom> {
   const prPoller = new PrPoller({
     tabs: () => sessions.list(),
     project: projectByKey,
-    branch: currentBranch,
-    remote: originRepo,
+    branch: (worktree) => currentBranch(runner, worktree),
+    remote: (worktree) => originRepo(runner, worktree),
     run: defaultRunner,
   });
   const status = new StatusEngine({
@@ -277,7 +277,7 @@ async function start(): Promise<Zoom> {
     sessions,
     status,
     transcriptOffset: (id) => transcriptOffset(runner, id, projectsDir(home)),
-    headSha,
+    headSha: (worktree) => headSha(runner, worktree),
   });
   const stopHooks = await startHookServer(socketPath, (e) => {
     status.hook(e);

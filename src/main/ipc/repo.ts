@@ -5,6 +5,7 @@ import { listFiles, readFilePair, searchFiles, writeWorktreeFile } from '@main/g
 import { appLogger, logFailure, type Logger } from '@main/app/log/log';
 import { hasTryTarget } from '@main/git/makeTarget';
 import { watchWorktree } from '@main/git/worktreeWatcher';
+import { errorText } from '@shared/errors/errorText';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
 import { tabIdArg } from './args';
@@ -22,6 +23,18 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
     }
   });
 
+  // ponytail: fs.watch cannot see a VM worktree, so its tab has no live refresh until XENA-172 polls it
+  function startWatcher(tabId: string, path: string): () => void {
+    try {
+      return watchWorktree(path, () => {
+        emit(deps.window(), 'repo', 'onChanged', tabId);
+      });
+    } catch (err) {
+      logger.warn('repo', 'failed', { operation: 'watchWorktree', args: [tabId], error: errorText(err) });
+      return () => undefined;
+    }
+  }
+
   function worktreeFor(tabId: string): string | null {
     const path = deps.worktreeFor(tabId);
     const watcher = watchers.get(tabId);
@@ -30,10 +43,7 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
       watchers.delete(tabId);
     }
     if (path !== null && !watchers.has(tabId)) {
-      const stop = watchWorktree(path, () => {
-        emit(deps.window(), 'repo', 'onChanged', tabId);
-      });
-      watchers.set(tabId, { path, stop });
+      watchers.set(tabId, { path, stop: startWatcher(tabId, path) });
     }
     return path;
   }
@@ -41,13 +51,13 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
   handle('repo', 'changes', z.tuple([tabIdArg]), (tabId) =>
     logFailure(logger, 'repo', { operation: 'repo:changes', args: [tabId] }, () => {
       const path = worktreeFor(tabId);
-      return path === null ? null : changes(path);
+      return path === null ? null : changes(deps.runner, path);
     }),
   );
   handle('repo', 'listFiles', z.tuple([tabIdArg]), (tabId) =>
     logFailure(logger, 'repo', { operation: 'repo:listFiles', args: [tabId] }, () => {
       const path = worktreeFor(tabId);
-      return path === null ? [] : listFiles(path);
+      return path === null ? [] : listFiles(deps.runner, path);
     }),
   );
   handle('repo', 'info', z.tuple([tabIdArg]), (tabId) =>
@@ -56,7 +66,11 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
       if (path === null) {
         return null;
       }
-      const [name, branch, hasTry] = await Promise.all([repoName(path), currentBranch(path), hasTryTarget(path)]);
+      const [name, branch, hasTry] = await Promise.all([
+        repoName(deps.runner, path),
+        currentBranch(deps.runner, path),
+        hasTryTarget(deps.runner, path),
+      ]);
       return { name, branch, hasTry };
     }),
   );
@@ -66,7 +80,7 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
       if (path === null) {
         throw new Error(`reading file: tab ${tabId} has no worktree`);
       }
-      return readFilePair(path, (await mergeBase(path)) ?? 'HEAD', file);
+      return readFilePair(deps.runner, path, (await mergeBase(deps.runner, path)) ?? 'HEAD', file);
     }),
   );
   handle(
@@ -79,13 +93,13 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
         if (path === null) {
           throw new Error(`writing file: tab ${tabId} has no worktree`);
         }
-        return writeWorktreeFile(path, file, text);
+        return writeWorktreeFile(deps.runner, path, file, text);
       }),
   );
   handle('repo', 'search', z.tuple([tabIdArg, z.string().min(1).max(200)]), (tabId, query) =>
     logFailure(logger, 'repo', { operation: 'repo:search', args: [tabId, query] }, () => {
       const path = worktreeFor(tabId);
-      return path === null ? [] : searchFiles(path, query);
+      return path === null ? [] : searchFiles(deps.runner, path, query);
     }),
   );
 }

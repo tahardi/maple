@@ -1,0 +1,139 @@
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { LocalRunner } from '@main/remote/localRunner';
+import { MAX_BUFFER } from '@main/remote/runner';
+import { fakeRunner } from '@main/testing/fakeRunner';
+import { runGit, showOrNull } from './gitRunner';
+import { buildRepo, gitIn } from './testRepo';
+
+describe('gitRunner', () => {
+  const runner = new LocalRunner();
+  let root: string;
+  let worktree: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'maple-git-'));
+    worktree = buildRepo(root);
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  describe('runGit', () => {
+    test('runs git with fsmonitor off in the worktree', async () => {
+      // given
+      const marker = join(root, 'fsmonitor-ran');
+      const script = join(root, 'fsmonitor.sh');
+      writeFileSync(script, `#!/bin/sh\ntouch "${marker}"\n`, { mode: 0o755 });
+      gitIn(worktree, 'config', 'core.fsmonitor', script);
+      // when
+      const result = await runGit(runner, worktree, ['status', '--porcelain']);
+      // then
+      expect(result.code).toBe(0);
+      expect(existsSync(marker)).toBe(false);
+    });
+
+    test('prefixes env overrides with env so a filter name with an equals sign survives', async () => {
+      // given
+      const exec = vi.fn().mockResolvedValue({ stdout: '', stderr: '', code: 0 });
+      const fake = fakeRunner({ exec });
+      const env = {
+        GIT_CONFIG_COUNT: '4',
+        GIT_CONFIG_KEY_0: 'filter.with=equals.clean',
+        GIT_CONFIG_VALUE_0: '',
+      };
+      // when
+      await runGit(fake, '/wt', ['diff'], [0], env);
+      // then
+      expect(exec).toHaveBeenCalledWith(
+        [
+          'env',
+          'GIT_CONFIG_COUNT=4',
+          'GIT_CONFIG_KEY_0=filter.with=equals.clean',
+          'GIT_CONFIG_VALUE_0=',
+          'git',
+          '-c',
+          'core.fsmonitor=false',
+          'diff',
+        ],
+        { cwd: '/wt', maxBuffer: MAX_BUFFER },
+      );
+    });
+
+    test('runs git with no env prefix when no overrides are given', async () => {
+      // given
+      const exec = vi.fn().mockResolvedValue({ stdout: '', stderr: '', code: 0 });
+      const fake = fakeRunner({ exec });
+      // when
+      await runGit(fake, '/wt', ['status']);
+      // then
+      expect(exec).toHaveBeenCalledWith(['git', '-c', 'core.fsmonitor=false', 'status'], {
+        cwd: '/wt',
+        maxBuffer: MAX_BUFFER,
+      });
+    });
+
+    test('returns the result for a code the caller allowed', async () => {
+      // given
+      const okCodes = [0, 1];
+      // when
+      const result = await runGit(runner, worktree, ['grep', '-e', 'nothing-like-this'], okCodes);
+      // then
+      expect(result.code).toBe(1);
+    });
+
+    test('throws the trimmed stderr for a code the caller did not allow', async () => {
+      // given
+      const args = ['rev-parse', '--verify', 'nope'];
+      // when
+      const result = runGit(runner, worktree, args);
+      // then
+      await expect(result).rejects.toThrow('running git rev-parse --verify nope: fatal: Needed a single revision');
+    });
+
+    test('throws with the git prefix when the runner rejects', async () => {
+      // given
+      const exec = vi.fn().mockRejectedValue(new Error('running command: timing out after 50ms'));
+      const fake = fakeRunner({ exec });
+      // when
+      const result = runGit(fake, '/wt', ['status']);
+      // then
+      await expect(result).rejects.toThrow('running git status: running command: timing out after 50ms');
+    });
+  });
+
+  describe('showOrNull', () => {
+    test('returns the blob at a commit', async () => {
+      // given
+      const base = 'HEAD';
+      // when
+      const text = await showOrNull(runner, worktree, base, 'keep.txt');
+      // then
+      expect(text).toBe('a\nb\nc\n');
+    });
+
+    test('returns null when the path is not in the commit', async () => {
+      // given
+      const base = 'HEAD';
+      // when
+      const text = await showOrNull(runner, worktree, base, 'missing.txt');
+      // then
+      expect(text).toBeNull();
+    });
+
+    test('throws when git fails for a reason other than a missing path', async () => {
+      // given
+      const exec = vi
+        .fn()
+        .mockResolvedValue({ stdout: '', stderr: 'ssh: connect to host: No route to host\n', code: 255 });
+      const fake = fakeRunner({ exec });
+      // when
+      const text = showOrNull(fake, '/wt', 'HEAD', 'a.ts');
+      // then
+      await expect(text).rejects.toThrow('running git show HEAD:a.ts: ssh: connect to host: No route to host');
+    });
+  });
+});

@@ -1,9 +1,11 @@
 import type { Logger } from '@main/app/log/log';
 import { findWorktrees } from '@main/git/findWorktrees';
 import { watchWorktrees } from '@main/git/worktreeWatcher';
+import type { Runner } from '@main/remote/runner';
 import { errorText } from '@shared/errors/errorText';
 
 type WorktreeTrackerDeps = {
+  runner: Runner;
   worktreesDir: () => string;
   current: (tabId: string) => string[] | null;
   found: (tabId: string, paths: string[]) => void;
@@ -21,7 +23,7 @@ export class WorktreeTracker {
     let done = false;
     let stop: () => void = () => undefined;
     const check = async () => {
-      const paths = await findWorktrees(worktreesDir, cardKey).catch((err: unknown) => {
+      const paths = await findWorktrees(this.deps.runner, worktreesDir, cardKey).catch((err: unknown) => {
         log.warn('worktree', 'failed', { operation: 'findWorktrees', cardKey, error: errorText(err) });
         return undefined;
       });

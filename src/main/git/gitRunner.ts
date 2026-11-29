@@ -1,46 +1,37 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { errorText } from '@shared/errors/errorText';
-import { COMMAND_TIMEOUT_MS } from '@main/util/commandTimeout';
+import { MAX_BUFFER, type ExecResult, type Runner } from '@main/remote/runner';
 
-const execFileAsync = promisify(execFile);
 export const NO_FSMONITOR = ['-c', 'core.fsmonitor=false'];
 
-export async function runGit(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}): Promise<string> {
-  try {
-    const { stdout } = await execFileAsync('git', [...NO_FSMONITOR, ...args], {
-      cwd,
-      env: { ...process.env, ...env },
-      maxBuffer: 64 * 1024 * 1024,
-      timeout: COMMAND_TIMEOUT_MS,
-    });
-    return stdout;
-  } catch (err) {
-    const reason = isKilled(err) ? `timing out after ${String(COMMAND_TIMEOUT_MS)}ms` : errorText(err);
-    throw new Error(`running git ${args.join(' ')}: ${reason}`, {
-      cause: err,
-    });
-  }
-}
+export async function runGit(
+  runner: Runner,
+  cwd: string,
+  args: string[],
+  okCodes = [0],
+  env: Record<string, string> = {},
+): Promise<ExecResult> {
+  const pairs = Object.entries(env).map(([key, value]) => `${key}=${value}`);
+  const git = ['git', ...NO_FSMONITOR, ...args];
+  const cmd = pairs.length === 0 ? git : ['env', ...pairs, ...git];
 
-function isKilled(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && 'killed' in err && err.killed === true;
+  let result: ExecResult;
+  try {
+    result = await runner.exec(cmd, { cwd, maxBuffer: MAX_BUFFER });
+  } catch (err) {
+    throw new Error(`running git ${args.join(' ')}: ${errorText(err)}`, { cause: err });
+  }
+
+  if (!okCodes.includes(result.code)) {
+    throw new Error(`running git ${args.join(' ')}: ${result.stderr.trim()}`);
+  }
+  return result;
 }
 
 export function splitZ(output: string): string[] {
   return output.split('\0').filter((part) => part !== '');
 }
 
-export async function showOrNull(worktree: string, base: string, path: string): Promise<Buffer | null> {
-  try {
-    const { stdout } = await execFileAsync('git', [...NO_FSMONITOR, 'show', `${base}:${path}`], {
-      cwd: worktree,
-      encoding: 'buffer',
-      maxBuffer: 64 * 1024 * 1024,
-      timeout: COMMAND_TIMEOUT_MS,
-    });
-    return stdout;
-  } catch {
-    return null;
-  }
+export async function showOrNull(runner: Runner, worktree: string, base: string, path: string): Promise<string | null> {
+  const result = await runGit(runner, worktree, ['show', `${base}:${path}`], [0, 128]);
+  return result.code === 128 ? null : result.stdout;
 }
