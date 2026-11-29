@@ -88,9 +88,11 @@ describe('followHookEvents', () => {
   test('keeps a line of exactly the cap and drops one character more', () => {
     // given
     const { logger, feed } = setup();
+
     // when
     feed('x'.repeat(65_536));
     feed('x'.repeat(65_537));
+
     // then
     expect(logger.warn).toHaveBeenNthCalledWith(1, 'hook', 'malformed', { line: 'x'.repeat(200) });
     expect(logger.warn).toHaveBeenNthCalledWith(2, 'hook', 'dropped', { bytes: 65_537 });
@@ -104,8 +106,10 @@ describe('followHookEvents', () => {
       },
     } as unknown as Runner;
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
     // when
     const stop = followHookEvents(runner, '/f', () => undefined, logger);
+
     // then
     expect(logger.warn).toHaveBeenCalledWith('hook', 'failed', {
       operation: 'follow',

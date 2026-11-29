@@ -165,6 +165,38 @@ describe('followLines', () => {
     expect(lines[1]).toBe('ok');
   });
 
+  test('drops a long line that runs over several chunks up to its newline', () => {
+    // given
+    const child = openChild();
+    const lines: string[] = [];
+    followLines(
+      () => asChild(child),
+      (line) => lines.push(line),
+    );
+    // when
+    child.stdout.emit('data', Buffer.from('x'.repeat(FOLLOW_MAX_LINE + 1)));
+    child.stdout.emit('data', Buffer.from('zzz'));
+    child.stdout.emit('data', Buffer.from('z\nok\n'));
+    // then
+    expect(lines.slice(1)).toEqual(['ok']);
+  });
+
+  test('a restarted child starts clean after a long line is dropped', () => {
+    // given
+    const first = openChild();
+    const second = openChild();
+    const start = vi.fn().mockReturnValueOnce(asChild(first)).mockReturnValueOnce(asChild(second));
+    const lines: string[] = [];
+    followLines(start, (line) => lines.push(line));
+    first.stdout.emit('data', Buffer.from('x'.repeat(FOLLOW_MAX_LINE + 1)));
+    // when
+    first.emit('close', 0);
+    vi.advanceTimersByTime(5000);
+    second.stdout.emit('data', Buffer.from('ok\n'));
+    // then
+    expect(lines.slice(1)).toEqual(['ok']);
+  });
+
   test('restarts 5 seconds after the child closes', () => {
     // given
     const start = vi.fn(() => asChild(openChild()));
