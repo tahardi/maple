@@ -662,6 +662,9 @@ describe('VaultTab', () => {
       expect(read).toHaveBeenCalledWith('Projects/Inbox.md');
     });
     expect(screen.getByRole('tab', { name: 'Inbox.md' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(screen.getByText('Projects'));
+    const tree = row('Projects').parentElement;
+    expect(Array.from(tree?.children ?? [], (li) => li.textContent)).toEqual(['Projects', 'Maple', 'Inbox.md']);
   });
 
   test('dropping a note on the vault name moves it to the root', async () => {
@@ -735,6 +738,37 @@ describe('VaultTab', () => {
     fireEvent.dragLeave(heading);
     // then
     expect(over).toBe(true);
+    expect(heading).not.toHaveClass(styles.over);
+  });
+
+  test('a drag that ends without a drop is forgotten', async () => {
+    // given
+    withVaultDir();
+    const rename = vi.fn(() => Promise.resolve());
+    fakeVault({ rename });
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Projects'));
+    await userEvent.click(screen.getByText('Maple'));
+    const heading = screen.getByRole('heading', { name: 'notes' });
+    fireEvent.dragStart(row('Spike.md'));
+    fireEvent.dragEnd(row('Spike.md'));
+    // when
+    fireEvent.dragOver(heading);
+    fireEvent.drop(heading);
+    // then
+    expect(rename).not.toHaveBeenCalled();
+  });
+
+  test('the vault name stays plain when no note is dragged', async () => {
+    // given
+    withVaultDir();
+    fakeVault();
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('Inbox.md');
+    const heading = screen.getByRole('heading', { name: 'notes' });
+    // when
+    fireEvent.dragOver(heading);
+    // then
     expect(heading).not.toHaveClass(styles.over);
   });
 });

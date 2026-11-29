@@ -43,6 +43,7 @@ export function FileTree({
 }: Props) {
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   const [over, setOver] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const holdsNameBox = (path: string) =>
     nameBox !== undefined && (nameBox.folder === path || nameBox.folder.startsWith(`${path}/`));
   const collapsed = (path: string) => !holdsNameBox(path) && collapsedByDefault !== flipped.has(path);
@@ -81,15 +82,22 @@ export function FileTree({
         aria-expanded={node.dir ? !collapsed(node.path) : undefined}
         draggable={node.dir ? undefined : drag !== undefined}
         onDragStart={(e) => {
-          if (!node.dir && drag !== undefined && !drag.start(node.path)) {
+          if (node.dir || drag === undefined) {
+            return;
+          }
+          if (drag.start(node.path)) {
+            setDragging(true);
+          } else {
             e.preventDefault();
           }
         }}
         onDragEnd={() => {
+          setDragging(false);
+          setOver(null);
           drag?.end();
         }}
         onDragOver={(e) => {
-          if (node.dir && drag !== undefined) {
+          if (node.dir && dragging) {
             e.preventDefault();
             setOver(node.path);
           }
@@ -100,7 +108,7 @@ export function FileTree({
           }
         }}
         onDrop={(e) => {
-          if (node.dir && drag !== undefined) {
+          if (node.dir && dragging && drag !== undefined) {
             e.preventDefault();
             setOver(null);
             drag.drop(node.path);

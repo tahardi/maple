@@ -413,4 +413,34 @@ describe('FileTree', () => {
     // then
     expect(drag.drop).not.toHaveBeenCalled();
   });
+
+  test('a folder stays plain under a drag that did not start in the tree', () => {
+    // given
+    const nodes = buildTree(['Inbox.md', 'Projects/Plan.md'], [], false);
+    const drag = { start: vi.fn(() => true), end: vi.fn(), drop: vi.fn() };
+    render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} drag={drag} />);
+    const folder = screen.getByText('Projects').closest('li');
+    if (folder === null) {
+      throw new Error('finding folder row');
+    }
+    // when
+    const accepted = fireEvent.dragOver(folder);
+    fireEvent.drop(folder);
+    // then
+    expect(accepted).toBe(true);
+    expect(folder).not.toHaveClass(styles.target);
+    expect(drag.drop).not.toHaveBeenCalled();
+  });
+
+  test('ending a drag reports it', () => {
+    // given
+    const nodes = buildTree(['Inbox.md'], [], false);
+    const drag = { start: vi.fn(() => true), end: vi.fn(), drop: vi.fn() };
+    render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} drag={drag} />);
+    fireEvent.dragStart(screen.getByText('Inbox.md'));
+    // when
+    fireEvent.dragEnd(screen.getByText('Inbox.md'));
+    // then
+    expect(drag.end).toHaveBeenCalled();
+  });
 });
