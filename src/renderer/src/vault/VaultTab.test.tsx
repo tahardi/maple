@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
 import { FAKE_CONFIG, fakeMaple } from '@renderer/testing/fakeMaple';
 import { VaultTab } from './VaultTab';
+import styles from './VaultTab.module.css';
 
 vi.mock('@renderer/card/viewer/editor/monacoSetup', () => ({}));
 
@@ -54,6 +55,27 @@ function fakeVault(vault: Partial<MapleApi['vault']> = {}) {
     },
   });
   return { read, before, written, list, changed };
+}
+
+function withVaultDir() {
+  useMaple.setState({
+    config: { ...FAKE_CONFIG, data: FAKE_CONFIG.data && { ...FAKE_CONFIG.data, vaultDir: '/home/bear/notes' } },
+  });
+}
+
+function row(name: string) {
+  const li = screen.getByText(name, { selector: 'li span' }).closest('li');
+  if (li === null) {
+    throw new Error(`finding tree row ${name}`);
+  }
+  return li;
+}
+
+function dragOnto(note: string, target: HTMLElement) {
+  fireEvent.dragStart(row(note));
+  fireEvent.dragOver(target);
+  fireEvent.drop(target);
+  fireEvent.dragEnd(row(note));
 }
 
 describe('VaultTab', () => {
@@ -617,5 +639,138 @@ describe('VaultTab', () => {
     // then
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
     expect(screen.queryByRole('textbox', { name: 'New name for Inbox.md' })).not.toBeInTheDocument();
+  });
+
+  test('dragging a note onto a folder moves it there and its open tab follows', async () => {
+    // given
+    const { list, read } = fakeVault();
+    const rename = vi.fn(() => {
+      list.mockResolvedValue([
+        { path: 'Projects/Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+        { path: 'Projects/Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+      ]);
+      return Promise.resolve();
+    });
+    fakeVault({ rename, list, read });
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Projects'));
+    await userEvent.click(screen.getByText('Inbox.md'));
+    // when
+    dragOnto('Inbox.md', row('Projects'));
+    // then
+    expect(rename).toHaveBeenCalledWith('Inbox.md', 'Projects/Inbox.md');
+    await waitFor(() => {
+      expect(read).toHaveBeenCalledWith('Projects/Inbox.md');
+    });
+    expect(screen.getByRole('tab', { name: 'Inbox.md' })).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => {
+      const tree = row('Projects').parentElement;
+      expect(Array.from(tree?.children ?? [], (li) => li.textContent)).toEqual(['Projects', 'Maple', 'Inbox.md']);
+    });
+  });
+
+  test('dropping a note on the vault name moves it to the root', async () => {
+    // given
+    withVaultDir();
+    const rename = vi.fn(() => Promise.resolve());
+    fakeVault({ rename });
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Projects'));
+    await userEvent.click(screen.getByText('Maple'));
+    // when
+    dragOnto('Spike.md', screen.getByRole('heading', { name: 'notes' }));
+    // then
+    expect(rename).toHaveBeenCalledWith('Projects/Maple/Spike.md', 'Spike.md');
+  });
+
+  test('dropping a note on its own folder does nothing', async () => {
+    // given
+    withVaultDir();
+    const rename = vi.fn(() => Promise.resolve());
+    fakeVault({ rename });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('Inbox.md');
+    // when
+    dragOnto('Inbox.md', screen.getByRole('heading', { name: 'notes' }));
+    // then
+    expect(rename).not.toHaveBeenCalled();
+  });
+
+  test('a note with unsaved edits cannot be dragged and says why', async () => {
+    // given
+    const rename = vi.fn(() => Promise.resolve());
+    fakeVault({ rename });
+    useMaple.getState().setDraft('v1', 'vault:Inbox.md', { text: '# Edited', disk: '# Inbox' });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('Inbox.md');
+    // when
+    const started = fireEvent.dragStart(row('Inbox.md'));
+    fireEvent.dragOver(row('Projects'));
+    fireEvent.drop(row('Projects'));
+    // then
+    expect(started).toBe(false);
+    expect(await screen.findByRole('alert')).toHaveTextContent('moving note: save or discard your edits first');
+    expect(rename).not.toHaveBeenCalled();
+  });
+
+  test('shows why moving a note failed', async () => {
+    // given
+    const rename = vi.fn(() => Promise.reject(new Error('renaming note: a note with that name already exists')));
+    fakeVault({ rename });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('Inbox.md');
+    // when
+    dragOnto('Inbox.md', row('Projects'));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('renaming note: a note with that name already exists');
+  });
+
+  test('the vault name is highlighted while a note is dragged over it', async () => {
+    // given
+    withVaultDir();
+    fakeVault();
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Projects'));
+    await userEvent.click(screen.getByText('Maple'));
+    const heading = screen.getByRole('heading', { name: 'notes' });
+    fireEvent.dragStart(row('Spike.md'));
+    // when
+    fireEvent.dragOver(heading);
+    const over = heading.classList.contains(styles.over);
+    fireEvent.dragLeave(heading);
+    // then
+    expect(over).toBe(true);
+    expect(heading).not.toHaveClass(styles.over);
+  });
+
+  test('a drag that ends without a drop is forgotten', async () => {
+    // given
+    withVaultDir();
+    const rename = vi.fn(() => Promise.resolve());
+    fakeVault({ rename });
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Projects'));
+    await userEvent.click(screen.getByText('Maple'));
+    const heading = screen.getByRole('heading', { name: 'notes' });
+    fireEvent.dragStart(row('Spike.md'));
+    fireEvent.dragEnd(row('Spike.md'));
+    // when
+    fireEvent.dragOver(heading);
+    fireEvent.drop(heading);
+    // then
+    expect(rename).not.toHaveBeenCalled();
+  });
+
+  test('the vault name stays plain when no note is dragged', async () => {
+    // given
+    withVaultDir();
+    fakeVault();
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('Inbox.md');
+    const heading = screen.getByRole('heading', { name: 'notes' });
+    // when
+    fireEvent.dragOver(heading);
+    // then
+    expect(heading).not.toHaveClass(styles.over);
   });
 });

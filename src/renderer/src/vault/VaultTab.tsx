@@ -38,6 +38,8 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const [menu, setMenu] = useState<{ path: string; x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [overRoot, setOverRoot] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const left = useColumnDrag(body, {
     storageKey: 'maple.split.vaultTree',
@@ -131,6 +133,43 @@ export function VaultTab({ tab }: { tab: TabState }) {
     setRenaming(path);
   };
 
+  const renamed = (from: string, to: string) => {
+    const old = `${VAULT_PREFIX}${from}`;
+    const next = `${VAULT_PREFIX}${to}`;
+    setOpenFiles((files) => files.map((file) => (file === old ? next : file)));
+    setActiveFile((file) => (file === old ? next : file));
+    setEditFile((file) => (file === old ? next : file));
+    vault.refresh();
+  };
+
+  const move = (folder: string) => {
+    const from = dragged;
+    setDragged(null);
+    if (from === null || parentOf(from) === folder) {
+      return;
+    }
+    const to = inFolder(folder, from.slice(from.lastIndexOf('/') + 1));
+    window.maple.vault.rename(from, to).then(() => {
+      renamed(from, to);
+      setError(null);
+    }, fail);
+  };
+
+  const drag = {
+    start: (path: string) => {
+      if (unsaved(path)) {
+        setError('moving note: save or discard your edits first');
+        return false;
+      }
+      setDragged(path);
+      return true;
+    },
+    end: () => {
+      setDragged(null);
+    },
+    drop: move,
+  };
+
   const rename = (from: string, name: string) => {
     const to = inFolder(parentOf(from), name.endsWith('.md') ? name : `${name}.md`);
     if (to === from) {
@@ -140,15 +179,10 @@ export function VaultTab({ tab }: { tab: TabState }) {
     setBusy(true);
     window.maple.vault.rename(from, to).then(
       () => {
-        const old = `${VAULT_PREFIX}${from}`;
-        const next = `${VAULT_PREFIX}${to}`;
         setBusy(false);
         setRenaming(null);
         setError(null);
-        setOpenFiles((files) => files.map((file) => (file === old ? next : file)));
-        setActiveFile((file) => (file === old ? next : file));
-        setEditFile((file) => (file === old ? next : file));
-        vault.refresh();
+        renamed(from, to);
       },
       (err: unknown) => {
         setBusy(false);
@@ -229,7 +263,24 @@ export function VaultTab({ tab }: { tab: TabState }) {
       >
         <div className={styles.heading}>
           {vaultDir !== null && (
-            <h2 className={styles.vaultName} title={vaultDir}>
+            <h2
+              className={[styles.vaultName, overRoot ? styles.over : ''].filter(Boolean).join(' ')}
+              title={vaultDir}
+              onDragOver={(e) => {
+                if (dragged !== null) {
+                  e.preventDefault();
+                  setOverRoot(true);
+                }
+              }}
+              onDragLeave={() => {
+                setOverRoot(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setOverRoot(false);
+                move('');
+              }}
+            >
               {folderName(vaultDir)}
             </h2>
           )}
@@ -302,6 +353,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
                 }
           }
           targetFolder={folder}
+          drag={drag}
           collapsedByDefault
         />
         {menu !== null && (
