@@ -1,11 +1,11 @@
-import { readFile } from 'node:fs/promises';
 import { extname, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import { isInside } from '@main/util/paths';
-import { projectsDir, transcriptFiles } from '@main/sessions/transcripts/transcripts';
+import type { Runner } from '@main/remote/runner';
+import { transcriptFiles } from '@main/sessions/transcripts/transcripts';
 
 const FILE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit']);
-const NOTE_TOOL = 'mcp__anchorhold__anchorhold_write_note';
+const NOTE_TOOLS = new Set(['mcp__anchorhold__anchorhold_write_note', 'mcp__vault__write_note']);
 
 const toolUse = z.object({ type: z.literal('tool_use'), name: z.string(), input: z.record(z.string(), z.unknown()) });
 
@@ -15,9 +15,9 @@ const assistantLine = z.object({
 });
 
 function notePath(vaultDir: string, name: string, input: Record<string, unknown>): string | null {
-  const picked = FILE_TOOLS.has(name) ? input.file_path : name === NOTE_TOOL ? input.path : null;
+  const picked = FILE_TOOLS.has(name) ? input.file_path : NOTE_TOOLS.has(name) ? input.path : null;
   const bare = typeof picked === 'string' && picked !== '' && !picked.endsWith('/') && extname(picked) === '';
-  const raw = name === NOTE_TOOL && bare ? `${picked}.md` : picked;
+  const raw = NOTE_TOOLS.has(name) && bare ? `${picked}.md` : picked;
   if (typeof raw !== 'string' || !raw.endsWith('.md')) {
     return null;
   }
@@ -26,14 +26,15 @@ function notePath(vaultDir: string, name: string, input: Record<string, unknown>
 }
 
 export async function vaultWrites(
+  runner: Runner,
   sessionId: string,
   vaultDir: string,
-  root: string = projectsDir(),
+  root: string,
 ): Promise<string[]> {
-  const files = await transcriptFiles(sessionId, root);
+  const files = await transcriptFiles(runner, sessionId, root);
   const paths = new Set<string>();
   for (const file of files ?? []) {
-    for (const line of (await readFile(file, 'utf8')).split('\n')) {
+    for (const line of (await runner.readFile(file)).toString('utf8').split('\n')) {
       let raw: unknown;
       try {
         raw = JSON.parse(line);

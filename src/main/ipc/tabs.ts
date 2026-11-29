@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { CloseResult } from '@shared/types/tabs/closeResult';
 import { appLogger, logFailure, type Logger } from '@main/app/log/log';
 import { sessionCost } from '@main/sessions/transcripts/sessionCost';
+import { projectsDir } from '@main/sessions/transcripts/transcripts';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
 import { closeNeedsConfirm } from '@main/sessions/closeNeedsConfirm';
@@ -10,7 +11,7 @@ import { handle } from './handle';
 import { on } from './on';
 
 export function registerTabs(
-  { sessions, terminals, status, window, setActiveTab, startQueue }: IpcDeps,
+  { sessions, terminals, status, window, setActiveTab, startQueue, runner, home }: IpcDeps,
   logger: Logger = appLogger,
   costOf: typeof sessionCost = sessionCost,
 ): void {
@@ -59,7 +60,7 @@ export function registerTabs(
   handle('tabs', 'cost', z.tuple([tabIdArg]), (tabId) =>
     logged('tabs:cost', [tabId], () => {
       const tab = sessions.get(tabId);
-      return tab ? costOf(tab.sessionId) : null;
+      return tab ? costOf(runner, tab.sessionId, projectsDir(home)) : null;
     }),
   );
   handle('tabs', 'startQueue', z.tuple([]), () => startQueue.state());

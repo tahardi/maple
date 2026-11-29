@@ -67,6 +67,8 @@ const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const win = {} as BrowserWindow;
 const watchVault = vi.fn<(dir: string) => void>();
 
+const runner = fakeRunner();
+
 function register(vaultDir: () => Promise<string | null>) {
   registerVault(
     {
@@ -92,7 +94,7 @@ function register(vaultDir: () => Promise<string | null>) {
       watchVault,
       findingsDir: '/tmp/maple/findings',
       decisionsDir: '/tmp/maple/decisions',
-      runner: fakeRunner(),
+      runner,
       home: '/home/dev',
     },
     logger,
@@ -143,7 +145,7 @@ describe('registerVault', () => {
     const got = await invoke('/vault', 'vault:written', 't1');
     // then
     expect(got).toEqual(['Spike.md']);
-    expect(vaultWrites).toHaveBeenCalledWith('s1', '/vault');
+    expect(vaultWrites).toHaveBeenCalledWith(runner, 's1', '/vault', '/home/dev/.claude/projects');
   });
 
   test('vault:written returns nothing for an unknown tab', async () => {

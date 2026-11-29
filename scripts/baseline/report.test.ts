@@ -2,8 +2,14 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { LocalRunner } from '../../src/main/remote/localRunner';
 import { sessionCost } from '../../src/main/sessions/transcripts/sessionCost';
 import { type Result, runScript, serveJira, writeEnv } from './scriptHarness';
+
+const S1 = '00000000-0000-4000-8000-000000000001';
+const S2 = '00000000-0000-4000-8000-000000000002';
+const S3 = '00000000-0000-4000-8000-000000000003';
+const S4 = '00000000-0000-4000-8000-000000000004';
 
 type Row = Record<string, string>;
 
@@ -246,28 +252,25 @@ describe('report.mjs', () => {
   test('costs a card the same as sessionCost', async () => {
     // given
     await writeFile(
-      join(project, 's1.jsonl'),
+      join(project, `${S1}.jsonl`),
       [cardStart('MPL-97</command-args>'), assistantLine('msg_1'), assistantLine('msg_1')].join('\n') + '\n',
     );
-    await mkdir(join(project, 's1', 'subagents'), { recursive: true });
+    await mkdir(join(project, S1, 'subagents'), { recursive: true });
+    await writeFile(join(project, S1, 'subagents', 'agent-a.jsonl'), assistantLine('msg_2', 'claude-opus-5-5') + '\n');
     await writeFile(
-      join(project, 's1', 'subagents', 'agent-a.jsonl'),
-      assistantLine('msg_2', 'claude-opus-5-5') + '\n',
-    );
-    await writeFile(
-      join(project, 's2.jsonl'),
+      join(project, `${S2}.jsonl`),
       [cardStart('MPL-97 force</command-args>'), assistantLine('msg_3')].join('\n') + '\n',
     );
     await writeFile(
-      join(project, 's3.jsonl'),
+      join(project, `${S3}.jsonl`),
       [cardStart('MPL-970</command-args>'), assistantLine('msg_4')].join('\n') + '\n',
     );
     await writeFile(
-      join(project, 's4.jsonl'),
+      join(project, `${S4}.jsonl`),
       [userLine('look at MPL-97'), cardStart('MPL-97</command-args>'), assistantLine('msg_5')].join('\n') + '\n',
     );
     const root = join(claudeDir, 'projects');
-    const costs = await Promise.all(['s1', 's2'].map((id) => sessionCost(id, root)));
+    const costs = await Promise.all([S1, S2].map((id) => sessionCost(new LocalRunner(), id, root)));
     const want = costs.reduce((sum, cost) => sum + (cost?.dollars ?? Number.NaN), 0);
     // when
     const result = await report();
