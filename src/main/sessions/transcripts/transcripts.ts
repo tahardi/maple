@@ -45,5 +45,6 @@ export async function transcriptOffset(runner: Runner, sessionId: string, root: 
   if (stat.code !== 0) {
     throw new Error(`reading transcript size: ${stat.stderr.trim()}`);
   }
+
   return Number(stat.stdout.trim());
 }

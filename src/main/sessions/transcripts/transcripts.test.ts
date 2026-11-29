@@ -1,8 +1,9 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { LocalRunner } from '@main/remote/localRunner';
+import { fakeRunner } from '@main/testing/fakeRunner';
 import { projectsDir, transcriptFiles, transcriptOffset } from './transcripts';
 
 const ABC = '00000000-0000-4000-8000-000000000abc';
@@ -41,6 +42,29 @@ describe('transcriptFiles', () => {
     const files = await transcriptFiles(runner, SUB, root);
     // then
     expect(files).toEqual([join(root, 'proj', `${SUB}.jsonl`), join(root, 'proj', SUB, 'subagents', 'a.jsonl')]);
+  });
+
+  test('lists subagent transcripts in name order and skips other files', async () => {
+    // given
+    const subagents = join(root, 'proj', SUB, 'subagents');
+    await mkdir(subagents, { recursive: true });
+    await writeFile(join(root, 'proj', `${SUB}.jsonl`), '{}\n');
+    await writeFile(join(subagents, 'b.jsonl'), '{}\n');
+    await writeFile(join(subagents, 'a.jsonl'), '{}\n');
+    await writeFile(join(subagents, 'notes.txt'), '');
+    // when
+    const files = await transcriptFiles(runner, SUB, root);
+    // then
+    expect(files).toEqual([join(root, 'proj', `${SUB}.jsonl`), join(subagents, 'a.jsonl'), join(subagents, 'b.jsonl')]);
+  });
+
+  test('returns null when the transcript sits directly in the root', async () => {
+    // given
+    await writeFile(join(root, `${ABC}.jsonl`), '{}\n');
+    // when
+    const files = await transcriptFiles(runner, ABC, root);
+    // then
+    expect(files).toBeNull();
   });
 
   test('returns null when no project holds the session', async () => {
@@ -103,5 +127,30 @@ describe('transcriptOffset', () => {
     const offset = await transcriptOffset(runner, id, projects);
     // then
     expect(offset).toBe(want);
+  });
+
+  test.each([
+    { name: 'the size from stat', stat: { stdout: '42\n', stderr: '', code: 0 }, want: 42 },
+    {
+      name: 'a failed stat',
+      stat: { stdout: '', stderr: 'stat: gone\n', code: 1 },
+      want: 'reading transcript size: stat: gone',
+    },
+  ])('returns $name', async ({ stat, want }) => {
+    // given
+    const exec = vi.fn((cmd: string[]) =>
+      Promise.resolve(
+        cmd[0] === 'stat' ? stat : { stdout: cmd.includes('-quit') ? '/p/x/main.jsonl\n' : '', stderr: '', code: 0 },
+      ),
+    );
+    const fake = fakeRunner({ exec });
+    // when
+    const offset = transcriptOffset(fake, ABC, '/p');
+    // then
+    if (typeof want === 'number') {
+      await expect(offset).resolves.toBe(want);
+    } else {
+      await expect(offset).rejects.toThrow(want);
+    }
   });
 });
