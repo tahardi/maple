@@ -94,12 +94,12 @@ uses the Jira bot token Xena installs.
 reattaches to the same tmux session, up to three times in a row before it reports the exit. Any output resets the
 count.
 
-**Hooks.** Under the local-runner switch with no remote block, Maple writes its hooks file to the config dir and
-starts each session with `--settings <hooks file>` and `MAPLE_SOCKET`, so hook events reach the hook socket. The
-hooks file also forces the Bash sandbox and lets sessions write to Maple's findings folder, which
-`MAPLE_FINDINGS_DIR` names for card and learning tabs. VM sessions get no `--settings`. Xena installs Maple's
-hooks in the VM as managed settings, which also turn the Bash sandbox on, and the hooks append to `~/.xena/hooks.jsonl` keyed on `MAPLE_TAB_ID`; XENA-41 has Maple
-follow that file. Until then, no hook events reach Maple from VM sessions. The hook server,
+**Hooks.** Under the local-runner switch with no remote block, Maple writes its hooks file to the config dir and starts
+each session with `--settings <hooks file>` and `MAPLE_SOCKET`, so hook events reach the hook socket. The hooks file
+also forces the Bash sandbox and lets sessions write to Maple's findings folder, which `MAPLE_FINDINGS_DIR` names for
+card and learning tabs. VM sessions get no `--settings`. Xena installs Maple's hooks in the VM as managed settings,
+which also turn the Bash sandbox on, and the hooks append to `~/.xena/hooks.jsonl` keyed on `MAPLE_TAB_ID`; XENA-41 has
+Maple follow that file. Until then, no hook events reach Maple from VM sessions. The hook server,
 `src/main/sessions/hooks/hookServer.ts`, still listens on its socket, validates each line, and hands it to the status
 engine, the event recorder, and PR events.
 
