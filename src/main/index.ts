@@ -18,7 +18,7 @@ import { hookSocketPath, startHookServer } from '@main/sessions/hooks/hookServer
 import { claimInstance } from '@main/app/instance';
 import { defaultRunner } from '@main/app/preflight';
 import { findWorktrees } from '@main/git/findWorktrees';
-import { currentBranch, headSha } from '@main/git/repoIdentity';
+import { currentBranch, headSha, originRepo } from '@main/git/repoIdentity';
 import { PrPoller } from '@main/github/PrPoller';
 import { registerIpc } from '@main/ipc';
 import { notificationsDefault, projectByKey } from '@main/app/config/configCache';
@@ -228,6 +228,7 @@ async function start(): Promise<Zoom> {
     tabs: () => sessions.list(),
     project: projectByKey,
     branch: currentBranch,
+    remote: originRepo,
     run: defaultRunner,
   });
   const status = new StatusEngine({
@@ -340,7 +341,10 @@ async function start(): Promise<Zoom> {
       await store.patch({ notifications: on });
     },
     warnings: () => warnings,
-    configLoaded: gate.loaded,
+    configLoaded: async (next) => {
+      await gate.loaded(next);
+      prPoller.refresh();
+    },
     setLastProject: (key) => store.patch({ lastProject: key }),
     lastProject: () => Promise.resolve(store.current().lastProject),
     setSeen: (seen) => store.patch({ seen }),

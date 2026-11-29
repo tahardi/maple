@@ -72,11 +72,17 @@ function tab(id: string, paths: string[], overrides: Partial<TabState> = {}): Ta
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-function poller(tabs: () => TabState[], run: Runner, branch = (path: string) => Promise.resolve(`b${path}`)) {
+function poller(
+  tabs: () => TabState[],
+  run: Runner,
+  branch = (path: string) => Promise.resolve(`b${path}`),
+  remote: (path: string) => Promise<string | null> = () => Promise.resolve(null),
+) {
   return new PrPoller({
     tabs,
     project: (key) => Promise.resolve({ MPL: maple, XENA: xena }[key] ?? null),
     branch,
+    remote,
     run,
     logger,
     now: () => new Date('2026-11-11T12:00:00Z'),
@@ -323,6 +329,68 @@ describe('PrPoller', () => {
     await prs.poll();
     // then
     expect(queried).toEqual([['tahardi/dotclaude@b/wts/dotclaude-xena-1-x']]);
+  });
+
+  test('queries only the origin repo when the worktree has one', async () => {
+    // given
+    const { run, queried } = github({});
+    const tabs = [tab('1', ['/wts/pluckmd-xena-65-x'], { projectKey: 'XENA' })];
+    const prs = poller(
+      () => tabs,
+      run,
+      undefined,
+      () => Promise.resolve('tahardi/pluckmd'),
+    );
+    // when
+    await prs.poll();
+    // then
+    expect(queried).toEqual([['tahardi/pluckmd@b/wts/pluckmd-xena-65-x']]);
+  });
+
+  test('prefers the origin repo over the folder name', async () => {
+    // given
+    const { run, queried } = github({});
+    const tabs = [tab('1', ['/wts/dotclaude-xena-1-x'], { projectKey: 'XENA' })];
+    const prs = poller(
+      () => tabs,
+      run,
+      undefined,
+      () => Promise.resolve('tahardi/maple'),
+    );
+    // when
+    await prs.poll();
+    // then
+    expect(queried).toEqual([['tahardi/maple@b/wts/dotclaude-xena-1-x']]);
+  });
+
+  test('never serves another repo PR when the origin repo has none', async () => {
+    // given
+    const worktree = '/wts/pluckmd-xena-65-x';
+    const { run } = github({ [`tahardi/xena@b${worktree}`]: [{ number: 127, state: 'OPEN' }] });
+    const tabs = [tab('1', [worktree], { projectKey: 'XENA' })];
+    const prs = poller(
+      () => tabs,
+      run,
+      undefined,
+      () => Promise.resolve('tahardi/pluckmd'),
+    );
+    await prs.poll();
+    // when
+    const result = await prs.latest('1', worktree);
+    // then
+    expect(result.data).toBeNull();
+  });
+
+  test('reports an error when reading the origin fails', async () => {
+    // given
+    const { run } = github({});
+    const remote = () => Promise.reject(new Error('reading origin: git down'));
+    const prs = poller(() => [tab('1', ['/a'])], run, undefined, remote);
+    await prs.poll();
+    // when
+    const result = await prs.latest('1', '/a');
+    // then
+    expect(result).toEqual({ data: null, error: 'reading origin: git down', fetchedAt: null });
   });
 
   test.each<{ name: string; found: Record<string, Pr[]>; want: string | null }>([
