@@ -1,6 +1,6 @@
 import type { Logger } from '@main/app/log/log';
 import { findWorktrees } from '@main/git/findWorktrees';
-import { watchWorktrees } from '@main/git/worktreeWatcher';
+import { pollWorktrees } from '@main/git/worktreePoller';
 import type { Runner } from '@main/remote/runner';
 import { errorText } from '@shared/errors/errorText';
 
@@ -42,9 +42,9 @@ export class WorktreeTracker {
       this.deps.found(tabId, paths);
     };
     try {
-      stop = watchWorktrees(worktreesDir, () => void check());
+      stop = pollWorktrees(this.deps.runner, worktreesDir, () => void check());
     } catch (err) {
-      log.warn('worktree', 'failed', { operation: 'watchWorktrees', cardKey, error: errorText(err) });
+      log.warn('worktree', 'failed', { operation: 'pollWorktrees', cardKey, error: errorText(err) });
     }
     this.stops.set(tabId, () => {
       done = true;

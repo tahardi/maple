@@ -1,0 +1,192 @@
+import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { LocalRunner } from '@main/remote/localRunner';
+import type { ExecResult } from '@main/remote/runner';
+import { fakeRunner } from '@main/testing/fakeRunner';
+import { buildRepo } from './testRepo';
+import { pollWorktree, pollWorktrees, WATCH_SCRIPT } from './worktreePoller';
+
+function result(stdout: string, code = 0): ExecResult {
+  return { stdout, stderr: '', code };
+}
+
+function queued(...results: ExecResult[]) {
+  const exec = vi.fn<(cmd: string[], opts?: { cwd?: string }) => Promise<ExecResult>>();
+  for (const next of results) {
+    exec.mockResolvedValueOnce(next);
+  }
+  return exec;
+}
+
+describe('pollWorktree', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('calls onChange when the status output changes', async () => {
+    // given
+    const exec = queued(result('a'), result('a'), result('b'));
+    const onChange = vi.fn();
+
+    // when
+    pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
+    await vi.advanceTimersByTimeAsync(6000);
+
+    // then
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(exec).toHaveBeenCalledTimes(3);
+    expect(exec).toHaveBeenCalledWith(['sh', '-c', WATCH_SCRIPT], { cwd: '/home/dev/wts/x' });
+  });
+
+  test('does not call onChange on the first poll', async () => {
+    // given
+    const exec = queued(result('a'));
+    const onChange = vi.fn();
+
+    // when
+    pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
+    await vi.advanceTimersByTimeAsync(2000);
+
+    // then
+    expect(exec).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  test('skips a tick while a poll is still running', async () => {
+    // given
+    const exec = vi.fn(() => new Promise<ExecResult>(() => undefined));
+    const onChange = vi.fn();
+
+    // when
+    pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
+    await vi.advanceTimersByTimeAsync(6000);
+
+    // then
+    expect(exec).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    {
+      name: 'a non-zero exit',
+      fail: (exec: ReturnType<typeof queued>) => exec.mockResolvedValueOnce(result('x', 128)),
+    },
+    { name: 'a rejection', fail: (exec: ReturnType<typeof queued>) => exec.mockRejectedValueOnce(new Error('ssh')) },
+  ])('ignores $name and keeps polling', async ({ fail }) => {
+    // given
+    const exec = queued(result('a'));
+    fail(exec);
+    exec.mockResolvedValueOnce(result('a')).mockResolvedValueOnce(result('b'));
+    const onChange = vi.fn();
+
+    // when
+    pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
+    await vi.advanceTimersByTimeAsync(6000);
+
+    // then
+    expect(onChange).not.toHaveBeenCalled();
+
+    // when
+    await vi.advanceTimersByTimeAsync(2000);
+
+    // then
+    expect(exec).toHaveBeenCalledTimes(4);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  test('stop ends polling', async () => {
+    // given
+    const exec = queued(result('a'), result('b'));
+    const onChange = vi.fn();
+    const stop = pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
+    await vi.advanceTimersByTimeAsync(2000);
+
+    // when
+    stop();
+    await vi.advanceTimersByTimeAsync(6000);
+
+    // then
+    expect(exec).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('pollWorktrees', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('calls onChange when a worktree appears', async () => {
+    // given
+    const exec = queued(result('a\0'), result('a\0b\0'));
+    const onChange = vi.fn();
+
+    // when
+    pollWorktrees(fakeRunner({ exec }), '/home/dev/wts', onChange);
+    await vi.advanceTimersByTimeAsync(10000);
+
+    // then
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(exec).toHaveBeenCalledWith([
+      'find',
+      '/home/dev/wts',
+      '-mindepth',
+      '1',
+      '-maxdepth',
+      '1',
+      '-type',
+      'd',
+      '-printf',
+      '%f\\0',
+    ]);
+  });
+
+  test('does not call onChange on the first poll', async () => {
+    // given
+    const exec = queued(result('a\0'));
+    const onChange = vi.fn();
+
+    // when
+    pollWorktrees(fakeRunner({ exec }), '/home/dev/wts', onChange);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    // then
+    expect(exec).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('WATCH_SCRIPT', () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'maple-poll-'));
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test('exits 0 and stats the edited file while another file is deleted', async () => {
+    // given
+    const worktree = buildRepo(root);
+    unlinkSync(join(worktree, 'del.txt'));
+    writeFileSync(join(worktree, 'keep.txt'), 'a\nb\nc\nd\n');
+
+    // when
+    const { code, stdout } = await new LocalRunner().exec(['sh', '-c', WATCH_SCRIPT], { cwd: worktree });
+
+    // then
+    expect(code).toBe(0);
+    expect(stdout).toMatch(/\d+ \d+\.\d+ keep\.txt/);
+  });
+});

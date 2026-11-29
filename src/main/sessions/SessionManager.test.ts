@@ -5,11 +5,11 @@ import { findWorktrees } from '@main/git/findWorktrees';
 import { fakeRunnerPty, type FakePty } from '@main/testing/fakeSpawn';
 import { SessionManager } from './SessionManager';
 import { tmuxArgs } from './tmux';
-import { watchWorktrees } from '@main/git/worktreeWatcher';
+import { pollWorktrees } from '@main/git/worktreePoller';
 import { fakeRunner } from '@main/testing/fakeRunner';
 
 vi.mock('@main/git/findWorktrees', () => ({ findWorktrees: vi.fn() }));
-vi.mock('@main/git/worktreeWatcher', () => ({ watchWorktrees: vi.fn() }));
+vi.mock('@main/git/worktreePoller', () => ({ pollWorktrees: vi.fn() }));
 
 const config: MapleConfig = {
   worktreesDir: '/tmp/wts',
@@ -98,7 +98,7 @@ function spawned(pty: FakePty): string[] {
 describe('SessionManager', () => {
   beforeEach(() => {
     vi.mocked(findWorktrees).mockReset().mockResolvedValue([]);
-    vi.mocked(watchWorktrees)
+    vi.mocked(pollWorktrees)
       .mockReset()
       .mockReturnValue(() => undefined);
   });
@@ -630,7 +630,7 @@ describe('SessionManager', () => {
   test('startCard sets the worktrees once findWorktrees finds them', async () => {
     // given
     let onChange: () => void = () => undefined;
-    vi.mocked(watchWorktrees).mockImplementation((_dir, cb) => {
+    vi.mocked(pollWorktrees).mockImplementation((_runner, _dir, cb) => {
       onChange = cb;
       return () => undefined;
     });
@@ -944,7 +944,7 @@ describe('SessionManager', () => {
   test('close stops watching for the worktree', async () => {
     // given
     const stop = vi.fn();
-    vi.mocked(watchWorktrees).mockReturnValue(stop);
+    vi.mocked(pollWorktrees).mockReturnValue(stop);
     const { manager } = setup();
     const tab = manager.startCard('DIG', 'DIG-44');
     await vi.waitFor(() => {
@@ -959,7 +959,7 @@ describe('SessionManager', () => {
   test('a found worktree keeps the watch running', async () => {
     // given
     const stop = vi.fn();
-    vi.mocked(watchWorktrees).mockReturnValue(stop);
+    vi.mocked(pollWorktrees).mockReturnValue(stop);
     vi.mocked(findWorktrees).mockResolvedValue(['/tmp/wts/dig-days-dig-44']);
     const { manager } = setup();
     // when
@@ -974,7 +974,7 @@ describe('SessionManager', () => {
   test('clears the worktrees once they are removed', async () => {
     // given
     let onChange: () => void = () => undefined;
-    vi.mocked(watchWorktrees).mockImplementation((_dir, cb) => {
+    vi.mocked(pollWorktrees).mockImplementation((_runner, _dir, cb) => {
       onChange = cb;
       return () => undefined;
     });
@@ -997,7 +997,7 @@ describe('SessionManager', () => {
   test('keeps the worktrees when a later lookup fails', async () => {
     // given
     let onChange: () => void = () => undefined;
-    vi.mocked(watchWorktrees).mockImplementation((_dir, cb) => {
+    vi.mocked(pollWorktrees).mockImplementation((_runner, _dir, cb) => {
       onChange = cb;
       return () => undefined;
     });
@@ -1021,7 +1021,7 @@ describe('SessionManager', () => {
   test('an unchanged worktree does not save again', async () => {
     // given
     let onChange: () => void = () => undefined;
-    vi.mocked(watchWorktrees).mockImplementation((_dir, cb) => {
+    vi.mocked(pollWorktrees).mockImplementation((_runner, _dir, cb) => {
       onChange = cb;
       return () => undefined;
     });
@@ -1044,7 +1044,7 @@ describe('SessionManager', () => {
   test('sets the worktrees again when they come back', async () => {
     // given
     let onChange: () => void = () => undefined;
-    vi.mocked(watchWorktrees).mockImplementation((_dir, cb) => {
+    vi.mocked(pollWorktrees).mockImplementation((_runner, _dir, cb) => {
       onChange = cb;
       return () => undefined;
     });
@@ -1153,7 +1153,7 @@ describe('SessionManager', () => {
 
   test('logs a failed worktree watch at warn', () => {
     // given
-    vi.mocked(watchWorktrees).mockImplementation(() => {
+    vi.mocked(pollWorktrees).mockImplementation(() => {
       throw new Error('watching worktrees: ENOENT');
     });
     const { manager, logger } = setup();
@@ -1161,7 +1161,7 @@ describe('SessionManager', () => {
     manager.startCard('DIG', 'DIG-44');
     // then
     expect(logger.warn).toHaveBeenCalledWith('worktree', 'failed', {
-      operation: 'watchWorktrees',
+      operation: 'pollWorktrees',
       cardKey: 'DIG-44',
       error: 'watching worktrees: ENOENT',
     });
