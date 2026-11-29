@@ -123,6 +123,20 @@ describe('trustDecisions', () => {
       want: finding({ decision, handedOver: false }),
     },
     {
+      name: 'ignores the file mark on a finding with no record',
+      found: finding({ applied }),
+      stored: [],
+      want: finding({ handedOver: false }),
+    },
+    {
+      name: 'prefers the stored mark over a different file mark',
+      found: finding({ applied }),
+      stored: [
+        { id: 'F1', identity, decision, severityOverride: null, fingerprint, handedOver: true, applied: stored },
+      ],
+      want: finding({ decision, handedOver: true, applied: stored }),
+    },
+    {
       name: 'keeps the stored mark when the file drops it',
       found: finding({ applied: null }),
       stored: [

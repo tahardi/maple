@@ -575,6 +575,48 @@ describe('registerFindings', () => {
     expect(got).toMatchObject({ data: { findings: [{ id: 'F1', applied: null }] } });
   });
 
+  test('findings:get writes no store when there are no decisions', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, decisions);
+    // when
+    await invoke('findings:get', 'card');
+    await invoke('findings:get', 'card');
+    // then
+    await expect(readFile(join(decisions, 'MPL-1.json'), 'utf8')).rejects.toThrow('ENOENT');
+  });
+
+  test('findings:get leaves an unchanged store as it was', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, decisions, [statusOf('idle')]);
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:get', 'card');
+    const before = await readFile(join(decisions, 'MPL-1.json'), 'utf8');
+    await writeFile(join(decisions, 'MPL-1.json'), before.trimEnd() + '  ');
+    // when
+    await invoke('findings:get', 'card');
+    // then
+    expect(await readFile(join(decisions, 'MPL-1.json'), 'utf8')).toBe(before.trimEnd() + '  ');
+  });
+
+  test('findings:get drops the record of a finding whose text changed', async () => {
+    // given
+    const findings = [finding({ id: 'F1' }), finding({ id: 'F2', title: 'Token printed to the log' })];
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings }));
+    const invoke = register(dir, decisions, [statusOf('idle')]);
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F2', { kind: 'fix-now', reason: null });
+    const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
+    const rewritten = [{ ...saved.findings[0], title: 'Nothing to see here' }, saved.findings[1]];
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: rewritten }));
+    // when
+    await invoke('findings:get', 'card');
+    // then
+    const stored = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as StoredDecision[];
+    expect(stored.map((r) => r.id)).toEqual(['F2']);
+  });
+
   test('findings:decide works on a finding marked applied only in the file', async () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
