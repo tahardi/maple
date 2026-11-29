@@ -58,9 +58,14 @@ describe('pollWorktree', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  test('calls onChange when the first poll failed and a later one succeeds', async () => {
+  test.each([
+    { name: 'a non-zero exit', fail: (exec: ReturnType<typeof queued>) => exec.mockResolvedValueOnce(result('', 128)) },
+    { name: 'a rejection', fail: (exec: ReturnType<typeof queued>) => exec.mockRejectedValueOnce(new Error('ssh')) },
+  ])('calls onChange when the first poll failed with $name and a later one succeeds', async ({ fail }) => {
     // given
-    const exec = queued(result('', 128), result('a'));
+    const exec = queued();
+    fail(exec);
+    exec.mockResolvedValueOnce(result('a'));
     const onChange = vi.fn();
 
     // when
