@@ -77,7 +77,7 @@ export class ClaudeProcesses extends EventEmitter<Events> {
       MAPLE_TAB_ID: tab.id,
       ...(hooks && { MAPLE_SOCKET: hooks.socket }),
       ...((tab.kind === 'card' || tab.kind === 'learning') && {
-        MAPLE_FINDINGS_DIR: vmFindingsDir(this.deps.home),
+        MAPLE_FINDINGS_DIR: hooks?.findingsDir ?? vmFindingsDir(this.deps.home),
       }),
     };
     const command = ['tmux', ...tmuxArgs(tmuxName(tab.id), this.deps.tmuxConf, cwd, env, ['claude', ...args])];

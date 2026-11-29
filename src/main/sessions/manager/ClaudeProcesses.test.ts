@@ -5,6 +5,7 @@ import { fakeRunnerPty, type FakePty } from '@main/testing/fakeSpawn';
 import { tmuxArgs } from '../tmux';
 import { ClaudeProcesses } from './ClaudeProcesses';
 import { fakeRunner } from '@main/testing/fakeRunner';
+import type { DesktopHooks } from '../hooks/desktopHooks';
 
 const config: MapleConfig = {
   worktreesDir: '/tmp/wts',
@@ -40,9 +41,13 @@ function tab(kind: TabState['kind'], projectKey = 'DIG'): TabState {
   return { id: 't1', projectKey, kind, cardKey, sessionId: 's1', worktreePath: null, worktreePaths: [] };
 }
 
-const desktopHooks = { file: '/tmp/maple/hooksFile.json', socket: '/tmp/maple.sock' };
+const desktopHooks: DesktopHooks = {
+  file: '/tmp/maple/hooksFile.json',
+  socket: '/tmp/maple.sock',
+  findingsDir: '/tmp/maple/findings',
+};
 
-function setup(current: MapleConfig = config, hooks: { file: string; socket: string } | null = null) {
+function setup(current: MapleConfig = config, hooks: DesktopHooks | null = null) {
   const ptys: FakePty[] = [];
   const spawnFn = fakeRunnerPty(ptys);
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -128,21 +133,27 @@ describe('ClaudeProcesses', () => {
   );
 
   test.each([{ resume: false }, { resume: true }])(
-    'launch with desktop hooks passes the hooks settings and socket: resume $resume',
+    'launch with desktop hooks passes the hooks settings, socket, and desktop findings dir: resume $resume',
     ({ resume }) => {
       // given
-      const { processes, ptys } = setup(config, desktopHooks);
+      const { processes, spawnFn } = setup(config, desktopHooks);
       // when
-      processes.launch(tab('card'), { resume, prompt: null });
+      processes.launch(tab('card'), { resume, prompt: '/card DIG-44' });
       // then
-      const args = ptys[0].args;
-      const flags = args.indexOf('--dangerously-skip-permissions');
-      expect(args.slice(flags, flags + 3)).toEqual([
+      const env = { MAPLE_TAB_ID: 't1', MAPLE_SOCKET: '/tmp/maple.sock', MAPLE_FINDINGS_DIR: '/tmp/maple/findings' };
+      const claude = [
+        'claude',
         '--dangerously-skip-permissions',
         '--settings',
         '/tmp/maple/hooksFile.json',
+        resume ? '--resume' : '--session-id',
+        's1',
+        '/card DIG-44',
+      ];
+      expect(vi.mocked(spawnFn).mock.calls[0][0]).toEqual([
+        'tmux',
+        ...tmuxArgs('maple-t1', '/home/dev/.xena/maple-tmux.conf', '/tmp/dig-days', env, claude),
       ]);
-      expect(args).toContain('MAPLE_SOCKET=/tmp/maple.sock');
     },
   );
 

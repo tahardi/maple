@@ -203,8 +203,10 @@ async function start(): Promise<Zoom> {
           findingsDir,
         ),
         socket: socketPath,
+        findingsDir,
       }
     : null;
+  appLogger.info('hook', hooks ? 'desktop hooks on' : 'desktop hooks off', { localRunner: desktop });
   const creds = readCreds(jiraEnvPath());
   void creds.then(
     (c) => {

@@ -104,6 +104,7 @@ describe('SessionManager with a real claude', () => {
       hooks: {
         file: await writeHooksFile(dir, process.execPath, resolve('resources/maple-hook.mjs'), join(dir, 'findings')),
         socket: join(dir, 'maple.sock'),
+        findingsDir: join(dir, 'findings'),
       },
       logger: silent,
     });
