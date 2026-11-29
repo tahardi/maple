@@ -1,7 +1,7 @@
-import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
-import { projectsDir, transcriptFiles } from './transcripts';
+import type { Runner } from '@main/remote/runner';
+import { transcriptFiles } from './transcripts';
 import { usageDollars } from './usageDollars';
 
 const assistantLine = z.object({
@@ -19,8 +19,8 @@ const assistantLine = z.object({
   }),
 });
 
-export async function sessionCost(sessionId: string, root: string = projectsDir()): Promise<SessionCost | null> {
-  const files = await transcriptFiles(sessionId, root);
+export async function sessionCost(runner: Runner, sessionId: string, root: string): Promise<SessionCost | null> {
+  const files = await transcriptFiles(runner, sessionId, root);
   if (!files) {
     return null;
   }
@@ -28,7 +28,7 @@ export async function sessionCost(sessionId: string, root: string = projectsDir(
   let dollars: number | null = 0;
   const seen = new Set<string>();
   for (const file of files) {
-    for (const line of (await readFile(file, 'utf8')).split('\n')) {
+    for (const line of (await runner.readFile(file)).toString('utf8').split('\n')) {
       let raw: unknown;
       try {
         raw = JSON.parse(line);
