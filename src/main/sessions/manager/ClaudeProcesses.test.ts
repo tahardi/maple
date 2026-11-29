@@ -104,12 +104,15 @@ describe('ClaudeProcesses', () => {
   });
 
   test.each([
-    { kind: 'card' as const, want: '/home/dev/.local/state/maple/findings' },
-    { kind: 'learning' as const, want: '/home/dev/.local/state/maple/findings' },
-    { kind: 'vault' as const, want: undefined },
-  ])('launch gives MAPLE_FINDINGS_DIR to a $kind tab: $want', ({ kind, want }) => {
+    { kind: 'card' as const, hooks: null, want: '/home/dev/.local/state/maple/findings' },
+    { kind: 'learning' as const, hooks: null, want: '/home/dev/.local/state/maple/findings' },
+    { kind: 'vault' as const, hooks: null, want: undefined },
+    { kind: 'card' as const, hooks: desktopHooks, want: '/tmp/maple/findings' },
+    { kind: 'learning' as const, hooks: desktopHooks, want: '/tmp/maple/findings' },
+    { kind: 'vault' as const, hooks: desktopHooks, want: undefined },
+  ])('launch gives MAPLE_FINDINGS_DIR to a $kind tab with hooks $hooks: $want', ({ kind, hooks, want }) => {
     // given
-    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' });
+    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, hooks);
     // when
     processes.launch(tab(kind), { resume: false, prompt: null });
     // then
