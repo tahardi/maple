@@ -13,6 +13,7 @@ import {
   originRepo,
   repoName,
 } from './repoIdentity';
+import { fakeRunner } from '@main/testing/fakeRunner';
 import { buildRepo, gitIn } from './testRepo';
 
 const timeout = vi.hoisted(() => ({ ms: 30_000 }));
@@ -230,5 +231,17 @@ describe('repoIdentity', () => {
     const got = await commitExists(runner, worktree, name);
     // then
     expect(got).toBe(want);
+  });
+
+  test('commitExists rejects when git fails for a reason other than a missing name', async () => {
+    // given
+    const exec = vi
+      .fn()
+      .mockResolvedValue({ stdout: '', stderr: 'ssh: connect to host: No route to host\n', code: 255 });
+    const fake = fakeRunner({ exec });
+    // when
+    const got = commitExists(fake, '/wt', 'main');
+    // then
+    await expect(got).rejects.toThrow('running git rev-parse --verify --quiet main^{commit}: ssh: connect to host');
   });
 });

@@ -41,12 +41,8 @@ export async function originRepo(runner: Runner, worktree: string): Promise<stri
 }
 
 export async function commitExists(runner: Runner, worktree: string, name: string): Promise<boolean> {
-  try {
-    await runGit(runner, worktree, ['rev-parse', '--verify', '--quiet', `${name}^{commit}`]);
-    return true;
-  } catch {
-    return false;
-  }
+  const result = await runGit(runner, worktree, ['rev-parse', '--verify', '--quiet', `${name}^{commit}`], [0, 1]);
+  return result.code === 0;
 }
 
 export async function defaultBranch(runner: Runner, worktree: string): Promise<string | null> {

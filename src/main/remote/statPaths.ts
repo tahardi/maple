@@ -11,6 +11,8 @@ export async function statPaths(runner: Runner, cwd: string, paths: string[]): P
     return found;
   }
 
+  // ponytail: all paths go in one argv, so over SSH about 2,500 changed files hit Linux's 128 KiB argument cap;
+  // upgrade by sending the paths NUL-separated on stdin to xargs -0 find
   const args = paths.map((path) => (isAbsolute(path) ? path : `./${path}`));
   const result = await runner.exec(['find', ...args, '-maxdepth', '0', '-printf', '%y\\0%s\\0%T@\\0%p\\0'], { cwd });
   const stderr = result.stderr.trim();

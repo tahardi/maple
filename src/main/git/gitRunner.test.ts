@@ -63,6 +63,19 @@ describe('gitRunner', () => {
       );
     });
 
+    test('runs git with no env prefix when no overrides are given', async () => {
+      // given
+      const exec = vi.fn().mockResolvedValue({ stdout: '', stderr: '', code: 0 });
+      const fake = fakeRunner({ exec });
+      // when
+      await runGit(fake, '/wt', ['status']);
+      // then
+      expect(exec).toHaveBeenCalledWith(['git', '-c', 'core.fsmonitor=false', 'status'], {
+        cwd: '/wt',
+        maxBuffer: MAX_BUFFER,
+      });
+    });
+
     test('returns the result for a code the caller allowed', async () => {
       // given
       const okCodes = [0, 1];
@@ -109,6 +122,18 @@ describe('gitRunner', () => {
       const text = await showOrNull(runner, worktree, base, 'missing.txt');
       // then
       expect(text).toBeNull();
+    });
+
+    test('throws when git fails for a reason other than a missing path', async () => {
+      // given
+      const exec = vi
+        .fn()
+        .mockResolvedValue({ stdout: '', stderr: 'ssh: connect to host: No route to host\n', code: 255 });
+      const fake = fakeRunner({ exec });
+      // when
+      const text = showOrNull(fake, '/wt', 'HEAD', 'a.ts');
+      // then
+      await expect(text).rejects.toThrow('running git show HEAD:a.ts: ssh: connect to host: No route to host');
     });
   });
 });

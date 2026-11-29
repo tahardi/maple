@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { LocalRunner } from '@main/remote/localRunner';
 import { mergeBase } from './changes';
 import { listFiles, readFilePair, searchFiles, writeWorktreeFile } from './worktreeFiles';
+import { fakeRunner } from '@main/testing/fakeRunner';
 import { buildRepo, gitIn } from './testRepo';
 
 describe('worktreeFiles', () => {
@@ -106,6 +107,20 @@ describe('worktreeFiles', () => {
     // then
     await expect(write).rejects.toThrow('writing file: path is outside the worktree');
     expect(readFileSync('/etc/passwd', 'utf8')).toBe(passwd);
+  });
+
+  test('writeWorktreeFile rejects when the write fails', async () => {
+    // given
+    const exec = vi
+      .fn()
+      .mockResolvedValueOnce({ stdout: '/wt\n/wt/a.ts\n', stderr: '', code: 0 })
+      .mockResolvedValueOnce({ stdout: '', stderr: 'sh: 1: cannot create /wt/a.ts: Permission denied\n', code: 2 });
+    const fake = fakeRunner({ exec });
+    // when
+    const write = writeWorktreeFile(fake, '/wt', 'a.ts', 'x');
+    // then
+    await expect(write).rejects.toThrow('writing file: sh: 1: cannot create /wt/a.ts: Permission denied');
+    expect(exec).toHaveBeenLastCalledWith(['sh', '-c', 'cat > "$1"', 'sh', '/wt/a.ts'], { input: 'x' });
   });
 
   test('readFilePair follows a symlink that stays inside the worktree', async () => {

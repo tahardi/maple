@@ -32,8 +32,6 @@ export function splitZ(output: string): string[] {
 }
 
 export async function showOrNull(runner: Runner, worktree: string, base: string, path: string): Promise<string | null> {
-  return runGit(runner, worktree, ['show', `${base}:${path}`]).then(
-    (result) => result.stdout,
-    () => null,
-  );
+  const result = await runGit(runner, worktree, ['show', `${base}:${path}`], [0, 128]);
+  return result.code === 128 ? null : result.stdout;
 }

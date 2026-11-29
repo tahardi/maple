@@ -9,7 +9,8 @@ Maple is a desktop app that runs Jira cards with Claude sessions. Taylor is its 
 
 ## Assets
 
-- `desktop`: Taylor's machine and home folder, where Maple, git, and gh run unsandboxed. Losing it means full control of
+- `desktop`: Taylor's machine and home folder, where Maple and gh run unsandboxed. git runs there only under the
+  local-runner switch. Losing it means full control of
   Taylor's account.
 - `jira-token`: the Jira user token in the shared env file, used only by Maple's desktop Jira client. If it leaks,
   someone could read and change every card Taylor can reach.
@@ -70,8 +71,8 @@ The boundaries between them:
   settings file reaches the session.
 - `sessions-to-hook-server`: one JSON line per hook event, on a private socket, size-limited and validated. Events
   carry no commands.
-- `sessions-to-main-files`: worktrees, git config, findings, and notes Maple reads. git runs with fsmonitor off, and
-  findings are size-limited and shown as text. Any session can forge any card's findings. A worktree's GitHub
+- `sessions-to-main-files`: worktrees, git config, findings, and notes Maple reads. git runs in the VM through the
+  runner with fsmonitor off and repo filters blanked, worktree paths are checked with realpath in the VM, and findings are size-limited and shown as text. Any session can forge any card's findings. A worktree's GitHub
   `origin` remote picks which repo the card tab's PR and merge come from, even one not in the project config.
 - `sessions-to-host-files`: Claude's Write and Edit tools are not covered by the Bash sandbox. They can write anywhere
   Taylor can except a short deny list, including the installed app, shell startup files, and Claude config.

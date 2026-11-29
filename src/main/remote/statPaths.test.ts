@@ -26,6 +26,19 @@ describe('statPaths', () => {
     );
   });
 
+  test('passes an absolute path unchanged and keys it by the same path', async () => {
+    // given
+    const exec = vi.fn().mockResolvedValue({ stdout: 'f\x003\x00100\x00/wt/src/a.ts\x00', stderr: '', code: 0 });
+    const runner = fakeRunner({ exec });
+    // when
+    const got = await statPaths(runner, '/wt', ['/wt/src/a.ts']);
+    // then
+    expect(got).toEqual(new Map([['/wt/src/a.ts', { type: 'f', size: 3, stamp: '3:100' }]]));
+    expect(exec).toHaveBeenCalledWith(['find', '/wt/src/a.ts', '-maxdepth', '0', '-printf', '%y\\0%s\\0%T@\\0%p\\0'], {
+      cwd: '/wt',
+    });
+  });
+
   test('leaves out a path that is gone', async () => {
     // given
     const exec = vi.fn().mockResolvedValue({
@@ -54,6 +67,11 @@ describe('statPaths', () => {
   test.each([
     { name: 'any other code', code: 2, stderr: 'find: permission denied\n' },
     { name: 'a code 1 failure other than a missing path', code: 1, stderr: "find: './a/b': Not a directory\n" },
+    {
+      name: 'a code 1 mixing a missing path with another failure',
+      code: 1,
+      stderr: "find: './gone': No such file or directory\nfind: './a/b': Permission denied\n",
+    },
   ])('throws the trimmed stderr for $name', async ({ code, stderr }) => {
     // given
     const exec = vi.fn().mockResolvedValue({ stdout: '', stderr, code });
