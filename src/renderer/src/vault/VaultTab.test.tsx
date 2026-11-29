@@ -653,7 +653,8 @@ describe('VaultTab', () => {
     });
     fakeVault({ rename, list, read });
     render(<VaultTab tab={vaultTab} />);
-    await userEvent.click(await screen.findByText('Inbox.md'));
+    await userEvent.click(await screen.findByText('Projects'));
+    await userEvent.click(screen.getByText('Inbox.md'));
     // when
     dragOnto('Inbox.md', row('Projects'));
     // then
@@ -662,9 +663,10 @@ describe('VaultTab', () => {
       expect(read).toHaveBeenCalledWith('Projects/Inbox.md');
     });
     expect(screen.getByRole('tab', { name: 'Inbox.md' })).toHaveAttribute('aria-selected', 'true');
-    await userEvent.click(screen.getByText('Projects'));
-    const tree = row('Projects').parentElement;
-    expect(Array.from(tree?.children ?? [], (li) => li.textContent)).toEqual(['Projects', 'Maple', 'Inbox.md']);
+    await waitFor(() => {
+      const tree = row('Projects').parentElement;
+      expect(Array.from(tree?.children ?? [], (li) => li.textContent)).toEqual(['Projects', 'Maple', 'Inbox.md']);
+    });
   });
 
   test('dropping a note on the vault name moves it to the root', async () => {
