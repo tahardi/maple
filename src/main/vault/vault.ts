@@ -131,6 +131,24 @@ export async function renameNote(vaultDir: string, from: string, to: string): Pr
   await rename(source.link, target.link);
 }
 
+export async function renameFolder(vaultDir: string, from: string, to: string): Promise<void> {
+  const source = await vaultPath(vaultDir, from, 'renaming folder');
+  const target = await vaultPath(vaultDir, to, 'renaming folder');
+  if (!(await stat(source.full)).isDirectory()) {
+    throw new Error('renaming folder: path is not a folder');
+  }
+  if (isInside(source.full, target.full)) {
+    throw new Error('renaming folder: a folder cannot move inside itself');
+  }
+  if (await exists(target.link)) {
+    throw new Error('renaming folder: a folder with that name already exists');
+  }
+  if (!(await exists(dirname(target.link)))) {
+    throw new Error('renaming folder: that folder does not exist');
+  }
+  await rename(source.link, target.link);
+}
+
 export async function duplicateNote(vaultDir: string, path: string): Promise<string> {
   const source = await notePath(vaultDir, path, 'duplicating');
   const stem = path.replace(/\.md$/, '');

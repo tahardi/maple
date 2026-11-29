@@ -334,7 +334,7 @@ describe('FileTree', () => {
     expect(screen.queryByText('b.ts')).not.toBeInTheDocument();
   });
 
-  test('file rows are draggable only when drag handlers are given', () => {
+  test('rows are draggable only when drag handlers are given', () => {
     // given
     const nodes = buildTree(['Inbox.md', 'Projects/Plan.md'], [], false);
     const drag = { start: vi.fn(() => true), end: vi.fn(), drop: vi.fn() };
@@ -345,11 +345,29 @@ describe('FileTree', () => {
     const withoutDrag = screen.getAllByRole('listitem').map((row) => row.getAttribute('draggable'));
     // then
     expect(withDrag).toEqual([
-      ['Projects', null],
+      ['Projects', 'true'],
       ['Plan.md', 'true'],
       ['Inbox.md', 'true'],
     ]);
     expect(withoutDrag).not.toContain('true');
+  });
+
+  test('folder rows are draggable and report that they are a folder', () => {
+    // given
+    const nodes = buildTree(['Inbox.md', 'Projects/Plan.md'], [], false);
+    const drag = { start: vi.fn(() => true), end: vi.fn(), drop: vi.fn() };
+    render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} drag={drag} />);
+    const folder = screen.getByText('Projects').closest('li');
+    if (folder === null) {
+      throw new Error('finding folder row');
+    }
+    // when
+    fireEvent.dragStart(folder);
+    fireEvent.dragStart(screen.getByText('Inbox.md'));
+    // then
+    expect(folder).toHaveAttribute('draggable', 'true');
+    expect(drag.start).toHaveBeenNthCalledWith(1, 'Projects', true);
+    expect(drag.start).toHaveBeenNthCalledWith(2, 'Inbox.md', false);
   });
 
   test('dragging a file onto a folder reports the folder path', () => {
@@ -366,7 +384,7 @@ describe('FileTree', () => {
     fireEvent.dragOver(folder);
     fireEvent.drop(folder);
     // then
-    expect(drag.start).toHaveBeenCalledWith('Inbox.md');
+    expect(drag.start).toHaveBeenCalledWith('Inbox.md', false);
     expect(drag.drop).toHaveBeenCalledWith('Projects');
   });
 
@@ -397,7 +415,7 @@ describe('FileTree', () => {
     // when
     const started = fireEvent.dragStart(screen.getByText('Inbox.md'));
     // then
-    expect(drag.start).toHaveBeenCalledWith('Inbox.md');
+    expect(drag.start).toHaveBeenCalledWith('Inbox.md', false);
     expect(started).toBe(false);
   });
 

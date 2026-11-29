@@ -9,6 +9,7 @@ import {
   listNotes,
   openInObsidian,
   readNote,
+  renameFolder,
   renameNote,
   trashNote,
   writeNote,
@@ -67,6 +68,11 @@ export function registerVault(
   handle('vault', 'rename', z.tuple([z.string().max(4096), z.string().max(4096)]), (from, to) =>
     logFailure(logger, 'vault', { operation: 'vault:rename', args: [from, to] }, async () =>
       renameNote(await requireVaultDir(), from, to),
+    ),
+  );
+  handle('vault', 'renameFolder', z.tuple([z.string().max(4096), z.string().max(4096)]), (from, to) =>
+    logFailure(logger, 'vault', { operation: 'vault:renameFolder', args: [from, to] }, async () =>
+      renameFolder(await requireVaultDir(), from, to),
     ),
   );
   handle('vault', 'duplicate', z.tuple([z.string().max(4096)]), (path) =>

@@ -773,4 +773,88 @@ describe('VaultTab', () => {
     // then
     expect(heading).not.toHaveClass(styles.over);
   });
+  test('dragging a folder onto the vault name moves it and its open notes follow', async () => {
+    // given
+    withVaultDir();
+    const { list, read } = fakeVault();
+    const renameFolder = vi.fn(() => {
+      list.mockResolvedValue([
+        { path: 'Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+        { path: 'Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+      ]);
+      return Promise.resolve();
+    });
+    fakeVault({ renameFolder, list, read });
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Projects'));
+    await userEvent.click(screen.getByText('Maple'));
+    await userEvent.click(screen.getByText('Spike.md'));
+    // when
+    dragOnto('Maple', screen.getByRole('heading', { name: 'notes' }));
+    // then
+    expect(renameFolder).toHaveBeenCalledWith('Projects/Maple', 'Maple');
+    await waitFor(() => {
+      expect(read).toHaveBeenCalledWith('Maple/Spike.md');
+    });
+    expect(screen.getByRole('tab', { name: 'Spike.md' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('an empty folder made this run moves into another folder', async () => {
+    // given
+    const renameFolder = vi.fn(() => Promise.resolve());
+    fakeVault({ renameFolder });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('Projects');
+    await userEvent.click(screen.getByRole('button', { name: '+ Folder' }));
+    await userEvent.keyboard('Archive{Enter}');
+    await screen.findByText('Archive');
+    // when
+    dragOnto('Archive', row('Projects'));
+    // then
+    expect(renameFolder).toHaveBeenCalledWith('Archive', 'Projects/Archive');
+    await waitFor(() => {
+      expect(screen.queryByText('Archive')).not.toBeInTheDocument();
+    });
+  });
+
+  test('dropping a folder on its own parent does nothing', async () => {
+    // given
+    const renameFolder = vi.fn(() => Promise.resolve());
+    fakeVault({ renameFolder });
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Projects'));
+    // when
+    dragOnto('Maple', row('Projects'));
+    // then
+    expect(renameFolder).not.toHaveBeenCalled();
+  });
+
+  test('a folder holding a note with unsaved edits cannot be dragged and says why', async () => {
+    // given
+    const renameFolder = vi.fn(() => Promise.resolve());
+    fakeVault({ renameFolder });
+    useMaple.getState().setDraft('v1', 'vault:Projects/Maple/Spike.md', { text: '# Edited', disk: '## Findings' });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('Projects');
+    // when
+    const started = fireEvent.dragStart(row('Projects'));
+    // then
+    expect(started).toBe(false);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'moving folder: save or discard the edits inside it first',
+    );
+    expect(renameFolder).not.toHaveBeenCalled();
+  });
+
+  test('shows why moving a folder failed', async () => {
+    // given
+    const renameFolder = vi.fn(() => Promise.reject(new Error('renaming folder: a folder cannot move inside itself')));
+    fakeVault({ renameFolder });
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Projects'));
+    // when
+    dragOnto('Projects', row('Maple'));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('renaming folder: a folder cannot move inside itself');
+  });
 });
