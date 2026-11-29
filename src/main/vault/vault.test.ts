@@ -406,6 +406,28 @@ describe('vault', () => {
     expect(existsSync(join(vault, 'Projects', 'Maple'))).toBe(true);
   });
 
+  test.each([
+    {
+      name: 'renameNote',
+      run: (dir: string) => renameNote(dir, 'Gone.md', 'Moved.md'),
+      error: 'renaming note: the note to move does not exist',
+    },
+    {
+      name: 'renameFolder',
+      run: (dir: string) => renameFolder(dir, 'Gone', 'Moved'),
+      error: 'renaming folder: the folder to move does not exist',
+    },
+  ])('$name rejects a source that no longer exists', async ({ run, error }) => {
+    // given
+    const dir = vault;
+    // when
+    const renamed = run(dir);
+    // then
+    await expect(renamed).rejects.toThrow(error);
+    expect(existsSync(join(vault, 'Moved.md'))).toBe(false);
+    expect(existsSync(join(vault, 'Moved'))).toBe(false);
+  });
+
   test('renameFolder renames a symlink, not the folder it points to', async () => {
     // given
     symlinkSync(join(vault, 'Projects'), join(vault, 'Alias'));

@@ -773,6 +773,7 @@ describe('VaultTab', () => {
     // then
     expect(heading).not.toHaveClass(styles.over);
   });
+
   test('dragging a folder onto the vault name moves it and its open notes follow', async () => {
     // given
     withVaultDir();
@@ -844,6 +845,66 @@ describe('VaultTab', () => {
       'moving folder: save or discard the edits inside it first',
     );
     expect(renameFolder).not.toHaveBeenCalled();
+  });
+
+  test('moving the folder new items go in moves that target with it', async () => {
+    // given
+    withVaultDir();
+    const renameFolder = vi.fn(() => Promise.resolve());
+    fakeVault({ renameFolder });
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Projects'));
+    await userEvent.click(screen.getByText('Maple'));
+    // when
+    dragOnto('Maple', screen.getByRole('heading', { name: 'notes' }));
+    // then
+    expect(await screen.findByText('New items go in Maple')).toBeInTheDocument();
+  });
+
+  test('a new note in edit mode stays in edit mode after its folder moves', async () => {
+    // given
+    withVaultDir();
+    const { list, read } = fakeVault();
+    const renameFolder = vi.fn(() => {
+      list.mockResolvedValue([
+        { path: 'Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+        { path: 'Maple/Idea.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+        { path: 'Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+      ]);
+      return Promise.resolve();
+    });
+    fakeVault({ renameFolder, list, read });
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Projects'));
+    await userEvent.click(screen.getByText('Maple'));
+    await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
+    await userEvent.keyboard('Idea{Enter}');
+    await screen.findByTestId('editor');
+    // when
+    dragOnto('Maple', screen.getByRole('heading', { name: 'notes' }));
+    // then
+    expect(renameFolder).toHaveBeenCalledWith('Projects/Maple', 'Maple');
+    await waitFor(() => {
+      expect(read).toHaveBeenCalledWith('Maple/Idea.md');
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('editor')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('tab', { name: 'Idea.md' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('an unsaved edit in a folder that only shares the name prefix does not block the drag', async () => {
+    // given
+    const renameFolder = vi.fn(() => Promise.resolve());
+    fakeVault({ renameFolder });
+    useMaple.getState().setDraft('v1', 'vault:Projects2/Note.md', { text: '# Edited', disk: '# Note' });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('Projects');
+    // when
+    const started = fireEvent.dragStart(row('Projects'));
+    // then
+    expect(started).toBe(true);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   test('shows why moving a folder failed', async () => {

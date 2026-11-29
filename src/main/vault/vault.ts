@@ -122,6 +122,9 @@ export async function trashNote(vaultDir: string, path: string, trash: (full: st
 export async function renameNote(vaultDir: string, from: string, to: string): Promise<void> {
   const source = await notePath(vaultDir, from, 'renaming');
   const target = await notePath(vaultDir, to, 'renaming');
+  if (!(await exists(source.link))) {
+    throw new Error('renaming note: the note to move does not exist');
+  }
   if (await exists(target.link)) {
     throw new Error('renaming note: a note with that name already exists');
   }
@@ -134,6 +137,9 @@ export async function renameNote(vaultDir: string, from: string, to: string): Pr
 export async function renameFolder(vaultDir: string, from: string, to: string): Promise<void> {
   const source = await vaultPath(vaultDir, from, 'renaming folder');
   const target = await vaultPath(vaultDir, to, 'renaming folder');
+  if (!(await exists(source.link))) {
+    throw new Error('renaming folder: the folder to move does not exist');
+  }
   if (!(await stat(source.full)).isDirectory()) {
     throw new Error('renaming folder: path is not a folder');
   }
