@@ -18,11 +18,14 @@ export async function gitCommonDir(runner: Runner, worktree: string): Promise<st
   return gitText(runner, worktree, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
 }
 
+async function originUrl(runner: Runner, worktree: string): Promise<string | null> {
+  const result = await runGit(runner, worktree, ['remote', 'get-url', 'origin'], [0, 2, 128]);
+  return result.code === 0 ? result.stdout.trim() : null;
+}
+
 export async function repoName(runner: Runner, worktree: string): Promise<string> {
-  let url: string;
-  try {
-    url = await gitText(runner, worktree, ['remote', 'get-url', 'origin']);
-  } catch {
+  const url = await originUrl(runner, worktree);
+  if (url === null) {
     return basename(dirname(await gitCommonDir(runner, worktree)));
   }
   const path = url.replace(/\/+$/, '').replace(/\.git$/, '');
@@ -32,12 +35,8 @@ export async function repoName(runner: Runner, worktree: string): Promise<string
 const GITHUB_REMOTE = /^(?:https:\/\/github\.com\/|git@github\.com:)([^/]+\/[^/]+?)(?:\.git)?\/*$/;
 
 export async function originRepo(runner: Runner, worktree: string): Promise<string | null> {
-  try {
-    const url = await gitText(runner, worktree, ['remote', 'get-url', 'origin']);
-    return GITHUB_REMOTE.exec(url)?.[1] ?? null;
-  } catch {
-    return null;
-  }
+  const url = await originUrl(runner, worktree);
+  return url === null ? null : (GITHUB_REMOTE.exec(url)?.[1] ?? null);
 }
 
 export async function commitExists(runner: Runner, worktree: string, name: string): Promise<boolean> {

@@ -233,6 +233,21 @@ describe('repoIdentity', () => {
     expect(got).toBe(want);
   });
 
+  test.each([
+    { name: 'repoName', call: (fake: ReturnType<typeof fakeRunner>) => repoName(fake, '/wt') },
+    { name: 'originRepo', call: (fake: ReturnType<typeof fakeRunner>) => originRepo(fake, '/wt') },
+  ])('$name rejects when git fails for a reason other than a missing origin', async ({ call }) => {
+    // given
+    const exec = vi
+      .fn()
+      .mockResolvedValue({ stdout: '', stderr: 'ssh: connect to host: No route to host\n', code: 255 });
+    const fake = fakeRunner({ exec });
+    // when
+    const got = call(fake);
+    // then
+    await expect(got).rejects.toThrow('running git remote get-url origin: ssh: connect to host');
+  });
+
   test('commitExists rejects when git fails for a reason other than a missing name', async () => {
     // given
     const exec = vi
