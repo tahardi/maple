@@ -22,15 +22,24 @@ const PLANNER: TabState = {
 
 type Options = {
   selected?: readonly string[];
+  adding?: readonly string[];
   toAccept?: readonly string[];
   readyCount?: number;
   refineCount?: number;
   failure?: string | null;
-  busy?: 'start' | 'accept' | 'acceptAndStart' | null;
+  busy?: 'start' | 'accept' | 'acceptAndStart' | 'add' | null;
 };
 
 function setup(
-  { selected = [], toAccept = [], readyCount = 0, refineCount = 0, failure = null, busy = null }: Options = {},
+  {
+    selected = [],
+    adding = [],
+    toAccept = [],
+    readyCount = 0,
+    refineCount = 0,
+    failure = null,
+    busy = null,
+  }: Options = {},
   planner: Promise<TabState> = Promise.resolve(PLANNER),
 ) {
   let emit: (keys: string[]) => void = () => undefined;
@@ -48,6 +57,7 @@ function setup(
   const onClear = vi.fn();
   const onAccept = vi.fn();
   const onAcceptAndStart = vi.fn();
+  const onAdd = vi.fn();
   const { unmount } = render(
     <PlannerPane
       projectKey="DIG"
@@ -58,6 +68,8 @@ function setup(
       onSelectReady={onSelectReady}
       onStart={onStart}
       onClear={onClear}
+      adding={adding}
+      onAdd={onAdd}
       toAccept={toAccept}
       onAccept={onAccept}
       onAcceptAndStart={onAcceptAndStart}
@@ -77,6 +89,7 @@ function setup(
     onClear,
     onAccept,
     onAcceptAndStart,
+    onAdd,
     onBatchEvent,
     emit: (keys: string[]) => {
       act(() => {
@@ -244,6 +257,43 @@ describe('PlannerPane', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     // then
     expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  test('Add 2 to sprint sits after Start and calls onAdd', async () => {
+    // given
+    const { onAdd } = setup({ selected: ['DIG-41'], adding: ['DIG-50', 'DIG-51'] });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add 2 to sprint' }));
+    // then
+    const batch = within(screen.getByRole('group', { name: 'Batch' }))
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+    expect(batch).toEqual(['Select ready (0)', 'Start 1 selected', 'Add 2 to sprint', 'Clear']);
+    expect(onAdd).toHaveBeenCalledTimes(1);
+  });
+
+  test('Add to sprint reads Adding… while it runs', async () => {
+    // given
+    setup({ adding: ['DIG-50'], busy: 'add' });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    expect(screen.queryByRole('button', { name: 'Add 1 to sprint' })).not.toBeInTheDocument();
+    const add = screen.getByRole('button', { name: 'Adding…' });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAttribute('aria-busy', 'true');
+  });
+
+  test('Clear shows when only backlog cards are ticked', async () => {
+    // given
+    const { onClear } = setup({ adding: ['DIG-50'] });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    // then
+    expect(screen.queryByRole('button', { name: /^Start/ })).not.toBeInTheDocument();
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 

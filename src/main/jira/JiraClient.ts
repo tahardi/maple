@@ -51,6 +51,8 @@ const epicsSchema = z.object({
 
 const createdSchema = z.object({ key: z.string() });
 
+const myselfSchema = z.object({ accountId: z.string() });
+
 const searchSchema = z.object({ issues: z.array(issueSchema), nextPageToken: z.string().optional() });
 
 export class JiraClient {
@@ -118,6 +120,14 @@ export class JiraClient {
   async moveToSprint(sprintId: number, keys: readonly string[]): Promise<void> {
     try {
       await this.post(`/rest/agile/1.0/sprint/${String(sprintId)}/issue`, { issues: keys });
+      const { accountId } = myselfSchema.parse(await this.get('/rest/api/3/myself'));
+      for (const key of keys) {
+        try {
+          await this.put(`/rest/api/3/issue/${key}/assignee`, { accountId });
+        } catch (err) {
+          throw new Error(`assigning ${key}: ${errorText(err)}`, { cause: err });
+        }
+      }
     } catch (err) {
       throw new Error(`moving cards to sprint: ${errorText(err)}`, { cause: err });
     }
@@ -192,6 +202,14 @@ export class JiraClient {
   private post(path: string, body: unknown): Promise<unknown> {
     return this.send(path, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  private put(path: string, body: unknown): Promise<unknown> {
+    return this.send(path, {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });

@@ -21,6 +21,20 @@ function fakeFetch(routes: Record<string, string>): typeof fetch {
   });
 }
 
+function urlOf(input: string | URL | Request | undefined): string {
+  return input instanceof Request ? input.url : String(input);
+}
+
+function moveFetch(status: (path: string) => number): typeof fetch {
+  return vi.fn<typeof fetch>((input) => {
+    const path = new URL(urlOf(input)).pathname;
+    if (path === '/rest/api/3/myself') {
+      return Promise.resolve(new Response(fixture('myself.json'), { status: 200 }));
+    }
+    return Promise.resolve(new Response(null, { status: status(path) }));
+  });
+}
+
 const activeRoutes = {
   '/rest/agile/1.0/board/7/sprint': fixture('board-sprint-active.json'),
   '/rest/api/3/search/jql': fixture('sprint-issues.json'),
@@ -317,18 +331,48 @@ describe('JiraClient', () => {
 
   test('moveToSprint posts the keys to the sprint', async () => {
     // given
-    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 204 })));
+    const fetchFn = moveFetch(() => 204);
     const client = new JiraClient(creds, fetchFn);
     // when
     await client.moveToSprint(6, ['HALO-20', 'HALO-21']);
     // then
-    const [input, init] = vi.mocked(fetchFn).mock.calls[0] ?? [];
+    const [input, init] =
+      vi.mocked(fetchFn).mock.calls.find(([url]) => urlOf(url).endsWith('/rest/agile/1.0/sprint/6/issue')) ?? [];
     const headers = new Headers(init?.headers);
     expect(input).toBe(`${creds.site}/rest/agile/1.0/sprint/6/issue`);
     expect(init?.method).toBe('POST');
     expect(init?.body).toBe('{"issues":["HALO-20","HALO-21"]}');
     expect(headers.get('Content-Type')).toBe('application/json');
     expect(headers.get('Authorization')).toBe(`Basic ${Buffer.from('me@example.com:secret').toString('base64')}`);
+  });
+
+  test('moveToSprint assigns each card to the creds user after moving it', async () => {
+    // given
+    const fetchFn = moveFetch(() => 204);
+    const client = new JiraClient(creds, fetchFn);
+    const { accountId } = JSON.parse(fixture('myself.json')) as { accountId: string };
+    // when
+    await client.moveToSprint(6, ['HALO-20', 'HALO-21']);
+    // then
+    const writes = vi
+      .mocked(fetchFn)
+      .mock.calls.filter(([, init]) => init?.method === 'POST' || init?.method === 'PUT')
+      .map(([url, init]) => ({ url: urlOf(url), method: init?.method, body: init?.body }));
+    expect(writes).toEqual([
+      { url: `${creds.site}/rest/agile/1.0/sprint/6/issue`, method: 'POST', body: '{"issues":["HALO-20","HALO-21"]}' },
+      { url: `${creds.site}/rest/api/3/issue/HALO-20/assignee`, method: 'PUT', body: JSON.stringify({ accountId }) },
+      { url: `${creds.site}/rest/api/3/issue/HALO-21/assignee`, method: 'PUT', body: JSON.stringify({ accountId }) },
+    ]);
+  });
+
+  test('moveToSprint rejects naming the card whose assignment fails', async () => {
+    // given
+    const fetchFn = moveFetch((path) => (path === '/rest/api/3/issue/HALO-21/assignee' ? 400 : 204));
+    const client = new JiraClient(creds, fetchFn);
+    // when
+    const got = client.moveToSprint(6, ['HALO-20', 'HALO-21']);
+    // then
+    await expect(got).rejects.toThrow('moving cards to sprint: assigning HALO-21: Jira returned 400');
   });
 
   test('moveToSprint rejects when Jira returns 400', async () => {

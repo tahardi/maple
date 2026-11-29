@@ -67,6 +67,41 @@ describe('Backlog', () => {
     expect(onSelect).toHaveBeenCalledWith('HALO-13');
   });
 
+  test('ticking a card calls onToggle with its key', async () => {
+    // given
+    const onSelect = vi.fn();
+    const onToggle = vi.fn();
+    render(<Backlog groups={GROUPS} onSelect={onSelect} onToggle={onToggle} drag={DRAG} />);
+    await userEvent.click(screen.getByText('Backlog (3)'));
+    // when
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select HALO-13' }));
+    // then
+    expect(onToggle).toHaveBeenCalledWith('HALO-13');
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  test('ticks the picked keys', () => {
+    // given
+    render(<Backlog groups={GROUPS} picked={['HALO-13']} onSelect={vi.fn()} onToggle={vi.fn()} drag={DRAG} />);
+    // when
+    const boxes = screen.getAllByRole<HTMLInputElement>('checkbox', { hidden: true });
+    // then
+    expect(boxes.map((b) => [b.getAttribute('aria-label'), b.checked])).toEqual([
+      ['Select HALO-11', false],
+      ['Select HALO-13', true],
+      ['Select HALO-19', false],
+    ]);
+  });
+
+  test('shows no checkboxes without onToggle', () => {
+    // given
+    render(<Backlog groups={GROUPS} picked={['HALO-13']} onSelect={vi.fn()} drag={DRAG} />);
+    // when
+    const boxes = screen.queryAllByRole('checkbox', { hidden: true });
+    // then
+    expect(boxes).toEqual([]);
+  });
+
   test('shows nothing to plan when the backlog is empty', () => {
     // given
     render(<Backlog groups={[]} onSelect={vi.fn()} drag={DRAG} />);

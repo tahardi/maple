@@ -90,6 +90,12 @@ function withoutCreds() {
 function jiraFetch(issuesStatus: () => number): typeof fetch {
   return vi.fn<typeof fetch>((input) => {
     const url = new URL(input instanceof Request ? input.url : input.toString());
+    if (url.pathname.endsWith('/myself')) {
+      return Promise.resolve(new Response(fixture('myself.json')));
+    }
+    if (url.pathname.endsWith('/assignee')) {
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
     if (url.pathname.endsWith('/sprint')) {
       return Promise.resolve(new Response(fixture('board-sprint-active.json')));
     }
@@ -234,13 +240,22 @@ describe('registerJira', () => {
 
   test('moveToSprint moves the cards with the startup creds', async () => {
     // given
-    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 204 })));
+    const fetchFn = vi.fn<typeof fetch>((input) =>
+      Promise.resolve(
+        (input instanceof Request ? input.url : input.toString()).endsWith('/rest/api/3/myself')
+          ? new Response(fixture('myself.json'))
+          : new Response(null, { status: 204 }),
+      ),
+    );
     registerJira(withJira(fetchFn), logger);
     await sprintHandler()({} as IpcMainInvokeEvent, 'HALO');
     // when
     await handler('jira:moveToSprint')({} as IpcMainInvokeEvent, 6, ['HALO-20']);
     // then
-    const [input, init] = fetchFn.mock.calls.at(-1) ?? [];
+    const [input, init] =
+      fetchFn.mock.calls.find(([url]) =>
+        (url instanceof Request ? url.url : url.toString()).endsWith('/sprint/6/issue'),
+      ) ?? [];
     expect(input).toBe('https://example.atlassian.net/rest/agile/1.0/sprint/6/issue');
     expect(init?.body).toBe('{"issues":["HALO-20"]}');
     expect(logger.warn).not.toHaveBeenCalledWith(
