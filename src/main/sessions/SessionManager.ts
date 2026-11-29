@@ -22,6 +22,7 @@ export type SessionDeps = {
   logger?: Logger;
   runner: Runner;
   home: string;
+  hooks: { file: string; socket: string } | null;
 };
 
 type Events = {

@@ -40,7 +40,9 @@ function tab(kind: TabState['kind'], projectKey = 'DIG'): TabState {
   return { id: 't1', projectKey, kind, cardKey, sessionId: 's1', worktreePath: null, worktreePaths: [] };
 }
 
-function setup(current: MapleConfig = config) {
+const desktopHooks = { file: '/tmp/maple/hooksFile.json', socket: '/tmp/maple.sock' };
+
+function setup(current: MapleConfig = config, hooks: { file: string; socket: string } | null = null) {
   const ptys: FakePty[] = [];
   const spawnFn = fakeRunnerPty(ptys);
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -53,6 +55,7 @@ function setup(current: MapleConfig = config) {
     endTmux,
     runner: fakeRunner({ spawnPty: spawnFn }),
     home: '/home/dev',
+    hooks,
     logger,
   });
   return { processes, ptys, spawnFn, logger, endTmux, reconnect };
@@ -109,17 +112,39 @@ describe('ClaudeProcesses', () => {
     expect(assignments).toEqual(want === undefined ? [] : [`MAPLE_FINDINGS_DIR=${want}`]);
   });
 
-  test('launch gives no session the snapshot dir, the vault dir, or the hook socket', () => {
-    // given
-    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' });
-    // when
-    processes.launch(tab('card'), { resume: false, prompt: null });
-    // then
-    const joined = ptys[0].args.join(' ');
-    for (const name of ['MAPLE_SNAPSHOT_DIR', 'MAPLE_VAULT_DIR', 'MAPLE_SOCKET']) {
-      expect(joined).not.toContain(name);
-    }
-  });
+  test.each([{ resume: false }, { resume: true }])(
+    'launch without hooks gives no session the snapshot dir, the vault dir, the hook socket, or settings: resume $resume',
+    ({ resume }) => {
+      // given
+      const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, null);
+      // when
+      processes.launch(tab('card'), { resume, prompt: null });
+      // then
+      const joined = ptys[0].args.join(' ');
+      for (const name of ['MAPLE_SNAPSHOT_DIR', 'MAPLE_VAULT_DIR', 'MAPLE_SOCKET', '--settings']) {
+        expect(joined).not.toContain(name);
+      }
+    },
+  );
+
+  test.each([{ resume: false }, { resume: true }])(
+    'launch with desktop hooks passes the hooks settings and socket: resume $resume',
+    ({ resume }) => {
+      // given
+      const { processes, ptys } = setup(config, desktopHooks);
+      // when
+      processes.launch(tab('card'), { resume, prompt: null });
+      // then
+      const args = ptys[0].args;
+      const flags = args.indexOf('--dangerously-skip-permissions');
+      expect(args.slice(flags, flags + 3)).toEqual([
+        '--dangerously-skip-permissions',
+        '--settings',
+        '/tmp/maple/hooksFile.json',
+      ]);
+      expect(args).toContain('MAPLE_SOCKET=/tmp/maple.sock');
+    },
+  );
 
   test('launch for an unknown project throws', () => {
     // given
