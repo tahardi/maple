@@ -22,6 +22,7 @@ import {
   listNotes,
   openInObsidian,
   readNote,
+  renameFolder,
   renameNote,
   trashNote,
   writeNote,
@@ -335,6 +336,107 @@ describe('vault', () => {
     // then
     await expect(renamed).rejects.toThrow('renaming note: that folder does not exist');
     expect(existsSync(join(vault, 'Inbox.md'))).toBe(true);
+  });
+
+  test('renameFolder moves the folder and every note in it', async () => {
+    // given
+    const to = 'Maple';
+    // when
+    await renameFolder(vault, 'Projects/Maple', to);
+    // then
+    expect(readFileSync(join(vault, 'Maple', 'Spike.md'), 'utf8')).toBe('## Findings\n');
+    expect(existsSync(join(vault, 'Projects', 'Maple'))).toBe(false);
+  });
+
+  test('renameFolder rejects a name that already exists', async () => {
+    // given
+    mkdirSync(join(vault, 'Maple'));
+    // when
+    const renamed = renameFolder(vault, 'Projects/Maple', 'Maple');
+    // then
+    await expect(renamed).rejects.toThrow('renaming folder: a folder with that name already exists');
+    expect(existsSync(join(vault, 'Projects', 'Maple', 'Spike.md'))).toBe(true);
+    expect(existsSync(join(vault, 'Maple'))).toBe(true);
+    expect(existsSync(join(vault, 'Maple', 'Spike.md'))).toBe(false);
+  });
+
+  test.each([
+    { name: 'the folder itself', from: 'Projects', to: 'Projects/Projects' },
+    { name: 'its own subfolder', from: 'Projects', to: 'Projects/Maple/Projects' },
+    { name: 'the vault root', from: '', to: 'Projects/x' },
+  ])('renameFolder refuses to move $name inside itself', async ({ from, to }) => {
+    // given
+    const before = existsSync(join(vault, 'Projects', 'Maple', 'Spike.md'));
+    // when
+    const renamed = renameFolder(vault, from, to);
+    // then
+    await expect(renamed).rejects.toThrow('renaming folder: a folder cannot move inside itself');
+    expect(before).toBe(true);
+    expect(existsSync(join(vault, 'Projects', 'Maple', 'Spike.md'))).toBe(true);
+  });
+
+  test('renameFolder rejects a path outside the vault', async () => {
+    // given
+    const to = '../Moved';
+    // when
+    const renamed = renameFolder(vault, 'Projects', to);
+    // then
+    await expect(renamed).rejects.toThrow('renaming folder: path is outside the vault');
+    expect(existsSync(join(root, 'Moved'))).toBe(false);
+    expect(existsSync(join(vault, 'Projects'))).toBe(true);
+  });
+
+  test('renameFolder rejects a note', async () => {
+    // given
+    const from = 'Inbox.md';
+    // when
+    const renamed = renameFolder(vault, from, 'Projects/Inbox.md');
+    // then
+    await expect(renamed).rejects.toThrow('renaming folder: path is not a folder');
+    expect(existsSync(join(vault, 'Inbox.md'))).toBe(true);
+  });
+
+  test('renameFolder rejects a folder that does not exist', async () => {
+    // given
+    const to = 'Nope/Maple';
+    // when
+    const renamed = renameFolder(vault, 'Projects/Maple', to);
+    // then
+    await expect(renamed).rejects.toThrow('renaming folder: that folder does not exist');
+    expect(existsSync(join(vault, 'Projects', 'Maple'))).toBe(true);
+  });
+
+  test.each([
+    {
+      name: 'renameNote',
+      run: (dir: string) => renameNote(dir, 'Gone.md', 'Moved.md'),
+      error: 'renaming note: the note to move does not exist',
+    },
+    {
+      name: 'renameFolder',
+      run: (dir: string) => renameFolder(dir, 'Gone', 'Moved'),
+      error: 'renaming folder: the folder to move does not exist',
+    },
+  ])('$name rejects a source that no longer exists', async ({ run, error }) => {
+    // given
+    const dir = vault;
+    // when
+    const renamed = run(dir);
+    // then
+    await expect(renamed).rejects.toThrow(error);
+    expect(existsSync(join(vault, 'Moved.md'))).toBe(false);
+    expect(existsSync(join(vault, 'Moved'))).toBe(false);
+  });
+
+  test('renameFolder renames a symlink, not the folder it points to', async () => {
+    // given
+    symlinkSync(join(vault, 'Projects'), join(vault, 'Alias'));
+    // when
+    await renameFolder(vault, 'Alias', 'Moved');
+    // then
+    expect(lstatSync(join(vault, 'Moved')).isSymbolicLink()).toBe(true);
+    expect(existsSync(join(vault, 'Alias'))).toBe(false);
+    expect(existsSync(join(vault, 'Projects', 'Maple', 'Spike.md'))).toBe(true);
   });
 
   test('openInObsidian opens the full note path as an Obsidian link', async () => {

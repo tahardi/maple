@@ -19,7 +19,7 @@ type Props = {
   nameBox?: { folder: string; box: ReactNode };
   renaming?: { path: string; box: ReactNode };
   targetFolder?: string;
-  drag?: { start: (path: string) => boolean; end: () => void; drop: (folder: string) => void };
+  drag?: { start: (path: string, dir: boolean) => boolean; end: () => void; drop: (folder: string) => void };
 };
 
 export function FileTree({
@@ -80,12 +80,12 @@ export function FileTree({
         aria-current={node.dir && node.path === targetFolder ? 'location' : undefined}
         style={{ paddingLeft: 8 + depth * 12 }}
         aria-expanded={node.dir ? !collapsed(node.path) : undefined}
-        draggable={node.dir ? undefined : drag !== undefined}
+        draggable={drag !== undefined}
         onDragStart={(e) => {
-          if (node.dir || drag === undefined) {
+          if (drag === undefined) {
             return;
           }
-          if (drag.start(node.path)) {
+          if (drag.start(node.path, node.dir)) {
             setDragging(true);
           } else {
             e.preventDefault();

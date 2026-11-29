@@ -160,6 +160,7 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       createFolder: vi.fn(() => Promise.resolve()),
       trash: vi.fn(() => Promise.resolve()),
       rename: vi.fn(() => Promise.resolve()),
+      renameFolder: vi.fn(() => Promise.resolve()),
       duplicate: vi.fn((path: string) => Promise.resolve(path.replace(/\.md$/, ' 1.md'))),
       openInObsidian: vi.fn(() => Promise.resolve()),
       onChanged: vi.fn(unsubscribe),

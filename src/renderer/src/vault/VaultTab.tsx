@@ -19,6 +19,7 @@ import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
 import { NameBox } from './NameBox';
 import { NoteMenu } from './NoteMenu';
 import { inFolder } from './path/inFolder';
+import { movedPath } from './path/movedPath';
 import { parentOf } from './path/parentOf';
 import styles from './VaultTab.module.css';
 
@@ -38,7 +39,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const [menu, setMenu] = useState<{ path: string; x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [dragged, setDragged] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<{ path: string; dir: boolean } | null>(null);
   const [overRoot, setOverRoot] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const left = useColumnDrag(body, {
@@ -136,32 +137,41 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const renamed = (from: string, to: string) => {
     const old = `${VAULT_PREFIX}${from}`;
     const next = `${VAULT_PREFIX}${to}`;
-    setOpenFiles((files) => files.map((file) => (file === old ? next : file)));
-    setActiveFile((file) => (file === old ? next : file));
-    setEditFile((file) => (file === old ? next : file));
+    const follow = (file: string | null) => (file === null ? null : movedPath(file, old, next));
+    setOpenFiles((files) => files.map((file) => movedPath(file, old, next)));
+    setActiveFile(follow);
+    setEditFile(follow);
+    setMadeFolders((folders) => folders.map((made) => movedPath(made, from, to)));
+    setFolder((current) => movedPath(current, from, to));
     vault.refresh();
   };
 
   const move = (folder: string) => {
-    const from = dragged;
+    const item = dragged;
     setDragged(null);
-    if (from === null || parentOf(from) === folder) {
+    if (item === null || parentOf(item.path) === folder) {
       return;
     }
+    const from = item.path;
     const to = inFolder(folder, from.slice(from.lastIndexOf('/') + 1));
-    window.maple.vault.rename(from, to).then(() => {
+    const moved = item.dir ? window.maple.vault.renameFolder(from, to) : window.maple.vault.rename(from, to);
+    moved.then(() => {
       renamed(from, to);
       setError(null);
     }, fail);
   };
 
   const drag = {
-    start: (path: string) => {
-      if (unsaved(path)) {
+    start: (path: string, dir: boolean) => {
+      if (dir && Object.keys(drafts).some((key) => key.startsWith(`${VAULT_PREFIX}${path}/`))) {
+        setError('moving folder: save or discard the edits inside it first');
+        return false;
+      }
+      if (!dir && unsaved(path)) {
         setError('moving note: save or discard your edits first');
         return false;
       }
-      setDragged(path);
+      setDragged({ path, dir });
       return true;
     },
     end: () => {

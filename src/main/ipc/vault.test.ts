@@ -22,12 +22,14 @@ const {
   trashNote,
   trashItem,
   renameNote,
+  renameFolder,
   duplicateNote,
   openInObsidian,
   openExternal,
 } = vi.hoisted(() => {
   return {
     renameNote: vi.fn(),
+    renameFolder: vi.fn(),
     duplicateNote: vi.fn(),
     openInObsidian: vi.fn(),
     openExternal: vi.fn(),
@@ -53,6 +55,7 @@ vi.mock('@main/vault/vault', () => ({
   createFolder,
   trashNote,
   renameNote,
+  renameFolder,
   duplicateNote,
   openInObsidian,
 }));
@@ -229,6 +232,7 @@ describe('registerVault', () => {
     { channel: 'vault:createFolder', args: ['a'], logged: ['a'] },
     { channel: 'vault:trash', args: ['a.md'], logged: ['a.md'] },
     { channel: 'vault:rename', args: ['a.md', 'b.md'], logged: ['a.md', 'b.md'] },
+    { channel: 'vault:renameFolder', args: ['a', 'b'], logged: ['a', 'b'] },
     { channel: 'vault:duplicate', args: ['a.md'], logged: ['a.md'] },
     { channel: 'vault:openInObsidian', args: ['a.md'], logged: ['a.md'] },
   ])('$channel rejects and logs without a vaultDir', async ({ channel, args, logged }) => {
@@ -293,6 +297,15 @@ describe('registerVault', () => {
     await invoke('/vault', 'vault:rename', 'Inbox.md', 'Projects/Inbox.md');
     // then
     expect(renameNote).toHaveBeenCalledWith('/vault', 'Inbox.md', 'Projects/Inbox.md');
+  });
+
+  test('vault:renameFolder renames the folder in the configured dir', async () => {
+    // given
+    renameFolder.mockResolvedValue(undefined);
+    // when
+    await invoke('/vault', 'vault:renameFolder', 'Projects/Maple', 'Maple');
+    // then
+    expect(renameFolder).toHaveBeenCalledWith('/vault', 'Projects/Maple', 'Maple');
   });
 
   test('vault:duplicate returns the path of the copy', async () => {
