@@ -25,6 +25,10 @@ const decisionsSchema: z.ZodType<StoredDecision[]> = z
       severityOverride: z.enum(['high', 'medium', 'low']).nullable(),
       fingerprint: z.string().max(64).nullable().default(null),
       handedOver: z.boolean().default(false),
+      applied: z
+        .object({ at: time, commit: z.string().max(64).nullable(), cardKey: z.string().max(40).nullable() })
+        .nullable()
+        .default(null),
     }),
   )
   .max(500);
