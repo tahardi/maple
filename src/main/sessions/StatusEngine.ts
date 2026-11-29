@@ -109,6 +109,10 @@ export class StatusEngine extends EventEmitter<Events> {
 
   hook(e: HookEvent): void {
     if (e.event === 'UserPromptSubmit') {
+      const tracked = this.tabs.get(e.tabId);
+      if (tracked) {
+        tracked.resumedAt = null;
+      }
       this.bump(e.tabId);
       this.apply(e.tabId, { type: 'prompt' });
     } else if (e.event === 'Notification' && e.notificationType === 'permission_prompt') {
