@@ -40,6 +40,9 @@ export class LocalRunner implements Runner {
   }
 
   follow(path: string, onLine: (line: string) => void): () => void {
-    return followLines(() => this.deps.spawn('tail', ['-n', '0', '-F', '--', path]), onLine);
+    return followLines(
+      () => this.deps.spawn('tail', ['-n', '0', '-F', `--pid=${String(process.pid)}`, '--', path]),
+      onLine,
+    );
   }
 }

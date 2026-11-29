@@ -90,6 +90,19 @@ describe('LocalRunner', () => {
     }
   });
 
+  test('follow exits with Maple so a crash leaves no tail behind', () => {
+    // given
+    const spawn = vi.fn(() => {
+      throw new Error('stop');
+    });
+    const runner = new LocalRunner({ spawn: spawn as unknown as typeof childSpawn, spawnPty: vi.fn() });
+    // when
+    const follow = () => runner.follow('/f', () => undefined);
+    // then
+    expect(follow).toThrow('stop');
+    expect(spawn).toHaveBeenCalledWith('tail', ['-n', '0', '-F', `--pid=${String(process.pid)}`, '--', '/f']);
+  });
+
   test('spawnPty starts the command with the env merged over the parent env', () => {
     // given
     vi.stubEnv('CLAUDE_CODE_CHILD_SESSION', '1');
