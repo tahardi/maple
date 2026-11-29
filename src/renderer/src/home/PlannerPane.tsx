@@ -15,11 +15,13 @@ type Props = {
   onSelectReady: () => void;
   onStart: () => void;
   onClear: () => void;
+  adding: readonly string[];
+  onAdd: () => void;
   toAccept: readonly string[];
   onAccept: () => void;
   onAcceptAndStart: () => void;
   failure: string | null;
-  busy: 'start' | 'accept' | 'acceptAndStart' | null;
+  busy: 'start' | 'accept' | 'acceptAndStart' | 'add' | null;
   width: number;
 };
 
@@ -32,6 +34,8 @@ export function PlannerPane({
   onSelectReady,
   onStart,
   onClear,
+  adding,
+  onAdd,
   toAccept,
   onAccept,
   onAcceptAndStart,
@@ -105,19 +109,28 @@ export function PlannerPane({
             {`Select ready (${String(readyCount)})`}
           </button>
           {selected.length > 0 && (
-            <>
-              <Button
-                label={`Start ${String(selected.length)} selected`}
-                variant="primary"
-                onClick={onStart}
-                disabled={running}
-                busy={busy === 'start'}
-                busyLabel="Starting…"
-              />
-              <button onClick={onClear} disabled={running}>
-                Clear
-              </button>
-            </>
+            <Button
+              label={`Start ${String(selected.length)} selected`}
+              variant="primary"
+              onClick={onStart}
+              disabled={running}
+              busy={busy === 'start'}
+              busyLabel="Starting…"
+            />
+          )}
+          {adding.length > 0 && (
+            <Button
+              label={`Add ${String(adding.length)} to sprint`}
+              onClick={onAdd}
+              disabled={running}
+              busy={busy === 'add'}
+              busyLabel="Adding…"
+            />
+          )}
+          {(selected.length > 0 || adding.length > 0) && (
+            <button onClick={onClear} disabled={running}>
+              Clear
+            </button>
           )}
           {toAccept.length > 0 && (
             <>

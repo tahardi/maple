@@ -63,12 +63,14 @@ export function HomeTab({ projectKey }: Props) {
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [picked, setPicked] = useState<readonly string[]>([]);
+  const [backlogPicked, setBacklogPicked] = useState<readonly string[]>([]);
   const [suggested, setSuggested] = useState<readonly string[]>([]);
   const [confirming, setConfirming] = useState<'accept' | 'acceptAndStart' | null>(null);
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(new Set());
-  const [batch, setBatch] = useState<'start' | 'accept' | 'acceptAndStart' | null>(null);
+  const [batch, setBatch] = useState<'start' | 'accept' | 'acceptAndStart' | 'add' | null>(null);
   const backlogCards = backlog?.data?.flatMap((g) => g.cards) ?? [];
+  const adding = backlogCards.map((c) => c.key).filter((key) => backlogPicked.includes(key));
   const backlogToDo = backlogCards.filter((c) => c.status === 'To Do');
   const accepting = backlogToDo.filter((c) => suggested.includes(c.key));
   const toAccept = accepting.map((c) => c.key);
@@ -134,6 +136,9 @@ export function HomeTab({ projectKey }: Props) {
   const toggle = (key: string) => {
     setPicked(selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key]);
   };
+  const toggleBacklog = (key: string) => {
+    setBacklogPicked(adding.includes(key) ? adding.filter((k) => k !== key) : [...adding, key]);
+  };
   const start = async (keys: readonly string[]): Promise<readonly string[]> => {
     setFailure(null);
     markBusy(keys, true);
@@ -180,9 +185,10 @@ export function HomeTab({ projectKey }: Props) {
     } catch (err: unknown) {
       setFailure(errorText(err));
       return;
+    } finally {
+      refreshSprint();
+      refreshBacklog();
     }
-    refreshSprint();
-    refreshBacklog();
     if (andStart) {
       await startSelected(startKeys);
     }
@@ -194,10 +200,24 @@ export function HomeTab({ projectKey }: Props) {
       await window.maple.jira.moveToSprint(sprintId, [key]);
     } catch (err: unknown) {
       setFailure(errorText(err));
-      return;
+    } finally {
+      refreshSprint();
+      refreshBacklog();
     }
-    refreshSprint();
-    refreshBacklog();
+  };
+  const addSelected = async (sprintId: number) => {
+    setFailure(null);
+    setBatch('add');
+    try {
+      await window.maple.jira.moveToSprint(sprintId, adding);
+      setBacklogPicked([]);
+    } catch (err: unknown) {
+      setFailure(errorText(err));
+    } finally {
+      setBatch(null);
+      refreshSprint();
+      refreshBacklog();
+    }
   };
   const onAddToSprint = activeSprint
     ? () => {
@@ -237,7 +257,9 @@ export function HomeTab({ projectKey }: Props) {
             groups={backlog.data}
             highlighted={toAccept}
             queued={queuedKeys}
+            picked={adding}
             onSelect={select}
+            onToggle={activeSprint ? toggleBacklog : undefined}
             drag={backlogDrag}
           />
         )}
@@ -283,7 +305,14 @@ export function HomeTab({ projectKey }: Props) {
         }}
         onClear={() => {
           setPicked([]);
+          setBacklogPicked([]);
           setFailure(null);
+        }}
+        adding={adding}
+        onAdd={() => {
+          if (activeSprint) {
+            void addSelected(activeSprint.id);
+          }
         }}
         toAccept={toAccept}
         onAccept={() => {

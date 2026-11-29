@@ -10,11 +10,13 @@ type Props = {
   groups: readonly BacklogGroup[];
   highlighted?: readonly string[];
   queued?: readonly string[];
+  picked?: readonly string[];
   onSelect: (key: string) => void;
+  onToggle?: (key: string) => void;
   drag: ColumnDrag;
 };
 
-export function Backlog({ groups, highlighted = [], queued = [], onSelect, drag }: Props) {
+export function Backlog({ groups, highlighted = [], queued = [], picked = [], onSelect, onToggle, drag }: Props) {
   const [open, setOpen] = useState(false);
   const count = groups.reduce((sum, g) => sum + g.cards.length, 0);
 
@@ -48,6 +50,16 @@ export function Backlog({ groups, highlighted = [], queued = [], onSelect, drag 
                   className={styles.card}
                   data-highlighted={highlighted.includes(card.key) ? 'true' : undefined}
                 >
+                  {onToggle && (
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${card.key}`}
+                      checked={picked.includes(card.key)}
+                      onChange={() => {
+                        onToggle(card.key);
+                      }}
+                    />
+                  )}
                   <button
                     className={styles.button}
                     onClick={() => {

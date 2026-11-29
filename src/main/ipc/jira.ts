@@ -75,9 +75,12 @@ export function registerJira(deps: IpcDeps, logger: Logger = appLogger): void {
         if (!client) {
           throw new Error(error);
         }
-        await client.moveToSprint(sprintId, keys);
-        caches.sprint.clear();
-        caches.backlog.clear();
+        try {
+          await client.moveToSprint(sprintId, keys);
+        } finally {
+          caches.sprint.clear();
+          caches.backlog.clear();
+        }
       }),
   );
   handle('jira', 'report', z.tuple([reportArg]), (report) =>

@@ -1249,6 +1249,156 @@ describe('HomeTab', () => {
     expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50', 'DIG-52']);
   });
 
+  test('ticking backlog cards offers Add 2 to sprint and moves them in backlog order', async () => {
+    // given
+    const { moveToSprint, sprint, backlog } = acceptSetup();
+    await screen.findByTestId('claude-pane');
+    await userEvent.click(await screen.findByText('Backlog (2)'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-51' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
+    const sprintLoads = sprint.mock.calls.length;
+    const backlogLoads = backlog.mock.calls.length;
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add 2 to sprint' }));
+    // then
+    expect(moveToSprint).toHaveBeenCalledTimes(1);
+    expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50', 'DIG-51']);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(sprint.mock.calls.length).toBeGreaterThan(sprintLoads);
+    });
+    expect(backlog.mock.calls.length).toBeGreaterThan(backlogLoads);
+    expect(screen.getByRole('checkbox', { name: 'Select DIG-50' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Select DIG-51' })).not.toBeChecked();
+    expect(screen.queryByRole('button', { name: /^Add \d+ to sprint$/ })).not.toBeInTheDocument();
+  });
+
+  test('Add moves only backlog ticks and Start starts only To Do ticks', async () => {
+    // given
+    const startCard = vi.fn<Window['maple']['tabs']['startCard']>(() => Promise.resolve(null));
+    const { moveToSprint } = acceptSetup({}, startCard);
+    await screen.findByTestId('claude-pane');
+    await userEvent.click(await screen.findByText('Backlog (2)'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-41' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 to sprint' }));
+    // then
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Add 1 to sprint' })).not.toBeInTheDocument();
+    });
+    expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50']);
+    expect(startCard).not.toHaveBeenCalled();
+    expect(screen.getByRole('checkbox', { name: 'Select DIG-41' })).toBeChecked();
+    // when
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
+    moveToSprint.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Start 1 selected' }));
+    // then
+    await waitFor(() => {
+      expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-41');
+    });
+    expect(startCard).toHaveBeenCalledTimes(1);
+    expect(moveToSprint).not.toHaveBeenCalled();
+  });
+
+  test('a failed Add keeps the backlog ticks and shows the error under the planner', async () => {
+    // given
+    const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: boom')));
+    acceptSetup({ moveToSprint });
+    await screen.findByTestId('claude-pane');
+    await userEvent.click(await screen.findByText('Backlog (2)'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 to sprint' }));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^moving cards to sprint: boom$/);
+    expect(screen.getByRole('button', { name: 'Add 1 to sprint' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select DIG-50' })).toBeChecked();
+  });
+
+  test('a failed Add still reloads the sprint and backlog', async () => {
+    // given
+    const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: assigning DIG-50: boom')));
+    const { sprint, backlog } = acceptSetup({ moveToSprint });
+    await screen.findByTestId('claude-pane');
+    await userEvent.click(await screen.findByText('Backlog (2)'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
+    const sprintLoads = sprint.mock.calls.length;
+    const backlogLoads = backlog.mock.calls.length;
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 to sprint' }));
+    // then
+    await screen.findByRole('alert');
+    await waitFor(() => {
+      expect(sprint.mock.calls.length).toBeGreaterThan(sprintLoads);
+    });
+    expect(backlog.mock.calls.length).toBeGreaterThan(backlogLoads);
+  });
+
+  test.each([
+    {
+      name: 'Add to sprint',
+      open: async (emit: (keys: string[]) => void) => {
+        emit([]);
+        await openBacklogCard('DIG-50');
+        await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
+      },
+      confirm: 'Move to sprint',
+    },
+    {
+      name: 'Accept 1 and start all',
+      open: async (emit: (keys: string[]) => void) => {
+        emit(['DIG-50']);
+        await userEvent.click(await screen.findByRole('button', { name: 'Accept 1 and start all' }));
+      },
+      confirm: 'Move and start',
+    },
+  ])('a failed $name still reloads the sprint and backlog and starts nothing', async ({ open, confirm }) => {
+    // given
+    const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: assigning DIG-50: boom')));
+    const { emit, sprint, backlog, startCard } = acceptSetup({ moveToSprint });
+    await screen.findByTestId('claude-pane');
+    await screen.findByText('Backlog (2)');
+    await open(emit);
+    const sprintLoads = sprint.mock.calls.length;
+    const backlogLoads = backlog.mock.calls.length;
+    // when
+    await userEvent.click(screen.getByRole('button', { name: confirm }));
+    // then
+    await screen.findByRole('alert');
+    await waitFor(() => {
+      expect(sprint.mock.calls.length).toBeGreaterThan(sprintLoads);
+    });
+    expect(backlog.mock.calls.length).toBeGreaterThan(backlogLoads);
+    expect(startCard).not.toHaveBeenCalled();
+  });
+
+  test('Clear unticks backlog cards too', async () => {
+    // given
+    acceptSetup();
+    await screen.findByTestId('claude-pane');
+    await userEvent.click(await screen.findByText('Backlog (2)'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-41' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    // then
+    expect(screen.getByRole('checkbox', { name: 'Select DIG-41' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Select DIG-50' })).not.toBeChecked();
+    expect(screen.queryByRole('button', { name: /^Add \d+ to sprint$/ })).not.toBeInTheDocument();
+  });
+
+  test('backlog rows have no checkboxes with no active sprint', async () => {
+    // given
+    acceptSetup({ sprint: () => Promise.resolve({ data: null, error: null, fetchedAt: null }) });
+    await screen.findByText('No active sprint');
+    // when
+    await userEvent.click(await screen.findByText('Backlog (2)'));
+    // then
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+  });
+
   test('clicking a backlog card opens the panel with its description', async () => {
     // given
     acceptSetup({ backlog: () => Promise.resolve({ data: BLOCKED_BACKLOG, error: null, fetchedAt: null }) });
