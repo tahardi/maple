@@ -1,12 +1,13 @@
 import type { ChildProcessWithoutNullStreams, spawn as childSpawn } from 'node:child_process';
 import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import type { connect as netConnect, Socket } from 'node:net';
 import { homedir } from 'node:os';
 import { PassThrough } from 'node:stream';
 import type { IPty, spawn as ptySpawn } from 'node-pty';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { RemoteConfig } from '@shared/types/config/remoteConfig';
-import { remoteCommand, shellQuote, SshRunner } from './sshRunner';
+import { BACKOFF_MS, backoffMs, REACHABLE_TIMEOUT_MS, remoteCommand, shellQuote, SshRunner } from './sshRunner';
 
 type FakeChild = EventEmitter & { stdout: PassThrough; stderr: PassThrough; stdin: PassThrough; kill: () => void };
 
@@ -70,9 +71,21 @@ function fakeSpawn(...children: FakeChild[]): typeof childSpawn {
   return spawn as unknown as typeof childSpawn;
 }
 
-function runner(spawn: typeof childSpawn, config: RemoteConfig = remote): SshRunner {
+function connectedSocket(): typeof netConnect {
+  return vi.fn(() => {
+    const socket = fakeSocket();
+    setImmediate(() => socket.emit('connect'));
+    return socket;
+  }) as unknown as typeof netConnect;
+}
+
+function runner(
+  spawn: typeof childSpawn,
+  config: RemoteConfig = remote,
+  connect: typeof netConnect = connectedSocket(),
+): SshRunner {
   const spawnPty = vi.fn<typeof ptySpawn>();
-  return new SshRunner(config, configDir, { spawn, spawnPty });
+  return new SshRunner(config, configDir, { spawn, spawnPty, connect });
 }
 
 describe('shellQuote', () => {
@@ -199,7 +212,7 @@ describe('SshRunner', () => {
   test('spawnPty sends env values through the ssh environment, never the command line', () => {
     // given
     const spawnPty = vi.fn<typeof ptySpawn>(() => ({}) as IPty);
-    const ssh = new SshRunner(remote, configDir, { spawn: fakeSpawn(), spawnPty });
+    const ssh = new SshRunner(remote, configDir, { spawn: fakeSpawn(), spawnPty, connect: connectedSocket() });
     const env = { MAPLE_TAB_ID: 't1', JIRA_API_TOKEN: 'secret-token' };
     // when
     ssh.spawnPty(['tmux', 'new-session'], { cwd: '/home/dev/x', env, cols: 120, rows: 40 });
@@ -340,26 +353,123 @@ function openChild(): FakeChild {
   });
 }
 
-function stubbed(check: () => Promise<boolean>, start: () => Promise<void>) {
+type FakeSocket = EventEmitter & { setTimeout: (ms: number) => void; destroy: () => void; end: () => void };
+
+function fakeSocket(): FakeSocket {
+  const socket = new EventEmitter();
+  return Object.assign(socket, {
+    setTimeout: vi.fn((ms: number) => {
+      setTimeout(() => socket.emit('timeout'), ms);
+    }),
+    destroy: vi.fn(),
+    end: vi.fn(),
+  });
+}
+
+function probe(socket: FakeSocket): typeof netConnect {
+  return vi.fn(() => socket as unknown as Socket);
+}
+
+describe('SshRunner.reachable', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('is true when the VM answers on port 22', async () => {
+    // given
+    const socket = fakeSocket();
+    const connect = probe(socket);
+    const ssh = runner(fakeSpawn(), remote, connect);
+
+    // when
+    const result = ssh.reachable();
+    socket.emit('connect');
+
+    // then
+    await expect(result).resolves.toBe(true);
+    expect(connect).toHaveBeenCalledWith({ host: '192.168.150.10', port: 22 });
+    expect(socket.destroy).toHaveBeenCalled();
+  });
+
+  test('is false when the connect errors', async () => {
+    // given
+    const socket = fakeSocket();
+    const ssh = runner(fakeSpawn(), remote, probe(socket));
+
+    // when
+    const result = ssh.reachable();
+    socket.emit('error', Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }));
+
+    // then
+    await expect(result).resolves.toBe(false);
+    expect(socket.destroy).toHaveBeenCalled();
+  });
+
+  test('is false when the connect never answers', async () => {
+    // given
+    vi.useFakeTimers();
+    const socket = fakeSocket();
+    const ssh = runner(fakeSpawn(), remote, probe(socket));
+
+    // when
+    const result = ssh.reachable();
+    await vi.advanceTimersByTimeAsync(REACHABLE_TIMEOUT_MS + 1);
+
+    // then
+    await expect(result).resolves.toBe(false);
+    expect(socket.destroy).toHaveBeenCalled();
+  });
+});
+
+function stubbed(
+  check: () => Promise<boolean>,
+  start: () => Promise<void>,
+  reachable: () => Promise<boolean> = () => Promise.resolve(true),
+) {
   const ssh = runner(fakeSpawn());
   return {
     ssh,
     check: vi.spyOn(ssh, 'check').mockImplementation(check),
     start: vi.spyOn(ssh, 'start').mockImplementation(start),
+    reachable: vi.spyOn(ssh, 'reachable').mockImplementation(reachable),
   };
 }
+
+describe('backoffMs', () => {
+  test.each([
+    { failures: 1, want: 30_000 },
+    { failures: 2, want: 60_000 },
+    { failures: 3, want: 120_000 },
+    { failures: 4, want: 300_000 },
+    { failures: 9, want: 300_000 },
+  ])('waits $want ms after $failures failures', ({ failures, want }) => {
+    // given
+    const count = failures;
+
+    // when
+    const wait = backoffMs(count);
+
+    // then
+    expect(wait).toBe(want);
+  });
+});
 
 function hooks() {
   const calls: string[] = [];
   return {
     calls,
     touch: vi.fn(() => calls.push('touch')),
+    unreachable: vi.fn(() => calls.push('unreachable')),
     restarted: vi.fn(() => calls.push('restarted')),
     failed: vi.fn<(err: unknown) => void>(),
   };
 }
 
 describe('SshRunner.connect', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   test('reuses a live master without a touch', async () => {
     // given
     const { ssh, start } = stubbed(
@@ -367,8 +477,9 @@ describe('SshRunner.connect', () => {
       () => Promise.resolve(),
     );
     const touch = vi.fn();
+    const unreachable = vi.fn();
     // when
-    const started = await ssh.connect(touch);
+    const started = await ssh.connect({ touch, unreachable });
     // then
     expect(started).toBe(false);
     expect(touch).not.toHaveBeenCalled();
@@ -386,7 +497,7 @@ describe('SshRunner.connect', () => {
       },
     );
     // when
-    const started = await ssh.connect(() => order.push('touch'));
+    const started = await ssh.connect({ touch: () => order.push('touch'), unreachable: vi.fn() });
     // then
     expect(started).toBe(true);
     expect(order).toEqual(['touch', 'start']);
@@ -400,8 +511,9 @@ describe('SshRunner.connect', () => {
       () => Promise.reject(err),
     );
     const touch = vi.fn();
+    const unreachable = vi.fn();
     // when
-    const result = ssh.connect(touch);
+    const result = ssh.connect({ touch, unreachable });
     // then
     await expect(result).rejects.toBe(err);
     expect(touch).toHaveBeenCalledTimes(1);
@@ -418,10 +530,13 @@ describe('SshRunner.connect', () => {
         }),
     );
     const touch = vi.fn();
+    const unreachable = vi.fn();
     // when
-    const first = ssh.connect(touch);
-    const second = ssh.connect(touch);
-    await Promise.resolve();
+    const first = ssh.connect({ touch, unreachable });
+    const second = ssh.connect({ touch, unreachable });
+    await vi.waitFor(() => {
+      expect(start).toHaveBeenCalled();
+    });
     started();
     // then
     await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
@@ -435,9 +550,9 @@ describe('SshRunner.connect', () => {
       () => Promise.resolve(false),
       () => Promise.resolve(),
     );
-    await ssh.connect(vi.fn());
+    await ssh.connect({ touch: vi.fn(), unreachable: vi.fn() });
     // when
-    await ssh.connect(vi.fn());
+    await ssh.connect({ touch: vi.fn(), unreachable: vi.fn() });
     // then
     expect(start).toHaveBeenCalledTimes(2);
   });
@@ -448,14 +563,94 @@ describe('SshRunner.connect', () => {
     start.mockRejectedValueOnce(new Error('starting ssh master: timing out')).mockResolvedValueOnce(undefined);
     const { ssh } = stubbed(() => Promise.resolve(false), start);
 
-    await ssh.connect(vi.fn()).catch(() => undefined);
+    vi.useFakeTimers();
+    await ssh.connect({ touch: vi.fn(), unreachable: vi.fn() }).catch(() => undefined);
+    vi.advanceTimersByTime(BACKOFF_MS);
 
     // when
-    const again = await ssh.connect(vi.fn());
+    const again = await ssh.connect({ touch: vi.fn(), unreachable: vi.fn() });
 
     // then
     expect(again).toBe(true);
     expect(start).toHaveBeenCalledTimes(2);
+  });
+  test('skips the touch and the start when the VM does not answer', async () => {
+    // given
+    const { ssh, start } = stubbed(
+      () => Promise.resolve(false),
+      () => Promise.resolve(),
+      () => Promise.resolve(false),
+    );
+    const h = hooks();
+
+    // when
+    const started = await ssh.connect(h);
+
+    // then
+    expect(started).toBe(false);
+    expect(start).not.toHaveBeenCalled();
+    expect(h.calls).toEqual(['unreachable']);
+  });
+
+  test('reports the outage once while the VM stays down', async () => {
+    // given
+    const { ssh } = stubbed(
+      () => Promise.resolve(false),
+      () => Promise.resolve(),
+      () => Promise.resolve(false),
+    );
+    const h = hooks();
+
+    // when
+    for (let i = 0; i < 5; i++) {
+      await ssh.connect(h);
+    }
+
+    // then
+    expect(h.calls).toEqual(['unreachable']);
+  });
+
+  test('asks for a touch once the VM answers again', async () => {
+    // given
+    const reachable = vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false).mockResolvedValue(true);
+    const { ssh, start } = stubbed(
+      () => Promise.resolve(false),
+      () => Promise.resolve(),
+      reachable,
+    );
+    const h = hooks();
+    await ssh.connect(h);
+
+    // when
+    const started = await ssh.connect(h);
+
+    // then
+    expect(started).toBe(true);
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(h.calls).toEqual(['unreachable', 'touch']);
+  });
+
+  test('waits out the backoff before asking for another touch', async () => {
+    // given
+    vi.useFakeTimers();
+    const { ssh } = stubbed(
+      () => Promise.resolve(false),
+      () => Promise.reject(new Error('starting ssh master: timing out')),
+    );
+    const h = hooks();
+    await ssh.connect(h).catch(() => undefined);
+
+    // when
+    vi.advanceTimersByTime(BACKOFF_MS - 1);
+    const early = await ssh.connect(h);
+    const touchesBefore = h.touch.mock.calls.length;
+    vi.advanceTimersByTime(1);
+    await ssh.connect(h).catch(() => undefined);
+
+    // then
+    expect(early).toBe(false);
+    expect(touchesBefore).toBe(1);
+    expect(h.touch).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -545,6 +740,48 @@ describe('SshRunner.keepAlive', () => {
     await vi.advanceTimersByTimeAsync(90_000);
     // then
     expect(check).not.toHaveBeenCalled();
+  });
+
+  test('stays quiet across a whole outage', async () => {
+    // given
+    const { ssh, start } = stubbed(
+      () => Promise.resolve(false),
+      () => Promise.resolve(),
+      () => Promise.resolve(false),
+    );
+    const h = hooks();
+
+    // when
+    const stop = ssh.keepAlive(h);
+    await vi.advanceTimersByTimeAsync(10 * 30_000);
+    stop();
+
+    // then
+    expect(h.calls).toEqual(['unreachable']);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  test('asks for one touch when the VM comes back', async () => {
+    // given
+    let master = false;
+    let ticks = 0;
+    const { ssh } = stubbed(
+      () => Promise.resolve(master),
+      () => {
+        master = true;
+        return Promise.resolve();
+      },
+      () => Promise.resolve(++ticks > 3),
+    );
+    const h = hooks();
+
+    // when
+    const stop = ssh.keepAlive(h);
+    await vi.advanceTimersByTimeAsync(6 * 30_000);
+    stop();
+
+    // then
+    expect(h.calls).toEqual(['unreachable', 'touch', 'restarted']);
   });
 
   test('ticks never overlap', async () => {
