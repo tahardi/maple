@@ -247,23 +247,41 @@ describe('PrPoller', () => {
     expect(result.data?.number).toBe(5);
   });
 
+  const noOrigin = () => Promise.resolve(null);
+
   test.each([
     {
       name: 'the branch lookup fails',
       tabs: [tab('1', ['/a'])],
       branch: () => Promise.reject(new Error('listing branch: git down')),
+      remote: noOrigin,
       want: 'listing branch: git down',
     },
     {
       name: 'the project is unknown',
       tabs: [tab('1', ['/a'], { projectKey: 'NOPE' })],
       branch: () => Promise.resolve('b'),
+      remote: noOrigin,
       want: 'finding project repo: unknown project NOPE',
     },
-  ])('reports an error for the worktree when $name', async ({ tabs, branch, want }) => {
+    {
+      name: 'the project is unknown and the worktree has an origin',
+      tabs: [tab('1', ['/a'], { projectKey: 'NOPE' })],
+      branch: () => Promise.resolve('b'),
+      remote: () => Promise.resolve('tahardi/pluckmd'),
+      want: 'finding project repo: unknown project NOPE',
+    },
+    {
+      name: 'the origin lookup fails',
+      tabs: [tab('1', ['/a'])],
+      branch: () => Promise.resolve('b'),
+      remote: () => Promise.reject(new Error('reading origin: git down')),
+      want: 'reading origin: git down',
+    },
+  ])('reports an error for the worktree when $name', async ({ tabs, branch, remote, want }) => {
     // given
     const { run } = github({});
-    const prs = poller(() => tabs, run, branch);
+    const prs = poller(() => tabs, run, branch, remote);
     await prs.poll();
     // when
     const result = await prs.latest('1', '/a');
@@ -331,36 +349,39 @@ describe('PrPoller', () => {
     expect(queried).toEqual([['tahardi/dotclaude@b/wts/dotclaude-xena-1-x']]);
   });
 
-  test('queries only the origin repo when the worktree has one', async () => {
+  test.each([
+    {
+      name: 'an unlisted origin repo',
+      projectKey: 'XENA',
+      worktree: '/wts/pluckmd-xena-65-x',
+      origin: 'tahardi/pluckmd',
+    },
+    {
+      name: 'the origin repo over the folder name',
+      projectKey: 'XENA',
+      worktree: '/wts/dotclaude-xena-1-x',
+      origin: 'tahardi/maple',
+    },
+    {
+      name: 'the origin repo over a single-repo project',
+      projectKey: 'MPL',
+      worktree: '/wts/dotclaude-mpl-1-x',
+      origin: 'tahardi/dotclaude',
+    },
+  ])('queries only $name', async ({ projectKey, worktree, origin }) => {
     // given
     const { run, queried } = github({});
-    const tabs = [tab('1', ['/wts/pluckmd-xena-65-x'], { projectKey: 'XENA' })];
+    const tabs = [tab('1', [worktree], { projectKey })];
     const prs = poller(
       () => tabs,
       run,
       undefined,
-      () => Promise.resolve('tahardi/pluckmd'),
+      () => Promise.resolve(origin),
     );
     // when
     await prs.poll();
     // then
-    expect(queried).toEqual([['tahardi/pluckmd@b/wts/pluckmd-xena-65-x']]);
-  });
-
-  test('prefers the origin repo over the folder name', async () => {
-    // given
-    const { run, queried } = github({});
-    const tabs = [tab('1', ['/wts/dotclaude-xena-1-x'], { projectKey: 'XENA' })];
-    const prs = poller(
-      () => tabs,
-      run,
-      undefined,
-      () => Promise.resolve('tahardi/maple'),
-    );
-    // when
-    await prs.poll();
-    // then
-    expect(queried).toEqual([['tahardi/maple@b/wts/dotclaude-xena-1-x']]);
+    expect(queried).toEqual([[`${origin}@b${worktree}`]]);
   });
 
   test('never serves another repo PR when the origin repo has none', async () => {
@@ -379,18 +400,6 @@ describe('PrPoller', () => {
     const result = await prs.latest('1', worktree);
     // then
     expect(result.data).toBeNull();
-  });
-
-  test('reports an error when reading the origin fails', async () => {
-    // given
-    const { run } = github({});
-    const remote = () => Promise.reject(new Error('reading origin: git down'));
-    const prs = poller(() => [tab('1', ['/a'])], run, undefined, remote);
-    await prs.poll();
-    // when
-    const result = await prs.latest('1', '/a');
-    // then
-    expect(result).toEqual({ data: null, error: 'reading origin: git down', fetchedAt: null });
   });
 
   test.each<{ name: string; found: Record<string, Pr[]>; want: string | null }>([
