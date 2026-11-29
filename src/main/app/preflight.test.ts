@@ -169,6 +169,20 @@ describe('runPreflight', () => {
     );
   });
 
+  test('reports why ssh could not reach the VM', async () => {
+    // given
+    const exec = vi.fn().mockResolvedValue({ code: 255, stdout: '', stderr: 'Connection refused\n' });
+    const remote = fakeRemoteRunner({ exec, readFile: vi.fn().mockResolvedValue(Buffer.from('{}')) });
+
+    // when
+    const problems = await runPreflight(fakeRunner({}), remote, home, presentEnv, []);
+
+    // then
+    expect(problems).toEqual(
+      ['claude', 'git', 'tmux'].map((tool) => ({ tool, message: `checking ${tool} in the VM: Connection refused` })),
+    );
+  });
+
   test('checks claude, git and tmux in the VM and gh and ssh on the desktop', async () => {
     // given
     const desktop: string[] = [];

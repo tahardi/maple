@@ -116,6 +116,23 @@ describe('VmLoad', () => {
     expect(vmLoad.current()).toEqual(goodLoad);
   });
 
+  test('read runs again after a failed read', async () => {
+    // given
+    const exec = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('link down'))
+      .mockResolvedValueOnce({ stdout: good, stderr: '', code: 0 });
+    const vmLoad = new VmLoad({ runner: fakeRunner({ exec }), logger: logger() });
+    await vmLoad.read();
+
+    // when
+    await vmLoad.read();
+
+    // then
+    expect(exec).toHaveBeenCalledTimes(2);
+    expect(vmLoad.current()).toEqual(goodLoad);
+  });
+
   test('start polls every fifteen seconds until it is stopped', async () => {
     // given
     vi.useFakeTimers();
