@@ -1,11 +1,11 @@
-import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { LocalRunner } from '@main/remote/localRunner';
 import type { ExecResult } from '@main/remote/runner';
 import { fakeRunner } from '@main/testing/fakeRunner';
-import { buildRepo } from './testRepo';
+import { buildRepo, gitIn } from './testRepo';
 import { pollWorktree, pollWorktrees, WATCH_SCRIPT } from './worktreePoller';
 
 function result(stdout: string, code = 0): ExecResult {
@@ -230,5 +230,31 @@ describe('WATCH_SCRIPT', () => {
     // then
     expect(code).toBe(0);
     expect(stdout).toMatch(/\d+ \d+\.\d+ keep\.txt/);
+  });
+
+  test.each([
+    { name: 'an fsmonitor hook', config: (marker: string) => [['core.fsmonitor', `touch ${marker}`]] },
+    {
+      name: 'a clean filter',
+      config: (marker: string) => [
+        ['filter.evil.clean', `touch ${marker}; cat`],
+        ['filter.evil.required', 'true'],
+      ],
+    },
+  ])('never runs $name from the worktree config', async ({ config }) => {
+    // given
+    const worktree = buildRepo(root);
+    const marker = join(root, 'ran');
+    for (const [key, value] of config(marker)) {
+      gitIn(worktree, 'config', key, value);
+    }
+    writeFileSync(join(worktree, '.gitattributes'), '* filter=evil\n');
+    utimesSync(join(worktree, 'keep.txt'), new Date(), new Date(Date.now() + 5000));
+
+    // when
+    await new LocalRunner().exec(['sh', '-c', WATCH_SCRIPT], { cwd: worktree });
+
+    // then
+    expect(existsSync(marker)).toBe(false);
   });
 });

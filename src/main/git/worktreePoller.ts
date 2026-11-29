@@ -1,8 +1,16 @@
 import type { ExecResult, Runner } from '@main/remote/runner';
 
-export const WATCH_SCRIPT =
-  'git rev-parse HEAD && git status --porcelain=v1 -z --untracked-files=all && ' +
-  '{ git ls-files -z -m -o --exclude-standard | xargs -0 -r stat -c "%s %.Y %n" -- 2>/dev/null || true; }';
+export const WATCH_SCRIPT = [
+  'set -f',
+  "IFS='\n'",
+  'set -- -c core.fsmonitor=false',
+  'for k in $(git -c core.fsmonitor=false config --name-only --get-regexp ' +
+    "'^filter\\..*\\.(clean|smudge|process|required)$')",
+  'do case $k in *.required) set -- "$@" -c "$k=false" ;; *) set -- "$@" -c "$k=" ;; esac',
+  'done',
+  'git "$@" rev-parse HEAD && git "$@" status --porcelain=v1 -z --untracked-files=all && ' +
+    '{ git "$@" ls-files -z -m -o --exclude-standard | xargs -0 -r stat -c "%s %.Y %n" -- 2>/dev/null || true; }',
+].join('\n');
 
 function poll(read: () => Promise<ExecResult>, onChange: () => void, intervalMs: number): () => void {
   let running = false;
