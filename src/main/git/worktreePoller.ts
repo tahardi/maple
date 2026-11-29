@@ -6,33 +6,36 @@ export const WATCH_SCRIPT =
 
 function poll(read: () => Promise<ExecResult>, onChange: () => void, intervalMs: number): () => void {
   let running = false;
+  let stopped = false;
   let last: string | null = null;
 
   const tick = async (): Promise<void> => {
+    if (running) {
+      return;
+    }
     running = true;
     try {
       const { stdout, code } = await read();
       if (code !== 0) {
+        last ??= '';
         return;
       }
-      if (last !== null && stdout !== last) {
+      if (!stopped && last !== null && stdout !== last) {
         onChange();
       }
       last = stdout;
     } catch {
-      return;
+      last ??= '';
     } finally {
       running = false;
     }
   };
 
-  const timer = setInterval(() => {
-    if (!running) {
-      void tick();
-    }
-  }, intervalMs);
+  void tick();
+  const timer = setInterval(() => void tick(), intervalMs);
 
   return () => {
+    stopped = true;
     clearInterval(timer);
   };
 }

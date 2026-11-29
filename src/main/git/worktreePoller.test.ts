@@ -36,7 +36,7 @@ describe('pollWorktree', () => {
 
     // when
     pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(4000);
 
     // then
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -51,11 +51,25 @@ describe('pollWorktree', () => {
 
     // when
     pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(0);
 
     // then
     expect(exec).toHaveBeenCalledTimes(1);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  test('calls onChange when the first poll failed and a later one succeeds', async () => {
+    // given
+    const exec = queued(result('', 128), result('a'));
+    const onChange = vi.fn();
+
+    // when
+    pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
+    await vi.advanceTimersByTimeAsync(2000);
+
+    // then
+    expect(exec).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   test('skips a tick while a poll is still running', async () => {
@@ -86,7 +100,7 @@ describe('pollWorktree', () => {
 
     // when
     pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(4000);
 
     // then
     expect(onChange).not.toHaveBeenCalled();
@@ -104,7 +118,7 @@ describe('pollWorktree', () => {
     const exec = queued(result('a'), result('b'));
     const onChange = vi.fn();
     const stop = pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(0);
 
     // when
     stop();
@@ -112,6 +126,29 @@ describe('pollWorktree', () => {
 
     // then
     expect(exec).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  test('stop drops the result of a poll still running', async () => {
+    // given
+    let finish: (next: ExecResult) => void = () => undefined;
+    const exec = queued(result('a'));
+    exec.mockReturnValueOnce(
+      new Promise<ExecResult>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const onChange = vi.fn();
+    const stop = pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
+    await vi.advanceTimersByTimeAsync(2000);
+
+    // when
+    stop();
+    finish(result('b'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    // then
+    expect(exec).toHaveBeenCalledTimes(2);
     expect(onChange).not.toHaveBeenCalled();
   });
 });
@@ -132,7 +169,7 @@ describe('pollWorktrees', () => {
 
     // when
     pollWorktrees(fakeRunner({ exec }), '/home/dev/wts', onChange);
-    await vi.advanceTimersByTimeAsync(10000);
+    await vi.advanceTimersByTimeAsync(5000);
 
     // then
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -157,7 +194,7 @@ describe('pollWorktrees', () => {
 
     // when
     pollWorktrees(fakeRunner({ exec }), '/home/dev/wts', onChange);
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(0);
 
     // then
     expect(exec).toHaveBeenCalledTimes(1);
