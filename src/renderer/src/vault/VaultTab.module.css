@@ -50,6 +50,11 @@
   text-overflow: ellipsis;
 }
 
+.over {
+  box-shadow: inset 3px 0 0 var(--accent-strong);
+  background: var(--surface-hover);
+}
+
 .middle {
   display: flex;
   flex-direction: column;

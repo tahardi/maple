@@ -19,6 +19,7 @@ type Props = {
   nameBox?: { folder: string; box: ReactNode };
   renaming?: { path: string; box: ReactNode };
   targetFolder?: string;
+  drag?: { start: (path: string) => boolean; end: () => void; drop: (folder: string) => void };
 };
 
 export function FileTree({
@@ -38,8 +39,10 @@ export function FileTree({
   nameBox,
   renaming,
   targetFolder,
+  drag,
 }: Props) {
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
+  const [over, setOver] = useState<string | null>(null);
   const holdsNameBox = (path: string) =>
     nameBox !== undefined && (nameBox.folder === path || nameBox.folder.startsWith(`${path}/`));
   const collapsed = (path: string) => !holdsNameBox(path) && collapsedByDefault !== flipped.has(path);
@@ -69,13 +72,40 @@ export function FileTree({
         className={[
           styles.row,
           node.path === selected ? styles.selected : '',
-          node.dir && node.path === targetFolder ? styles.target : '',
+          node.dir && (node.path === targetFolder || node.path === over) ? styles.target : '',
         ]
           .filter(Boolean)
           .join(' ')}
         aria-current={node.dir && node.path === targetFolder ? 'location' : undefined}
         style={{ paddingLeft: 8 + depth * 12 }}
         aria-expanded={node.dir ? !collapsed(node.path) : undefined}
+        draggable={node.dir ? undefined : drag !== undefined}
+        onDragStart={(e) => {
+          if (!node.dir && drag !== undefined && !drag.start(node.path)) {
+            e.preventDefault();
+          }
+        }}
+        onDragEnd={() => {
+          drag?.end();
+        }}
+        onDragOver={(e) => {
+          if (node.dir && drag !== undefined) {
+            e.preventDefault();
+            setOver(node.path);
+          }
+        }}
+        onDragLeave={() => {
+          if (node.dir) {
+            setOver(null);
+          }
+        }}
+        onDrop={(e) => {
+          if (node.dir && drag !== undefined) {
+            e.preventDefault();
+            setOver(null);
+            drag.drop(node.path);
+          }
+        }}
         onClick={() => {
           if (node.dir) {
             flip(node.path);

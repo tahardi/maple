@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { buildTree } from './buildTree';
 import { FileTree } from './FileTree';
+import styles from './FileTree.module.css';
 
 const paths = ['README.md', 'src/a.ts', 'src/b.ts', 'src/c.ts'];
 const changes = [
@@ -331,5 +332,85 @@ describe('FileTree', () => {
     expect(rows.map((row) => row.textContent)).toEqual(['src', '', 'README.md']);
     expect(screen.getByRole('textbox', { name: 'New name' }).closest('li')).toBe(rows[1]);
     expect(screen.queryByText('b.ts')).not.toBeInTheDocument();
+  });
+
+  test('file rows are draggable only when drag handlers are given', () => {
+    // given
+    const nodes = buildTree(['Inbox.md', 'Projects/Plan.md'], [], false);
+    const drag = { start: vi.fn(() => true), end: vi.fn(), drop: vi.fn() };
+    // when
+    const { rerender } = render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} drag={drag} />);
+    const withDrag = screen.getAllByRole('listitem').map((row) => [row.textContent, row.getAttribute('draggable')]);
+    rerender(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} />);
+    const withoutDrag = screen.getAllByRole('listitem').map((row) => row.getAttribute('draggable'));
+    // then
+    expect(withDrag).toEqual([
+      ['Projects', null],
+      ['Plan.md', 'true'],
+      ['Inbox.md', 'true'],
+    ]);
+    expect(withoutDrag).not.toContain('true');
+  });
+
+  test('dragging a file onto a folder reports the folder path', () => {
+    // given
+    const nodes = buildTree(['Inbox.md', 'Projects/Plan.md'], [], false);
+    const drag = { start: vi.fn(() => true), end: vi.fn(), drop: vi.fn() };
+    render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} drag={drag} />);
+    const folder = screen.getByText('Projects').closest('li');
+    if (folder === null) {
+      throw new Error('finding folder row');
+    }
+    // when
+    fireEvent.dragStart(screen.getByText('Inbox.md'));
+    fireEvent.dragOver(folder);
+    fireEvent.drop(folder);
+    // then
+    expect(drag.start).toHaveBeenCalledWith('Inbox.md');
+    expect(drag.drop).toHaveBeenCalledWith('Projects');
+  });
+
+  test('a folder under a drag is highlighted until the drag leaves', () => {
+    // given
+    const nodes = buildTree(['Inbox.md', 'Projects/Plan.md'], [], false);
+    const drag = { start: vi.fn(() => true), end: vi.fn(), drop: vi.fn() };
+    render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} drag={drag} />);
+    const folder = screen.getByText('Projects').closest('li');
+    if (folder === null) {
+      throw new Error('finding folder row');
+    }
+    fireEvent.dragStart(screen.getByText('Inbox.md'));
+    // when
+    fireEvent.dragOver(folder);
+    const over = folder.classList.contains(styles.target);
+    fireEvent.dragLeave(folder);
+    // then
+    expect(over).toBe(true);
+    expect(folder).not.toHaveClass(styles.target);
+  });
+
+  test('a drag the handler refuses does not start', () => {
+    // given
+    const nodes = buildTree(['Inbox.md'], [], false);
+    const drag = { start: vi.fn(() => false), end: vi.fn(), drop: vi.fn() };
+    render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} drag={drag} />);
+    // when
+    const started = fireEvent.dragStart(screen.getByText('Inbox.md'));
+    // then
+    expect(drag.start).toHaveBeenCalledWith('Inbox.md');
+    expect(started).toBe(false);
+  });
+
+  test('dropping on a file row reports nothing', () => {
+    // given
+    const nodes = buildTree(['Inbox.md', 'Ideas.md'], [], false);
+    const drag = { start: vi.fn(() => true), end: vi.fn(), drop: vi.fn() };
+    render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} drag={drag} />);
+    // when
+    fireEvent.dragStart(screen.getByText('Inbox.md'));
+    fireEvent.dragOver(screen.getByText('Ideas.md'));
+    fireEvent.drop(screen.getByText('Ideas.md'));
+    // then
+    expect(drag.drop).not.toHaveBeenCalled();
   });
 });
