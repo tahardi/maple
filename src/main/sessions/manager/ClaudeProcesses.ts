@@ -63,14 +63,21 @@ export class ClaudeProcesses extends EventEmitter<Events> {
       throw new Error(`starting session: unknown project ${tab.projectKey}`);
     }
     const cwd = tab.kind === 'vault' || tab.kind === 'learning' ? this.deps.home : project.plannerDir;
-    const args = ['--dangerously-skip-permissions', resume ? '--resume' : '--session-id', tab.sessionId];
+    const hooks = this.deps.hooks;
+    const args = [
+      '--dangerously-skip-permissions',
+      ...(hooks ? ['--settings', hooks.file] : []),
+      resume ? '--resume' : '--session-id',
+      tab.sessionId,
+    ];
     if (prompt !== null) {
       args.push(prompt);
     }
     const env = {
       MAPLE_TAB_ID: tab.id,
+      ...(hooks && { MAPLE_SOCKET: hooks.socket }),
       ...((tab.kind === 'card' || tab.kind === 'learning') && {
-        MAPLE_FINDINGS_DIR: vmFindingsDir(this.deps.home),
+        MAPLE_FINDINGS_DIR: hooks?.findingsDir ?? vmFindingsDir(this.deps.home),
       }),
     };
     const command = ['tmux', ...tmuxArgs(tmuxName(tab.id), this.deps.tmuxConf, cwd, env, ['claude', ...args])];

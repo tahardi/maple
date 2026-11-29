@@ -77,8 +77,9 @@ components:
       shells on the machine Maple runs on, for the e2e tests and for Maple running inside the VM
     trusted_with: Running sessions and shells locally when nothing else is possible
     limited_by: >-
-      Only being set by hand; nothing in Maple sets it. On the desktop, sessions start with permissions skipped and
-      Maple passes no settings file forcing the sandbox, so only the desktop's own Claude settings keep it on
+      Only being set by hand; nothing in Maple sets it. With no remote block, sessions start with permissions
+      skipped and with Maple's hooks file, which forces the Bash sandbox and adds Maple's findings folder to the
+      paths it may write
   - id: config-dir
     what: Maple's config, state, logs, events, findings, and snapshots
     trusted_with: >-

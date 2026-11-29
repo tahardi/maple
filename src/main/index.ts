@@ -15,6 +15,7 @@ import {
   loadConfig,
 } from '@main/app/config/config';
 import { hookSocketPath, startHookServer } from '@main/sessions/hooks/hookServer';
+import { writeHooksFile } from '@main/sessions/hooks/hooksFile';
 import { claimInstance } from '@main/app/instance';
 import { defaultRunner } from '@main/app/preflight';
 import { findWorktrees } from '@main/git/findWorktrees';
@@ -192,6 +193,20 @@ async function start(): Promise<Zoom> {
     warnings.push(prepared);
   }
   const socketPath = hookSocketPath();
+  const desktop = ssh === null && process.env.MAPLE_LOCAL_RUNNER === '1';
+  const hooks = desktop
+    ? {
+        file: await writeHooksFile(
+          configDir(),
+          process.execPath,
+          join(import.meta.dirname, 'maple-hook.mjs'),
+          findingsDir,
+        ),
+        socket: socketPath,
+        findingsDir,
+      }
+    : null;
+  appLogger.info('hook', hooks ? 'desktop hooks on' : 'desktop hooks off', { localRunner: desktop });
   const creds = readCreds(jiraEnvPath());
   void creds.then(
     (c) => {
@@ -216,6 +231,7 @@ async function start(): Promise<Zoom> {
     reconnect,
     runner,
     home,
+    hooks,
   });
   const terminals = new Terminals({ runner });
   const jira = creds.then((c) => new JiraClient(c));

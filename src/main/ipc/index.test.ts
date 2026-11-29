@@ -44,6 +44,7 @@ describe('registerIpc', () => {
     reconnect: vi.fn(),
     runner: fakeRunner(),
     home: '/home/dev',
+    hooks: null,
   });
   const status = new StatusEngine({
     sessions,
