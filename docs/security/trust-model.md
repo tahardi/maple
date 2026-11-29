@@ -71,7 +71,8 @@ The boundaries between them:
 - `sessions-to-hook-server`: one JSON line per hook event, on a private socket, size-limited and validated. Events
   carry no commands.
 - `sessions-to-main-files`: worktrees, git config, findings, and notes Maple reads. git runs with fsmonitor off, and
-  findings are size-limited and shown as text. Any session can forge any card's findings.
+  findings are size-limited and shown as text. Any session can forge any card's findings. A worktree's GitHub
+  `origin` remote picks which repo the card tab's PR and merge come from, even one not in the project config.
 - `sessions-to-host-files`: Claude's Write and Edit tools are not covered by the Bash sandbox. They can write anywhere
   Taylor can except a short deny list, including the installed app, shell startup files, and Claude config.
 - `main-to-outside`: Jira and gh calls as Taylor, with timeouts, argument arrays, fork PRs ignored, and merges pinned to

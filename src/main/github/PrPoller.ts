@@ -16,6 +16,7 @@ export type PrPollerDeps = {
   tabs: () => TabState[];
   project: (key: string) => Promise<ProjectConfig | null>;
   branch: (worktree: string) => Promise<string>;
+  remote: (worktree: string) => Promise<string | null>;
   run: Runner;
   logger?: Logger;
   now?: () => Date;
@@ -164,11 +165,17 @@ export class PrPoller {
 
   private async target(tab: TabState, worktree: string): Promise<Outcome> {
     try {
-      const project = await this.deps.project(tab.projectKey);
+      const [project, branch, repo] = await Promise.all([
+        this.deps.project(tab.projectKey),
+        this.deps.branch(worktree),
+        this.deps.remote(worktree),
+      ]);
       if (project === null) {
         throw new Error(`finding project repo: unknown project ${tab.projectKey}`);
       }
-      const branch = await this.deps.branch(worktree);
+      if (repo !== null) {
+        return { tabId: tab.id, worktree, branch, repos: [repo] };
+      }
       const repos = [project.repo, ...project.otherRepos];
       const named = project.otherRepos.length === 0 ? project.repo : worktreeRepo(worktree, repos);
       return { tabId: tab.id, worktree, branch, repos: named === null ? repos : [named] };

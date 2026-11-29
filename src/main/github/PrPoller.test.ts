@@ -72,11 +72,17 @@ function tab(id: string, paths: string[], overrides: Partial<TabState> = {}): Ta
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-function poller(tabs: () => TabState[], run: Runner, branch = (path: string) => Promise.resolve(`b${path}`)) {
+function poller(
+  tabs: () => TabState[],
+  run: Runner,
+  branch = (path: string) => Promise.resolve(`b${path}`),
+  remote: (path: string) => Promise<string | null> = () => Promise.resolve(null),
+) {
   return new PrPoller({
     tabs,
     project: (key) => Promise.resolve({ MPL: maple, XENA: xena }[key] ?? null),
     branch,
+    remote,
     run,
     logger,
     now: () => new Date('2026-11-11T12:00:00Z'),
@@ -241,23 +247,41 @@ describe('PrPoller', () => {
     expect(result.data?.number).toBe(5);
   });
 
+  const noOrigin = () => Promise.resolve(null);
+
   test.each([
     {
       name: 'the branch lookup fails',
       tabs: [tab('1', ['/a'])],
       branch: () => Promise.reject(new Error('listing branch: git down')),
+      remote: noOrigin,
       want: 'listing branch: git down',
     },
     {
       name: 'the project is unknown',
       tabs: [tab('1', ['/a'], { projectKey: 'NOPE' })],
       branch: () => Promise.resolve('b'),
+      remote: noOrigin,
       want: 'finding project repo: unknown project NOPE',
     },
-  ])('reports an error for the worktree when $name', async ({ tabs, branch, want }) => {
+    {
+      name: 'the project is unknown and the worktree has an origin',
+      tabs: [tab('1', ['/a'], { projectKey: 'NOPE' })],
+      branch: () => Promise.resolve('b'),
+      remote: () => Promise.resolve('tahardi/pluckmd'),
+      want: 'finding project repo: unknown project NOPE',
+    },
+    {
+      name: 'the origin lookup fails',
+      tabs: [tab('1', ['/a'])],
+      branch: () => Promise.resolve('b'),
+      remote: () => Promise.reject(new Error('reading origin: git down')),
+      want: 'reading origin: git down',
+    },
+  ])('reports an error for the worktree when $name', async ({ tabs, branch, remote, want }) => {
     // given
     const { run } = github({});
-    const prs = poller(() => tabs, run, branch);
+    const prs = poller(() => tabs, run, branch, remote);
     await prs.poll();
     // when
     const result = await prs.latest('1', '/a');
@@ -323,6 +347,59 @@ describe('PrPoller', () => {
     await prs.poll();
     // then
     expect(queried).toEqual([['tahardi/dotclaude@b/wts/dotclaude-xena-1-x']]);
+  });
+
+  test.each([
+    {
+      name: 'an unlisted origin repo',
+      projectKey: 'XENA',
+      worktree: '/wts/pluckmd-xena-65-x',
+      origin: 'tahardi/pluckmd',
+    },
+    {
+      name: 'the origin repo over the folder name',
+      projectKey: 'XENA',
+      worktree: '/wts/dotclaude-xena-1-x',
+      origin: 'tahardi/maple',
+    },
+    {
+      name: 'the origin repo over a single-repo project',
+      projectKey: 'MPL',
+      worktree: '/wts/dotclaude-mpl-1-x',
+      origin: 'tahardi/dotclaude',
+    },
+  ])('queries only $name', async ({ projectKey, worktree, origin }) => {
+    // given
+    const { run, queried } = github({});
+    const tabs = [tab('1', [worktree], { projectKey })];
+    const prs = poller(
+      () => tabs,
+      run,
+      undefined,
+      () => Promise.resolve(origin),
+    );
+    // when
+    await prs.poll();
+    // then
+    expect(queried).toEqual([[`${origin}@b${worktree}`]]);
+  });
+
+  test('never serves another repo PR when the origin repo has none', async () => {
+    // given
+    const worktree = '/wts/pluckmd-xena-65-x';
+    const { run } = github({ [`tahardi/xena@b${worktree}`]: [{ number: 127, state: 'OPEN' }] });
+    const tabs = [tab('1', [worktree], { projectKey: 'XENA' })];
+    const prs = poller(
+      () => tabs,
+      run,
+      undefined,
+      () => Promise.resolve('tahardi/pluckmd'),
+    );
+    await prs.poll();
+    // when
+    const result = await prs.latest('1', worktree);
+    // then
+    expect(result.data).toBeNull();
   });
 
   test.each<{ name: string; found: Record<string, Pr[]>; want: string | null }>([

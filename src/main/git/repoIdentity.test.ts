@@ -3,7 +3,15 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { commitExists, currentBranch, defaultBranch, gitCommonDir, headSha, repoName } from './repoIdentity';
+import {
+  commitExists,
+  currentBranch,
+  defaultBranch,
+  gitCommonDir,
+  headSha,
+  originRepo,
+  repoName,
+} from './repoIdentity';
 import { buildRepo, gitIn } from './testRepo';
 
 const timeout = vi.hoisted(() => ({ ms: 30_000 }));
@@ -45,6 +53,33 @@ describe('repoIdentity', () => {
     const name = await repoName(worktree);
     // then
     expect(name).toBe(want);
+  });
+
+  test.each([
+    { url: 'https://github.com/tahardi/pluckmd.git', want: 'tahardi/pluckmd' },
+    { url: 'https://github.com/tahardi/pluckmd', want: 'tahardi/pluckmd' },
+    { url: 'git@github.com:tahardi/go-template.git', want: 'tahardi/go-template' },
+    { url: 'https://github.com/tahardi/pluckmd/', want: 'tahardi/pluckmd' },
+    { url: 'https://github.com/tahardi/pluckmd.git/', want: 'tahardi/pluckmd' },
+    { url: 'https://gitlab.com/a/b.git', want: null },
+    { url: 'https://github.com/tahardi', want: null },
+    { url: 'https://github.com/a/b/c', want: null },
+  ])('originRepo returns $want for origin $url', async ({ url, want }) => {
+    // given
+    gitIn(worktree, 'remote', 'set-url', 'origin', url);
+    // when
+    const repo = await originRepo(worktree);
+    // then
+    expect(repo).toBe(want);
+  });
+
+  test('originRepo returns null without an origin remote', async () => {
+    // given
+    gitIn(worktree, 'remote', 'remove', 'origin');
+    // when
+    const repo = await originRepo(worktree);
+    // then
+    expect(repo).toBeNull();
   });
 
   test('gitCommonDir returns the main checkout git dir for a worktree', async () => {

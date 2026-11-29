@@ -27,6 +27,17 @@ export async function repoName(worktree: string): Promise<string> {
   return path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf(':')) + 1);
 }
 
+const GITHUB_REMOTE = /^(?:https:\/\/github\.com\/|git@github\.com:)([^/]+\/[^/]+?)(?:\.git)?\/*$/;
+
+export async function originRepo(worktree: string): Promise<string | null> {
+  try {
+    const url = await runGit(worktree, ['remote', 'get-url', 'origin']);
+    return GITHUB_REMOTE.exec(url.trim())?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function commitExists(worktree: string, name: string): Promise<boolean> {
   try {
     await runGit(worktree, ['rev-parse', '--verify', '--quiet', `${name}^{commit}`]);
