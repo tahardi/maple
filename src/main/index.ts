@@ -143,6 +143,7 @@ async function start(): Promise<Zoom> {
       new Notification({ title: 'Maple', body: 'Touch your YubiKey to connect Maple to the VM' }).show();
     },
     unreachable: () => {
+      appLogger.warn('remote', 'failed', { operation: 'connect', error: 'VM unreachable' });
       new Notification({ title: 'Maple', body: 'VM unreachable; reconnecting when it is back' }).show();
     },
   };
@@ -156,6 +157,10 @@ async function start(): Promise<Zoom> {
   if (ssh) {
     try {
       const started = await ssh.connect(vmHooks);
+      if (!started && !(await ssh.check())) {
+        throw new Error('waiting for the VM: nothing answers on its ssh port');
+      }
+
       connected = true;
       appLogger.info('remote', 'connected', { operation: 'start', reused: !started });
     } catch (err) {

@@ -574,6 +574,7 @@ describe('SshRunner.connect', () => {
     expect(again).toBe(true);
     expect(start).toHaveBeenCalledTimes(2);
   });
+
   test('skips the touch and the start when the VM does not answer', async () => {
     // given
     const { ssh, start } = stubbed(
@@ -628,6 +629,46 @@ describe('SshRunner.connect', () => {
     expect(started).toBe(true);
     expect(start).toHaveBeenCalledTimes(1);
     expect(h.calls).toEqual(['unreachable', 'touch']);
+  });
+
+  test('reports a second outage after the link came back', async () => {
+    // given
+    const check = vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    check.mockResolvedValue(false);
+    const { ssh } = stubbed(
+      check,
+      () => Promise.resolve(),
+      () => Promise.resolve(false),
+    );
+    const h = hooks();
+    await ssh.connect(h);
+    await ssh.connect(h);
+
+    // when
+    await ssh.connect(h);
+
+    // then
+    expect(h.calls).toEqual(['unreachable', 'unreachable']);
+  });
+
+  test('resets the backoff after a good connect', async () => {
+    // given
+    vi.useFakeTimers();
+    const check = vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    check.mockResolvedValue(false);
+    const start = vi.fn<() => Promise<void>>().mockRejectedValue(new Error('starting ssh master: timing out'));
+    const { ssh } = stubbed(check, start);
+    const h = hooks();
+    await ssh.connect(h).catch(() => undefined);
+    await ssh.connect(h);
+
+    // when
+    await ssh.connect(h).catch(() => undefined);
+    vi.advanceTimersByTime(BACKOFF_MS);
+    await ssh.connect(h).catch(() => undefined);
+
+    // then
+    expect(h.touch).toHaveBeenCalledTimes(3);
   });
 
   test('waits out the backoff before asking for another touch', async () => {
