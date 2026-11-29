@@ -4,6 +4,7 @@ import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { KeptTab } from '@shared/types/tabs/keptTab';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { appLogger, type Logger } from '@main/app/log/log';
+import type { DesktopHooks } from './hooks/desktopHooks';
 import type { Runner } from '@main/remote/runner';
 import { ClaudeProcesses } from './manager/ClaudeProcesses';
 import { TabRegistry } from './manager/TabRegistry';
@@ -22,6 +23,7 @@ export type SessionDeps = {
   logger?: Logger;
   runner: Runner;
   home: string;
+  hooks: DesktopHooks | null;
 };
 
 type Events = {
