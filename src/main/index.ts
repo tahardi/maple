@@ -158,7 +158,7 @@ async function start(): Promise<Zoom> {
     try {
       const started = await ssh.connect(vmHooks);
       if (!started && !(await ssh.check())) {
-        throw new Error('waiting for the VM: nothing answers on its ssh port');
+        throw new Error('reaching the VM: nothing answers on port 22');
       }
 
       connected = true;
