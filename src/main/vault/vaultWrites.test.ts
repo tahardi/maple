@@ -2,11 +2,16 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { LocalRunner } from '@main/remote/localRunner';
 import { vaultWrites } from './vaultWrites';
 
 function toolUse(name: string, input: Record<string, unknown>): string {
   return JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } });
 }
+
+const S1 = '00000000-0000-4000-8000-000000000001';
+const S2 = '00000000-0000-4000-8000-000000000002';
+const runner = new LocalRunner();
 
 describe('vaultWrites', () => {
   const vault = '/home/me/vault';
@@ -16,7 +21,7 @@ describe('vaultWrites', () => {
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'maple-writes-'));
     dir = join(root, '-home-me-maple');
-    await mkdir(join(dir, 's1', 'subagents'), { recursive: true });
+    await mkdir(join(dir, S1, 'subagents'), { recursive: true });
   });
 
   afterEach(async () => {
@@ -26,7 +31,7 @@ describe('vaultWrites', () => {
   test('returns the vault notes the session wrote, sorted and without repeats', async () => {
     // given
     await writeFile(
-      join(dir, 's1.jsonl'),
+      join(dir, `${S1}.jsonl`),
       [
         toolUse('Write', { file_path: '/home/me/vault/Projects/Spike.md', content: '' }),
         toolUse('Edit', { file_path: '/home/me/vault/Projects/Spike.md', old_string: 'a', new_string: 'b' }),
@@ -36,11 +41,11 @@ describe('vaultWrites', () => {
       ].join('\n'),
     );
     await writeFile(
-      join(dir, 's1', 'subagents', 'agent-1.jsonl'),
+      join(dir, S1, 'subagents', 'agent-1.jsonl'),
       toolUse('Write', { file_path: '/home/me/vault/Research.md', content: '' }),
     );
     // when
-    const paths = await vaultWrites('s1', vault, root);
+    const paths = await vaultWrites(runner, S1, vault, root);
     // then
     expect(paths).toEqual(['Daily/2026-10-20.md', 'Inbox.md', 'Projects/Spike.md', 'Research.md']);
   });
@@ -48,7 +53,7 @@ describe('vaultWrites', () => {
   test('counts an anchorhold write without .md as the .md note', async () => {
     // given
     await writeFile(
-      join(dir, 's1.jsonl'),
+      join(dir, `${S1}.jsonl`),
       [
         toolUse('mcp__anchorhold__anchorhold_write_note', { path: 'Projects/Spike', content: '' }),
         toolUse('mcp__anchorhold__anchorhold_write_note', { path: 'Projects/Spike.md', content: '' }),
@@ -57,9 +62,18 @@ describe('vaultWrites', () => {
       ].join('\n'),
     );
     // when
-    const paths = await vaultWrites('s1', vault, root);
+    const paths = await vaultWrites(runner, S1, vault, root);
     // then
     expect(paths).toEqual(['Daily/Today.md', 'Projects/Spike.md', 'v1.2/Note.md']);
+  });
+
+  test('counts notes the VM vault tool wrote', async () => {
+    // given
+    await writeFile(join(dir, `${S1}.jsonl`), toolUse('mcp__vault__write_note', { path: 'Projects/Xena/Notes.md' }));
+    // when
+    const paths = await vaultWrites(runner, S1, vault, root);
+    // then
+    expect(paths).toEqual(['Projects/Xena/Notes.md']);
   });
 
   test.each([
@@ -92,18 +106,18 @@ describe('vaultWrites', () => {
     },
   ])('skips $name', async ({ line }) => {
     // given
-    await writeFile(join(dir, 's1.jsonl'), line);
+    await writeFile(join(dir, `${S1}.jsonl`), line);
     // when
-    const paths = await vaultWrites('s1', vault, root);
+    const paths = await vaultWrites(runner, S1, vault, root);
     // then
     expect(paths).toEqual([]);
   });
 
   test('returns nothing when the session has no transcript', async () => {
     // given
-    const sessionId = 'missing';
+    const sessionId = S2;
     // when
-    const paths = await vaultWrites(sessionId, vault, root);
+    const paths = await vaultWrites(runner, sessionId, vault, root);
     // then
     expect(paths).toEqual([]);
   });

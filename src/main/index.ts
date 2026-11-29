@@ -56,7 +56,7 @@ import { StartQueue } from '@main/sessions/StartQueue';
 import { StatusEngine } from '@main/sessions/StatusEngine';
 import { AutoSync } from '@main/sessions/AutoSync';
 import { endTmux, writeTmuxConf } from '@main/sessions/tmux';
-import { transcriptOffset } from '@main/sessions/transcripts/transcripts';
+import { projectsDir, transcriptOffset } from '@main/sessions/transcripts/transcripts';
 import { windowTitle } from '@main/app/window/windowTitle';
 import { createZoom, type Zoom } from '@main/app/window/zoom/windowZoom';
 import { zoomKey } from '@main/app/window/zoom/zoomKey';
@@ -270,7 +270,12 @@ async function start(): Promise<Zoom> {
     queued: state.queue,
     save: (queue) => store.patch({ queue }),
   });
-  const recorder = new EventRecorder({ sessions, status, transcriptOffset: (id) => transcriptOffset(id), headSha });
+  const recorder = new EventRecorder({
+    sessions,
+    status,
+    transcriptOffset: (id) => transcriptOffset(runner, id, projectsDir(home)),
+    headSha,
+  });
   const stopHooks = await startHookServer(socketPath, (e) => {
     status.hook(e);
     recorder.hook(e);

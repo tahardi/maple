@@ -1,33 +1,49 @@
-import { existsSync } from 'node:fs';
-import { readdir, stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import type { Runner } from '@main/remote/runner';
 
-export function projectsDir(): string {
-  return join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects');
+const SESSION_ID = /^[0-9a-f-]{36}$/;
+
+export function projectsDir(home: string): string {
+  return `${home}/.claude/projects`;
 }
 
-export async function transcriptFiles(sessionId: string, root: string): Promise<string[] | null> {
-  if (!existsSync(root)) {
+export async function transcriptFiles(runner: Runner, sessionId: string, root: string): Promise<string[] | null> {
+  if (!SESSION_ID.test(sessionId)) {
+    throw new Error('finding transcript: invalid session id');
+  }
+
+  const found = await runner.exec([
+    'find',
+    root,
+    '-mindepth',
+    '2',
+    '-maxdepth',
+    '2',
+    '-name',
+    `${sessionId}.jsonl`,
+    '-print',
+    '-quit',
+  ]);
+  const main = found.stdout.trim();
+  if (found.code !== 0 || main === '') {
     return null;
   }
-  const dirs = await readdir(root, { withFileTypes: true });
-  const project = dirs.find((d) => d.isDirectory() && existsSync(join(root, d.name, `${sessionId}.jsonl`)));
-  if (!project) {
-    return null;
-  }
-  const main = join(root, project.name, `${sessionId}.jsonl`);
-  const subagentsDir = join(root, project.name, sessionId, 'subagents');
-  const subagents = existsSync(subagentsDir)
-    ? (await readdir(subagentsDir)).filter((f) => f.endsWith('.jsonl')).map((f) => join(subagentsDir, f))
-    : [];
-  return [main, ...subagents];
+
+  const subagentsDir = `${main.slice(0, -'.jsonl'.length)}/subagents`;
+  const listed = await runner.exec(['find', subagentsDir, '-mindepth', '1', '-maxdepth', '1', '-name', '*.jsonl']);
+  const subagents = listed.code === 0 ? listed.stdout.split('\n').filter((f) => f !== '') : [];
+
+  return [main, ...subagents.sort((a, b) => a.localeCompare(b))];
 }
 
-export async function transcriptOffset(sessionId: string, root: string = projectsDir()): Promise<number | null> {
-  if (basename(sessionId) !== sessionId) {
+export async function transcriptOffset(runner: Runner, sessionId: string, root: string): Promise<number | null> {
+  const files = await transcriptFiles(runner, sessionId, root);
+  if (files === null) {
     return null;
   }
-  const files = await transcriptFiles(sessionId, root);
-  return files === null ? null : (await stat(files[0])).size;
+
+  const stat = await runner.exec(['stat', '-c', '%s', '--', files[0]]);
+  if (stat.code !== 0) {
+    throw new Error(`reading transcript size: ${stat.stderr.trim()}`);
+  }
+  return Number(stat.stdout.trim());
 }

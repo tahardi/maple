@@ -11,6 +11,7 @@ import type { StatusEngine } from '@main/sessions/StatusEngine';
 import type { Terminals } from '@main/sessions/Terminals';
 import { registerTabs } from './tabs';
 import { fakeRunner } from '@main/testing/fakeRunner';
+import type { Runner } from '@main/remote/runner';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
@@ -56,7 +57,9 @@ const cost: SessionCost = {
   cacheReadTokens: 4,
   dollars: 0.5,
 };
-const sessionCost = vi.fn<(sessionId: string) => Promise<SessionCost | null>>(() => Promise.resolve(cost));
+const sessionCost = vi.fn<(runner: Runner, sessionId: string, root: string) => Promise<SessionCost | null>>(() =>
+  Promise.resolve(cost),
+);
 
 const status: TabStatus = {
   tabId: 't1',
@@ -84,6 +87,8 @@ function fakeQueue() {
     state: vi.fn(() => queueState),
   });
 }
+
+const runner = fakeRunner();
 
 function setup() {
   const sessions = fakeSessions();
@@ -116,7 +121,7 @@ function setup() {
       watchVault: () => undefined,
       findingsDir: '/tmp/maple/findings',
       decisionsDir: '/tmp/maple/decisions',
-      runner: fakeRunner(),
+      runner,
       home: '/home/dev',
       warnings: () => [],
     },
@@ -346,7 +351,7 @@ describe('registerTabs', () => {
     // when
     const result = await invoke('tabs:cost', 't1');
     // then
-    expect(sessionCost).toHaveBeenCalledWith('s1');
+    expect(sessionCost).toHaveBeenCalledWith(runner, 's1', '/home/dev/.claude/projects');
     expect(result).toEqual(cost);
   });
 

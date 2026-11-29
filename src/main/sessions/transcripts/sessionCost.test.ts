@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { LocalRunner } from '@main/remote/localRunner';
 import { sessionCost } from './sessionCost';
 
 type Usage = {
@@ -23,6 +24,10 @@ const usage: Usage = {
 function assistant(id: string, model = 'claude-sonnet-4-5', u: Usage = usage): string {
   return JSON.stringify({ type: 'assistant', message: { id, model, usage: u } });
 }
+
+const S1 = '00000000-0000-4000-8000-000000000001';
+const S2 = '00000000-0000-4000-8000-000000000002';
+const runner = new LocalRunner();
 
 describe('sessionCost', () => {
   let root: string;
@@ -48,9 +53,9 @@ describe('sessionCost', () => {
       JSON.stringify({ type: 'assistant', message: { id: 'msg_x' } }),
       assistant('msg_2'),
     ];
-    await writeFile(join(dir, 's1.jsonl'), lines.join('\n') + '\n');
+    await writeFile(join(dir, `${S1}.jsonl`), lines.join('\n') + '\n');
     // when
-    const cost = await sessionCost('s1', root);
+    const cost = await sessionCost(runner, S1, root);
     // then
     expect(cost).toMatchObject({ inputTokens: 20, outputTokens: 40, cacheWriteTokens: 200, cacheReadTokens: 2000 });
   });
@@ -58,9 +63,9 @@ describe('sessionCost', () => {
   test('usage without cache fields counts no cache tokens', async () => {
     // given
     const bare = { input_tokens: 10, output_tokens: 20 } as Usage;
-    await writeFile(join(dir, 's1.jsonl'), assistant('msg_1', 'claude-sonnet-4-5', bare) + '\n');
+    await writeFile(join(dir, `${S1}.jsonl`), assistant('msg_1', 'claude-sonnet-4-5', bare) + '\n');
     // when
-    const cost = await sessionCost('s1', root);
+    const cost = await sessionCost(runner, S1, root);
     // then
     expect(cost).toEqual({
       inputTokens: 10,
@@ -73,11 +78,11 @@ describe('sessionCost', () => {
 
   test('includes subagent transcripts', async () => {
     // given
-    await writeFile(join(dir, 's1.jsonl'), assistant('msg_1') + '\n');
-    await mkdir(join(dir, 's1', 'subagents'), { recursive: true });
-    await writeFile(join(dir, 's1', 'subagents', 'agent-a.jsonl'), assistant('msg_2') + '\n');
+    await writeFile(join(dir, `${S1}.jsonl`), assistant('msg_1') + '\n');
+    await mkdir(join(dir, S1, 'subagents'), { recursive: true });
+    await writeFile(join(dir, S1, 'subagents', 'agent-a.jsonl'), assistant('msg_2') + '\n');
     // when
-    const cost = await sessionCost('s1', root);
+    const cost = await sessionCost(runner, S1, root);
     // then
     expect(cost).toMatchObject({ inputTokens: 20, outputTokens: 40, cacheWriteTokens: 200, cacheReadTokens: 2000 });
   });
@@ -115,9 +120,9 @@ describe('sessionCost', () => {
     },
   ])('prices each model from the price table: $name', async ({ model, u, want }) => {
     // given
-    await writeFile(join(dir, 's1.jsonl'), assistant('msg_1', model, u) + '\n');
+    await writeFile(join(dir, `${S1}.jsonl`), assistant('msg_1', model, u) + '\n');
     // when
-    const cost = await sessionCost('s1', root);
+    const cost = await sessionCost(runner, S1, root);
     // then
     expect(cost?.dollars).toBeCloseTo(want, 10);
   });
@@ -125,9 +130,9 @@ describe('sessionCost', () => {
   test('an unknown model counts tokens and leaves dollars null', async () => {
     // given
     const lines = [assistant('msg_1'), assistant('msg_2', 'claude-mystery-9')];
-    await writeFile(join(dir, 's1.jsonl'), lines.join('\n') + '\n');
+    await writeFile(join(dir, `${S1}.jsonl`), lines.join('\n') + '\n');
     // when
-    const cost = await sessionCost('s1', root);
+    const cost = await sessionCost(runner, S1, root);
     // then
     expect(cost).toEqual({
       inputTokens: 20,
@@ -140,7 +145,7 @@ describe('sessionCost', () => {
 
   test('a session with no transcript returns null', async () => {
     // when
-    const cost = await sessionCost('s2', root);
+    const cost = await sessionCost(runner, S2, root);
     // then
     expect(cost).toBeNull();
   });

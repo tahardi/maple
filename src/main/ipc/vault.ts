@@ -15,13 +15,14 @@ import {
   writeNote,
 } from '@main/vault/vault';
 import { vaultWrites } from '@main/vault/vaultWrites';
+import { projectsDir } from '@main/sessions/transcripts/transcripts';
 import { vaultDir as configuredVaultDir } from '@main/app/config/configCache';
 import type { IpcDeps } from './index';
 import { tabIdArg } from './args';
 import { handle } from './handle';
 
 export function registerVault(
-  { sessions, watchVault }: IpcDeps,
+  { sessions, watchVault, runner, home }: IpcDeps,
   logger: Logger = appLogger,
   vaultDir: () => Promise<string | null> = configuredVaultDir,
 ): void {
@@ -89,7 +90,7 @@ export function registerVault(
     logFailure(logger, 'vault', { operation: 'vault:written', args: [tabId] }, async () => {
       const dir = await requireVaultDir();
       const tab = sessions.get(tabId);
-      return tab === null ? [] : vaultWrites(tab.sessionId, dir);
+      return tab === null ? [] : vaultWrites(runner, tab.sessionId, dir, projectsDir(home));
     }),
   );
   handle('vault', 'before', z.tuple([tabIdArg, z.string().max(4096)]), (tabId, path) =>
