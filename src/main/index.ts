@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
-import { cpus, freemem, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, dialog, Notification } from 'electron';
@@ -53,6 +52,7 @@ import { loadState, saveState } from '@main/app/state/state';
 import { createStateStore } from '@main/app/state/stateStore';
 import { createConfigGate } from '@main/app/config/configGate';
 import { StartQueue } from '@main/sessions/StartQueue';
+import { VmLoad } from '@main/sessions/VmLoad';
 import { StatusEngine } from '@main/sessions/StatusEngine';
 import { AutoSync } from '@main/sessions/AutoSync';
 import { endTmux, writeTmuxConf } from '@main/sessions/tmux';
@@ -256,6 +256,8 @@ async function start(): Promise<Zoom> {
     ),
     waitLimitMs: () => (config()?.backgroundWaitMinutes ?? DEFAULT_WAIT_MINUTES) * 60_000,
   });
+  const vmLoad = new VmLoad({ runner });
+  const stopLoad = vmLoad.start();
   const startQueue = new StartQueue({
     sessions,
     status,
@@ -266,7 +268,7 @@ async function start(): Promise<Zoom> {
       minFreeMegabytes: config()?.minFreeMegabytes ?? DEFAULT_MIN_FREE_MEGABYTES,
       startGapSeconds: config()?.startGapSeconds ?? DEFAULT_START_GAP_SECONDS,
     }),
-    load: () => ({ loadAverage: loadavg()[0], cores: cpus().length, freeBytes: freemem() }),
+    load: () => vmLoad.current(),
     queued: state.queue,
     save: (queue) => store.patch({ queue }),
   });
@@ -290,6 +292,7 @@ async function start(): Promise<Zoom> {
   app.on('will-quit', (event) => {
     event.preventDefault();
     stopQueue();
+    stopLoad();
     stopKeepAlive();
     stopAutoSync();
     stopPrPoller();

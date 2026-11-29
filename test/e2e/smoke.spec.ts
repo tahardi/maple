@@ -32,8 +32,6 @@ async function sandbox(jiraDown = false) {
   writeFileSync(join(configDir, 'config.json'), config);
   const jiraEnv = join(root, 'jira.env');
   writeFileSync(jiraEnv, `JIRA_SITE=${jira.url}\n${readFileSync(join(fixtures, 'jira.env'), 'utf8')}`);
-  const claudeJson = join(root, 'claude.json');
-  writeFileSync(claudeJson, JSON.stringify({ projects: { [plannerDir]: { hasTrustDialogAccepted: true } } }));
   const parent = Object.fromEntries(
     Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
   );
@@ -42,8 +40,6 @@ async function sandbox(jiraDown = false) {
     PATH: [join(fixtures, 'bin'), parent.PATH].join(delimiter),
     MAPLE_CONFIG_DIR: configDir,
     MAPLE_JIRA_ENV: jiraEnv,
-    MAPLE_CLAUDE_JSON: claudeJson,
-    MAPLE_CLAUDE_SETTINGS: join(root, 'claude-settings.json'),
     TMUX_TMPDIR: root,
     MAPLE_LOCAL_RUNNER: '1',
   };

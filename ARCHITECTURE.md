@@ -123,7 +123,15 @@ the user saves it.
 once when nothing is queued and the limits allow; otherwise it waits in the queue, saved in `state.json`. A queued
 card waits for `room` (`maxWorking` tabs already working), `cpu` (load per core over `maxLoadPerCore`), `memory`
 (free memory under `minFreeMegabytes`), or `pace` (less than `startGapSeconds` since the last start, once
-`startAtOnce` tabs are working or other cards are already queued).
+`startAtOnce` tabs are working or other cards are already queued). The load and memory readings are the VM's:
+`src/main/sessions/VmLoad.ts` reads them over the runner every 15 s and keeps the last good reading. Until the first
+reading lands, the VM counts as busy, so cards wait for `cpu` rather than start blind; a failed read logs a warning
+and keeps the last reading.
+
+**Startup checks.** `src/main/app/preflight.ts` checks each tool where it runs. On the desktop, where Maple's own Jira
+and GitHub calls run: `gh`, `gh auth status`, `ssh`, and the Jira credentials file. In the VM, over the runner:
+`claude`, `git`, `tmux`, and Claude's folder trust for each planner dir in the VM's `~/.claude.json`. There is no
+desktop sandbox check: VM sessions follow Xena's managed settings.
 
 ## Status Dot
 
@@ -189,6 +197,8 @@ user switches away while it is still `queued`.
   tab only. If the card is In Review and an open PR conflicts with main, it queues a prompt asking Claude to merge
   main, once per PR head.
 - **Start queue recheck**: every 15 s, plus on every dot change and tab change, the start queue retries queued cards.
+- **VM load** (`src/main/sessions/VmLoad.ts`): every 15 s, one command over the runner reads the VM's load average,
+  core count, and free memory for the start queue.
 - **Worktree watcher** (`src/main/git/worktreeWatcher.ts`): file-system watches, debounced 300 ms, on `worktreesDir`
   (to find a card's worktrees), on the shown worktree (to refresh its file changes), on the vault, and on the
   findings dir. The vault watch (`src/main/vault/vaultWatcher.ts`) is shared by the `vault` and `learning` IPC areas
