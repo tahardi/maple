@@ -1,6 +1,9 @@
 import { execFile } from 'node:child_process';
-import { access, readFile } from 'node:fs/promises';
+import { access } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { PreflightProblem } from '@shared/types/app/preflightProblem';
+import type { Runner as Remote } from '@main/remote/runner';
+import { errorText } from '@shared/errors/errorText';
 import { appLogger, type Logger } from '@main/app/log/log';
 import { COMMAND_TIMEOUT_MS } from '@main/util/commandTimeout';
 
@@ -20,39 +23,64 @@ export const defaultRunner: Runner = (cmd, args, cwd, timeoutMs = COMMAND_TIMEOU
     });
   });
 
-const tools = ['claude', 'gh', 'git', 'tmux'] as const;
-const sandboxTools = ['socat', 'bwrap'] as const;
+const SSH_FAILED = 255;
+
+const desktopTools = [
+  { tool: 'gh', args: ['--version'] },
+  { tool: 'ssh', args: ['-V'] },
+] as const;
+const vmTools = [
+  { tool: 'claude', args: ['--version'] },
+  { tool: 'git', args: ['--version'] },
+  { tool: 'tmux', args: ['-V'] },
+] as const;
 
 export async function runPreflight(
   run: Runner,
+  remote: Remote,
+  home: string,
   jiraEnvPath: string,
-  claudeJsonPath: string,
-  claudeSettingsPath: string,
   plannerDirs: string[],
   logger: Logger = appLogger,
 ): Promise<PreflightProblem[]> {
   const problems: PreflightProblem[] = [];
-  for (const tool of tools) {
-    if ((await run(tool, ['--version'])).code === 127) {
+  for (const { tool, args } of desktopTools) {
+    if ((await run(tool, [...args])).code === 127) {
       problems.push({ tool, message: `${tool} is not on PATH` });
     }
   }
+
   if (!problems.some((p) => p.tool === 'gh') && (await run('gh', ['auth', 'status'])).code !== 0) {
     problems.push({ tool: 'gh-auth', message: 'gh is not logged in; run gh auth login' });
   }
+
+  for (const { tool, args } of vmTools) {
+    try {
+      const result = await remote.exec([tool, ...args]);
+      if (result.code === 127) {
+        problems.push({ tool, message: `${tool} is not on PATH` });
+      } else if (result.code === SSH_FAILED) {
+        problems.push({ tool, message: `checking ${tool} in the VM: ${result.stderr.trim() || 'exit code 255'}` });
+      }
+    } catch (err) {
+      problems.push({ tool, message: `checking ${tool} in the VM: ${errorText(err)}` });
+    }
+  }
+
   try {
     await access(jiraEnvPath);
   } catch {
     problems.push({ tool: 'jira-env', message: `Jira credentials file ${jiraEnvPath} does not exist` });
   }
-  const trusted = await trustedFolders(claudeJsonPath);
+
+  const trusted = await trustedFolders(remote, home);
   for (const plannerDir of plannerDirs.filter((d) => !trusted.has(d))) {
     problems.push({
       tool: 'claude-trust',
       message: `trusting folder: ${plannerDir} is not trusted by Claude, run claude there once and choose Yes`,
     });
   }
-  problems.push(...(await sandboxProblems(run, claudeSettingsPath)));
+
   for (const { tool, message } of problems) {
     logger.warn('preflight', 'problem', { tool, message });
   }
@@ -62,45 +90,10 @@ export async function runPreflight(
   return problems;
 }
 
-async function sandboxProblems(run: Runner, claudeSettingsPath: string): Promise<PreflightProblem[]> {
-  const sandbox = await sandboxSettings(claudeSettingsPath);
-  const problems: PreflightProblem[] = [];
-  if (sandbox?.enabled !== true) {
-    problems.push({
-      tool: 'claude-sandbox',
-      message: `sandbox is off: set sandbox.enabled to true in ${claudeSettingsPath}`,
-    });
-  } else if (sandbox.allowUnsandboxedCommands !== false) {
-    problems.push({
-      tool: 'claude-sandbox',
-      message: `sandbox escape hatch is on: set sandbox.allowUnsandboxedCommands to false in ${claudeSettingsPath}`,
-    });
-  }
-  for (const tool of sandboxTools) {
-    if ((await run(tool, ['--version'])).code === 127) {
-      problems.push({ tool: 'claude-sandbox', message: `${tool} is not on PATH, so the Claude sandbox cannot start` });
-    }
-  }
-  return problems;
-}
-
-async function sandboxSettings(
-  claudeSettingsPath: string,
-): Promise<{ enabled?: unknown; allowUnsandboxedCommands?: unknown } | null> {
+async function trustedFolders(remote: Remote, home: string): Promise<Set<string>> {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(await readFile(claudeSettingsPath, 'utf8'));
-  } catch {
-    return null;
-  }
-  const sandbox = typeof parsed === 'object' && parsed !== null && 'sandbox' in parsed ? parsed.sandbox : null;
-  return typeof sandbox === 'object' && sandbox !== null ? sandbox : null;
-}
-
-async function trustedFolders(claudeJsonPath: string): Promise<Set<string>> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(await readFile(claudeJsonPath, 'utf8'));
+    parsed = JSON.parse((await remote.readFile(join(home, '.claude.json'))).toString('utf8'));
   } catch {
     return new Set();
   }

@@ -1,8 +1,10 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { PreflightProblem } from '@shared/types/app/preflightProblem';
+import type { Runner as Remote } from '@main/remote/runner';
+import { fakeRunner as fakeRemoteRunner } from '@main/testing/fakeRunner';
 import { defaultRunner, runPreflight, type Runner } from './preflight';
 
 const timeout = vi.hoisted(() => ({ ms: 30_000 }));
@@ -18,29 +20,55 @@ const dir = mkdtempSync(join(tmpdir(), 'maple-preflight-'));
 const presentEnv = join(dir, 'env');
 const missingEnv = join(dir, 'missing');
 writeFileSync(presentEnv, '');
-const claudeJson = join(dir, 'claude.json');
-writeFileSync(claudeJson, '{}');
-const sandboxOn = join(dir, 'settings.json');
-writeFileSync(sandboxOn, JSON.stringify({ sandbox: { enabled: true, allowUnsandboxedCommands: false } }));
+const home = '/home/dev';
 
 function fakeRunner(codes: Record<string, number>): Runner {
   return (cmd, args) => Promise.resolve({ code: codes[`${cmd} ${args.join(' ')}`] ?? 0, stdout: '', stderr: '' });
 }
 
+function remoteRunner(codes: Record<string, number> = {}, claudeJson: string | null = '{}'): Remote {
+  return fakeRemoteRunner({
+    exec: vi.fn((cmd: string[]) => Promise.resolve({ code: codes[cmd.join(' ')] ?? 0, stdout: '', stderr: '' })),
+    readFile: vi.fn(() =>
+      claudeJson === null ? Promise.reject(new Error('no such file')) : Promise.resolve(Buffer.from(claudeJson)),
+    ),
+  });
+}
+
 describe('runPreflight', () => {
-  test.each<{ name: string; codes: Record<string, number>; envPath: string; expected: PreflightProblem[] }>([
+  test.each<{
+    name: string;
+    codes: Record<string, number>;
+    vmCodes?: Record<string, number>;
+    envPath: string;
+    expected: PreflightProblem[];
+  }>([
     { name: 'all present', codes: {}, envPath: presentEnv, expected: [] },
     {
-      name: 'claude missing',
-      codes: { 'claude --version': 127 },
+      name: 'claude missing in the VM',
+      codes: {},
+      vmCodes: { 'claude --version': 127 },
       envPath: presentEnv,
       expected: [{ tool: 'claude', message: 'claude is not on PATH' }],
     },
     {
-      name: 'tmux missing',
-      codes: { 'tmux --version': 127 },
+      name: 'tmux missing in the VM',
+      codes: {},
+      vmCodes: { 'tmux -V': 127 },
       envPath: presentEnv,
       expected: [{ tool: 'tmux', message: 'tmux is not on PATH' }],
+    },
+    {
+      name: 'ssh missing',
+      codes: { 'ssh -V': 127 },
+      envPath: presentEnv,
+      expected: [{ tool: 'ssh', message: 'ssh is not on PATH' }],
+    },
+    {
+      name: 'claude missing on the desktop only',
+      codes: { 'claude --version': 127, 'git --version': 127, 'tmux -V': 127 },
+      envPath: presentEnv,
+      expected: [],
     },
     {
       name: 'gh logged out',
@@ -61,27 +89,43 @@ describe('runPreflight', () => {
       expected: [{ tool: 'gh', message: 'gh is not on PATH' }],
     },
     {
-      name: 'git missing',
-      codes: { 'git --version': 127 },
+      name: 'git missing in the VM',
+      codes: {},
+      vmCodes: { 'git --version': 127 },
       envPath: presentEnv,
       expected: [{ tool: 'git', message: 'git is not on PATH' }],
     },
     {
+      name: 'the VM unreachable over ssh',
+      codes: {},
+      vmCodes: { 'claude --version': 255, 'git --version': 255, 'tmux -V': 255 },
+      envPath: presentEnv,
+      expected: ['claude', 'git', 'tmux'].map((tool) => ({
+        tool: tool as PreflightProblem['tool'],
+        message: `checking ${tool} in the VM: exit code 255`,
+      })),
+    },
+    {
       name: 'everything missing',
-      codes: { 'claude --version': 127, 'gh --version': 127, 'git --version': 127, 'gh auth status': 127 },
+      codes: { 'gh --version': 127, 'gh auth status': 127, 'ssh -V': 127 },
+      vmCodes: { 'claude --version': 127, 'git --version': 127, 'tmux -V': 127 },
       envPath: missingEnv,
       expected: [
-        { tool: 'claude', message: 'claude is not on PATH' },
         { tool: 'gh', message: 'gh is not on PATH' },
+        { tool: 'ssh', message: 'ssh is not on PATH' },
+        { tool: 'claude', message: 'claude is not on PATH' },
         { tool: 'git', message: 'git is not on PATH' },
+        { tool: 'tmux', message: 'tmux is not on PATH' },
         { tool: 'jira-env', message: `Jira credentials file ${missingEnv} does not exist` },
       ],
     },
-  ])('reports $name', async ({ codes, envPath, expected }) => {
+  ])('reports $name', async ({ codes, vmCodes, envPath, expected }) => {
     // given
     const run = fakeRunner(codes);
+
     // when
-    const problems = await runPreflight(run, envPath, claudeJson, sandboxOn, []);
+    const problems = await runPreflight(run, remoteRunner(vmCodes), home, envPath, []);
+
     // then
     expect(problems).toEqual(expected);
   });
@@ -89,8 +133,10 @@ describe('runPreflight', () => {
   test('logs each problem at warn', async () => {
     // given
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
     // when
-    await runPreflight(fakeRunner({ 'claude --version': 127 }), missingEnv, claudeJson, sandboxOn, [], logger);
+    await runPreflight(fakeRunner({}), remoteRunner({ 'claude --version': 127 }), home, missingEnv, [], logger);
+
     // then
     expect(logger.warn.mock.calls).toEqual([
       ['preflight', 'problem', { tool: 'claude', message: 'claude is not on PATH' }],
@@ -101,11 +147,64 @@ describe('runPreflight', () => {
   test('logs passed when there are no problems', async () => {
     // given
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
     // when
-    await runPreflight(fakeRunner({}), presentEnv, claudeJson, sandboxOn, [], logger);
+    await runPreflight(fakeRunner({}), remoteRunner(), home, presentEnv, [], logger);
+
     // then
     expect(logger.info).toHaveBeenCalledWith('preflight', 'passed');
     expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  test('reports a tool it could not check because the VM is unreachable', async () => {
+    // given
+    const remote = fakeRemoteRunner({ exec: vi.fn().mockRejectedValue(new Error('link down')) });
+
+    // when
+    const problems = await runPreflight(fakeRunner({}), remote, home, presentEnv, []);
+
+    // then
+    expect(problems).toEqual(
+      ['claude', 'git', 'tmux'].map((tool) => ({ tool, message: `checking ${tool} in the VM: link down` })),
+    );
+  });
+
+  test('reports why ssh could not reach the VM', async () => {
+    // given
+    const exec = vi.fn().mockResolvedValue({ code: 255, stdout: '', stderr: 'Connection refused\n' });
+    const remote = fakeRemoteRunner({ exec, readFile: vi.fn().mockResolvedValue(Buffer.from('{}')) });
+
+    // when
+    const problems = await runPreflight(fakeRunner({}), remote, home, presentEnv, []);
+
+    // then
+    expect(problems).toEqual(
+      ['claude', 'git', 'tmux'].map((tool) => ({ tool, message: `checking ${tool} in the VM: Connection refused` })),
+    );
+  });
+
+  test('checks claude, git and tmux in the VM and gh and ssh on the desktop', async () => {
+    // given
+    const desktop: string[] = [];
+    const run: Runner = (cmd, args) => {
+      desktop.push(`${cmd} ${args.join(' ')}`);
+      return Promise.resolve({ code: 0, stdout: '', stderr: '' });
+    };
+    const exec = vi.fn<(cmd: string[]) => Promise<{ code: number; stdout: string; stderr: string }>>(() =>
+      Promise.resolve({ code: 0, stdout: '', stderr: '' }),
+    );
+    const remote = fakeRemoteRunner({ exec, readFile: vi.fn().mockResolvedValue(Buffer.from('{}')) });
+
+    // when
+    await runPreflight(run, remote, home, presentEnv, []);
+
+    // then
+    expect(desktop).toEqual(['gh --version', 'ssh -V', 'gh auth status']);
+    expect(exec.mock.calls.map(([cmd]) => cmd)).toEqual([
+      ['claude', '--version'],
+      ['git', '--version'],
+      ['tmux', '-V'],
+    ]);
   });
 });
 
@@ -162,197 +261,39 @@ describe('runPreflight claude trust', () => {
     },
   ])('reports $name', async ({ contents, plannerDirs, untrustedDirs }) => {
     // given
-    const path = join(mkdtempSync(join(tmpdir(), 'maple-claude-json-')), 'claude.json');
-    if (contents !== null) {
-      writeFileSync(path, contents);
-    }
+    const remote = remoteRunner({}, contents);
+
     // when
-    const problems = await runPreflight(fakeRunner({}), presentEnv, path, sandboxOn, plannerDirs);
+    const problems = await runPreflight(fakeRunner({}), remote, home, presentEnv, plannerDirs);
+
     // then
     expect(problems).toEqual(untrustedDirs.map((d) => ({ tool: 'claude-trust', message: message(d) })));
   });
 
-  test('reports every project when the file is a directory', async () => {
+  test('reads trust from the VM home folder', async () => {
     // given
-    const path = join(mkdtempSync(join(tmpdir(), 'maple-claude-json-')), 'claude.json');
-    mkdirSync(path);
+    const readFile = vi.fn().mockResolvedValue(Buffer.from(contents));
+    const remote = fakeRemoteRunner({ exec: vi.fn().mockResolvedValue({ code: 0, stdout: '', stderr: '' }), readFile });
+
     // when
-    const problems = await runPreflight(fakeRunner({}), presentEnv, path, sandboxOn, [trusted, untrusted]);
+    await runPreflight(fakeRunner({}), remote, home, presentEnv, [trusted]);
+
     // then
-    expect(problems).toEqual([trusted, untrusted].map((d) => ({ tool: 'claude-trust', message: message(d) })));
+    expect(readFile).toHaveBeenCalledWith('/home/dev/.claude.json');
   });
 
   test('logs each untrusted dir at warn', async () => {
     // given
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-    const path = join(mkdtempSync(join(tmpdir(), 'maple-claude-json-')), 'claude.json');
-    writeFileSync(path, contents);
+
     // when
-    await runPreflight(fakeRunner({}), presentEnv, path, sandboxOn, [untrusted], logger);
+    await runPreflight(fakeRunner({}), remoteRunner({}, contents), home, presentEnv, [untrusted], logger);
+
     // then
     expect(logger.warn.mock.calls).toEqual([
       ['preflight', 'problem', { tool: 'claude-trust', message: message(untrusted) }],
     ]);
     expect(logger.info).not.toHaveBeenCalled();
-  });
-});
-
-describe('runPreflight claude sandbox', () => {
-  const hardened = { sandbox: { enabled: true, allowUnsandboxedCommands: false } };
-  const escape = (path: string): PreflightProblem => ({
-    tool: 'claude-sandbox',
-    message: `sandbox escape hatch is on: set sandbox.allowUnsandboxedCommands to false in ${path}`,
-  });
-  const off = (path: string): PreflightProblem => ({
-    tool: 'claude-sandbox',
-    message: `sandbox is off: set sandbox.enabled to true in ${path}`,
-  });
-  const missingTool = (tool: string): PreflightProblem => ({
-    tool: 'claude-sandbox',
-    message: `${tool} is not on PATH, so the Claude sandbox cannot start`,
-  });
-
-  test.each<{
-    name: string;
-    contents: string | null;
-    codes: Record<string, number>;
-    expected: (path: string) => PreflightProblem[];
-  }>([
-    {
-      name: 'sandbox off when enabled is false',
-      contents: JSON.stringify({ sandbox: { enabled: false } }),
-      codes: { 'socat --version': 127, 'bwrap --version': 127 },
-      expected: (path) => [off(path), missingTool('socat'), missingTool('bwrap')],
-    },
-    {
-      name: 'only the sandbox off when both tools are present',
-      contents: JSON.stringify({ sandbox: { enabled: false } }),
-      codes: {},
-      expected: (path) => [off(path)],
-    },
-    {
-      name: 'sandbox off when there is no sandbox block',
-      contents: JSON.stringify({ env: { TOKEN: 'secret' } }),
-      codes: { 'socat --version': 127 },
-      expected: (path) => [off(path), missingTool('socat')],
-    },
-    {
-      name: 'no problems when the sandbox is hardened',
-      contents: JSON.stringify(hardened),
-      codes: {},
-      expected: () => [],
-    },
-    {
-      name: 'the escape hatch when allowUnsandboxedCommands is missing',
-      contents: JSON.stringify({ sandbox: { enabled: true } }),
-      codes: {},
-      expected: (path) => [escape(path)],
-    },
-    {
-      name: 'the escape hatch when allowUnsandboxedCommands is true',
-      contents: JSON.stringify({ sandbox: { enabled: true, allowUnsandboxedCommands: true } }),
-      codes: {},
-      expected: (path) => [escape(path)],
-    },
-    {
-      name: 'sandbox off when sandbox is not an object',
-      contents: JSON.stringify({ sandbox: true }),
-      codes: { 'socat --version': 127 },
-      expected: (path) => [off(path), missingTool('socat')],
-    },
-    {
-      name: 'sandbox off when enabled is truthy but not true',
-      contents: JSON.stringify({ sandbox: { enabled: 'true' } }),
-      codes: { 'socat --version': 127 },
-      expected: (path) => [off(path), missingTool('socat')],
-    },
-    {
-      name: 'the escape hatch when allowUnsandboxedCommands is falsy but not false',
-      contents: JSON.stringify({ sandbox: { enabled: true, allowUnsandboxedCommands: 'false' } }),
-      codes: {},
-      expected: (path) => [escape(path)],
-    },
-    {
-      name: 'missing socat',
-      contents: JSON.stringify(hardened),
-      codes: { 'socat --version': 127 },
-      expected: () => [missingTool('socat')],
-    },
-    {
-      name: 'missing bwrap',
-      contents: JSON.stringify(hardened),
-      codes: { 'bwrap --version': 127 },
-      expected: () => [missingTool('bwrap')],
-    },
-    {
-      name: 'only a missing tool, not a failing one',
-      contents: JSON.stringify(hardened),
-      codes: { 'socat --version': 1 },
-      expected: () => [],
-    },
-    {
-      name: 'every sandbox problem',
-      contents: JSON.stringify({ sandbox: { enabled: true } }),
-      codes: { 'socat --version': 127, 'bwrap --version': 127 },
-      expected: (path) => [escape(path), missingTool('socat'), missingTool('bwrap')],
-    },
-    {
-      name: 'sandbox off when the file is missing',
-      contents: null,
-      codes: { 'socat --version': 127 },
-      expected: (path) => [off(path), missingTool('socat')],
-    },
-    {
-      name: 'sandbox off when the file is not JSON',
-      contents: '{',
-      codes: { 'socat --version': 127 },
-      expected: (path) => [off(path), missingTool('socat')],
-    },
-    {
-      name: 'sandbox off when the file is JSON null',
-      contents: 'null',
-      codes: { 'socat --version': 127 },
-      expected: (path) => [off(path), missingTool('socat')],
-    },
-  ])('reports $name', async ({ contents, codes, expected }) => {
-    // given
-    const path = join(mkdtempSync(join(tmpdir(), 'maple-claude-settings-')), 'settings.json');
-    if (contents !== null) {
-      writeFileSync(path, contents);
-    }
-    // when
-    const problems = await runPreflight(fakeRunner(codes), presentEnv, claudeJson, path, []);
-    // then
-    expect(problems).toEqual(expected(path));
-  });
-
-  test('reports the sandbox off when the file is a directory', async () => {
-    // given
-    const path = join(mkdtempSync(join(tmpdir(), 'maple-claude-settings-')), 'settings.json');
-    mkdirSync(path);
-    // when
-    const problems = await runPreflight(fakeRunner({ 'socat --version': 127 }), presentEnv, claudeJson, path, []);
-    // then
-    expect(problems).toEqual([off(path), missingTool('socat')]);
-  });
-
-  test('logs no settings values besides the sandbox keys it checks', async () => {
-    // given
-    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-    const path = join(mkdtempSync(join(tmpdir(), 'maple-claude-settings-')), 'settings.json');
-    writeFileSync(
-      path,
-      JSON.stringify({ env: { JIRA_TOKEN: 'secret-token' }, sandbox: { enabled: true, network: 'secret-host' } }),
-    );
-    // when
-    await runPreflight(fakeRunner({ 'bwrap --version': 127 }), presentEnv, claudeJson, path, [], logger);
-    // then
-    const logged = JSON.stringify([logger.info.mock.calls, logger.warn.mock.calls, logger.error.mock.calls]);
-    expect(logged).not.toContain('secret');
-    expect(logger.warn.mock.calls).toEqual([
-      ['preflight', 'problem', escape(path)],
-      ['preflight', 'problem', missingTool('bwrap')],
-    ]);
   });
 });
 
@@ -368,8 +309,10 @@ describe('defaultRunner', () => {
   ])('reports $name', async ({ cmd, args, code, stdout }) => {
     // given
     const run = defaultRunner;
+
     // when
     const result = await run(cmd, args);
+
     // then
     expect(result).toMatchObject({ code, stdout });
   });
@@ -377,8 +320,10 @@ describe('defaultRunner', () => {
   test('stops a command that runs past the timeout', async () => {
     // given
     const run = defaultRunner;
+
     // when
     const result = await run(process.execPath, ['-e', 'setTimeout(() => undefined, 5000)'], undefined, 50);
+
     // then
     expect(result.code).not.toBe(0);
     expect(result.stderr).toBe('timing out after 50ms');
@@ -388,8 +333,10 @@ describe('defaultRunner', () => {
     // given
     timeout.ms = 50;
     const run = defaultRunner;
+
     // when
     const result = await run(process.execPath, ['-e', 'setTimeout(() => undefined, 5000)']);
+
     // then
     expect(result.code).not.toBe(0);
     expect(result.stderr).toBe('timing out after 50ms');
@@ -398,8 +345,10 @@ describe('defaultRunner', () => {
   test('runs in the given working directory', async () => {
     // given
     const run = defaultRunner;
+
     // when
     const result = await run(process.execPath, ['-e', 'process.stdout.write(process.cwd())'], dir);
+
     // then
     expect(result).toMatchObject({ code: 0, stdout: dir });
   });
