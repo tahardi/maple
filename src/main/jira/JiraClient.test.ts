@@ -375,6 +375,21 @@ describe('JiraClient', () => {
     await expect(got).rejects.toThrow('moving cards to sprint: assigning HALO-21: Jira returned 400');
   });
 
+  test('moveToSprint rejects naming the user lookup when it fails and assigns nobody', async () => {
+    // given
+    const fetchFn = vi.fn<typeof fetch>((input) =>
+      Promise.resolve(
+        new Response(null, { status: new URL(urlOf(input)).pathname === '/rest/api/3/myself' ? 401 : 204 }),
+      ),
+    );
+    const client = new JiraClient(creds, fetchFn);
+    // when
+    const got = client.moveToSprint(6, ['HALO-20']);
+    // then
+    await expect(got).rejects.toThrow('moving cards to sprint: reading current user: Jira returned 401');
+    expect(vi.mocked(fetchFn).mock.calls.filter(([, init]) => init?.method === 'PUT')).toEqual([]);
+  });
+
   test('moveToSprint rejects when Jira returns 400', async () => {
     // given
     const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 400 })));

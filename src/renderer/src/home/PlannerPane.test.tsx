@@ -297,6 +297,20 @@ describe('PlannerPane', () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
+  test.each([
+    { busy: 'add' as const, disabled: ['Start 1 selected', 'Clear'] },
+    { busy: 'start' as const, disabled: ['Add 1 to sprint', 'Clear'] },
+  ])('while $busy runs, $disabled are disabled', async ({ busy, disabled }) => {
+    // given
+    setup({ selected: ['DIG-41'], adding: ['DIG-50'], busy });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    for (const name of disabled) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+  });
+
   test('no selection shows neither Start nor Clear', async () => {
     // given
     setup();

@@ -210,12 +210,12 @@ export function HomeTab({ projectKey }: Props) {
     try {
       await window.maple.jira.moveToSprint(sprintId, adding);
       setBacklogPicked([]);
-      refreshSprint();
-      refreshBacklog();
     } catch (err: unknown) {
       setFailure(errorText(err));
     } finally {
       setBatch(null);
+      refreshSprint();
+      refreshBacklog();
     }
   };
   const onAddToSprint = activeSprint

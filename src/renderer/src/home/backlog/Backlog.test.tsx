@@ -93,6 +93,16 @@ describe('Backlog', () => {
     ]);
   });
 
+  test('a queued row can be ticked and keeps its Queued badge', async () => {
+    // given
+    render(<Backlog groups={GROUPS} queued={['HALO-13']} onSelect={vi.fn()} onToggle={vi.fn()} drag={DRAG} />);
+    // when
+    await userEvent.click(screen.getByText('Backlog (3)'));
+    // then
+    const row = screen.getByRole('checkbox', { name: 'Select HALO-13' }).closest('li');
+    expect(row).toHaveTextContent('Queued #1');
+  });
+
   test('shows no checkboxes without onToggle', () => {
     // given
     render(<Backlog groups={GROUPS} picked={['HALO-13']} onSelect={vi.fn()} drag={DRAG} />);

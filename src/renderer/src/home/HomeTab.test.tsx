@@ -1317,6 +1317,25 @@ describe('HomeTab', () => {
     expect(screen.getByRole('checkbox', { name: 'Select DIG-50' })).toBeChecked();
   });
 
+  test('a failed Add still reloads the sprint and backlog', async () => {
+    // given
+    const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: assigning DIG-50: boom')));
+    const { sprint, backlog } = acceptSetup({ moveToSprint });
+    await screen.findByTestId('claude-pane');
+    await userEvent.click(await screen.findByText('Backlog (2)'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
+    const sprintLoads = sprint.mock.calls.length;
+    const backlogLoads = backlog.mock.calls.length;
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 to sprint' }));
+    // then
+    await screen.findByRole('alert');
+    await waitFor(() => {
+      expect(sprint.mock.calls.length).toBeGreaterThan(sprintLoads);
+    });
+    expect(backlog.mock.calls.length).toBeGreaterThan(backlogLoads);
+  });
+
   test('Clear unticks backlog cards too', async () => {
     // given
     acceptSetup();

@@ -120,7 +120,7 @@ export class JiraClient {
   async moveToSprint(sprintId: number, keys: readonly string[]): Promise<void> {
     try {
       await this.post(`/rest/agile/1.0/sprint/${String(sprintId)}/issue`, { issues: keys });
-      const { accountId } = myselfSchema.parse(await this.get('/rest/api/3/myself'));
+      const accountId = await this.myself();
       for (const key of keys) {
         try {
           await this.put(`/rest/api/3/issue/${key}/assignee`, { accountId });
@@ -147,6 +147,14 @@ export class JiraClient {
       return { key, url: `${this.creds.site}/browse/${key}` };
     } catch (err) {
       throw new Error(`creating issue: ${errorText(err)}`, { cause: err });
+    }
+  }
+
+  private async myself(): Promise<string> {
+    try {
+      return myselfSchema.parse(await this.get('/rest/api/3/myself')).accountId;
+    } catch (err) {
+      throw new Error(`reading current user: ${errorText(err)}`, { cause: err });
     }
   }
 

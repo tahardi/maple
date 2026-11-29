@@ -221,6 +221,28 @@ describe('registerJira', () => {
     expect(sprintFetches).toHaveLength(2);
   });
 
+  test('a moveToSprint that fails after the move still makes the next sprint read go to Jira', async () => {
+    // given
+    const routes = jiraFetch(() => 200);
+    const fetchFn = vi.fn<typeof fetch>((input, init) =>
+      (input instanceof Request ? input.url : input.toString()).endsWith('/assignee')
+        ? Promise.resolve(new Response('', { status: 400 }))
+        : routes(input, init),
+    );
+    registerJira(withJira(fetchFn), logger);
+    await sprintHandler()({} as IpcMainInvokeEvent, 'HALO');
+    await handler('jira:moveToSprint')({} as IpcMainInvokeEvent, 6, ['HALO-20']).catch(() => undefined);
+    // when
+    await sprintHandler()({} as IpcMainInvokeEvent, 'HALO');
+    // then
+    const sprintFetches = vi
+      .mocked(fetchFn)
+      .mock.calls.filter(([input]) =>
+        new URL(input instanceof Request ? input.url : input.toString()).pathname.endsWith('/board/7/sprint'),
+      );
+    expect(sprintFetches).toHaveLength(2);
+  });
+
   test.each([
     { name: 'a 401', fetchFn: () => Promise.resolve(new Response(TOKEN, { status: 401 })) },
     { name: 'a 500', fetchFn: () => Promise.resolve(new Response(TOKEN, { status: 500 })) },
