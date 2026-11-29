@@ -78,7 +78,7 @@ A **tab** is a saved record (`TabState`); a **session** is the Claude conversati
 registry, the Claude processes, the worktree tracker, and the tab saver.
 
 **Opening.** Starting a card runs, inside `tmux new-session -A` in the VM in the project's `plannerDir` (vault and
-learning tabs use the VM home):
+learning tabs use the VM home in the VM and `vaultDir` on the desktop):
 
 ```text
 claude --dangerously-skip-permissions --session-id <new uuid> | --resume <id>  [prompt]
@@ -171,8 +171,8 @@ The inputs:
   timeout each. Done is `merged`; In Review with at least one open PR and no failed checks on any open PR is `ready`;
   anything else, or a failed lookup, is `waiting`.
 - **Esc or Ctrl+C** typed while `working` (and not waiting on background tasks) runs the Stop check.
-- **Claude exits:** `working` becomes `idle`; other dots stay. A non-zero exit within 5 s of a resume marks the
-  resume failed.
+- **Claude exits:** `working` becomes `idle`; other dots stay. Any exit other than a lost ssh link within 5 s of a resume,
+  or of the last keystroke after one, marks the resume failed.
 - **Resumed tab:** a card tab spawned with `--resume` gets its dot from Jira and its PRs, like a Stop check, but keeps
   `idle` if the lookup fails. A new tab spawned without a prompt only changes, to `merged`, when its card is Done.
 

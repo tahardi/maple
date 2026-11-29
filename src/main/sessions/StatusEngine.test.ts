@@ -1019,6 +1019,30 @@ describe('StatusEngine', () => {
     });
   });
 
+  test.each([
+    {
+      name: 'a resume exiting 1 s after a keystroke that came a minute in',
+      resumes: true,
+      before: 60_000,
+      after: 1000,
+      want: true,
+    },
+    { name: 'a resume exiting 5 s after a keystroke', resumes: true, before: 60_000, after: 5000, want: false },
+    { name: 'a fresh session exiting 1 s after a keystroke', resumes: false, before: 60_000, after: 1000, want: false },
+  ])('$name sets resumeFailed $want', ({ resumes, before, after, want }) => {
+    // given
+    vi.useFakeTimers();
+    const { sessions, emitted } = setup();
+    sessions.emit('spawn', 't1', false, resumes);
+    vi.advanceTimersByTime(before);
+    sessions.emit('input', 't1');
+    vi.advanceTimersByTime(after);
+    // when
+    sessions.emit('exit', 't1', 0);
+    // then
+    expect(emitted.at(-1)?.resumeFailed).toBe(want);
+  });
+
   test('a respawn after a failed resume clears resumeFailed', () => {
     // given
     const { sessions, engine } = setup();

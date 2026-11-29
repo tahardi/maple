@@ -84,6 +84,12 @@ export class StatusEngine extends EventEmitter<Events> {
         this.emitStatus(tabId, prev);
       }
     });
+    sessions.on('input', (tabId) => {
+      const tracked = this.tabs.get(tabId);
+      if (tracked && tracked.resumedAt !== null) {
+        tracked.resumedAt = Date.now();
+      }
+    });
     sessions.on('interrupt', (tabId) => {
       const tracked = this.tabs.get(tabId);
       if (tracked?.status.dot === 'working' && !tracked.background) {
