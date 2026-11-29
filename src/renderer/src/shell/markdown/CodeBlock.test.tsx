@@ -9,6 +9,10 @@ describe('CodeBlock', () => {
     vi.mocked(highlightCode).mockReset();
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   test('shows the code as plain text until highlighting finishes', () => {
     // given
     vi.mocked(highlightCode).mockReturnValue(new Promise(() => {}));
@@ -104,5 +108,22 @@ describe('CodeBlock', () => {
     // then
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
+  });
+
+  test('renders a highlighted block with no elements from the code', async () => {
+    // given
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    const real = await vi.importActual<typeof import('./highlightCode')>('./highlightCode');
+    vi.mocked(highlightCode).mockImplementation(real.highlightCode);
+    const code = '<img src=x onerror=alert(1)><script>alert(1)</script>';
+    // when
+    const { container } = render(<CodeBlock code={code} lang="html" />);
+    // then
+    await vi.waitFor(() => {
+      expect(container.querySelector('code span')).not.toBeNull();
+    });
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('script')).toBeNull();
+    expect(container).toHaveTextContent(code);
   });
 });

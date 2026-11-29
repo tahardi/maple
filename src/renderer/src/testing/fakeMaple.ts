@@ -202,6 +202,8 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
     app: {
       setNotifications: vi.fn(() => Promise.resolve()),
       warnings: vi.fn(() => Promise.resolve([])),
+      xenaStatus: vi.fn(() => Promise.resolve(null)),
+      onXenaStatus: vi.fn(unsubscribe),
       setLastProject: vi.fn(() => Promise.resolve()),
       lastProject: vi.fn(() => Promise.resolve(null)),
       setSeen: vi.fn(() => Promise.resolve()),

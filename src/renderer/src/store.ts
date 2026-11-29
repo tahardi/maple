@@ -2,6 +2,7 @@ import type { Draft } from '@shared/types/files/draft';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { PreflightProblem } from '@shared/types/app/preflightProblem';
 import type { Unsubscribe } from '@shared/types/app/unsubscribe';
+import type { XenaStatus } from '@shared/types/app/xenaStatus';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { KeptTab } from '@shared/types/tabs/keptTab';
@@ -13,6 +14,7 @@ type MapleState = {
   config: Fetched<MapleConfig> | null;
   problems: PreflightProblem[];
   warnings: string[];
+  xenaStatus: XenaStatus | null;
   keptTabs: KeptTab[];
   projectKey: string | null;
   tabs: TabState[];
@@ -66,6 +68,7 @@ export const useMaple = create<MapleState>()((set, get) => ({
   config: null,
   problems: [],
   warnings: [],
+  xenaStatus: null,
   keptTabs: [],
   projectKey: null,
   tabs: [],
@@ -105,11 +108,15 @@ export const useMaple = create<MapleState>()((set, get) => ({
         set({ config, projectKey: current !== null && keys.includes(current) ? current : firstProject(config) });
         loadKept(set);
       }),
+      maple.app.onXenaStatus((xenaStatus) => {
+        set({ xenaStatus });
+      }),
     ];
-    const [config, problems, warnings, tabs, statuses, lastProject, seen, keptTabs] = await Promise.all([
+    const [config, problems, warnings, xenaStatus, tabs, statuses, lastProject, seen, keptTabs] = await Promise.all([
       maple.config.get(),
       maple.preflight.run(),
       maple.app.warnings().catch((): string[] => []),
+      maple.app.xenaStatus().catch(() => null),
       maple.tabs.list().catch((): TabState[] => []),
       maple.tabs.statuses().catch((): TabStatus[] => []),
       maple.app.lastProject().catch(() => null),
@@ -126,6 +133,7 @@ export const useMaple = create<MapleState>()((set, get) => ({
       config,
       problems,
       warnings,
+      xenaStatus: get().xenaStatus ?? xenaStatus,
       keptTabs,
       tabs,
       statuses: current,

@@ -1,5 +1,6 @@
 import type { MapleApi } from '@shared/api/mapleApi';
 import type { Fetched } from '@shared/types/app/fetched';
+import type { XenaStatus } from '@shared/types/app/xenaStatus';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { KeptTab } from '@shared/types/tabs/keptTab';
 import type { TabState } from '@shared/types/tabs/tabState';
@@ -300,6 +301,27 @@ describe('useMaple', () => {
     expect(sinceWaiting).toBe(loaded);
     expect(sinceRepeated).toBe(loaded);
     expect(useMaple.getState().since['bear-1']).toBe(loaded + 120_000);
+  });
+
+  test('init loads the Xena status and subscribes for later ones', async () => {
+    // given
+    const first: XenaStatus = { red: true, reasons: ['VM network is cut'], checkedAt: '2026-11-29T12:00:00.000Z' };
+    const later: XenaStatus = { red: false, reasons: [], checkedAt: '2026-11-29T12:00:30.000Z' };
+    let push: (s: XenaStatus) => void = () => undefined;
+    setup(undefined, {
+      xenaStatus: () => Promise.resolve(first),
+      onXenaStatus: (cb) => {
+        push = cb;
+        return () => undefined;
+      },
+    });
+    // when
+    await useMaple.getState().init();
+    const loaded = useMaple.getState().xenaStatus;
+    push(later);
+    // then
+    expect(loaded).toEqual(first);
+    expect(useMaple.getState().xenaStatus).toEqual(later);
   });
 
   test('init loads the kept tabs', async () => {

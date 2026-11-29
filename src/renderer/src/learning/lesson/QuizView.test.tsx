@@ -160,4 +160,17 @@ describe('QuizView', () => {
     expect(await screen.findByText('reading lessons: no vaultDir')).toBeInTheDocument();
     expect(await screen.findByText('1 of 2')).toBeInTheDocument();
   });
+
+  test('shows question text with Markdown and HTML as plain text', () => {
+    // given
+    fakeMaple();
+    const text = '**bold** <b>b</b> <img src=x onerror=alert(1)><script>alert(1)</script>';
+    // when
+    const { container } = render(<QuizView path={PATH} questions={[{ question: text, choices: [text, 'No'] }]} />);
+    // then
+    expect(screen.getByText(text, { selector: 'legend' })).toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('b')).toBeNull();
+    expect(container.querySelector('script')).toBeNull();
+  });
 });

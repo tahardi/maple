@@ -20,6 +20,7 @@ export function App() {
   const configError = useMaple((s) => s.config?.error ?? null);
   const problems = useMaple((s) => s.problems);
   const warnings = useMaple((s) => s.warnings);
+  const xenaStatus = useMaple((s) => s.xenaStatus);
   const dismissWarnings = useMaple((s) => s.dismissWarnings);
   const projectKey = useMaple((s) => s.projectKey);
   const tabs = useMaple((s) => s.tabs);
@@ -43,6 +44,15 @@ export function App() {
 
   return (
     <div className={styles.app}>
+      {xenaStatus?.red === true && (
+        <Notice tone="danger">
+          <ul>
+            {xenaStatus.reasons.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
       {warnings.length > 0 && (
         <Notice tone="warning" onDismiss={dismissWarnings}>
           <ul>

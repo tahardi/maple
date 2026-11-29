@@ -48,6 +48,7 @@ const base = {
   status: {} as StatusEngine,
   setActiveTab: () => undefined,
   warnings: () => [],
+  xenaStatus: () => null,
   setNotifications: () => Promise.resolve(),
   setZoom: () => Promise.resolve(),
   configLoaded: () => Promise.resolve(),

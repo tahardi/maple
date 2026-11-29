@@ -5,6 +5,7 @@ import type { Dot } from '@shared/types/tabs/dot';
 import type { KeptTab } from '@shared/types/tabs/keptTab';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { TabStatus } from '@shared/types/tabs/tabStatus';
+import type { XenaStatus } from '@shared/types/app/xenaStatus';
 import type { SessionManager } from '@main/sessions/SessionManager';
 import type { StatusEngine } from '@main/sessions/StatusEngine';
 import type { Terminals } from '@main/sessions/Terminals';
@@ -69,6 +70,7 @@ function setup(
   lastProject: string | null = 'MPL',
   seen: Record<string, Dot> = {},
   kept: KeptTab[] = [],
+  xenaStatus: XenaStatus | null = null,
 ) {
   const sendToWindow = vi.fn();
   const discardKept = vi.fn();
@@ -98,6 +100,7 @@ function setup(
     setNotifications,
     setZoom: () => Promise.resolve(),
     warnings: () => warnings,
+    xenaStatus: () => xenaStatus,
     configLoaded: () => Promise.resolve(),
     setLastProject,
     lastProject: () => Promise.resolve(lastProject),
@@ -255,6 +258,22 @@ describe('registerApp', () => {
     const got = await call?.[1]({} as IpcMainInvokeEvent);
     // then
     expect(got).toEqual(warnings);
+  });
+
+  test.each<{ name: string; status: XenaStatus | null }>([
+    { name: 'null before the first check', status: null },
+    {
+      name: 'the latest status',
+      status: { red: true, reasons: ['VM network is cut'], checkedAt: '2026-11-29T12:00:00.000Z' },
+    },
+  ])('app:xenaStatus returns the latest status: $name', async ({ status }) => {
+    // given
+    setup({}, [], 'MPL', {}, [], status);
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:xenaStatus');
+    // when
+    const got = await call?.[1]({} as IpcMainInvokeEvent);
+    // then
+    expect(got).toEqual(status);
   });
 
   test('quitting while cards work is prevented and asks the window with their keys', () => {
