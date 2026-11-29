@@ -84,6 +84,12 @@ export class StatusEngine extends EventEmitter<Events> {
         this.emitStatus(tabId, prev);
       }
     });
+    sessions.on('input', (tabId) => {
+      const tracked = this.tabs.get(tabId);
+      if (tracked && tracked.resumedAt !== null) {
+        tracked.resumedAt = Date.now();
+      }
+    });
     sessions.on('interrupt', (tabId) => {
       const tracked = this.tabs.get(tabId);
       if (tracked?.status.dot === 'working' && !tracked.background) {
@@ -103,6 +109,10 @@ export class StatusEngine extends EventEmitter<Events> {
 
   hook(e: HookEvent): void {
     if (e.event === 'UserPromptSubmit') {
+      const tracked = this.tabs.get(e.tabId);
+      if (tracked) {
+        tracked.resumedAt = null;
+      }
       this.bump(e.tabId);
       this.apply(e.tabId, { type: 'prompt' });
     } else if (e.event === 'Notification' && e.notificationType === 'permission_prompt') {

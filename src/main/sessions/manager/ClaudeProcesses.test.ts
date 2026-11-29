@@ -184,6 +184,44 @@ describe('ClaudeProcesses', () => {
     },
   );
 
+  test.each([{ kind: 'vault' as const }, { kind: 'learning' as const }])(
+    'launch on a desktop $kind tab starts in the vault dir',
+    ({ kind }) => {
+      // given
+      const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, desktopHooks);
+      // when
+      processes.launch(tab(kind), { resume: false, prompt: null });
+      // then
+      expect(ptys[0].options.cwd).toBe('/tmp/vault');
+      expect(ptys[0].args[ptys[0].args.indexOf('-c') + 1]).toBe('/tmp/vault');
+    },
+  );
+
+  test.each([{ kind: 'vault' as const }, { kind: 'learning' as const }])(
+    'launch on a desktop $kind tab without a vaultDir throws',
+    ({ kind }) => {
+      // given
+      const { processes, spawnFn } = setup({ ...config, vaultDir: null }, desktopHooks);
+      // when
+      const launch = () => {
+        processes.launch(tab(kind), { resume: false, prompt: null });
+      };
+      // then
+      expect(launch).toThrow('starting session: no vaultDir in config');
+      expect(spawnFn).not.toHaveBeenCalled();
+    },
+  );
+
+  test('launch on a desktop planner tab starts in the planner dir', () => {
+    // given
+    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, desktopHooks);
+    // when
+    processes.launch(tab('planner'), { resume: false, prompt: null });
+    // then
+    expect(ptys[0].options.cwd).toBe('/tmp/dig-days');
+    expect(ptys[0].args[ptys[0].args.indexOf('-c') + 1]).toBe('/tmp/dig-days');
+  });
+
   test('launch again kills the old pty and reattaches to the tmux session', () => {
     // given
     const { processes, ptys, endTmux } = setup();

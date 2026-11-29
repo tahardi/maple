@@ -3,6 +3,7 @@ import { stripVTControlCharacters } from 'node:util';
 import type { IPty } from 'node-pty';
 import { parseSuggestedBatch } from '@shared/prompts/suggestedBatch';
 import type { TabState } from '@shared/types/tabs/tabState';
+import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import { errorText } from '@shared/errors/errorText';
 import { appLogger, type Logger } from '@main/app/log/log';
 import { vmFindingsDir } from '@main/remote/vmPaths';
@@ -62,7 +63,7 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     if (!project) {
       throw new Error(`starting session: unknown project ${tab.projectKey}`);
     }
-    const cwd = tab.kind === 'vault' || tab.kind === 'learning' ? this.deps.home : project.plannerDir;
+    const cwd = this.cwd(tab, project, config.vaultDir);
     const hooks = this.deps.hooks;
     const args = [
       '--dangerously-skip-permissions',
@@ -158,6 +159,19 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     for (const proc of this.processes.values()) {
       this.detach(proc);
     }
+  }
+
+  private cwd(tab: TabState, project: ProjectConfig, vaultDir: string | null): string {
+    if (tab.kind === 'card' || tab.kind === 'planner') {
+      return project.plannerDir;
+    }
+    if (this.deps.hooks === null) {
+      return this.deps.home;
+    }
+    if (vaultDir === null) {
+      throw new Error('starting session: no vaultDir in config');
+    }
+    return vaultDir;
   }
 
   private live(tabId: string): Process | undefined {
