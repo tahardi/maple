@@ -1,59 +1,64 @@
 import { basename, dirname } from 'node:path';
+import type { Runner } from '@main/remote/runner';
 import { runGit } from './gitRunner';
 
-export async function currentBranch(worktree: string): Promise<string> {
-  return (await runGit(worktree, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
+async function gitText(runner: Runner, worktree: string, args: string[]): Promise<string> {
+  return (await runGit(runner, worktree, args)).stdout.trim();
 }
 
-export async function headSha(worktree: string): Promise<string> {
-  return (await runGit(worktree, ['rev-parse', 'HEAD'])).trim();
+export async function currentBranch(runner: Runner, worktree: string): Promise<string> {
+  return gitText(runner, worktree, ['rev-parse', '--abbrev-ref', 'HEAD']);
 }
 
-export async function gitCommonDir(worktree: string): Promise<string> {
-  return (await runGit(worktree, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim();
+export async function headSha(runner: Runner, worktree: string): Promise<string> {
+  return gitText(runner, worktree, ['rev-parse', 'HEAD']);
 }
 
-export async function repoName(worktree: string): Promise<string> {
+export async function gitCommonDir(runner: Runner, worktree: string): Promise<string> {
+  return gitText(runner, worktree, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+}
+
+export async function repoName(runner: Runner, worktree: string): Promise<string> {
   let url: string;
   try {
-    url = await runGit(worktree, ['remote', 'get-url', 'origin']);
+    url = await gitText(runner, worktree, ['remote', 'get-url', 'origin']);
   } catch {
-    return basename(dirname(await gitCommonDir(worktree)));
+    return basename(dirname(await gitCommonDir(runner, worktree)));
   }
-  const path = url
-    .trim()
-    .replace(/\/+$/, '')
-    .replace(/\.git$/, '');
+  const path = url.replace(/\/+$/, '').replace(/\.git$/, '');
   return path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf(':')) + 1);
 }
 
 const GITHUB_REMOTE = /^(?:https:\/\/github\.com\/|git@github\.com:)([^/]+\/[^/]+?)(?:\.git)?\/*$/;
 
-export async function originRepo(worktree: string): Promise<string | null> {
+export async function originRepo(runner: Runner, worktree: string): Promise<string | null> {
   try {
-    const url = await runGit(worktree, ['remote', 'get-url', 'origin']);
-    return GITHUB_REMOTE.exec(url.trim())?.[1] ?? null;
+    const url = await gitText(runner, worktree, ['remote', 'get-url', 'origin']);
+    return GITHUB_REMOTE.exec(url)?.[1] ?? null;
   } catch {
     return null;
   }
 }
 
-export async function commitExists(worktree: string, name: string): Promise<boolean> {
+export async function commitExists(runner: Runner, worktree: string, name: string): Promise<boolean> {
   try {
-    await runGit(worktree, ['rev-parse', '--verify', '--quiet', `${name}^{commit}`]);
+    await runGit(runner, worktree, ['rev-parse', '--verify', '--quiet', `${name}^{commit}`]);
     return true;
   } catch {
     return false;
   }
 }
 
-export async function defaultBranch(worktree: string): Promise<string | null> {
-  const head = await runGit(worktree, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']).catch(
-    () => '',
-  );
-  const candidates = [head.trim(), 'origin/main', 'origin/master', 'main', 'master'].filter((name) => name !== '');
+export async function defaultBranch(runner: Runner, worktree: string): Promise<string | null> {
+  const head = await gitText(runner, worktree, [
+    'symbolic-ref',
+    '--quiet',
+    '--short',
+    'refs/remotes/origin/HEAD',
+  ]).catch(() => '');
+  const candidates = [head, 'origin/main', 'origin/master', 'main', 'master'].filter((name) => name !== '');
   for (const name of candidates) {
-    if (await commitExists(worktree, name)) {
+    if (await commitExists(runner, worktree, name)) {
       return name;
     }
   }

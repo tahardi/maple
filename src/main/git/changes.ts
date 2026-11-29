@@ -1,12 +1,12 @@
-import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ChangeSet } from '@shared/types/files/changeSet';
 import type { FileChange } from '@shared/types/files/fileChange';
+import type { Runner } from '@main/remote/runner';
+import { statPaths } from '@main/remote/statPaths';
 import { MAX_BYTES } from '@main/util/paths';
 import { runGit, splitZ } from './gitRunner';
 import { commitExists, defaultBranch } from './repoIdentity';
 import { isBinary } from './worktreeFiles';
-import { isMissing } from '@main/util/isMissing';
 
 const defaultBranches = new Map<string, string>();
 
@@ -50,31 +50,20 @@ function sumNumstat(output: string): { added: number; removed: number } {
   return { added, removed };
 }
 
-async function stampOrNull(path: string): Promise<string | null> {
-  try {
-    const info = await lstat(path);
-    return `${String(info.size)}:${String(info.mtimeMs)}`;
-  } catch (err) {
-    if (isMissing(err)) {
-      return null;
-    }
-    throw err;
-  }
+async function filterKeys(runner: Runner, worktree: string): Promise<string[]> {
+  const result = await runGit(
+    runner,
+    worktree,
+    ['config', '--null', '--name-only', '--get-regexp', '^filter\\..*\\.'],
+    [0, 1],
+  );
+  return result.code === 1 ? [] : splitZ(result.stdout);
 }
 
-async function filterKeys(worktree: string): Promise<string[]> {
-  try {
-    return splitZ(await runGit(worktree, ['config', '--null', '--name-only', '--get-regexp', '^filter\\..*\\.']));
-  } catch (err) {
-    if (err instanceof Error && err.cause instanceof Error && 'code' in err.cause && err.cause.code === 1) {
-      return [];
-    }
-    throw err;
-  }
-}
-
-async function noFiltersEnv(worktree: string): Promise<NodeJS.ProcessEnv> {
-  const names = new Set((await filterKeys(worktree)).map((key) => key.slice('filter.'.length, key.lastIndexOf('.'))));
+async function noFiltersEnv(runner: Runner, worktree: string): Promise<Record<string, string>> {
+  const names = new Set(
+    (await filterKeys(runner, worktree)).map((key) => key.slice('filter.'.length, key.lastIndexOf('.'))),
+  );
   const overrides = [...names].flatMap((name) => [
     [`filter.${name}.clean`, ''],
     [`filter.${name}.smudge`, ''],
@@ -92,61 +81,59 @@ async function noFiltersEnv(worktree: string): Promise<NodeJS.ProcessEnv> {
   };
 }
 
-async function baseOf(worktree: string, branch: string): Promise<string | null> {
-  try {
-    return (await runGit(worktree, ['merge-base', branch, 'HEAD'])).trim();
-  } catch (err) {
-    if (err instanceof Error && err.cause instanceof Error && 'code' in err.cause && err.cause.code === 1) {
-      return null;
-    }
-    throw err;
-  }
+async function baseOf(runner: Runner, worktree: string, branch: string): Promise<string | null> {
+  const result = await runGit(runner, worktree, ['merge-base', branch, 'HEAD'], [0, 1]);
+  return result.code === 1 ? null : result.stdout.trim();
 }
 
-export async function mergeBase(worktree: string): Promise<string | null> {
+export async function mergeBase(runner: Runner, worktree: string): Promise<string | null> {
   const cached = defaultBranches.get(worktree);
-  if (cached !== undefined && (await commitExists(worktree, cached))) {
-    return baseOf(worktree, cached);
+  if (cached !== undefined && (await commitExists(runner, worktree, cached))) {
+    return baseOf(runner, worktree, cached);
   }
-  const branch = await defaultBranch(worktree);
+  const branch = await defaultBranch(runner, worktree);
   if (branch === null) {
     defaultBranches.delete(worktree);
     return null;
   }
   defaultBranches.set(worktree, branch);
-  return baseOf(worktree, branch);
+  return baseOf(runner, worktree, branch);
 }
 
-export async function changes(worktree: string): Promise<ChangeSet | null> {
-  const base = await mergeBase(worktree);
+export async function changes(runner: Runner, worktree: string): Promise<ChangeSet | null> {
+  const base = await mergeBase(runner, worktree);
   if (base === null) {
     return null;
   }
-  const noFilters = await noFiltersEnv(worktree);
+  const noFilters = await noFiltersEnv(runner, worktree);
   const [nameStatus, numstat, untracked] = await Promise.all([
-    runGit(worktree, ['diff', '--name-status', '-M', '-z', base], noFilters),
-    runGit(worktree, ['diff', '--numstat', '-M', base], noFilters),
-    runGit(worktree, ['ls-files', '--others', '--exclude-standard', '-z']),
+    runGit(runner, worktree, ['diff', '--name-status', '-M', '-z', base], [0], noFilters),
+    runGit(runner, worktree, ['diff', '--numstat', '-M', base], [0], noFilters),
+    runGit(runner, worktree, ['ls-files', '--others', '--exclude-standard', '-z']),
   ]);
-  const untrackedPaths = splitZ(untracked);
-  const untrackedLines = await Promise.all(
-    untrackedPaths.map(async (path) => {
-      const full = join(worktree, path);
-      const info = await lstat(full);
-      return info.isFile() && info.size <= MAX_BYTES ? countLines(await readFile(full)) : 0;
-    }),
-  );
-  const { added, removed } = sumNumstat(numstat);
+  const untrackedPaths = splitZ(untracked.stdout);
   const unstamped: Unstamped[] = [
-    ...parseNameStatus(nameStatus),
+    ...parseNameStatus(nameStatus.stdout),
     ...untrackedPaths.map((path): Unstamped => ({ path, status: 'A', oldPath: null })),
   ];
-  const files = await Promise.all(
-    unstamped.map(async (file): Promise<FileChange> => ({
-      ...file,
-      stamp: file.status === 'D' ? null : await stampOrNull(join(worktree, file.path)),
-    })),
+
+  const present = unstamped.filter((file) => file.status !== 'D').map((file) => file.path);
+  const infos = await statPaths(runner, worktree, present);
+  const untrackedLines = await Promise.all(
+    untrackedPaths.map(async (path) => {
+      const info = infos.get(path);
+      if (info === undefined || info.type !== 'f' || info.size > MAX_BYTES) {
+        return 0;
+      }
+      return countLines(await runner.readFile(join(worktree, path)));
+    }),
   );
+
+  const { added, removed } = sumNumstat(numstat.stdout);
+  const files = unstamped.map((file): FileChange => ({
+    ...file,
+    stamp: file.status === 'D' ? null : (infos.get(file.path)?.stamp ?? null),
+  }));
   return {
     base,
     files,

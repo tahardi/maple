@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { LocalRunner } from '@main/remote/localRunner';
 import {
   commitExists,
   currentBranch,
@@ -24,6 +25,7 @@ vi.mock('@main/util/commandTimeout', () => ({
 }));
 
 describe('repoIdentity', () => {
+  const runner = new LocalRunner();
   let root: string;
   let worktree: string;
 
@@ -50,7 +52,7 @@ describe('repoIdentity', () => {
     // given
     gitIn(worktree, 'remote', 'set-url', 'origin', url);
     // when
-    const name = await repoName(worktree);
+    const name = await repoName(runner, worktree);
     // then
     expect(name).toBe(want);
   });
@@ -68,7 +70,7 @@ describe('repoIdentity', () => {
     // given
     gitIn(worktree, 'remote', 'set-url', 'origin', url);
     // when
-    const repo = await originRepo(worktree);
+    const repo = await originRepo(runner, worktree);
     // then
     expect(repo).toBe(want);
   });
@@ -77,7 +79,7 @@ describe('repoIdentity', () => {
     // given
     gitIn(worktree, 'remote', 'remove', 'origin');
     // when
-    const repo = await originRepo(worktree);
+    const repo = await originRepo(runner, worktree);
     // then
     expect(repo).toBeNull();
   });
@@ -86,7 +88,7 @@ describe('repoIdentity', () => {
     // given
     const repo = join(root, 'repo');
     // when
-    const dir = await gitCommonDir(worktree);
+    const dir = await gitCommonDir(runner, worktree);
     // then
     expect(dir).toBe(join(realpathSync(repo), '.git'));
   });
@@ -95,7 +97,7 @@ describe('repoIdentity', () => {
     // given
     gitIn(worktree, 'remote', 'remove', 'origin');
     // when
-    const name = await repoName(worktree);
+    const name = await repoName(runner, worktree);
     // then
     expect(name).toBe('repo');
   });
@@ -105,7 +107,7 @@ describe('repoIdentity', () => {
     const plain = join(root, 'plain');
     mkdirSync(plain);
     // when
-    const got = repoName(plain);
+    const got = repoName(runner, plain);
     // then
     await expect(got).rejects.toThrow('running git rev-parse');
   });
@@ -114,7 +116,7 @@ describe('repoIdentity', () => {
     // given
     const feature = worktree;
     // when
-    const branch = await currentBranch(feature);
+    const branch = await currentBranch(runner, feature);
     // then
     expect(branch).toBe('feature');
   });
@@ -179,7 +181,7 @@ describe('repoIdentity', () => {
     // given
     setup(worktree);
     // when
-    const branch = await defaultBranch(worktree);
+    const branch = await defaultBranch(runner, worktree);
     // then
     expect(branch).toBe(want);
   });
@@ -192,16 +194,18 @@ describe('repoIdentity', () => {
     writeFileSync(join(bin, 'git'), '#!/bin/sh\nsleep 5\n', { mode: 0o755 });
     vi.stubEnv('PATH', `${bin}:${process.env.PATH ?? ''}`);
     // when
-    const result = currentBranch(worktree);
+    const result = currentBranch(runner, worktree);
     // then
-    await expect(result).rejects.toThrow('running git rev-parse --abbrev-ref HEAD: timing out after 50ms');
+    await expect(result).rejects.toThrow(
+      'running git rev-parse --abbrev-ref HEAD: running command: timing out after 50ms',
+    );
   });
 
   test('headSha returns the commit HEAD points at', async () => {
     // given
     const want = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: worktree, encoding: 'utf8' }).trim();
     // when
-    const sha = await headSha(worktree);
+    const sha = await headSha(runner, worktree);
     // then
     expect(sha).toBe(want);
   });
@@ -210,7 +214,7 @@ describe('repoIdentity', () => {
     // given
     const outside = root;
     // when
-    const sha = headSha(outside);
+    const sha = headSha(runner, outside);
     // then
     await expect(sha).rejects.toThrow();
   });
@@ -223,7 +227,7 @@ describe('repoIdentity', () => {
     // given
     const name = ref;
     // when
-    const got = await commitExists(worktree, name);
+    const got = await commitExists(runner, worktree, name);
     // then
     expect(got).toBe(want);
   });

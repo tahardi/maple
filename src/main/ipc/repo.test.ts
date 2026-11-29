@@ -52,6 +52,7 @@ vi.mock('@main/git/worktreeWatcher', () => ({ watchWorktree }));
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 let worktree: string | null = '/wt';
 let sessions = new EventEmitter() as SessionManager;
+const runner = fakeRunner();
 
 function invoke(channel: string, ...args: unknown[]): unknown {
   registerRepo(
@@ -78,7 +79,7 @@ function invoke(channel: string, ...args: unknown[]): unknown {
       watchVault: () => undefined,
       findingsDir: '/tmp/maple/findings',
       decisionsDir: '/tmp/maple/decisions',
-      runner: fakeRunner(),
+      runner,
       home: '/home/dev',
     },
     logger,
@@ -147,6 +148,7 @@ describe('registerRepo', () => {
     const got = await invoke('repo:changes', 't1');
     // then
     expect(got).toEqual({ files: [] });
+    expect(changes).toHaveBeenCalledWith(runner, '/wt');
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
@@ -158,9 +160,9 @@ describe('registerRepo', () => {
     const got = await invoke('repo:info', 't1');
     // then
     expect(got).toEqual({ name: 'maple', branch: 'mpl-155-repo-name', hasTry: true });
-    expect(repoName).toHaveBeenCalledWith('/wt');
-    expect(currentBranch).toHaveBeenCalledWith('/wt');
-    expect(hasTryTarget).toHaveBeenCalledWith('/wt');
+    expect(repoName).toHaveBeenCalledWith(runner, '/wt');
+    expect(currentBranch).toHaveBeenCalledWith(runner, '/wt');
+    expect(hasTryTarget).toHaveBeenCalledWith(runner, '/wt');
   });
 
   test('repo:info returns null for a tab without a worktree', async () => {
@@ -180,7 +182,7 @@ describe('registerRepo', () => {
     // when
     await invoke('repo:writeFile', 't1', 'a.ts', 'x');
     // then
-    expect(writeWorktreeFile).toHaveBeenCalledWith('/wt', 'a.ts', 'x');
+    expect(writeWorktreeFile).toHaveBeenCalledWith(runner, '/wt', 'a.ts', 'x');
   });
 
   test('repo:readFile compares against HEAD when the repo has no default branch', async () => {
@@ -190,7 +192,27 @@ describe('registerRepo', () => {
     // when
     await invoke('repo:readFile', 't1', 'a.ts');
     // then
-    expect(readFilePair).toHaveBeenCalledWith('/wt', 'HEAD', 'a.ts');
+    expect(mergeBase).toHaveBeenCalledWith(runner, '/wt');
+    expect(readFilePair).toHaveBeenCalledWith(runner, '/wt', 'HEAD', 'a.ts');
+  });
+
+  test('repo:listFiles lists the files of the tab worktree', async () => {
+    // given
+    listFiles.mockResolvedValue(['a.ts']);
+    // when
+    const got = await invoke('repo:listFiles', 't1');
+    // then
+    expect(listFiles).toHaveBeenCalledWith(runner, '/wt');
+    expect(got).toEqual(['a.ts']);
+  });
+
+  test('repo:readFile reads the pair against the merge base', async () => {
+    // given
+    readFilePair.mockResolvedValue({ kind: 'binary', path: 'a.ts' });
+    // when
+    await invoke('repo:readFile', 't1', 'a.ts');
+    // then
+    expect(readFilePair).toHaveBeenCalledWith(runner, '/wt', 'base', 'a.ts');
   });
 
   test('repo:search searches the tab worktree', async () => {
@@ -199,7 +221,7 @@ describe('registerRepo', () => {
     // when
     const got = await invoke('repo:search', 't1', 'needle');
     // then
-    expect(searchFiles).toHaveBeenCalledWith('/wt', 'needle');
+    expect(searchFiles).toHaveBeenCalledWith(runner, '/wt', 'needle');
     expect(got).toEqual([{ path: 'a.ts', line: 3, text: 'needle' }]);
   });
 });

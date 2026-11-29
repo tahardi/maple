@@ -646,7 +646,7 @@ describe('SessionManager', () => {
     await vi.waitFor(() => {
       expect(manager.get(tab.id)?.worktreePath).toBe('/tmp/wts/dig-days-dig-44');
     });
-    expect(findWorktrees).toHaveBeenCalledWith('/tmp/wts', 'DIG-44');
+    expect(findWorktrees).toHaveBeenCalledWith(expect.anything(), '/tmp/wts', 'DIG-44');
   });
 
   test.each([

@@ -41,13 +41,13 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
   handle('repo', 'changes', z.tuple([tabIdArg]), (tabId) =>
     logFailure(logger, 'repo', { operation: 'repo:changes', args: [tabId] }, () => {
       const path = worktreeFor(tabId);
-      return path === null ? null : changes(path);
+      return path === null ? null : changes(deps.runner, path);
     }),
   );
   handle('repo', 'listFiles', z.tuple([tabIdArg]), (tabId) =>
     logFailure(logger, 'repo', { operation: 'repo:listFiles', args: [tabId] }, () => {
       const path = worktreeFor(tabId);
-      return path === null ? [] : listFiles(path);
+      return path === null ? [] : listFiles(deps.runner, path);
     }),
   );
   handle('repo', 'info', z.tuple([tabIdArg]), (tabId) =>
@@ -56,7 +56,11 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
       if (path === null) {
         return null;
       }
-      const [name, branch, hasTry] = await Promise.all([repoName(path), currentBranch(path), hasTryTarget(path)]);
+      const [name, branch, hasTry] = await Promise.all([
+        repoName(deps.runner, path),
+        currentBranch(deps.runner, path),
+        hasTryTarget(deps.runner, path),
+      ]);
       return { name, branch, hasTry };
     }),
   );
@@ -66,7 +70,7 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
       if (path === null) {
         throw new Error(`reading file: tab ${tabId} has no worktree`);
       }
-      return readFilePair(path, (await mergeBase(path)) ?? 'HEAD', file);
+      return readFilePair(deps.runner, path, (await mergeBase(deps.runner, path)) ?? 'HEAD', file);
     }),
   );
   handle(
@@ -79,13 +83,13 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
         if (path === null) {
           throw new Error(`writing file: tab ${tabId} has no worktree`);
         }
-        return writeWorktreeFile(path, file, text);
+        return writeWorktreeFile(deps.runner, path, file, text);
       }),
   );
   handle('repo', 'search', z.tuple([tabIdArg, z.string().min(1).max(200)]), (tabId, query) =>
     logFailure(logger, 'repo', { operation: 'repo:search', args: [tabId, query] }, () => {
       const path = worktreeFor(tabId);
-      return path === null ? [] : searchFiles(path, query);
+      return path === null ? [] : searchFiles(deps.runner, path, query);
     }),
   );
 }

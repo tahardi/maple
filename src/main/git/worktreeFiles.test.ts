@@ -12,11 +12,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { LocalRunner } from '@main/remote/localRunner';
 import { mergeBase } from './changes';
 import { listFiles, readFilePair, searchFiles, writeWorktreeFile } from './worktreeFiles';
 import { buildRepo, gitIn } from './testRepo';
 
 describe('worktreeFiles', () => {
+  const runner = new LocalRunner();
   let root: string;
   let worktree: string;
 
@@ -36,10 +38,10 @@ describe('worktreeFiles', () => {
     unlinkSync(join(worktree, 'del.txt'));
     writeFileSync(join(worktree, 'bin.dat'), Buffer.from([0x61, 0x00, 0x62]));
     writeFileSync(join(worktree, 'big.txt'), 'a'.repeat(3 * 1024 * 1024));
-    const base = (await mergeBase(worktree)) ?? 'HEAD';
+    const base = (await mergeBase(runner, worktree)) ?? 'HEAD';
     // when
     const pairs = await Promise.all(
-      ['keep.txt', 'del.txt', 'bin.dat', 'big.txt'].map((path) => readFilePair(worktree, base, path)),
+      ['keep.txt', 'del.txt', 'bin.dat', 'big.txt'].map((path) => readFilePair(runner, worktree, base, path)),
     );
     // then
     expect(pairs).toEqual([
@@ -61,9 +63,9 @@ describe('worktreeFiles', () => {
     if (link) {
       symlinkSync(link, join(worktree, linkName ?? path));
     }
-    const base = (await mergeBase(worktree)) ?? 'HEAD';
+    const base = (await mergeBase(runner, worktree)) ?? 'HEAD';
     // when
-    const pair = readFilePair(worktree, base, path);
+    const pair = readFilePair(runner, worktree, base, path);
     // then
     await expect(pair).rejects.toThrow('reading file: path is outside the worktree');
   });
@@ -72,7 +74,7 @@ describe('worktreeFiles', () => {
     // given
     const path = join(worktree, 'keep.txt');
     // when
-    await writeWorktreeFile(worktree, 'keep.txt', 'new\n');
+    await writeWorktreeFile(runner, worktree, 'keep.txt', 'new\n');
     // then
     expect(readFileSync(path, 'utf8')).toBe('new\n');
   });
@@ -81,7 +83,7 @@ describe('worktreeFiles', () => {
     // given
     const path = join(worktree, 'fresh.txt');
     // when
-    await writeWorktreeFile(worktree, 'fresh.txt', 'made\n');
+    await writeWorktreeFile(runner, worktree, 'fresh.txt', 'made\n');
     // then
     expect(readFileSync(path, 'utf8')).toBe('made\n');
   });
@@ -100,7 +102,7 @@ describe('worktreeFiles', () => {
     }
     const passwd = readFileSync('/etc/passwd', 'utf8');
     // when
-    const write = writeWorktreeFile(worktree, path, 'x');
+    const write = writeWorktreeFile(runner, worktree, path, 'x');
     // then
     await expect(write).rejects.toThrow('writing file: path is outside the worktree');
     expect(readFileSync('/etc/passwd', 'utf8')).toBe(passwd);
@@ -109,9 +111,9 @@ describe('worktreeFiles', () => {
   test('readFilePair follows a symlink that stays inside the worktree', async () => {
     // given
     symlinkSync('keep.txt', join(worktree, 'alias.txt'));
-    const base = (await mergeBase(worktree)) ?? 'HEAD';
+    const base = (await mergeBase(runner, worktree)) ?? 'HEAD';
     // when
-    const pair = await readFilePair(worktree, base, 'alias.txt');
+    const pair = await readFilePair(runner, worktree, base, 'alias.txt');
     // then
     expect(pair).toEqual({ kind: 'text', path: 'alias.txt', base: null, current: 'a\nb\nc\n' });
   });
@@ -121,10 +123,10 @@ describe('worktreeFiles', () => {
     writeFileSync(join(worktree, 'fresh.txt'), 'f\n');
     writeFileSync(join(worktree, 'logo.bin'), 'now text\n');
     writeFileSync(join(worktree, 'limit.txt'), 'a'.repeat(2_097_152));
-    const base = (await mergeBase(worktree)) ?? 'HEAD';
+    const base = (await mergeBase(runner, worktree)) ?? 'HEAD';
     // when
     const [fresh, logo, limit] = await Promise.all(
-      ['fresh.txt', 'logo.bin', 'limit.txt'].map((path) => readFilePair(worktree, base, path)),
+      ['fresh.txt', 'logo.bin', 'limit.txt'].map((path) => readFilePair(runner, worktree, base, path)),
     );
     // then
     expect(fresh).toEqual({ kind: 'text', path: 'fresh.txt', base: null, current: 'f\n' });
@@ -137,7 +139,7 @@ describe('worktreeFiles', () => {
     writeFileSync(join(worktree, 'untracked.txt'), 'u\n');
     writeFileSync(join(worktree, 'ignored.log'), 'i\n');
     // when
-    const files = await listFiles(worktree);
+    const files = await listFiles(runner, worktree);
     // then
     expect(files.sort()).toEqual(['.gitignore', 'del.txt', 'keep.txt', 'logo.bin', 'old.txt', 'untracked.txt']);
   });
@@ -149,7 +151,7 @@ describe('worktreeFiles', () => {
     writeFileSync(script, `#!/bin/sh\ntouch "${marker}"\n`, { mode: 0o755 });
     gitIn(worktree, 'config', 'core.fsmonitor', script);
     // when
-    await listFiles(worktree);
+    await listFiles(runner, worktree);
     // then
     expect(existsSync(marker)).toBe(false);
   });
@@ -161,7 +163,7 @@ describe('worktreeFiles', () => {
     writeFileSync(join(worktree, 'untracked.txt'), 'Needle first\n');
     writeFileSync(join(worktree, 'ignored.log'), 'needle\n');
     // when
-    const hits = await searchFiles(worktree, 'NEEDLE');
+    const hits = await searchFiles(runner, worktree, 'NEEDLE');
     // then
     expect([...hits].sort((a, b) => a.path.localeCompare(b.path))).toEqual([
       { path: 'keep.txt', line: 2, text: 'the needle here' },
@@ -173,7 +175,7 @@ describe('worktreeFiles', () => {
     // given
     const query = 'nothing-like-this';
     // when
-    const hits = await searchFiles(worktree, query);
+    const hits = await searchFiles(runner, worktree, query);
     // then
     expect(hits).toEqual([]);
   });
@@ -182,7 +184,7 @@ describe('worktreeFiles', () => {
     // given
     writeFileSync(join(worktree, 'untracked.txt'), 'run --force now\n');
     // when
-    const hits = await searchFiles(worktree, '--force');
+    const hits = await searchFiles(runner, worktree, '--force');
     // then
     expect(hits).toEqual([{ path: 'untracked.txt', line: 1, text: 'run --force now' }]);
   });
@@ -191,7 +193,7 @@ describe('worktreeFiles', () => {
     // given
     writeFileSync(join(worktree, 'untracked.txt'), `needle${'x'.repeat(300)}\n`.repeat(600));
     // when
-    const hits = await searchFiles(worktree, 'needle');
+    const hits = await searchFiles(runner, worktree, 'needle');
     // then
     expect(hits).toHaveLength(500);
     expect(hits[0]).toEqual({ path: 'untracked.txt', line: 1, text: `needle${'x'.repeat(194)}` });
@@ -206,7 +208,7 @@ describe('worktreeFiles', () => {
     writeFileSync(join(bin, 'git'), `#!/bin/sh\necho "$*" >> "${log}"\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
     vi.stubEnv('PATH', `${bin}:${process.env.PATH ?? ''}`);
     // when
-    await readFilePair(worktree, 'HEAD', 'keep.txt');
+    await readFilePair(runner, worktree, 'HEAD', 'keep.txt');
     // then
     expect(readFileSync(log, 'utf8')).toBe('-c core.fsmonitor=false show HEAD:keep.txt\n');
   });

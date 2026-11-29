@@ -172,12 +172,12 @@ async function start(): Promise<Zoom> {
   const gate = createConfigGate(
     loaded.data,
     async ({ worktreesDir }) => {
-      await restoreTabs(state, sessions, (key) => findWorktrees(worktreesDir, key));
+      await restoreTabs(state, sessions, (key) => findWorktrees(runner, worktreesDir, key));
       stopQueue = startQueue.start();
     },
     async ({ worktreesDir }) => {
       await restoreTabs({ ...state, tabs: sessions.keptTabs().map((k) => k.tab) }, sessions, (key) =>
-        findWorktrees(worktreesDir, key),
+        findWorktrees(runner, worktreesDir, key),
       );
     },
   );
@@ -243,8 +243,8 @@ async function start(): Promise<Zoom> {
   const prPoller = new PrPoller({
     tabs: () => sessions.list(),
     project: projectByKey,
-    branch: currentBranch,
-    remote: originRepo,
+    branch: (worktree) => currentBranch(runner, worktree),
+    remote: (worktree) => originRepo(runner, worktree),
     run: defaultRunner,
   });
   const status = new StatusEngine({
@@ -270,7 +270,12 @@ async function start(): Promise<Zoom> {
     queued: state.queue,
     save: (queue) => store.patch({ queue }),
   });
-  const recorder = new EventRecorder({ sessions, status, transcriptOffset: (id) => transcriptOffset(id), headSha });
+  const recorder = new EventRecorder({
+    sessions,
+    status,
+    transcriptOffset: (id) => transcriptOffset(id),
+    headSha: (worktree) => headSha(runner, worktree),
+  });
   const stopHooks = await startHookServer(socketPath, (e) => {
     status.hook(e);
     recorder.hook(e);

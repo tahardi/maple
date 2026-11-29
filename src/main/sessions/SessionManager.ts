@@ -49,6 +49,7 @@ export class SessionManager extends EventEmitter<Events> {
     this.tabs = new TabRegistry(deps.closedSessions);
     this.saver = new TabSaver({ save: deps.save, snapshot: () => this.tabs.snapshot(), logger: this.log });
     this.worktrees = new WorktreeTracker({
+      runner: deps.runner,
       worktreesDir: () => deps.config().worktreesDir,
       current: (tabId) => this.tabs.get(tabId)?.worktreePaths ?? null,
       found: (tabId, paths) => {
