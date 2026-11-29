@@ -18,8 +18,7 @@ Maple is one Electron app that drives Claude sessions running in tmux on the Xen
 - **Shell terminals.** A card tab can also open plain shells (`src/main/sessions/Terminals.ts`). They run `bash -l` in
   the VM through the runner, outside tmux, with no environment from the desktop, back the `terminal` IPC area, and
   close on quit.
-- **Hook events file.** Each Claude hook runs one `jq` command that turns the hook's stdin into one JSON line and
-  appends it to the file `MAPLE_HOOKS_FILE` names. Maple follows that file through the runner.
+- **Hook events file.** Each Claude hook runs one `jq` command that turns the hook's stdin into one JSON line and appends it to the file `MAPLE_HOOKS_FILE` names. Maple follows that file through the runner.
 - **Outside tools.** `git` runs in the VM through the runner, and so do worktree file reads, metadata, path checks, and
   writes from the viewer. `gh` runs as a desktop child process. Both take argument arrays and timeouts. Jira is called
   over REST by one client, `src/main/jira/JiraClient.ts`. `src/shared/` holds types and pure helpers both sides import.
@@ -96,16 +95,7 @@ uses the Jira bot token Xena installs.
 reattaches to the same tmux session, up to three times in a row before it reports the exit. Any output resets the
 count.
 
-**Hooks.** Every session gets `MAPLE_HOOKS_FILE`, the events file its hooks append to: `~/.xena/hooks.jsonl` in the
-VM, or `hooks.jsonl` in the config dir under the local-runner switch with no remote block. Each hook is one `jq`
-command that reads Claude's stdin and appends one event line keyed on `MAPLE_TAB_ID`. In the VM, Xena installs those
-commands as managed settings, which also turn the Bash sandbox on, and sessions get no `--settings`. On the desktop,
-Maple writes the same commands to its hooks file in the config dir and starts each session with
-`--settings <hooks file>`. The hooks file also forces the Bash sandbox and lets sessions write to Maple's findings
-folder, which `MAPLE_FINDINGS_DIR` names for card and learning tabs. Maple creates and empties the events file when it
-prepares the runner, then follows it with `src/main/sessions/hooks/hookEvents.ts`, which drops lines over 64 KB,
-validates the rest, and hands each event to the status engine, the event recorder, and PR events. Anything in the VM
-can write the file, so the worst a bad line can do is change status dots.
+**Hooks.** Every session gets `MAPLE_HOOKS_FILE`, the events file its hooks append to: `~/.xena/hooks.jsonl` in the VM, or `hooks.jsonl` in the config dir under the local-runner switch with no remote block. Each hook is one `jq` command that reads Claude's stdin and appends one event line keyed on `MAPLE_TAB_ID`. Both the VM's managed settings and Maple's desktop hooks file also set `MAPLE_HOOKS_FILE` in their `env`, which outranks a repo's own settings, so a repo cannot point the hooks at another file. In the VM, Xena installs those commands as managed settings, which also turn the Bash sandbox on, and sessions get no `--settings`. On the desktop, Maple writes the same commands to its hooks file in the config dir and starts each session with `--settings <hooks file>`. The hooks file also forces the Bash sandbox and lets sessions write to Maple's findings folder, which `MAPLE_FINDINGS_DIR` names for card and learning tabs. Maple creates and empties the events file when it prepares the runner, then follows it with `src/main/sessions/hooks/hookEvents.ts`, which drops lines over 64 KB (the runner stops buffering a line once it passes that size), validates the rest, and hands each event to the status engine, the event recorder, and PR events. Anything in the VM can write the file, so the worst a bad line can do is change status dots.
 
 **Worktrees.** For each card tab the worktree tracker watches `worktreesDir` for folders named after the card key. A
 card may have several worktrees; the tab keeps one selected.
@@ -221,8 +211,7 @@ user switches away while it is still `queued`.
   the last chosen project, and seen dots (`src/main/app/state/state.ts`).
 - `state.json.1` to `.N`: launch backups, newest first, `stateBackups` kept (`src/main/app/state/backupState.ts`).
 - `state.json.corrupt`: an unreadable `state.json`, moved aside at launch.
-- `hooksFile.json` and `hooks.jsonl`: the desktop hooks settings and the events file they append to, under the
-  local-runner switch only.
+- `hooksFile.json` and `hooks.jsonl`: the desktop hooks settings and the events file they append to, under the local-runner switch only.
 - `logs/main.log`: the main process log with secrets scrubbed (`src/main/app/log/log.ts`).
 - `events/<YYYY-MM-DD>.jsonl`: the event log, one file per local day (`src/main/events/eventLog.ts`).
 - `snapshots/<sessionId>/`: vault notes as they were before a card session first wrote them

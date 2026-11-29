@@ -33,6 +33,7 @@ const vmTools = [
   { tool: 'claude', args: ['--version'] },
   { tool: 'git', args: ['--version'] },
   { tool: 'tmux', args: ['-V'] },
+  { tool: 'jq', args: ['--version'] },
 ] as const;
 
 export async function runPreflight(

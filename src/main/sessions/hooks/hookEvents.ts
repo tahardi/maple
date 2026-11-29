@@ -1,9 +1,8 @@
 import type { HookEvent } from '@shared/types/tabs/hookEvent';
 import { z } from 'zod';
 import { appLogger, type Logger } from '@main/app/log/log';
-import type { Runner } from '@main/remote/runner';
-
-const MAX_LINE = 64 * 1024;
+import { errorText } from '@shared/errors/errorText';
+import { FOLLOW_MAX_LINE as MAX_LINE, type Runner } from '@main/remote/runner';
 
 export const eventSchema = z.object({
   tabId: z.string(),
@@ -30,7 +29,7 @@ export function followHookEvents(
   onEvent: (e: HookEvent) => void,
   logger: Logger = appLogger,
 ): () => void {
-  return runner.follow(path, (line) => {
+  const onLine = (line: string): void => {
     if (line.length > MAX_LINE) {
       logger.warn('hook', 'dropped', { bytes: line.length });
       return;
@@ -43,5 +42,12 @@ export function followHookEvents(
     } else if (line.trim() !== '') {
       logger.warn('hook', 'malformed', { line: line.slice(0, 200) });
     }
-  });
+  };
+
+  try {
+    return runner.follow(path, onLine);
+  } catch (err) {
+    logger.warn('hook', 'failed', { operation: 'follow', error: errorText(err) });
+    return () => undefined;
+  }
 }

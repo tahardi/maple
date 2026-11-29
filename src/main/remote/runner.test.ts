@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { RemoteConfig } from '@shared/types/config/remoteConfig';
-import { collect, followLines, vmHome } from './runner';
+import { collect, FOLLOW_MAX_LINE, followLines, vmHome } from './runner';
 
 type FakeChild = EventEmitter & { stdout: PassThrough; stderr: PassThrough; stdin: PassThrough; kill: () => void };
 
@@ -147,6 +147,22 @@ describe('followLines', () => {
     child.stdout.emit('data', Buffer.from('c\n'));
     // then
     expect(lines).toEqual(['a', 'bc']);
+  });
+
+  test('hands on an unfinished line once it passes the cap and drops the rest of it', () => {
+    // given
+    const child = openChild();
+    const lines: string[] = [];
+    followLines(
+      () => asChild(child),
+      (line) => lines.push(line),
+    );
+    // when
+    child.stdout.emit('data', Buffer.from('x'.repeat(FOLLOW_MAX_LINE + 1)));
+    child.stdout.emit('data', Buffer.from('yyy\nok\n'));
+    // then
+    expect(lines.map((line) => line.length)).toEqual([FOLLOW_MAX_LINE + 1, 2]);
+    expect(lines[1]).toBe('ok');
   });
 
   test('restarts 5 seconds after the child closes', () => {

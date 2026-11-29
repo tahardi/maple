@@ -18,6 +18,7 @@ export type Runner = {
 
 export const MAX_BUFFER = 64 * 1024 * 1024;
 export const FOLLOW_RESTART_MS = 5000;
+export const FOLLOW_MAX_LINE = 64 * 1024;
 
 export function collect(
   child: ChildProcessWithoutNullStreams,
@@ -89,11 +90,25 @@ export function followLines(start: () => ChildProcessWithoutNullStreams, onLine:
 
   const run = (): void => {
     let partial = '';
+    let dropping = false;
     child = start();
     child.stdout.on('data', (chunk: Buffer) => {
       const parts = (partial + chunk.toString('utf8')).split('\n');
       partial = parts.pop() ?? '';
+      if (dropping && parts.length > 0) {
+        parts.shift();
+        dropping = false;
+      }
+
       parts.forEach(onLine);
+      if (partial.length > FOLLOW_MAX_LINE) {
+        if (!dropping) {
+          onLine(partial);
+        }
+
+        partial = '';
+        dropping = true;
+      }
     });
     child.on('error', () => undefined);
     child.on('close', () => {

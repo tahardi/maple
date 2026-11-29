@@ -54,11 +54,14 @@ components:
       writing findings and decisions, and the SSH connection to the Xena VM
     limited_by: Nothing; it is the trusted base
   - id: hook-server
-    what: The hook script Claude runs and the Unix socket that takes its events
+    what: >-
+      The jq hook commands Claude runs, which append one line per event to the hooks events file, and the main
+      process code that follows that file through the runner
     trusted_with: Passing session status and permission events from Claude sessions to the main process
     limited_by: >-
-      A socket private to the user, oversized lines dropped, every line validated, and events that carry no commands,
-      so the worst case is a wrong status dot or a queued sync prompt
+      The events file path pinned by the VM's managed settings or Maple's desktop hooks settings, oversized lines
+      dropped, every line validated, unknown tab ids ignored, and events that carry no commands, so the worst case is
+      a wrong status dot or a queued sync prompt
   - id: sessions
     what: >-
       Claude sessions in tmux on the Xena VM, reached through ssh -t, run with permissions skipped under the VM's
@@ -187,10 +190,11 @@ boundaries:
       token, socket, or settings file is passed
   - id: sessions-to-hook-server
     between: [sessions, hook-server]
-    crosses: One JSON line per hook event
+    crosses: One JSON line per hook event, appended to the hooks events file
     checks: >-
-      Socket private to the user, oversized lines dropped, every line validated; events carry no commands, so the worst
-      case is a wrong status dot or a queued sync prompt
+      Any process in the VM can write the file, so every line is untrusted: lines over 64 KB are dropped while
+      reading, every line is validated, and unknown tab ids are ignored; events carry no commands, so the worst case
+      is a wrong status dot or a queued sync prompt
   - id: sessions-to-main-files
     between: [sessions, main-process]
     crosses: >-
@@ -263,7 +267,7 @@ users:
 build:
   built: >-
     make pre-pr in sandboxed sessions with npm install scripts on; GitHub Actions on every PR and push to main runs
-    format, lint, typecheck, unit and socket tests, npm audit, package, and e2e; exact dependency pins, a committed
+    format, lint, typecheck, unit tests, npm audit, package, and e2e; exact dependency pins, a committed
     lockfile, and weekly Dependabot updates
   deployed: >-
     Taylor runs make install from the main checkout after a pull, which copies an unsigned build to

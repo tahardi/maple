@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,6 +39,44 @@ describe('hookCommand', () => {
 
     // then
     expect(command).toBe(jqCommand(event));
+  });
+
+  test('writes nothing and succeeds when no events file is set', () => {
+    // given
+    const env = { ...process.env, MAPLE_TAB_ID: 'tab-1', MAPLE_HOOKS_FILE: undefined };
+
+    // when
+    execFileSync('sh', ['-c', hookCommand('Stop')], { env, cwd: dir, input: '{}' });
+
+    // then
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  test.each([
+    { name: 'an empty payload', payload: {} },
+    {
+      name: 'mistyped simple values',
+      payload: { session_id: 1, background_tasks: [{ type: 2 }], session_crons: [], notification_type: [], source: {} },
+    },
+  ])('defaults $name', async ({ payload }) => {
+    // given
+    const path = join(dir, 'hooks.jsonl');
+    const env = { ...process.env, MAPLE_TAB_ID: 'tab-1', MAPLE_HOOKS_FILE: path };
+
+    // when
+    execFileSync('sh', ['-c', hookCommand('Stop')], { env, input: JSON.stringify(payload) });
+
+    // then
+    const line = JSON.parse(await readFile(path, 'utf8')) as unknown;
+    expect(eventSchema.parse(line)).toEqual({
+      tabId: 'tab-1',
+      event: 'Stop',
+      notificationType: null,
+      backgroundTasks: [],
+      crons: 0,
+      sessionId: null,
+      source: null,
+    });
   });
 
   test('the commands append valid event lines', async () => {
@@ -81,7 +120,7 @@ describe('writeHooksFile', () => {
 
   test('writes the four hooks and the sandbox block', async () => {
     // when
-    const path = await writeHooksFile(dir, '/f');
+    const path = await writeHooksFile(dir, '/f', '/e/hooks.jsonl');
 
     // then
     expect(path).toBe(join(dir, 'hooksFile.json'));
@@ -94,7 +133,7 @@ describe('writeHooksFile', () => {
 
   test('writes the same commands the VM managed settings hold', async () => {
     // when
-    const path = await writeHooksFile(dir, '/f');
+    const path = await writeHooksFile(dir, '/f', '/e/hooks.jsonl');
 
     // then
     const parsed = JSON.parse(await readFile(path, 'utf8')) as Hooks;
@@ -103,12 +142,21 @@ describe('writeHooksFile', () => {
     }
   });
 
+  test('pins the events file so a repo setting cannot move it', async () => {
+    // when
+    const path = await writeHooksFile(dir, '/f', '/home/me/.config/maple/hooks.jsonl');
+
+    // then
+    const parsed = JSON.parse(await readFile(path, 'utf8')) as { env: unknown };
+    expect(parsed.env).toEqual({ MAPLE_HOOKS_FILE: '/home/me/.config/maple/hooks.jsonl' });
+  });
+
   test('turns the sandbox on with no escape hatch and allows writes to the findings dir', async () => {
     // given
     const findingsDir = '/home/me/.config/maple/findings';
 
     // when
-    const path = await writeHooksFile(dir, findingsDir);
+    const path = await writeHooksFile(dir, findingsDir, '/e/hooks.jsonl');
 
     // then
     const parsed = JSON.parse(await readFile(path, 'utf8')) as { sandbox: unknown };
@@ -125,7 +173,7 @@ describe('writeHooksFile', () => {
     const missing = join(dir, 'nested', 'maple');
 
     // when
-    const path = await writeHooksFile(missing, '/f');
+    const path = await writeHooksFile(missing, '/f', '/e/hooks.jsonl');
 
     // then
     expect(JSON.parse(await readFile(path, 'utf8'))).toHaveProperty('hooks.Stop');

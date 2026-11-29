@@ -104,7 +104,7 @@ describe('SessionManager with a real claude', () => {
       runner,
       home: homedir(),
       hooks: {
-        file: await writeHooksFile(dir, join(dir, 'findings')),
+        file: await writeHooksFile(dir, join(dir, 'findings'), join(dir, 'hooks.jsonl')),
         events: join(dir, 'hooks.jsonl'),
         findingsDir: join(dir, 'findings'),
       },

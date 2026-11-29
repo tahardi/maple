@@ -66,7 +66,7 @@ describe('runPreflight', () => {
     },
     {
       name: 'claude missing on the desktop only',
-      codes: { 'claude --version': 127, 'git --version': 127, 'tmux -V': 127 },
+      codes: { 'claude --version': 127, 'git --version': 127, 'tmux -V': 127, 'jq --version': 127 },
       envPath: presentEnv,
       expected: [],
     },
@@ -96,11 +96,18 @@ describe('runPreflight', () => {
       expected: [{ tool: 'git', message: 'git is not on PATH' }],
     },
     {
+      name: 'jq missing in the VM',
+      codes: {},
+      vmCodes: { 'jq --version': 127 },
+      envPath: presentEnv,
+      expected: [{ tool: 'jq', message: 'jq is not on PATH' }],
+    },
+    {
       name: 'the VM unreachable over ssh',
       codes: {},
-      vmCodes: { 'claude --version': 255, 'git --version': 255, 'tmux -V': 255 },
+      vmCodes: { 'claude --version': 255, 'git --version': 255, 'tmux -V': 255, 'jq --version': 255 },
       envPath: presentEnv,
-      expected: ['claude', 'git', 'tmux'].map((tool) => ({
+      expected: ['claude', 'git', 'tmux', 'jq'].map((tool) => ({
         tool: tool as PreflightProblem['tool'],
         message: `checking ${tool} in the VM: exit code 255`,
       })),
@@ -108,7 +115,7 @@ describe('runPreflight', () => {
     {
       name: 'everything missing',
       codes: { 'gh --version': 127, 'gh auth status': 127, 'ssh -V': 127 },
-      vmCodes: { 'claude --version': 127, 'git --version': 127, 'tmux -V': 127 },
+      vmCodes: { 'claude --version': 127, 'git --version': 127, 'tmux -V': 127, 'jq --version': 127 },
       envPath: missingEnv,
       expected: [
         { tool: 'gh', message: 'gh is not on PATH' },
@@ -116,6 +123,7 @@ describe('runPreflight', () => {
         { tool: 'claude', message: 'claude is not on PATH' },
         { tool: 'git', message: 'git is not on PATH' },
         { tool: 'tmux', message: 'tmux is not on PATH' },
+        { tool: 'jq', message: 'jq is not on PATH' },
         { tool: 'jira-env', message: `Jira credentials file ${missingEnv} does not exist` },
       ],
     },
@@ -165,7 +173,7 @@ describe('runPreflight', () => {
 
     // then
     expect(problems).toEqual(
-      ['claude', 'git', 'tmux'].map((tool) => ({ tool, message: `checking ${tool} in the VM: link down` })),
+      ['claude', 'git', 'tmux', 'jq'].map((tool) => ({ tool, message: `checking ${tool} in the VM: link down` })),
     );
   });
 
@@ -179,11 +187,14 @@ describe('runPreflight', () => {
 
     // then
     expect(problems).toEqual(
-      ['claude', 'git', 'tmux'].map((tool) => ({ tool, message: `checking ${tool} in the VM: Connection refused` })),
+      ['claude', 'git', 'tmux', 'jq'].map((tool) => ({
+        tool,
+        message: `checking ${tool} in the VM: Connection refused`,
+      })),
     );
   });
 
-  test('checks claude, git and tmux in the VM and gh and ssh on the desktop', async () => {
+  test('checks claude, git, tmux and jq in the VM and gh and ssh on the desktop', async () => {
     // given
     const desktop: string[] = [];
     const run: Runner = (cmd, args) => {
@@ -204,6 +215,7 @@ describe('runPreflight', () => {
       ['claude', '--version'],
       ['git', '--version'],
       ['tmux', '-V'],
+      ['jq', '--version'],
     ]);
   });
 });

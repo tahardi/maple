@@ -44,7 +44,7 @@ Maple has fourteen parts:
 
 - `renderer`: the sandboxed app window.
 - `main-process`: the Node process that runs git, gh, the Jira client, the pollers, and IPC handlers.
-- `hook-server`: the hook script Claude runs and the socket that takes its events.
+- `hook-server`: the `jq` hook commands Claude runs, which append one line per event to the hooks events file, and the code that follows that file.
 - `sessions`: Claude sessions in tmux on the Xena VM, reached through `ssh -t`, with permissions skipped under the VM's
   managed settings.
 - `shell-terminals`: plain bash login shells in a card tab that Taylor drives, run in the Xena VM.
@@ -68,8 +68,7 @@ The boundaries between them:
 - `main-to-sessions`: Maple starts Claude in the VM over `ssh -t` with permissions skipped. Only the tab id and the VM
   findings dir cross, as tmux arguments; the ssh pty gets an empty environment, so no desktop token, socket, or
   settings file reaches the session.
-- `sessions-to-hook-server`: one JSON line per hook event, on a private socket, size-limited and validated. Events
-  carry no commands.
+- `sessions-to-hook-server`: one JSON line per hook event, appended to the hooks events file. Any VM process can write it, so lines over 64 KB are dropped while reading, every line is validated, and unknown tab ids are ignored. Events carry no commands.
 - `sessions-to-main-files`: worktrees, git config, findings, and notes Maple reads. git runs in the VM through the
   runner with fsmonitor off and repo filters blanked, worktree paths are checked with realpath in the VM, and findings
   are size-limited and shown as text. Any session can forge any card's findings. A worktree's GitHub `origin` remote
@@ -103,8 +102,7 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
   access only inside the worktree or the vault. The main process does not check which frame sent a call.
 - `main-process`: trusted with Taylor's gh login and Jira token, merging PRs, starting sessions, findings and
   decisions, and the VM's SSH connection. Nothing limits it; it is the trusted base.
-- `hook-server`: trusted with passing session events to the main process. Limited by a private socket, validation of
-  every line, and events that carry no commands.
+- `hook-server`: trusted with passing session events to the main process. Limited by the events file path the managed or desktop hooks settings pin, dropped oversized lines, validation of every line, ignored unknown tab ids, and events that carry no commands.
 - `sessions`: trusted with a best-effort try at the card's task and the credentials Xena installs in the VM, and not
   with an honest report on its own work. Limited by the VM: they run as the VM's dev user with no desktop variable or
   token, and get hooks and sandbox from the VM's managed settings. Under the local-runner switch they run outside the

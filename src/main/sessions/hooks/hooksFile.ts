@@ -12,9 +12,10 @@ export function hookCommand(event: HookEvent['event']): string {
   return `jq -c --arg tabId "$MAPLE_TAB_ID" --arg event ${event} '${EVENT_FILTER}' >> ${target}`;
 }
 
-export async function writeHooksFile(dir: string, findingsDir: string): Promise<string> {
+export async function writeHooksFile(dir: string, findingsDir: string, eventsFile: string): Promise<string> {
   const hook = (event: HookEvent['event']) => [{ type: 'command', command: hookCommand(event) }];
   const content = {
+    env: { MAPLE_HOOKS_FILE: eventsFile },
     hooks: {
       Stop: [{ hooks: hook('Stop') }],
       UserPromptSubmit: [{ hooks: hook('UserPromptSubmit') }],

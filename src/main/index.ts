@@ -203,7 +203,7 @@ async function start(): Promise<Zoom> {
     warnings.push(prepared);
   }
   const hooks = desktop
-    ? { file: await writeHooksFile(configDir(), findingsDir), events: eventsFile, findingsDir }
+    ? { file: await writeHooksFile(configDir(), findingsDir, eventsFile), events: eventsFile, findingsDir }
     : null;
   appLogger.info('hook', hooks ? 'desktop hooks on' : 'desktop hooks off', { localRunner: desktop });
   const creds = readCreds(jiraEnvPath());
