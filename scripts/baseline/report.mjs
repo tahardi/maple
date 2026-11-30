@@ -1,6 +1,10 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { sshCommand } from '../../src/main/remote/sshCommand.ts';
+import { projectsDir } from '../../src/main/sessions/transcripts/transcripts.ts';
+import { KNOWN_HOSTS, REMOTE_HOST, REMOTE_USER } from '../../src/shared/types/config/remotePatterns.ts';
 import { usageDollars } from '../../src/main/sessions/transcripts/usageDollars.ts';
 
 const HOURS = (v) => v.toFixed(1);
@@ -33,6 +37,10 @@ function fail(message) {
 
 function warn(message) {
   process.stderr.write(`${message}\n`);
+}
+
+function printable(text) {
+  return text.replace(/[\u0000-\u001f\u007f-\u009f]/g, '?');
 }
 
 function readJson(path) {
@@ -132,11 +140,14 @@ function firstUserText(lines) {
   return '';
 }
 
-function sessionDollars(files) {
+function cardKey(lines) {
+  return /<command-args>(MPL-\d+)\D/.exec(firstUserText(lines))?.[1] ?? null;
+}
+
+function sessionDollars(texts) {
   const seen = new Set();
   let dollars = 0;
-  for (const file of files) {
-    const text = tryRead(file, (path) => readFileSync(path, 'utf8'));
+  for (const text of texts) {
     if (text === undefined) {
       return null;
     }
@@ -170,7 +181,16 @@ function sessionDollars(files) {
   return dollars;
 }
 
-function cardDollars() {
+function addDollars(byCard, card, dollars) {
+  const prior = byCard.has(card) ? byCard.get(card) : 0;
+  byCard.set(card, prior === null || dollars === null ? null : prior + dollars);
+}
+
+function readText(path) {
+  return tryRead(path, (p) => readFileSync(p, 'utf8'));
+}
+
+function localDollars() {
   const root = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects');
   const byCard = new Map();
   if (!existsSync(root)) {
@@ -180,42 +200,139 @@ function cardDollars() {
     const dir = join(root, project.name);
     for (const file of readdirSync(dir).filter((f) => f.endsWith('.jsonl'))) {
       const main = join(dir, file);
-      const text = tryRead(main, (path) => readFileSync(path, 'utf8'));
-      const match = text === undefined ? null : /<command-args>(MPL-\d+)\D/.exec(firstUserText(text.split('\n')));
-      if (!match) {
+      const text = readText(main);
+      const card = text === undefined ? null : cardKey(text.split('\n'));
+      if (!card) {
         continue;
       }
       const subagents = join(dir, file.slice(0, -'.jsonl'.length), 'subagents');
-      const files = existsSync(subagents)
-        ? [
-            main,
-            ...readdirSync(subagents)
-              .filter((f) => f.endsWith('.jsonl'))
-              .map((f) => join(subagents, f)),
-          ]
-        : [main];
-      const dollars = sessionDollars(files);
-      const prior = byCard.has(match[1]) ? byCard.get(match[1]) : 0;
-      byCard.set(match[1], prior === null || dollars === null ? null : prior + dollars);
+      const others = existsSync(subagents)
+        ? readdirSync(subagents)
+            .filter((f) => f.endsWith('.jsonl'))
+            .map((f) => readText(join(subagents, f)))
+        : [];
+      addDollars(byCard, card, sessionDollars([text, ...others]));
     }
   }
   return byCard;
 }
 
-function handLogPath(args) {
+function vmDollars(remote, configDir) {
+  const ssh = { ...remote, keyPath: expandHome(remote.keyPath), knownHostsPath: expandHome(remote.knownHostsPath) };
+  const run = (cmd) => {
+    const result = spawnSync('ssh', sshCommand(ssh, configDir, cmd), {
+      encoding: 'utf8',
+      maxBuffer: 256 * 1024 * 1024,
+    });
+    if (result.error || result.status === 255) {
+      fail(`reading vm transcripts: ${printable((result.stderr || result.error?.message || '').trim())}`);
+    }
+    return result;
+  };
+  const root = projectsDir(`/home/${remote.user}`);
+  const byCard = new Map();
+  const firsts = run([
+    'find',
+    root,
+    '-mindepth',
+    '2',
+    '-maxdepth',
+    '2',
+    '-name',
+    '*.jsonl',
+    '-exec',
+    'grep',
+    '-m1',
+    '-H',
+    '"type":"user"',
+    '{}',
+    '+',
+  ]);
+  if (firsts.status !== 0 && firsts.stderr.trim()) {
+    warn(`reading vm transcripts: ${printable(firsts.stderr.trim())}`);
+  }
+  const sessions = new Map();
+  for (const line of firsts.stdout.split('\n')) {
+    const at = line.indexOf('.jsonl:');
+    const card = at === -1 ? null : cardKey([line.slice(at + '.jsonl:'.length)]);
+    if (card) {
+      sessions.set(line.slice(0, at + '.jsonl'.length), { card, files: [line.slice(0, at + '.jsonl'.length)] });
+    }
+  }
+  if (!sessions.size) {
+    return byCard;
+  }
+  const nested = run(['find', root, '-mindepth', '4', '-maxdepth', '4', '-name', '*.jsonl']);
+  for (const path of nested.stdout.split('\n')) {
+    const dir = dirname(path);
+    if (dir.endsWith('/subagents')) {
+      sessions.get(`${dirname(dir)}.jsonl`)?.files.push(path);
+    }
+  }
+  for (const [main, { card, files }] of sessions) {
+    const result = run(['cat', '--', ...files]);
+    if (result.status !== 0) {
+      warn(`reading ${printable(main)}: ${printable(result.stderr.trim())}`);
+    }
+    addDollars(byCard, card, sessionDollars([result.status === 0 ? result.stdout : undefined]));
+  }
+  return byCard;
+}
+
+function vmRemote(remote) {
+  if (typeof remote !== 'object' || remote === null) {
+    return null;
+  }
+  if (typeof remote.host !== 'string' || !REMOTE_HOST.test(remote.host)) {
+    fail('reading vm config: remote.host must be a host name or address');
+  }
+  if (typeof remote.user !== 'string' || !REMOTE_USER.test(remote.user)) {
+    fail('reading vm config: remote.user must be a user name');
+  }
+  if (typeof remote.keyPath !== 'string' || !remote.keyPath) {
+    fail('reading vm config: remote.keyPath must be a file');
+  }
+  if (typeof remote.knownHostsPath !== 'string' || expandHome(remote.knownHostsPath) !== expandHome(KNOWN_HOSTS)) {
+    fail(`reading vm config: remote.knownHostsPath must be the Xena pinned host key file at ${KNOWN_HOSTS}`);
+  }
+  return remote;
+}
+
+function cardDollars(config, configDir) {
+  const byCard = localDollars();
+  const remote = vmRemote(config.remote);
+  if (remote) {
+    for (const [card, dollars] of vmDollars(remote, configDir)) {
+      addDollars(byCard, card, dollars);
+    }
+  }
+  return byCard;
+}
+
+function expandHome(path) {
+  return typeof path === 'string' ? path.replace(/^~(?=$|\/)/, homedir()) : path;
+}
+
+function mapleConfigDir() {
+  return process.env.MAPLE_CONFIG_DIR ?? join(homedir(), '.config', 'maple');
+}
+
+function mapleConfig() {
+  try {
+    return readJson(join(mapleConfigDir(), 'config.json')) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function handLogPath(args, config) {
   const flag = args.indexOf('--hand-log');
   if (flag !== -1) {
     return args[flag + 1] ?? fail('reading hand log: --hand-log needs a file');
   }
-  const configDir = process.env.MAPLE_CONFIG_DIR ?? join(homedir(), '.config', 'maple');
-  try {
-    const { vaultDir } = readJson(join(configDir, 'config.json'));
-    return typeof vaultDir === 'string'
-      ? join(vaultDir.replace(/^~(?=$|\/)/, homedir()), 'Projects', 'Maple', 'Hand Log.md')
-      : null;
-  } catch {
-    return null;
-  }
+  return typeof config.vaultDir === 'string'
+    ? join(expandHome(config.vaultDir), 'Projects', 'Maple', 'Hand Log.md')
+    : null;
 }
 
 function handMinutes(path) {
@@ -262,8 +379,9 @@ try {
   fail(`reading data dir: ${err.message}`);
 }
 
-const dollars = cardDollars();
-const hand = handMinutes(handLogPath(args));
+const config = mapleConfig();
+const dollars = cardDollars(config, mapleConfigDir());
+const hand = handMinutes(handLogPath(args, config));
 const rows = cards
   .filter((card) => !card.fields.summary.startsWith('[TEST]'))
   .sort((a, b) => Number(a.key.split('-')[1]) - Number(b.key.split('-')[1]))

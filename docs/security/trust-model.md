@@ -32,7 +32,8 @@ The main threat is a well-meaning Claude session that does harm it does not reco
 - `misled-session`: a Claude session steered by text it reads, a malicious skill or plugin, or code it runs. It reaches
   the sessions, hook server, config dir, vault, Claude config, main process, shell terminals, Jira and GitHub, the
   app window (through text Maple shows), CI (through workflow changes), the Xena VM, Xena status (through the VM
-  checks it can affect), and Obsidian (through the notes and link handlers it can write).
+  checks it can affect), Obsidian (through the notes and link handlers it can write), and the baseline report
+  (through the VM transcripts it reads).
 - `public-reader`: anyone who reads the public code and findings to plan an attack, opens fork PRs, or comments on
   Taylor's PRs. It reaches CI, the app window, and sessions; Maple ignores fork PRs but shows every author's review
   comments, and sessions read them.
@@ -60,6 +61,8 @@ Maple has fifteen parts:
 - `obsidian`: Obsidian, or whatever app is registered for `obsidian://` links, which Maple asks to open vault notes.
 - `xena-status`: the desktop `xena` CLI, which Maple runs as `xena status --json` every 30 seconds when `remote` is set,
   and whose reasons the window shows as a red notice.
+- `baseline-report`: the baseline report script Taylor runs by hand on the desktop, which reads Claude transcripts from
+  the desktop and, when `remote` is set, from the VM over Maple's SSH options and control socket.
 
 The boundaries between them:
 
@@ -77,7 +80,7 @@ The boundaries between them:
   Taylor can except a short deny list, including the installed app, shell startup files, and Claude config.
 - `main-to-outside`: Jira and gh calls as Taylor, with timeouts, argument arrays, fork PRs ignored, and merges pinned to
   the head commit.
-- `vm-to-desktop`: command output, file reads, and log lines from the VM, including the hooks events file, the raw terminal streams of sessions and shells, escape codes included, which reach the app window, clipboard text sent in OSC 52 codes inside those streams, and VM requests through the forwarded vault socket. SSH pins the host key, ignores ssh config, turns off agent and X11 forwarding, quotes every argument, sends environment values outside the command line, and limits command output size and time. Maple treats VM output as untrusted. Terminal streams are drawn only as terminal text, with no link add-on, clipboard reads are never answered, and planner output is only scanned for card keys, but the streams have no size or time limit. Clipboard writes from the VM reach the desktop clipboard unchecked at any time, not only after Taylor selects text. Only the gateway checks vault requests. Any desktop process running as Taylor can reuse the open SSH connection without a touch.
+- `vm-to-desktop`: command output, file reads, and log lines from the VM, including the hooks events file, the raw terminal streams of sessions and shells, escape codes included, which reach the app window, clipboard text sent in OSC 52 codes inside those streams, VM requests through the forwarded vault socket, and VM transcripts, file names, and error text read by the baseline report. SSH pins the host key, ignores ssh config, turns off agent and X11 forwarding, quotes every argument, sends environment values outside the command line, and limits command output size and time. Maple treats VM output as untrusted. Terminal streams are drawn only as terminal text, with no link add-on, clipboard reads are never answered, and planner output is only scanned for card keys, but the streams have no size or time limit. Clipboard writes from the VM reach the desktop clipboard unchecked at any time, not only after Taylor selects text. Only the gateway checks vault requests. Any desktop process running as Taylor can reuse the open SSH connection without a touch. The baseline report keeps only card keys and numbers from VM transcripts and replaces control characters in VM text it prints, but cannot tell forged dollar figures from real ones.
 - `main-to-obsidian`: Open in Obsidian hands one `obsidian://open` link to the desktop's link handler. Only Markdown
   notes inside the vault get through, with symlinks resolved and broken links refused, and the path is encoded.
   Whatever app is registered for those links runs, and Obsidian opens notes sessions wrote with its plugins active.
@@ -127,6 +130,12 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
   through PATH, and anything that can change Xena's state files can make it report green.
 - `obsidian`: trusted with opening one vault note when Taylor asks. Limited to Markdown notes inside the vault, but
   whatever app owns `obsidian://` links runs with its plugins.
+- `baseline-report`: trusted with turning transcripts into per-card dollar totals in a table Taylor reads, using the VM
+  key only as a path passed to ssh. Limited by treating VM transcripts as untrusted: only card keys and numbers reach
+  the table, VM file names are quoted and only sent back to the VM, control characters in VM text are replaced
+  before printing, and the remote host, user, and pinned host key file are checked with the same rules as Maple's
+  config. Any program in the VM can forge or inflate any card's dollar figure, and each ssh read buffers up
+  to 256 MB.
 
 ## Users and Access
 

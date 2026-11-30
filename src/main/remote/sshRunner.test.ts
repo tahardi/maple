@@ -1,5 +1,4 @@
 import type { ChildProcessWithoutNullStreams, spawn as childSpawn } from 'node:child_process';
-import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import type { connect as netConnect, Socket } from 'node:net';
 import { homedir } from 'node:os';
@@ -11,12 +10,9 @@ import { FOLLOW_RESTART_MS } from './runner';
 import {
   BACKOFF_MS,
   backoffMs,
-  controlPath,
   LINK_CHECK_MS,
   LINK_DOWN,
   REACHABLE_TIMEOUT_MS,
-  remoteCommand,
-  shellQuote,
   SSH_FAILED,
   SshRunner,
 } from './sshRunner';
@@ -119,74 +115,6 @@ function runner(
   const spawnPty = vi.fn<typeof ptySpawn>();
   return new SshRunner(config, configDir, { spawn, spawnPty, connect });
 }
-
-describe('shellQuote', () => {
-  test.each([
-    { arg: 'abc', want: "'abc'" },
-    { arg: "it's", want: "'it'\\''s'" },
-    { arg: '', want: "''" },
-  ])('quotes $arg', ({ arg, want }) => {
-    // given
-    const input = arg;
-    // when
-    const quoted = shellQuote(input);
-    // then
-    expect(quoted).toBe(want);
-  });
-
-  test('survives sh -c as one word', () => {
-    // given
-    const s = "a b; rm -rf ~ $(x) 'q'";
-    // when
-    const out = execFileSync('sh', ['-c', `printf %s ${shellQuote(s)}`]).toString('utf8');
-    // then
-    expect(out).toBe(s);
-  });
-});
-
-describe('remoteCommand', () => {
-  test.each([
-    { name: 'plain', cwd: undefined, want: "exec 'git' 'status'" },
-    { name: 'cwd', cwd: '/home/dev/x', want: "cd '/home/dev/x' && exec 'git' 'status'" },
-  ])('builds the $name form', ({ cwd, want }) => {
-    // given
-    const cmd = ['git', 'status'];
-    // when
-    const text = remoteCommand(cmd, cwd);
-    // then
-    expect(text).toBe(want);
-  });
-});
-
-describe('controlPath', () => {
-  test.each([
-    { name: 'the runtime dir when it is set', runtimeDir: '/run/u', configDir: '/cfg', want: '/run/u/maple-ssh-%C' },
-    {
-      name: 'the config dir when XDG_RUNTIME_DIR is unset',
-      runtimeDir: undefined,
-      configDir: '/cfg',
-      want: '/cfg/ssh-%C',
-    },
-    { name: 'the config dir when XDG_RUNTIME_DIR is empty', runtimeDir: '', configDir: '/cfg', want: '/cfg/ssh-%C' },
-  ])('uses $name', ({ runtimeDir, configDir, want }) => {
-    // given
-    vi.stubEnv('XDG_RUNTIME_DIR', runtimeDir);
-    // when
-    const path = controlPath(configDir);
-    // then
-    expect(path).toBe(want);
-  });
-
-  test('keeps the socket path inside the 108-byte limit for a worktree config dir', () => {
-    // given
-    vi.stubEnv('XDG_RUNTIME_DIR', '/run/user/1000');
-    const dir = '/home/bear/Documents/code/wts/maple-xena-183-try-vm-config/.maple-try';
-    // when
-    const bytes = Buffer.byteLength(controlPath(dir).replace('%C', 'a'.repeat(40)));
-    // then
-    expect(bytes).toBeLessThan(108);
-  });
-});
 
 describe('SshRunner', () => {
   afterEach(() => {

@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
@@ -64,6 +64,8 @@ describe('report.mjs', () => {
   let claudeDir = '';
   let configDir = '';
   let project = '';
+  let vmHome = '';
+  let vmProject = '';
 
   beforeAll(async () => {
     fetched = await mkdtemp(join(tmpdir(), 'maple-baseline-fetched-'));
@@ -87,6 +89,9 @@ describe('report.mjs', () => {
     configDir = join(dir, 'config');
     project = join(claudeDir, 'projects', '-home-x-maple');
     await mkdir(project, { recursive: true });
+    vmHome = join(dir, 'vm');
+    vmProject = join(vmHome, '.claude', 'projects', '-home-dev-maple');
+    await mkdir(vmProject, { recursive: true });
     await mkdir(configDir);
     await writeFile(join(configDir, 'config.json'), JSON.stringify({ vaultDir: join(dir, 'vault') }));
     await cp(join(fetched, 'data'), dataDir, { recursive: true });
@@ -98,6 +103,28 @@ describe('report.mjs', () => {
 
   function report(...args: string[]): Promise<Result> {
     return runScript('report.mjs', [dataDir, ...args], { CLAUDE_CONFIG_DIR: claudeDir, MAPLE_CONFIG_DIR: configDir });
+  }
+
+  async function reportVm(
+    env: Record<string, string> = {},
+    paths: { host?: string; user?: string; keyPath?: string; knownHostsPath?: string } = {},
+  ): Promise<Result> {
+    const remote = {
+      host: '192.0.2.5',
+      user: 'dev',
+      keyPath: join(dir, 'key'),
+      knownHostsPath: '~/.config/xena/known_hosts',
+      vaultSocket: null,
+      ...paths,
+    };
+    await writeFile(join(configDir, 'config.json'), JSON.stringify({ vaultDir: join(dir, 'vault'), remote }));
+    return runScript('report.mjs', [dataDir], {
+      CLAUDE_CONFIG_DIR: claudeDir,
+      MAPLE_CONFIG_DIR: configDir,
+      HOME: dir,
+      FAKE_VM_HOME: vmHome,
+      ...env,
+    });
   }
 
   async function editGh(edit: (gh: GhData) => void): Promise<void> {
@@ -277,6 +304,178 @@ describe('report.mjs', () => {
     // then
     expect(rowFor(result, 'MPL-97')['Claude $']).toBe(want.toFixed(2));
     expect(rowFor(result, 'MPL-6')['Claude $']).toBe('');
+  });
+
+  test('counts a VM session for the card', async () => {
+    // given
+    await writeFile(
+      join(vmProject, `${S1}.jsonl`),
+      [cardStart('MPL-97</command-args>'), assistantLine('msg_1'), assistantLine('msg_1')].join('\n') + '\n',
+    );
+    await mkdir(join(vmProject, S1, 'subagents'), { recursive: true });
+    await writeFile(
+      join(vmProject, S1, 'subagents', 'agent-a.jsonl'),
+      assistantLine('msg_2', 'claude-opus-5-5') + '\n',
+    );
+    const cost = await sessionCost(new LocalRunner(), S1, join(vmHome, '.claude', 'projects'));
+    // when
+    const result = await reportVm();
+    // then
+    expect(result.code).toBe(0);
+    expect(rowFor(result, 'MPL-97')['Claude $']).toBe((cost?.dollars ?? Number.NaN).toFixed(2));
+  });
+
+  test('adds VM dollars to desktop dollars for the same card', async () => {
+    // given
+    await writeFile(
+      join(project, `${S1}.jsonl`),
+      [cardStart('MPL-97</command-args>'), assistantLine('msg_1')].join('\n') + '\n',
+    );
+    await writeFile(
+      join(vmProject, `${S2}.jsonl`),
+      [cardStart('MPL-97</command-args>'), assistantLine('msg_2', 'claude-opus-5-5')].join('\n') + '\n',
+    );
+    const desktop = await sessionCost(new LocalRunner(), S1, join(claudeDir, 'projects'));
+    const vm = await sessionCost(new LocalRunner(), S2, join(vmHome, '.claude', 'projects'));
+    const want = (desktop?.dollars ?? Number.NaN) + (vm?.dollars ?? Number.NaN);
+    // when
+    const result = await reportVm();
+    // then
+    expect(rowFor(result, 'MPL-97')['Claude $']).toBe(want.toFixed(2));
+  });
+
+  test('ignores a VM session for another card', async () => {
+    // given
+    await writeFile(
+      join(vmProject, `${S1}.jsonl`),
+      [cardStart('MPL-970</command-args>'), assistantLine('msg_1')].join('\n') + '\n',
+    );
+    // when
+    const result = await reportVm();
+    // then
+    expect(result.code).toBe(0);
+    expect(rowFor(result, 'MPL-97')['Claude $']).toBe('');
+  });
+
+  test('warns and keeps desktop dollars when the VM has no transcripts dir', async () => {
+    // given
+    await writeFile(
+      join(project, `${S1}.jsonl`),
+      [cardStart('MPL-97</command-args>'), assistantLine('msg_1')].join('\n') + '\n',
+    );
+    await rm(join(vmHome, '.claude'), { recursive: true });
+    const desktop = await sessionCost(new LocalRunner(), S1, join(claudeDir, 'projects'));
+    // when
+    const result = await reportVm();
+    // then
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain('reading vm transcripts: ');
+    expect(rowFor(result, 'MPL-97')['Claude $']).toBe((desktop?.dollars ?? Number.NaN).toFixed(2));
+  });
+
+  test('exits 1 with "reading vm transcripts: ..." when the VM is unreachable', async () => {
+    // when
+    const result = await reportVm({ FAKE_VM_DOWN: '1' });
+    // then
+    expect(result.code).toBe(1);
+    expect(result.stderr).toMatch(/^reading vm transcripts: /);
+  });
+
+  test('warns and leaves the card blank when a VM transcript cannot be read', async () => {
+    // given
+    await writeFile(
+      join(vmProject, `${S1}.jsonl`),
+      [cardStart('MPL-97</command-args>'), assistantLine('msg_1')].join('\n') + '\n',
+    );
+    await mkdir(join(vmProject, S1, 'subagents'), { recursive: true });
+    const agent = join(vmProject, S1, 'subagents', 'agent-a.jsonl');
+    await writeFile(agent, assistantLine('msg_2') + '\n');
+    await chmod(agent, 0o000);
+    // when
+    const result = await reportVm();
+    // then
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain(`reading ${join(vmProject, `${S1}.jsonl`)}: `);
+    expect(rowFor(result, 'MPL-97')['Claude $']).toBe('');
+  });
+
+  test('replaces control characters in VM text before printing it', async () => {
+    // given
+    const name = `${S1}\x1b]52;c;aGk=\x07`;
+    await writeFile(
+      join(vmProject, `${name}.jsonl`),
+      [cardStart('MPL-97</command-args>'), assistantLine('msg_1')].join('\n') + '\n',
+    );
+    await mkdir(join(vmProject, name, 'subagents'), { recursive: true });
+    const agent = join(vmProject, name, 'subagents', 'agent-a.jsonl');
+    await writeFile(agent, assistantLine('msg_2') + '\n');
+    await chmod(agent, 0o000);
+    // when
+    const result = await reportVm();
+    // then
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain(`${S1}?]52;c;aGk=?.jsonl`);
+    expect(result.stderr).not.toMatch(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/);
+  });
+
+  test.each([
+    { name: 'a user that starts with a dash', paths: { user: '-oProxyCommand=x' } },
+    { name: 'a host that starts with a dash', paths: { host: '-oProxyCommand=x' } },
+    { name: 'a known hosts file other than the pinned one', paths: { knownHostsPath: '~/known_hosts' } },
+  ])('exits 1 with "reading vm config: ..." for $name', async ({ paths }) => {
+    // given
+    const argsFile = join(dir, 'ssh-args.json');
+    // when
+    const result = await reportVm({ FAKE_SSH_ARGS: argsFile }, paths);
+    // then
+    expect(result.code).toBe(1);
+    expect(result.stderr).toMatch(/^reading vm config: /);
+    await expect(readFile(argsFile, 'utf8')).rejects.toThrow();
+  });
+
+  test('passes ssh the expanded key and pinned known hosts paths and the shared control path', async () => {
+    // given
+    const home = join(dir, 'home');
+    const argsFile = join(dir, 'ssh-args.json');
+    const runtimeDir = join(dir, 'run');
+    await mkdir(home);
+    // when
+    const result = await reportVm(
+      { HOME: home, FAKE_SSH_ARGS: argsFile, XDG_RUNTIME_DIR: runtimeDir },
+      { keyPath: '~/key' },
+    );
+    // then
+    expect(result.code).toBe(0);
+    const args = JSON.parse(await readFile(argsFile, 'utf8')) as string[];
+    expect(args[args.indexOf('-i') + 1]).toBe(join(home, 'key'));
+    expect(args).toContain(`UserKnownHostsFile=${join(home, '.config', 'xena', 'known_hosts')}`);
+    expect(args).toContain(`ControlPath=${join(runtimeDir, 'maple-ssh-%C')}`);
+    expect(args.slice(-3, -1)).toEqual(['dev@192.0.2.5', '--']);
+  });
+
+  test.each([
+    {
+      name: 'a user entry that is not a card start',
+      lines: [userLine('look at MPL-97'), cardStart('MPL-97</command-args>'), assistantLine('msg_1')],
+    },
+    {
+      name: 'a card key inside an assistant line',
+      lines: [
+        JSON.stringify({
+          type: 'assistant',
+          message: { type: 'user', content: '<command-args>MPL-97</command-args>' },
+        }),
+        assistantLine('msg_1'),
+      ],
+    },
+  ])('skips a VM session whose first user entry is $name', async ({ lines }) => {
+    // given
+    await writeFile(join(vmProject, `${S1}.jsonl`), lines.join('\n') + '\n');
+    // when
+    const result = await reportVm();
+    // then
+    expect(result.code).toBe(0);
+    expect(rowFor(result, 'MPL-97')['Claude $']).toBe('');
   });
 
   test('leaves dollars blank when a transcript uses an unknown model', async () => {
