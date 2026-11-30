@@ -55,13 +55,15 @@ components:
     limited_by: Nothing; it is the trusted base
   - id: hook-server
     what: >-
-      The jq hook commands Claude runs, which append one line per event to the hooks events file, and the main
-      process code that follows that file through the runner
+      The jq hook commands Claude runs, which append one line per event to the hooks events file any VM program
+      can write, and the main process code that follows that file over SSH, or locally under the local-runner switch
     trusted_with: Passing session status and permission events from Claude sessions to the main process
     limited_by: >-
       The events file path pinned by the VM's managed settings or Maple's desktop hooks settings, oversized lines
-      dropped, every line validated, events for tabs that are not open dropped before logging, and events that carry
-      no commands, so the worst case is a wrong status dot or a queued sync prompt
+      dropped, every line validated with each text field length-capped and the session id held to the UUID pattern,
+      events for tabs that are not open dropped before logging, junk lines counted once a minute without their text,
+      and events that carry no commands, so the worst case is a wrong status dot or a queued sync prompt; no rate
+      limit yet (XENA-187)
   - id: sessions
     what: >-
       Claude sessions in tmux on the Xena VM, reached through ssh -t, run with permissions skipped under the VM's
@@ -187,15 +189,17 @@ boundaries:
       file path as tmux -e arguments
     checks: >-
       The ssh pty gets an empty environment, so ssh sends no variables; every argument is shell-quoted; no desktop
-      token, socket, or settings file is passed
+      token, socket, or settings file is passed; the hooks events file path is fixed by Maple and pinned again in
+      the managed or desktop hooks settings
   - id: sessions-to-hook-server
     between: [sessions, hook-server]
     crosses: One JSON line per hook event, appended to the hooks events file
     checks: >-
       Any process in the VM can write the file, so every line is untrusted: lines over 64 KB are dropped while
-      reading, every line is validated, and events for tab ids that are not open are dropped before they are logged
-      or handled; events carry no commands, so the worst case is a wrong status dot or a queued sync prompt. Gap: any
-      VM program can write the file at any rate, and events for an open tab are not rate-limited (XENA-187)
+      reading, every line is validated with length caps on each text field, and events for tab ids that are not open
+      are dropped before they are logged or handled; events carry no commands, so the worst case is a wrong status
+      dot or a queued sync prompt. Gap: any VM program can write the file at any rate, and events for an open tab are
+      not rate-limited (XENA-187)
   - id: sessions-to-main-files
     between: [sessions, main-process]
     crosses: >-
