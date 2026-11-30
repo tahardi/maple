@@ -106,7 +106,7 @@ export class SshRunner implements Runner {
       const child = this.deps.spawn('ssh', [...this.base(), this.target, '--', command]);
       child.on('close', (code: number | null) => {
         if (code === SSH_FAILED) {
-          this.linked = false;
+          void this.linkState().catch(() => false);
         }
       });
       return child;
