@@ -14,7 +14,7 @@ type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 const {
   handle,
   stop,
-  watchWorktree,
+  pollWorktree,
   changes,
   currentBranch,
   hasTryTarget,
@@ -29,7 +29,7 @@ const {
   return {
     handle: vi.fn<(channel: string, handler: Handler) => void>(),
     stop,
-    watchWorktree: vi.fn(() => stop),
+    pollWorktree: vi.fn(() => stop),
     changes: vi.fn(),
     currentBranch: vi.fn(),
     hasTryTarget: vi.fn(),
@@ -47,7 +47,7 @@ vi.mock('@main/git/makeTarget', () => ({ hasTryTarget }));
 vi.mock('@main/git/changes', () => ({ changes, mergeBase }));
 vi.mock('@main/git/repoIdentity', () => ({ currentBranch, repoName }));
 vi.mock('@main/git/worktreeFiles', () => ({ listFiles, readFilePair, searchFiles, writeWorktreeFile }));
-vi.mock('@main/git/worktreeWatcher', () => ({ watchWorktree }));
+vi.mock('@main/git/worktreePoller', () => ({ pollWorktree }));
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 let worktree: string | null = '/wt';
@@ -141,24 +141,17 @@ describe('registerRepo', () => {
     });
   });
 
-  test('repo:changes still reads the worktree when the watcher cannot start', async () => {
+  test('repo:changes polls the worktree once per tab', async () => {
     // given
-    watchWorktree.mockImplementationOnce(() => {
-      throw new Error("ENOENT: no such file or directory, watch '/wt'");
-    });
     changes.mockResolvedValue({ files: [] });
     await invoke('repo:changes', 't1');
     // when
     const got = await invoke('repo:changes', 't1');
     // then
     expect(got).toEqual({ files: [] });
-    expect(watchWorktree).toHaveBeenCalledTimes(1);
-    expect(logger.warn).toHaveBeenCalledTimes(1);
-    expect(logger.warn).toHaveBeenCalledWith('repo', 'failed', {
-      operation: 'watchWorktree',
-      args: ['t1'],
-      error: "ENOENT: no such file or directory, watch '/wt'",
-    });
+    expect(pollWorktree).toHaveBeenCalledTimes(1);
+    expect(pollWorktree).toHaveBeenCalledWith(runner, '/wt', expect.any(Function));
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 
   test('repo:changes returns the change set without logging', async () => {

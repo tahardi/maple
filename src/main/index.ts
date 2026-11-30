@@ -63,7 +63,7 @@ import { zoomKey } from '@main/app/window/zoom/zoomKey';
 import { fallbackRunner } from '@main/remote/fallbackRunner';
 import { vmHome, type Runner } from '@main/remote/runner';
 import { vmFindingsDir, vmHooksFile, vmTmuxConf } from '@main/remote/vmPaths';
-import { SshRunner } from '@main/remote/sshRunner';
+import { SshRunner, type ConnectHooks } from '@main/remote/sshRunner';
 import { errorText } from '@shared/errors/errorText';
 
 let mainWindow: BrowserWindow | null = null;
@@ -145,11 +145,17 @@ async function start(): Promise<Zoom> {
       return `preparing VM: ${errorText(err)}`;
     }
   };
-  const touch = (): void => {
-    new Notification({ title: 'Maple', body: 'Touch your YubiKey to connect Maple to the VM' }).show();
+  const vmHooks: ConnectHooks = {
+    touch: () => {
+      new Notification({ title: 'Maple', body: 'Touch your YubiKey to connect Maple to the VM' }).show();
+    },
+    unreachable: () => {
+      appLogger.warn('remote', 'failed', { operation: 'connect', error: 'VM unreachable' });
+      new Notification({ title: 'Maple', body: 'VM unreachable; reconnecting when it is back' }).show();
+    },
   };
   const reconnect = async (): Promise<void> => {
-    if (ssh && (await ssh.connect(touch))) {
+    if (ssh && (await ssh.connect(vmHooks))) {
       await prepareVm();
     }
   };
@@ -157,7 +163,11 @@ async function start(): Promise<Zoom> {
   let connected = ssh === null && loaded.data !== null;
   if (ssh) {
     try {
-      const started = await ssh.connect(touch);
+      const started = await ssh.connect(vmHooks);
+      if (!started && !(await ssh.check())) {
+        throw new Error('reaching the VM: nothing answers on port 22');
+      }
+
       connected = true;
       appLogger.info('remote', 'connected', { operation: 'start', reused: !started });
     } catch (err) {
@@ -165,7 +175,7 @@ async function start(): Promise<Zoom> {
       appLogger.warn('remote', 'failed', { operation: 'start', error: errorText(err) });
     }
     stopKeepAlive = ssh.keepAlive({
-      touch,
+      ...vmHooks,
       restarted: () => {
         appLogger.info('remote', 'connected', { operation: 'keepAlive', reused: false });
         void prepareVm();
@@ -175,7 +185,7 @@ async function start(): Promise<Zoom> {
       },
     });
   }
-  const vmLoad = new VmLoad({ runner });
+  const vmLoad = new VmLoad({ runner, linked: ssh ? () => ssh.check() : undefined });
   let stopQueue: () => void = () => undefined;
   let stopLoad: () => void = () => undefined;
   const gate = createConfigGate(
