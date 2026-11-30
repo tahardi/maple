@@ -82,7 +82,12 @@ describe('hookCommand', () => {
   test('the commands append valid event lines', async () => {
     // given
     const path = join(dir, 'hooks.jsonl');
-    const payload = { session_id: 's1', background_tasks: [{ type: 'shell' }], session_crons: [1], source: 'resume' };
+    const payload = {
+      session_id: '0f8c2b1e-4d5a-4b6c-8e7f-9a0b1c2d3e4f',
+      background_tasks: [{ type: 'shell' }],
+      session_crons: [1],
+      source: 'resume',
+    };
     const env = { ...process.env, MAPLE_TAB_ID: 'tab-1', MAPLE_HOOKS_FILE: path };
 
     // when
@@ -100,7 +105,7 @@ describe('hookCommand', () => {
         notificationType: event === 'Notification' ? 'permission_prompt' : null,
         backgroundTasks: ['shell'],
         crons: 1,
-        sessionId: 's1',
+        sessionId: '0f8c2b1e-4d5a-4b6c-8e7f-9a0b1c2d3e4f',
         source: 'resume',
       })),
     );

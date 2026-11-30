@@ -55,7 +55,7 @@ describe('followHookEvents', () => {
       notificationType: null,
       backgroundTasks: ['shell'],
       crons: 2,
-      sessionId: 's1',
+      sessionId: '0f8c2b1e-4d5a-4b6c-8e7f-9a0b1c2d3e4f',
       source: 'resume',
     };
 
@@ -77,6 +77,35 @@ describe('followHookEvents', () => {
       line: '{"tabId":"t1","event":"Stop","notificationType":null,"backgroundTasks":[1]}',
     },
     { name: 'a string cron count', line: '{"tabId":"t1","event":"Stop","notificationType":null,"crons":"2"}' },
+    {
+      name: 'a session id that is not a UUID',
+      line: '{"tabId":"t1","event":"Stop","notificationType":null,"sessionId":"s1"}',
+    },
+    {
+      name: 'a 129-character tab id',
+      line: JSON.stringify({ tabId: 't'.repeat(129), event: 'Stop', notificationType: null }),
+    },
+    {
+      name: 'a 65-character notification type',
+      line: JSON.stringify({ tabId: 't1', event: 'Notification', notificationType: 'n'.repeat(65) }),
+    },
+    {
+      name: 'a 65-character source',
+      line: JSON.stringify({ tabId: 't1', event: 'SessionStart', notificationType: null, source: 's'.repeat(65) }),
+    },
+    {
+      name: 'a 65-character task name',
+      line: JSON.stringify({ tabId: 't1', event: 'Stop', notificationType: null, backgroundTasks: ['b'.repeat(65)] }),
+    },
+    {
+      name: '51 background tasks',
+      line: JSON.stringify({
+        tabId: 't1',
+        event: 'Stop',
+        notificationType: null,
+        backgroundTasks: Array(51).fill('shell'),
+      }),
+    },
     { name: 'a 70,000-character line', line: long, log: ['dropped', { dropped: 1 }] },
   ])('drops $name', ({ line, log = ['malformed', { dropped: 1 }] }) => {
     // given
@@ -88,6 +117,25 @@ describe('followHookEvents', () => {
     // then
     expect(onEvent).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith('hook', ...log);
+  });
+
+  test('keeps fields at their length caps', () => {
+    // given
+    const { onEvent, feed } = setup();
+    const event: HookEvent = {
+      tabId: 't1',
+      event: 'SessionStart',
+      notificationType: 'n'.repeat(64),
+      backgroundTasks: Array<string>(50).fill('b'.repeat(64)),
+      sessionId: '0f8c2b1e-4d5a-4b6c-8e7f-9a0b1c2d3e4f',
+      source: 's'.repeat(64),
+    };
+
+    // when
+    feed(JSON.stringify(event));
+
+    // then
+    expect(onEvent).toHaveBeenCalledWith(event);
   });
 
   test('keeps a line of exactly the cap and drops one character more', () => {

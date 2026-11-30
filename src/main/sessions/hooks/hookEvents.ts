@@ -3,15 +3,18 @@ import { z } from 'zod';
 import { appLogger, type Logger } from '@main/app/log/log';
 import { errorText } from '@shared/errors/errorText';
 import { FOLLOW_MAX_LINE as MAX_LINE, type Runner } from '@main/remote/runner';
+import { SESSION_ID } from '@main/sessions/transcripts/transcripts';
+
+const SHORT = z.string().max(64);
 
 export const eventSchema = z.object({
-  tabId: z.string(),
+  tabId: z.string().max(128),
   event: z.enum(['Stop', 'Notification', 'UserPromptSubmit', 'SessionStart']),
-  notificationType: z.string().nullable(),
-  backgroundTasks: z.array(z.string()).optional(),
+  notificationType: SHORT.nullable(),
+  backgroundTasks: z.array(SHORT).max(50).optional(),
   crons: z.number().optional(),
-  sessionId: z.string().nullable().optional(),
-  source: z.string().nullable().optional(),
+  sessionId: z.string().regex(SESSION_ID).nullable().optional(),
+  source: SHORT.nullable().optional(),
 });
 
 function parseLine(line: string): HookEvent | null {

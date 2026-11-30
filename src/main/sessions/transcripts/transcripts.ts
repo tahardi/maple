@@ -1,6 +1,6 @@
 import type { Runner } from '@main/remote/runner';
 
-const SESSION_ID = /^[0-9a-f-]{36}$/;
+export const SESSION_ID = /^[0-9a-f-]{36}$/;
 
 export function projectsDir(home: string): string {
   return `${home}/.claude/projects`;
