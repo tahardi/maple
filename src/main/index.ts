@@ -156,10 +156,17 @@ async function start(): Promise<Zoom> {
       new Notification({ title: 'Maple', body: 'VM unreachable; reconnecting when it is back' }).show();
     },
   };
-  const reconnect = async (): Promise<void> => {
-    if (ssh && (await ssh.connect(vmHooks))) {
+  const reconnect = async (): Promise<boolean> => {
+    if (ssh === null) {
+      return true;
+    }
+
+    const started = await ssh.connect(vmHooks);
+    if (started) {
       await prepareVm();
     }
+
+    return started || ssh.check();
   };
   let stopKeepAlive: () => void = () => undefined;
   let connected = ssh === null && loaded.data !== null;
@@ -194,7 +201,7 @@ async function start(): Promise<Zoom> {
         emit(mainWindow, 'app', 'onXenaStatus', s);
       })
     : () => undefined;
-  const vmLoad = new VmLoad({ runner, linked: ssh ? () => ssh.check() : undefined });
+  const vmLoad = new VmLoad({ runner });
   let stopQueue: () => void = () => undefined;
   let stopLoad: () => void = () => undefined;
   const gate = createConfigGate(

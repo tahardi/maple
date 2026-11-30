@@ -17,6 +17,7 @@ export type Runner = {
 };
 
 export const MAX_BUFFER = 64 * 1024 * 1024;
+export const MAX_STDERR = 1024 * 1024;
 export const FOLLOW_RESTART_MS = 5000;
 export const FOLLOW_MAX_LINE = 64 * 1024;
 
@@ -29,6 +30,7 @@ export function collect(
   return new Promise((resolve, reject) => {
     const out: Buffer[] = [];
     let size = 0;
+    let errSize = 0;
     let stderr = '';
     let done = false;
 
@@ -66,6 +68,14 @@ export function collect(
       out.push(chunk);
     });
     child.stderr.on('data', (chunk: Buffer) => {
+      if (done) {
+        return;
+      }
+      errSize += chunk.length;
+      if (errSize > MAX_STDERR) {
+        fail(new Error(`running command: error output exceeds ${String(MAX_STDERR)} bytes`));
+        return;
+      }
       stderr += chunk.toString('utf8');
     });
     child.on('error', (err: NodeJS.ErrnoException) => {
@@ -83,7 +93,10 @@ export function collect(
   });
 }
 
-export function followLines(start: () => ChildProcessWithoutNullStreams, onLine: (line: string) => void): () => void {
+export function followLines(
+  start: () => ChildProcessWithoutNullStreams | null,
+  onLine: (line: string) => void,
+): () => void {
   let stopped = false;
   let timer: NodeJS.Timeout | null = null;
   let child: ChildProcessWithoutNullStreams | null = null;
@@ -92,6 +105,11 @@ export function followLines(start: () => ChildProcessWithoutNullStreams, onLine:
     let partial = '';
     let dropping = false;
     child = start();
+    if (child === null) {
+      timer = setTimeout(run, FOLLOW_RESTART_MS);
+      return;
+    }
+
     child.stdout.on('data', (chunk: Buffer) => {
       const parts = (partial + chunk.toString('utf8')).split('\n');
       partial = parts.pop() ?? '';

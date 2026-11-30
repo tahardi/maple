@@ -86,14 +86,15 @@ claude --dangerously-skip-permissions --session-id <new uuid> | --resume <id>  [
 ```
 
 A new card gets `--session-id` with a fresh uuid and the card prompt. Reopening a card whose session was closed passes
-`--resume <id>` with no prompt; if the transcript is gone, Claude exits and the tab offers to start fresh. The tmux
+`--resume <id>` with no prompt; if the transcript is gone, Claude exits at once and Maple starts the tab fresh with the same id. The tmux
 session's environment carries `MAPLE_TAB_ID` and, for card and learning tabs, `MAPLE_FINDINGS_DIR` at
 `~/.local/state/maple/findings` in the VM. No desktop variable or token crosses into the session; Claude in the VM
 uses the Jira bot token Xena installs.
 
 **Reattaching.** An ssh pty that exits with 255 means the link dropped, not Claude. Maple waits five seconds and
-reattaches to the same tmux session, up to three times in a row before it reports the exit. Any output resets the
-count.
+reattaches to the same tmux session, up to three times in a row before it reports the exit and the tab shows "Lost the
+VM link". Each try first reconnects; while the link is still down the try counts and no ssh starts. Output resets the
+count only once a launch has been up for 10 seconds, so the error a failed ssh prints does not.
 
 **Hooks.** Every session gets `MAPLE_HOOKS_FILE`, the events file its hooks append to: `~/.xena/hooks.jsonl` in the VM, or `hooks.jsonl` in the config dir under the local-runner switch with no remote block. Each hook is one `jq` command that reads Claude's stdin and appends one event line keyed on `MAPLE_TAB_ID`. Both the VM's managed settings and Maple's desktop hooks file also set `MAPLE_HOOKS_FILE` in their `env`, which outranks a repo's own settings, so a repo cannot point the hooks at another file. In the VM, Xena installs those commands as managed settings, which also turn the Bash sandbox on, and sessions get no `--settings`. On the desktop, Maple writes the same commands to its hooks file in the config dir and starts each session with `--settings <hooks file>`. The hooks file also forces the Bash sandbox and lets sessions write to Maple's findings folder, which `MAPLE_FINDINGS_DIR` names for card and learning tabs. Maple creates and empties the events file when it prepares the runner, then follows it with `src/main/sessions/hooks/hookEvents.ts`, which drops lines over 64 KB (the runner stops buffering a line once it passes that size), validates the rest, and hands each event to the status engine, the event recorder, and PR events. Anything in the VM can write the file, so the worst a bad line can do is change status dots.
 
@@ -173,8 +174,8 @@ The inputs:
   timeout each. Done is `merged`; In Review with at least one open PR and no failed checks on any open PR is `ready`;
   anything else, or a failed lookup, is `waiting`.
 - **Esc or Ctrl+C** typed while `working` (and not waiting on background tasks) runs the Stop check.
-- **Claude exits:** `working` becomes `idle`; other dots stay. Any exit other than a lost ssh link within 5 s of a resume,
-  or of the last keystroke before its first prompt, marks the resume failed.
+- **Claude exits:** `working` becomes `idle`; other dots stay. A resume that exits within 5 s with no input starts fresh
+  instead, so the resume failed mark shows only when the user typed before that quick exit.
 - **Resumed tab:** a card tab spawned with `--resume` gets its dot from Jira and its PRs, like a Stop check, but keeps
   `idle` if the lookup fails. A new tab spawned without a prompt only changes, to `merged`, when its card is Done.
 
@@ -242,9 +243,7 @@ naming the file, and does not save state that run.
 In the VM home: `.xena/maple-tmux.conf`, config for the `maple` tmux server, rewritten each launch, and
 `.local/state/maple/findings/`, where sessions write findings.
 
-Outside it: the Jira credentials file at `MAPLE_JIRA_ENV` (default `~/.config/jira/env`), shared with other tools, and
-`.maple-try/` in the repo, the throwaway config dir `make try` uses. Its sessions share the VM's tmux server; tab ids never
-collide.
+Outside it: the Jira credentials file at `MAPLE_JIRA_ENV` (default `~/.config/jira/env`), shared with other tools, and `.maple-try/` in the repo, the throwaway config dir `make try` uses, which holds a copy of the VM config. Its sessions share the VM's tmux server; tab ids never collide.
 
 ## Glossary
 

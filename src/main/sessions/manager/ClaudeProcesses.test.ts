@@ -52,7 +52,7 @@ function setup(current: MapleConfig = config, hooks: DesktopHooks | null = null)
   const spawnFn = fakeRunnerPty(ptys);
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const endTmux = vi.fn<(name: string) => Promise<void>>().mockResolvedValue(undefined);
-  const reconnect = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  const reconnect = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   const processes = new ClaudeProcesses({
     config: () => current,
     reconnect,
@@ -444,6 +444,7 @@ describe('ClaudeProcesses', () => {
     processes.launch(tab('card'), { resume: false, prompt: null });
     ptys[0].emitExit(255);
     await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(10_000);
     ptys[1].emitData('x');
     // when
     for (let i = 1; i <= 3; i++) {
@@ -453,6 +454,156 @@ describe('ClaudeProcesses', () => {
     // then
     expect(ptys).toHaveLength(5);
     expect(exit).not.toHaveBeenCalled();
+  });
+
+  test('the error a failed launch prints does not reset the reattach count', async () => {
+    // given
+    vi.useFakeTimers();
+    const { processes, ptys } = setup();
+    const exit = vi.fn();
+    processes.on('exit', exit);
+    processes.launch(tab('card'), { resume: false, prompt: null });
+    // when
+    for (let i = 0; i < 3; i++) {
+      ptys[i].emitExit(255);
+      await vi.advanceTimersByTimeAsync(5000);
+      ptys[i + 1].emitData('ssh: connect to host 192.168.150.10 port 22: No route to host');
+    }
+    ptys[3].emitExit(255);
+    await vi.advanceTimersByTimeAsync(5000);
+    // then
+    expect(exit).toHaveBeenCalledWith('t1', 255);
+    expect(ptys).toHaveLength(4);
+  });
+
+  test('a reattach while the link is down counts as a try and spawns nothing', async () => {
+    // given
+    vi.useFakeTimers();
+    const { processes, ptys, reconnect, logger } = setup();
+    reconnect.mockResolvedValue(false);
+    const exit = vi.fn();
+    processes.on('exit', exit);
+    processes.launch(tab('card'), { resume: false, prompt: null });
+    // when
+    ptys[0].emitExit(255);
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(5000);
+    // then
+    expect(ptys).toHaveLength(1);
+    expect(reconnect).toHaveBeenCalledTimes(3);
+    for (const attempt of [1, 2, 3]) {
+      expect(logger.warn).toHaveBeenCalledWith('session', 'link down, not relaunching', { tabId: 't1', attempt });
+    }
+    expect(exit).toHaveBeenCalledWith('t1', 255);
+    expect(processes.isAlive('t1')).toBe(false);
+  });
+
+  test('a link that comes back partway through the tries relaunches the session', async () => {
+    // given
+    vi.useFakeTimers();
+    const { processes, ptys, reconnect, logger } = setup();
+    reconnect.mockResolvedValueOnce(false).mockResolvedValue(true);
+    const exit = vi.fn();
+    processes.on('exit', exit);
+    processes.launch(tab('card'), { resume: false, prompt: null });
+    // when
+    ptys[0].emitExit(255);
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(5000);
+    // then
+    expect(ptys).toHaveLength(2);
+    expect(ptys[1].args.slice(-2)).toEqual(['--resume', 's1']);
+    expect(logger.warn).toHaveBeenCalledWith('session', 'link down, not relaunching', { tabId: 't1', attempt: 1 });
+    expect(logger.warn).not.toHaveBeenCalledWith('session', 'link down, not relaunching', {
+      tabId: 't1',
+      attempt: 2,
+    });
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  test('a resumed session that exits at once starts fresh instead of reporting a failed resume', async () => {
+    // given
+    vi.useFakeTimers();
+    const { processes, ptys, logger } = setup();
+    const exit = vi.fn();
+    processes.on('exit', exit);
+    processes.launch(tab('planner'), { resume: true, prompt: null });
+    // when
+    await vi.advanceTimersByTimeAsync(400);
+    ptys[0].emitExit(0);
+    // then
+    expect(exit).not.toHaveBeenCalled();
+    expect(ptys).toHaveLength(2);
+    expect(ptys[1].args.slice(-2)).toEqual(['--session-id', 's1']);
+    expect(logger.warn).toHaveBeenCalledWith('session', 'resume found no conversation, starting fresh', {
+      tabId: 't1',
+      code: 0,
+    });
+  });
+
+  test('a fresh start whose project is gone reports the exit instead of throwing', async () => {
+    // given
+    vi.useFakeTimers();
+    const current = { ...config };
+    const { processes, ptys, logger } = setup(current);
+    const exit = vi.fn();
+    processes.on('exit', exit);
+    processes.launch(tab('planner'), { resume: true, prompt: null });
+    current.projects = [];
+    await vi.advanceTimersByTimeAsync(400);
+    // when
+    ptys[0].emitExit(0);
+    // then
+    expect(exit).toHaveBeenCalledWith('t1', 0);
+    expect(processes.isAlive('t1')).toBe(false);
+    expect(logger.warn).toHaveBeenCalledWith('session', 'failed', {
+      operation: 'startFresh',
+      tabId: 't1',
+      error: 'starting session: unknown project DIG',
+    });
+  });
+
+  test('a fresh start that also exits at once is reported', async () => {
+    // given
+    vi.useFakeTimers();
+    const { processes, ptys } = setup();
+    const exit = vi.fn();
+    processes.on('exit', exit);
+    processes.launch(tab('planner'), { resume: true, prompt: null });
+    await vi.advanceTimersByTimeAsync(400);
+    ptys[0].emitExit(0);
+    // when
+    await vi.advanceTimersByTimeAsync(400);
+    ptys[1].emitExit(0);
+    // then
+    expect(exit).toHaveBeenCalledWith('t1', 0);
+    expect(ptys).toHaveLength(2);
+  });
+
+  test.each([
+    { name: 'an exit after the resume window', ms: 6000, code: 0, input: 'none', ptys: 1 },
+    { name: 'a lost ssh link', ms: 400, code: 255, input: 'none', ptys: 2 },
+    { name: 'an exit after the user typed', ms: 400, code: 0, input: 'write', ptys: 1 },
+    { name: 'an exit after a prompt was sent', ms: 400, code: 0, input: 'prompt', ptys: 1 },
+  ] as const)('$name does not start fresh', async ({ ms, code, input, ptys: want }) => {
+    // given
+    vi.useFakeTimers();
+    const { processes, ptys } = setup();
+    processes.launch(tab('planner'), { resume: true, prompt: null });
+    await vi.advanceTimersByTimeAsync(ms);
+    if (input === 'write') {
+      processes.write('t1', 'x');
+    }
+    if (input === 'prompt') {
+      processes.sendPrompt('t1', 'hi');
+    }
+    // when
+    ptys[0].emitExit(code);
+    await vi.advanceTimersByTimeAsync(5000);
+    // then
+    expect(ptys).toHaveLength(want);
+    expect(ptys[want - 1].args.slice(-2)).toEqual(['--resume', 's1']);
   });
 
   test('an exit that is not 255 is reported at once', () => {
@@ -502,8 +653,10 @@ describe('ClaudeProcesses', () => {
     const { processes, ptys, reconnect } = setup();
     let touched: () => void = () => undefined;
     reconnect.mockReturnValue(
-      new Promise<void>((resolve) => {
-        touched = resolve;
+      new Promise<boolean>((resolve) => {
+        touched = () => {
+          resolve(true);
+        };
       }),
     );
 
@@ -524,8 +677,10 @@ describe('ClaudeProcesses', () => {
     const { processes, ptys, reconnect } = setup();
     let touched: () => void = () => undefined;
     reconnect.mockReturnValue(
-      new Promise<void>((resolve) => {
-        touched = resolve;
+      new Promise<boolean>((resolve) => {
+        touched = () => {
+          resolve(true);
+        };
       }),
     );
 
@@ -540,14 +695,18 @@ describe('ClaudeProcesses', () => {
     expect(ptys).toHaveLength(1);
   });
 
-  test('a reconnect that fails is logged and the reattach still runs', async () => {
+  test('a reconnect that fails is logged and nothing is relaunched', async () => {
     // given
     vi.useFakeTimers();
     const { processes, ptys, reconnect, logger } = setup();
     reconnect.mockRejectedValue(new Error('starting ssh master: timing out'));
+    const exit = vi.fn();
+    processes.on('exit', exit);
     processes.launch(tab('card'), { resume: false, prompt: null });
     // when
     ptys[0].emitExit(255);
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(5000);
     await vi.advanceTimersByTimeAsync(5000);
     // then
     expect(logger.warn).toHaveBeenCalledWith('session', 'failed', {
@@ -555,7 +714,8 @@ describe('ClaudeProcesses', () => {
       tabId: 't1',
       error: 'starting ssh master: timing out',
     });
-    expect(ptys).toHaveLength(2);
+    expect(ptys).toHaveLength(1);
+    expect(exit).toHaveBeenCalledWith('t1', 255);
   });
 
   test('input during a reattach wait does not reach the exited pty', async () => {

@@ -25,7 +25,7 @@ export class VmLoad {
   private reading = false;
   private readonly log: Logger;
 
-  constructor(private readonly deps: { runner: Runner; linked?: () => Promise<boolean>; logger?: Logger }) {
+  constructor(private readonly deps: { runner: Runner; logger?: Logger }) {
     this.log = deps.logger ?? appLogger;
   }
 
@@ -40,10 +40,6 @@ export class VmLoad {
 
     this.reading = true;
     try {
-      if (this.deps.linked && !(await this.deps.linked())) {
-        return;
-      }
-
       const result = await this.deps.runner.exec(LOAD_COMMAND);
       const load = parseLoad(result.stdout);
       if (load === null) {

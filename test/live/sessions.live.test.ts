@@ -106,7 +106,7 @@ describe('SessionManager with a real claude', () => {
       uuid: randomUUID,
       tmuxConf: await writeTmuxConf(runner, homedir()),
       endTmux: (name) => endTmux(runner, name),
-      reconnect: () => Promise.resolve(),
+      reconnect: () => Promise.resolve(true),
       runner,
       home: homedir(),
       hooks: {

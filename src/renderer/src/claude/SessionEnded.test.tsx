@@ -8,6 +8,7 @@ describe('SessionEnded', () => {
     { exitCode: 2, text: 'Session ended (exit code 2)' },
     { exitCode: 0, text: 'Session ended (exit code 0)' },
     { exitCode: null, text: 'Session ended (exit code unknown)' },
+    { exitCode: 255, text: 'Lost the VM link' },
   ])('exit code $exitCode shows "$text"', ({ exitCode, text }) => {
     // given
     fakeMaple();
@@ -15,6 +16,18 @@ describe('SessionEnded', () => {
     render(<SessionEnded tabId="t1" exitCode={exitCode} resumeFailed={false} />);
     // then
     expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  test('a lost ssh link says the VM link was lost', () => {
+    // given
+    fakeMaple();
+    // when
+    render(<SessionEnded tabId="t1" exitCode={255} resumeFailed={false} />);
+    // then
+    expect(screen.getByText('Lost the VM link')).toBeInTheDocument();
+    expect(screen.queryByText(/exit code/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start fresh' })).toBeInTheDocument();
   });
 
   test('a failed resume shows "Resume failed (exit code 1)"', () => {

@@ -28,6 +28,9 @@ export const SSH_PORT = 22;
 export const REACHABLE_TIMEOUT_MS = 3_000;
 export const BACKOFF_MS = 30_000;
 export const BACKOFF_MAX_MS = 300_000;
+export const LINK_CHECK_MS = 3_000;
+export const SSH_FAILED = 255;
+export const LINK_DOWN = 'reaching the VM: the link is down; Maple reconnects when the VM answers';
 
 export function backoffMs(failures: number): number {
   const wait = BACKOFF_MS * 2 ** (failures - 1);
@@ -36,6 +39,8 @@ export function backoffMs(failures: number): number {
 
 export class SshRunner implements Runner {
   private connecting: Promise<boolean> | null = null;
+  private linked = true;
+  private checking: Promise<boolean> | null = null;
   private failures = 0;
   private nextAttempt = 0;
   private reported = false;
@@ -52,6 +57,10 @@ export class SshRunner implements Runner {
   }
 
   spawnPty(cmd: string[], opts: PtyOptions): IPty {
+    if (!this.linked) {
+      throw new Error(LINK_DOWN);
+    }
+
     const sendEnv = Object.keys(opts.env).flatMap((key) => ['-o', `SendEnv=${key}`]);
     return this.deps.spawnPty(
       'ssh',
@@ -80,7 +89,19 @@ export class SshRunner implements Runner {
 
   follow(path: string, onLine: (line: string) => void): () => void {
     const command = remoteCommand(['tail', '-n', '0', '-F', '--', path]);
-    return followLines(() => this.deps.spawn('ssh', [...this.base(), this.target, '--', command]), onLine);
+    return followLines(() => {
+      if (!this.linked) {
+        return null;
+      }
+
+      const child = this.deps.spawn('ssh', [...this.base(), this.target, '--', command]);
+      child.on('close', (code: number | null) => {
+        if (code === SSH_FAILED) {
+          void this.linkState().catch(() => false);
+        }
+      });
+      return child;
+    }, onLine);
   }
 
   async start(): Promise<void> {
@@ -130,9 +151,9 @@ export class SshRunner implements Runner {
     });
   }
 
-  async check(): Promise<boolean> {
+  async check(timeoutMs?: number): Promise<boolean> {
     const child = this.deps.spawn('ssh', [...this.base(), '-O', 'check', this.target]);
-    const result = await collect(child, undefined, MAX_BUFFER);
+    const result = await collect(child, undefined, MAX_BUFFER, timeoutMs);
     return result.code === 0;
   }
 
@@ -143,8 +164,27 @@ export class SshRunner implements Runner {
     return this.connecting;
   }
 
+  // ponytail: one extra ssh -O check per runner call, deduped; add a short result cache if the spawn churn shows
+  private linkState(): Promise<boolean> {
+    this.checking ??= this.check(LINK_CHECK_MS)
+      .then(
+        (up) => {
+          this.linked = up;
+          return up;
+        },
+        (err: unknown) => {
+          this.linked = false;
+          throw err;
+        },
+      )
+      .finally(() => {
+        this.checking = null;
+      });
+    return this.checking;
+  }
+
   private async reconnect(hooks: ConnectHooks): Promise<boolean> {
-    if (await this.check()) {
+    if (await this.linkState()) {
       this.failures = 0;
       this.nextAttempt = 0;
       this.reported = false;
@@ -166,6 +206,7 @@ export class SshRunner implements Runner {
     hooks.touch();
     try {
       await this.start();
+      this.linked = true;
     } catch (err) {
       this.failures += 1;
       this.nextAttempt = Date.now() + backoffMs(this.failures);
@@ -206,12 +247,16 @@ export class SshRunner implements Runner {
     return sshArgs(this.remote, this.configDir);
   }
 
-  private run(
+  private async run(
     command: string,
     input: string | undefined,
     maxBuffer: number,
     timeoutMs?: number,
   ): ReturnType<typeof collect> {
+    if (!(await this.linkState().catch(() => false))) {
+      throw new Error(LINK_DOWN);
+    }
+
     const child = this.deps.spawn('ssh', [...this.base(), this.target, '--', command]);
     return collect(child, input, maxBuffer, timeoutMs);
   }

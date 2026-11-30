@@ -5,6 +5,11 @@ export function shellQuote(arg: string): string {
   return `'${arg.replaceAll("'", "'\\''")}'`;
 }
 
+export function controlPath(configDir: string): string {
+  const runtimeDir = process.env.XDG_RUNTIME_DIR;
+  return runtimeDir ? join(runtimeDir, 'maple-ssh-%C') : join(configDir, 'ssh-%C');
+}
+
 export function remoteCommand(cmd: string[], cwd?: string): string {
   const run = `exec ${cmd.map(shellQuote).join(' ')}`;
   return cwd === undefined ? run : `cd ${shellQuote(cwd)} && ${run}`;
@@ -29,7 +34,7 @@ export function sshArgs(remote: RemoteConfig, configDir: string): string[] {
     '-o',
     'ControlMaster=auto',
     '-o',
-    `ControlPath=${join(configDir, 'ssh-%C')}`,
+    `ControlPath=${controlPath(configDir)}`,
     '-o',
     'ControlPersist=10m',
     '-o',

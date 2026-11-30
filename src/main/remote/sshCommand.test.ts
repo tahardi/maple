@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { RemoteConfig } from '@shared/types/config/remoteConfig';
-import { remoteCommand, shellQuote, sshArgs, sshCommand, sshTarget } from './sshCommand';
+import { controlPath, remoteCommand, shellQuote, sshArgs, sshCommand, sshTarget } from './sshCommand';
 
 const remote: RemoteConfig = {
   host: '192.0.2.5',
@@ -10,6 +10,14 @@ const remote: RemoteConfig = {
   knownHostsPath: '/k/known_hosts',
   vaultSocket: null,
 };
+
+beforeEach(() => {
+  vi.stubEnv('XDG_RUNTIME_DIR', '/run/u');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('shellQuote', () => {
   test.each([
@@ -49,8 +57,38 @@ describe('remoteCommand', () => {
   });
 });
 
+describe('controlPath', () => {
+  test.each([
+    { name: 'the runtime dir when it is set', runtimeDir: '/run/u', configDir: '/cfg', want: '/run/u/maple-ssh-%C' },
+    {
+      name: 'the config dir when XDG_RUNTIME_DIR is unset',
+      runtimeDir: undefined,
+      configDir: '/cfg',
+      want: '/cfg/ssh-%C',
+    },
+    { name: 'the config dir when XDG_RUNTIME_DIR is empty', runtimeDir: '', configDir: '/cfg', want: '/cfg/ssh-%C' },
+  ])('uses $name', ({ runtimeDir, configDir, want }) => {
+    // given
+    vi.stubEnv('XDG_RUNTIME_DIR', runtimeDir);
+    // when
+    const path = controlPath(configDir);
+    // then
+    expect(path).toBe(want);
+  });
+
+  test('keeps the socket path inside the 108-byte limit for a worktree config dir', () => {
+    // given
+    vi.stubEnv('XDG_RUNTIME_DIR', '/run/user/1000');
+    const dir = '/home/bear/Documents/code/wts/maple-xena-183-try-vm-config/.maple-try';
+    // when
+    const bytes = Buffer.byteLength(controlPath(dir).replace('%C', 'a'.repeat(40)));
+    // then
+    expect(bytes).toBeLessThan(108);
+  });
+});
+
 describe('sshArgs', () => {
-  test('passes the key, the known hosts file, and a control path under the config dir', () => {
+  test('passes the key, the known hosts file, and the control path', () => {
     // given
     const configDir = '/c';
     // when
@@ -70,7 +108,7 @@ describe('sshArgs', () => {
       '-o',
       'ControlMaster=auto',
       '-o',
-      'ControlPath=/c/ssh-%C',
+      'ControlPath=/run/u/maple-ssh-%C',
       '-o',
       'ControlPersist=10m',
       '-o',

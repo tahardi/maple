@@ -12,7 +12,7 @@ import { appLogger, type Logger } from '@main/app/log/log';
 import { withTimeout } from '@main/util/withTimeout';
 import { backgroundWait, unknownTasks, type BackgroundWait } from './backgroundWait';
 import type { SessionManager } from './SessionManager';
-import { SSH_LOST_CODE } from './manager/ClaudeProcesses';
+import { SSH_LOST_CODE } from '@shared/sessions/sshLostCode';
 import { errorText } from '@shared/errors/errorText';
 
 export type StatusDeps = {

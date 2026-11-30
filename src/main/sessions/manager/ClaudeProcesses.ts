@@ -5,6 +5,7 @@ import { parseSuggestedBatch } from '@shared/prompts/suggestedBatch';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import { errorText } from '@shared/errors/errorText';
+import { SSH_LOST_CODE } from '@shared/sessions/sshLostCode';
 import { appLogger, type Logger } from '@main/app/log/log';
 import { vmFindingsDir, vmHooksFile } from '@main/remote/vmPaths';
 import { tmuxArgs } from '../tmux';
@@ -12,9 +13,10 @@ import type { SessionDeps } from '../SessionManager';
 
 const BACKLOG_CHARS = 200_000;
 const LINE_CHARS = 10_000;
-export const SSH_LOST_CODE = 255;
 const REATTACH_DELAY_MS = 5000;
 const REATTACH_LIMIT = 3;
+const REATTACH_RESET_MS = 10_000;
+const RESUME_WINDOW_MS = 5000;
 
 type Events = {
   data: [tabId: string, data: string];
@@ -31,6 +33,8 @@ type Process = {
   backlog: string;
   line: string;
   reattaches: number;
+  launchedAt: number;
+  resumed: boolean;
   timer: ReturnType<typeof setTimeout> | null;
 };
 
@@ -54,6 +58,8 @@ export class ClaudeProcesses extends EventEmitter<Events> {
       backlog: '',
       line: '',
       reattaches: 0,
+      launchedAt: 0,
+      resumed: false,
       timer: null,
     };
     this.stopTimer(proc);
@@ -85,6 +91,8 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     const pty = this.deps.runner.spawnPty(command, { cwd, env: {}, cols: 120, rows: 40 });
     proc.pty = pty;
     proc.alive = true;
+    proc.launchedAt = Date.now();
+    proc.resumed = resume;
     this.processes.set(tab.id, proc);
     this.log.info('session', 'spawned', {
       tabId: tab.id,
@@ -111,6 +119,7 @@ export class ClaudeProcesses extends EventEmitter<Events> {
       return;
     }
     proc.pty?.write(data);
+    proc.resumed = false;
     this.emit('input', tabId);
     if (data === '\x1b' || data === '\x03') {
       this.emit('interrupt', tabId);
@@ -135,6 +144,7 @@ export class ClaudeProcesses extends EventEmitter<Events> {
         proc.pty?.write('\r');
       }
     }, 100);
+    proc.resumed = false;
     this.emit('input', tabId);
   }
 
@@ -204,6 +214,18 @@ export class ClaudeProcesses extends EventEmitter<Events> {
       }, REATTACH_DELAY_MS);
       return;
     }
+
+    const quick = Date.now() - proc.launchedAt < RESUME_WINDOW_MS;
+    if (exitCode !== SSH_LOST_CODE && proc.resumed && quick) {
+      this.log.warn('session', 'resume found no conversation, starting fresh', { tabId: tab.id, code: exitCode });
+      try {
+        this.launch(tab, { resume: false, prompt: null });
+        return;
+      } catch (err) {
+        this.log.warn('session', 'failed', { operation: 'startFresh', tabId: tab.id, error: errorText(err) });
+      }
+    }
+
     this.exited(tab, proc, exitCode);
   }
 
@@ -214,13 +236,20 @@ export class ClaudeProcesses extends EventEmitter<Events> {
   }
 
   private async reattach(tab: TabState, proc: Process): Promise<void> {
+    let up = false;
     try {
-      await this.deps.reconnect();
+      up = await this.deps.reconnect();
     } catch (err) {
       this.log.warn('session', 'failed', { operation: 'reconnect', tabId: tab.id, error: errorText(err) });
     }
 
     if (this.processes.get(tab.id) !== proc || !proc.alive) {
+      return;
+    }
+
+    if (!up) {
+      this.log.warn('session', 'link down, not relaunching', { tabId: tab.id, attempt: proc.reattaches });
+      this.onExit(tab, proc, SSH_LOST_CODE);
       return;
     }
 
@@ -233,7 +262,10 @@ export class ClaudeProcesses extends EventEmitter<Events> {
   }
 
   private onData(tab: TabState, proc: Process, data: string): void {
-    proc.reattaches = 0;
+    if (Date.now() - proc.launchedAt >= REATTACH_RESET_MS) {
+      proc.reattaches = 0;
+    }
+
     proc.backlog = (proc.backlog + data).slice(-BACKLOG_CHARS);
     this.emit('data', tab.id, data);
     if (tab.kind !== 'planner') {
