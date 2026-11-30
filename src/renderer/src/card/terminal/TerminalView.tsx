@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SSH_LOST_CODE } from '@shared/sessions/sshLostCode';
 import { useXterm, type XtermIo } from '@renderer/claude/useXterm';
 import styles from './TerminalView.module.css';
 
@@ -39,7 +40,7 @@ export function TerminalView({ tabId, terminalId, hidden }: Props) {
       <div ref={host} className={styles.terminal} />
       {exitCode !== null && (
         <div className={styles.overlay}>
-          <p>Shell exited (code {exitCode})</p>
+          <p>{exitCode === SSH_LOST_CODE ? 'Lost the VM link' : `Shell exited (code ${String(exitCode)})`}</p>
           <button onClick={restart}>Restart</button>
         </div>
       )}

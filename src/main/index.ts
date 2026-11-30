@@ -156,10 +156,17 @@ async function start(): Promise<Zoom> {
       new Notification({ title: 'Maple', body: 'VM unreachable; reconnecting when it is back' }).show();
     },
   };
-  const reconnect = async (): Promise<void> => {
-    if (ssh && (await ssh.connect(vmHooks))) {
+  const reconnect = async (): Promise<boolean> => {
+    if (ssh === null) {
+      return true;
+    }
+
+    const started = await ssh.connect(vmHooks);
+    if (started) {
       await prepareVm();
     }
+
+    return started || ssh.check();
   };
   let stopKeepAlive: () => void = () => undefined;
   let connected = ssh === null && loaded.data !== null;
