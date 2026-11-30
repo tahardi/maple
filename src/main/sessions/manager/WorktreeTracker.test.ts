@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { findWorktrees } from '@main/git/findWorktrees';
-import { watchWorktrees } from '@main/git/worktreeWatcher';
+import { pollWorktrees } from '@main/git/worktreePoller';
 import { fakeRunner } from '@main/testing/fakeRunner';
 import { WorktreeTracker } from './WorktreeTracker';
 
 vi.mock('@main/git/findWorktrees', () => ({ findWorktrees: vi.fn() }));
-vi.mock('@main/git/worktreeWatcher', () => ({ watchWorktrees: vi.fn() }));
+vi.mock('@main/git/worktreePoller', () => ({ pollWorktrees: vi.fn() }));
 
 function setup(initial: string[] | null = []) {
   let current: string[] | null = initial;
@@ -29,7 +29,7 @@ function setup(initial: string[] | null = []) {
 
 function captureWatch(): () => void {
   let onChange: () => void = () => undefined;
-  vi.mocked(watchWorktrees).mockImplementation((_dir, cb) => {
+  vi.mocked(pollWorktrees).mockImplementation((_runner, _dir, cb) => {
     onChange = cb;
     return () => undefined;
   });
@@ -47,7 +47,7 @@ async function settle(): Promise<void> {
 describe('WorktreeTracker', () => {
   beforeEach(() => {
     vi.mocked(findWorktrees).mockReset().mockResolvedValue([]);
-    vi.mocked(watchWorktrees)
+    vi.mocked(pollWorktrees)
       .mockReset()
       .mockReturnValue(() => undefined);
   });
@@ -63,6 +63,7 @@ describe('WorktreeTracker', () => {
       expect(found).toHaveBeenCalledWith('t1', ['/tmp/wts/dig-44']);
     });
     expect(findWorktrees).toHaveBeenCalledWith(runner, '/tmp/wts', 'DIG-44');
+    expect(pollWorktrees).toHaveBeenCalledWith(runner, '/tmp/wts', expect.any(Function));
   });
 
   test('an unchanged list reports nothing', async () => {
@@ -112,7 +113,7 @@ describe('WorktreeTracker', () => {
 
   test('a failed watch logs at warn and still checks once', async () => {
     // given
-    vi.mocked(watchWorktrees).mockImplementation(() => {
+    vi.mocked(pollWorktrees).mockImplementation(() => {
       throw new Error('watching: too many files');
     });
     vi.mocked(findWorktrees).mockResolvedValue(['/tmp/wts/dig-44']);
@@ -121,7 +122,7 @@ describe('WorktreeTracker', () => {
     tracker.track('t1', 'DIG-44');
     // then
     expect(logger.warn).toHaveBeenCalledWith('worktree', 'failed', {
-      operation: 'watchWorktrees',
+      operation: 'pollWorktrees',
       cardKey: 'DIG-44',
       error: 'watching: too many files',
     });
@@ -139,7 +140,7 @@ describe('WorktreeTracker', () => {
       }),
     );
     const stop = vi.fn();
-    vi.mocked(watchWorktrees).mockReturnValue(stop);
+    vi.mocked(pollWorktrees).mockReturnValue(stop);
     const { tracker, found } = setup();
     tracker.track('t1', 'DIG-44');
     // when
@@ -172,7 +173,7 @@ describe('WorktreeTracker', () => {
   test('stopAll stops every watch', () => {
     // given
     const stops = [vi.fn(), vi.fn()];
-    vi.mocked(watchWorktrees).mockReturnValueOnce(stops[0]).mockReturnValueOnce(stops[1]);
+    vi.mocked(pollWorktrees).mockReturnValueOnce(stops[0]).mockReturnValueOnce(stops[1]);
     const { tracker } = setup();
     tracker.track('t1', 'DIG-44');
     tracker.track('t2', 'DIG-45');
