@@ -25,7 +25,7 @@ const KEY_COUNTS: { [A in IpcArea]: { [M in MethodOf<A, 'event'>]: EmitKeys<A, M
   learning: {},
   pr: {},
   findings: { onChanged: 0 },
-  app: { onQuitRequested: 0, onReportRequested: 0, onShortcutsRequested: 0 },
+  app: { onXenaStatus: 0, onQuitRequested: 0, onReportRequested: 0, onShortcutsRequested: 0 },
 };
 
 export function emit<A extends IpcArea, M extends MethodOf<A, 'event'>>(

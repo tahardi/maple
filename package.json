@@ -77,9 +77,6 @@
       "icon": "resources/maple.png"
     }
   },
-  "allowScripts": {
-    "node-pty@1.1.0": true
-  },
   "overrides": {
     "dompurify": "3.4.17"
   }

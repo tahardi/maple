@@ -10,7 +10,8 @@ SHELL := bash
 pre-pr: format lint typecheck test-unit
 
 node_modules/.package-lock.json: package-lock.json
-	@npm ci
+	@npm ci --ignore-scripts
+	@npm run postinstall
 
 .PHONY: clean
 clean:

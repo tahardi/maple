@@ -124,6 +124,7 @@ function setup() {
       runner,
       home: '/home/dev',
       warnings: () => [],
+      xenaStatus: () => null,
     },
     logger,
     sessionCost,

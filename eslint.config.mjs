@@ -34,6 +34,14 @@ export default defineConfig(
           selector: 'AssignmentExpression > MemberExpression.left[property.name=/^(inner|outer)HTML$/]',
           message: 'Render untrusted text as text, never as HTML.',
         },
+        {
+          selector: "CallExpression > MemberExpression.callee[property.name='insertAdjacentHTML']",
+          message: 'Render untrusted text as text, never as HTML.',
+        },
+        {
+          selector: "ImportDeclaration[source.value='rehype-raw']",
+          message: 'Render untrusted text as text, never as HTML.',
+        },
       ],
     },
   },

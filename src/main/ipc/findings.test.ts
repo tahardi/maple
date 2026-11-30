@@ -89,6 +89,7 @@ function register(findingsDir: string, decisionsDir: string, statuses: TabStatus
       status: { statuses: () => statuses } as unknown as StatusEngine,
       setActiveTab: () => undefined,
       warnings: () => [],
+      xenaStatus: () => null,
       setNotifications: () => Promise.resolve(),
       setZoom: () => Promise.resolve(),
       configLoaded: () => Promise.resolve(),
