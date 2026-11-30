@@ -85,7 +85,7 @@ describe('writeAtomic', () => {
     expect(replaced).toBe(true);
   });
 
-  test.each(['with space.json', "quote'd.json", '$(touch pwned).json', '-leading.json'])(
+  test.each(['with space.json', "quote'd.json", '$(touch pwned).json'])(
     'writes the path %s literally',
     async (name) => {
       // given

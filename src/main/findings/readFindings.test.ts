@@ -245,6 +245,13 @@ describe('readFindings', () => {
       want: 'reading findings: MPL-1.json is not a regular file',
     },
     {
+      name: 'a symlink to nothing',
+      make: async (path: string) => {
+        await symlink(join(outside, 'gone.json'), path);
+      },
+      want: 'reading findings: MPL-1.json is not a regular file',
+    },
+    {
       name: 'a folder',
       make: async (path: string) => {
         await mkdir(path);
