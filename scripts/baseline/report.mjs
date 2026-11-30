@@ -38,6 +38,10 @@ function warn(message) {
   process.stderr.write(`${message}\n`);
 }
 
+function printable(text) {
+  return text.replace(/[\u0000-\u001f\u007f-\u009f]/g, '?');
+}
+
 function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
@@ -220,7 +224,7 @@ function vmDollars(remote, configDir) {
       maxBuffer: 256 * 1024 * 1024,
     });
     if (result.error || result.status === 255) {
-      fail(`reading vm transcripts: ${(result.stderr || result.error?.message || '').trim()}`);
+      fail(`reading vm transcripts: ${printable((result.stderr || result.error?.message || '').trim())}`);
     }
     return result;
   };
@@ -244,7 +248,7 @@ function vmDollars(remote, configDir) {
     '+',
   ]);
   if (firsts.status !== 0 && firsts.stderr.trim()) {
-    warn(`reading vm transcripts: ${firsts.stderr.trim()}`);
+    warn(`reading vm transcripts: ${printable(firsts.stderr.trim())}`);
   }
   const sessions = new Map();
   for (const line of firsts.stdout.split('\n')) {
@@ -267,7 +271,7 @@ function vmDollars(remote, configDir) {
   for (const [main, { card, files }] of sessions) {
     const result = run(['cat', '--', ...files]);
     if (result.status !== 0) {
-      warn(`reading ${main}: ${result.stderr.trim()}`);
+      warn(`reading ${printable(main)}: ${printable(result.stderr.trim())}`);
     }
     addDollars(byCard, card, sessionDollars([result.status === 0 ? result.stdout : undefined]));
   }

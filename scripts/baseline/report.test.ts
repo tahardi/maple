@@ -398,6 +398,25 @@ describe('report.mjs', () => {
     expect(rowFor(result, 'MPL-97')['Claude $']).toBe('');
   });
 
+  test('replaces control characters in VM text before printing it', async () => {
+    // given
+    const name = `${S1}\x1b]52;c;aGk=\x07`;
+    await writeFile(
+      join(vmProject, `${name}.jsonl`),
+      [cardStart('MPL-97</command-args>'), assistantLine('msg_1')].join('\n') + '\n',
+    );
+    await mkdir(join(vmProject, name, 'subagents'), { recursive: true });
+    const agent = join(vmProject, name, 'subagents', 'agent-a.jsonl');
+    await writeFile(agent, assistantLine('msg_2') + '\n');
+    await chmod(agent, 0o000);
+    // when
+    const result = await reportVm();
+    // then
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain(`${S1}?]52;c;aGk=?.jsonl`);
+    expect(result.stderr).not.toMatch(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/);
+  });
+
   test('passes ssh the expanded key and known hosts paths and a control path under the config dir', async () => {
     // given
     const home = join(dir, 'home');
