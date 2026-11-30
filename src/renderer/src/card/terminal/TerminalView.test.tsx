@@ -105,16 +105,20 @@ describe('TerminalView', () => {
     expect(container.firstElementChild).toHaveProperty('hidden', want);
   });
 
-  test('an exit shows the exit code', () => {
+  test.each([
+    { code: 1, text: 'Shell exited (code 1)' },
+    { code: 255, text: 'Lost the VM link' },
+  ])('an exit with code $code shows "$text"', ({ code, text }) => {
     // given
     const { exit } = exitable();
     render(<TerminalView tabId="tab-1" terminalId="tab-1:2" />);
     // when
     act(() => {
-      exit(1);
+      exit(code);
     });
     // then
-    expect(screen.getByText('Shell exited (code 1)')).toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Restart' })).toBeInTheDocument();
   });
 
   test('Restart opens the shell again and clears the exit', async () => {

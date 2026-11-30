@@ -499,6 +499,29 @@ describe('ClaudeProcesses', () => {
     expect(processes.isAlive('t1')).toBe(false);
   });
 
+  test('a link that comes back partway through the tries relaunches the session', async () => {
+    // given
+    vi.useFakeTimers();
+    const { processes, ptys, reconnect, logger } = setup();
+    reconnect.mockResolvedValueOnce(false).mockResolvedValue(true);
+    const exit = vi.fn();
+    processes.on('exit', exit);
+    processes.launch(tab('card'), { resume: false, prompt: null });
+    // when
+    ptys[0].emitExit(255);
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(5000);
+    // then
+    expect(ptys).toHaveLength(2);
+    expect(ptys[1].args.slice(-2)).toEqual(['--resume', 's1']);
+    expect(logger.warn).toHaveBeenCalledWith('session', 'link down, not relaunching', { tabId: 't1', attempt: 1 });
+    expect(logger.warn).not.toHaveBeenCalledWith('session', 'link down, not relaunching', {
+      tabId: 't1',
+      attempt: 2,
+    });
+    expect(exit).not.toHaveBeenCalled();
+  });
+
   test('a resumed session that exits at once starts fresh instead of reporting a failed resume', async () => {
     // given
     vi.useFakeTimers();
@@ -537,28 +560,28 @@ describe('ClaudeProcesses', () => {
   });
 
   test.each([
-    { name: 'an exit after the resume window', ms: 6000, code: 0, input: false },
-    { name: 'a lost ssh link', ms: 400, code: 255, input: false },
-    { name: 'an exit after the user typed', ms: 400, code: 0, input: true },
-  ])('$name does not start fresh', async ({ ms, code, input }) => {
+    { name: 'an exit after the resume window', ms: 6000, code: 0, input: 'none', ptys: 1, last: ['--resume', 's1'] },
+    { name: 'a lost ssh link', ms: 400, code: 255, input: 'none', ptys: 2, last: ['--resume', 's1'] },
+    { name: 'an exit after the user typed', ms: 400, code: 0, input: 'write', ptys: 1, last: ['--resume', 's1'] },
+    { name: 'an exit after a prompt was sent', ms: 400, code: 0, input: 'prompt', ptys: 1, last: ['--resume', 's1'] },
+  ] as const)('$name does not start fresh', async ({ ms, code, input, ptys: want, last }) => {
     // given
     vi.useFakeTimers();
     const { processes, ptys } = setup();
     processes.launch(tab('planner'), { resume: true, prompt: null });
     await vi.advanceTimersByTimeAsync(ms);
-    if (input) {
+    if (input === 'write') {
       processes.write('t1', 'x');
+    }
+    if (input === 'prompt') {
+      processes.sendPrompt('t1', 'hi');
     }
     // when
     ptys[0].emitExit(code);
     await vi.advanceTimersByTimeAsync(5000);
     // then
-    if (code === 255) {
-      expect(ptys).toHaveLength(2);
-      expect(ptys[1].args.slice(-2)).toEqual(['--resume', 's1']);
-    } else {
-      expect(ptys).toHaveLength(1);
-    }
+    expect(ptys).toHaveLength(want);
+    expect(ptys[want - 1].args.slice(-2)).toEqual(last);
   });
 
   test('an exit that is not 255 is reported at once', () => {
