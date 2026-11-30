@@ -163,7 +163,8 @@ components:
     limited_by: >-
       VM transcripts treated as untrusted: only card keys matching the MPL number pattern and numbers reach the table,
       VM file names are quoted and passed after -- back to the VM only, and control characters in VM file names and
-      error text are replaced before printing. Gaps: any program in the VM can forge or inflate any card's dollar
+      error text are replaced before printing, and the remote host, user, and pinned host key file are checked with
+      the same rules as Maple's config. Gaps: any program in the VM can forge or inflate any card's dollar
       figure, and each ssh read buffers up to 256 MB
 attackers:
   - id: misled-session

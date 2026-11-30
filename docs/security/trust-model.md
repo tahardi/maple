@@ -132,8 +132,9 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
   whatever app owns `obsidian://` links runs with its plugins.
 - `baseline-report`: trusted with turning transcripts into per-card dollar totals in a table Taylor reads, using the VM
   key only as a path passed to ssh. Limited by treating VM transcripts as untrusted: only card keys and numbers reach
-  the table, VM file names are quoted and only sent back to the VM, and control characters in VM text are replaced
-  before printing. Any program in the VM can forge or inflate any card's dollar figure, and each ssh read buffers up
+  the table, VM file names are quoted and only sent back to the VM, control characters in VM text are replaced
+  before printing, and the remote host, user, and pinned host key file are checked with the same rules as Maple's
+  config. Any program in the VM can forge or inflate any card's dollar figure, and each ssh read buffers up
   to 256 MB.
 
 ## Users and Access

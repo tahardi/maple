@@ -107,13 +107,13 @@ describe('report.mjs', () => {
 
   async function reportVm(
     env: Record<string, string> = {},
-    paths: { keyPath?: string; knownHostsPath?: string } = {},
+    paths: { host?: string; user?: string; keyPath?: string; knownHostsPath?: string } = {},
   ): Promise<Result> {
     const remote = {
       host: '192.0.2.5',
       user: 'dev',
       keyPath: join(dir, 'key'),
-      knownHostsPath: join(dir, 'known_hosts'),
+      knownHostsPath: '~/.config/xena/known_hosts',
       vaultSocket: null,
       ...paths,
     };
@@ -121,6 +121,7 @@ describe('report.mjs', () => {
     return runScript('report.mjs', [dataDir], {
       CLAUDE_CONFIG_DIR: claudeDir,
       MAPLE_CONFIG_DIR: configDir,
+      HOME: dir,
       FAKE_VM_HOME: vmHome,
       ...env,
     });
@@ -417,7 +418,22 @@ describe('report.mjs', () => {
     expect(result.stderr).not.toMatch(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/);
   });
 
-  test('passes ssh the expanded key and known hosts paths and the shared control path', async () => {
+  test.each([
+    { name: 'a user that starts with a dash', paths: { user: '-oProxyCommand=x' } },
+    { name: 'a host that starts with a dash', paths: { host: '-oProxyCommand=x' } },
+    { name: 'a known hosts file other than the pinned one', paths: { knownHostsPath: '~/known_hosts' } },
+  ])('exits 1 with "reading vm config: ..." for $name', async ({ paths }) => {
+    // given
+    const argsFile = join(dir, 'ssh-args.json');
+    // when
+    const result = await reportVm({ FAKE_SSH_ARGS: argsFile }, paths);
+    // then
+    expect(result.code).toBe(1);
+    expect(result.stderr).toMatch(/^reading vm config: /);
+    await expect(readFile(argsFile, 'utf8')).rejects.toThrow();
+  });
+
+  test('passes ssh the expanded key and pinned known hosts paths and the shared control path', async () => {
     // given
     const home = join(dir, 'home');
     const argsFile = join(dir, 'ssh-args.json');
@@ -426,13 +442,13 @@ describe('report.mjs', () => {
     // when
     const result = await reportVm(
       { HOME: home, FAKE_SSH_ARGS: argsFile, XDG_RUNTIME_DIR: runtimeDir },
-      { keyPath: '~/key', knownHostsPath: '~/known_hosts' },
+      { keyPath: '~/key' },
     );
     // then
     expect(result.code).toBe(0);
     const args = JSON.parse(await readFile(argsFile, 'utf8')) as string[];
     expect(args[args.indexOf('-i') + 1]).toBe(join(home, 'key'));
-    expect(args).toContain(`UserKnownHostsFile=${join(home, 'known_hosts')}`);
+    expect(args).toContain(`UserKnownHostsFile=${join(home, '.config', 'xena', 'known_hosts')}`);
     expect(args).toContain(`ControlPath=${join(runtimeDir, 'maple-ssh-%C')}`);
     expect(args.slice(-3, -1)).toEqual(['dev@192.0.2.5', '--']);
   });

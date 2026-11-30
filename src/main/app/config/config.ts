@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Fetched } from '@shared/types/app/fetched';
 import { syncPrompt } from '@shared/prompts/syncPrompt';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
+import { KNOWN_HOSTS, REMOTE_HOST, REMOTE_USER } from '@shared/types/config/remotePatterns';
 import { z } from 'zod';
 import { KEEP_DAYS, MAX_MEGABYTES } from '@main/events/pruneEvents';
 import { STATE_BACKUPS } from '@main/app/state/backupState';
@@ -34,11 +35,10 @@ const repoSchema = z
   .refine((repo) => repo.split('/').every((part) => part !== '.' && part !== '..'), 'must be owner/name');
 
 const VAULT_SOCKET = '~/.local/state/xena/vault.sock';
-const KNOWN_HOSTS = '~/.config/xena/known_hosts';
 
 const remoteSchema = z.object({
-  host: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9.-]*$/),
-  user: z.string().regex(/^[a-z_][a-z0-9_-]*$/),
+  host: z.string().regex(REMOTE_HOST),
+  user: z.string().regex(REMOTE_USER),
   keyPath: z.string().min(1),
   knownHostsPath: z
     .string()

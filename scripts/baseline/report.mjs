@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { sshCommand } from '../../src/main/remote/sshCommand.ts';
 import { projectsDir } from '../../src/main/sessions/transcripts/transcripts.ts';
+import { KNOWN_HOSTS, REMOTE_HOST, REMOTE_USER } from '../../src/shared/types/config/remotePatterns.ts';
 import { usageDollars } from '../../src/main/sessions/transcripts/usageDollars.ts';
 
 const HOURS = (v) => v.toFixed(1);
@@ -278,10 +279,30 @@ function vmDollars(remote, configDir) {
   return byCard;
 }
 
+function vmRemote(remote) {
+  if (typeof remote !== 'object' || remote === null) {
+    return null;
+  }
+  if (typeof remote.host !== 'string' || !REMOTE_HOST.test(remote.host)) {
+    fail('reading vm config: remote.host must be a host name or address');
+  }
+  if (typeof remote.user !== 'string' || !REMOTE_USER.test(remote.user)) {
+    fail('reading vm config: remote.user must be a user name');
+  }
+  if (typeof remote.keyPath !== 'string' || !remote.keyPath) {
+    fail('reading vm config: remote.keyPath must be a file');
+  }
+  if (typeof remote.knownHostsPath !== 'string' || expandHome(remote.knownHostsPath) !== expandHome(KNOWN_HOSTS)) {
+    fail(`reading vm config: remote.knownHostsPath must be the Xena pinned host key file at ${KNOWN_HOSTS}`);
+  }
+  return remote;
+}
+
 function cardDollars(config, configDir) {
   const byCard = localDollars();
-  if (typeof config.remote === 'object' && config.remote !== null && typeof config.remote.user === 'string') {
-    for (const [card, dollars] of vmDollars(config.remote, configDir)) {
+  const remote = vmRemote(config.remote);
+  if (remote) {
+    for (const [card, dollars] of vmDollars(remote, configDir)) {
       addDollars(byCard, card, dollars);
     }
   }
