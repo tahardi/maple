@@ -1,0 +1,16 @@
+import type { Runner } from './runner';
+
+const SCRIPT = [
+  'umask 077',
+  'set -C',
+  'tmp="$1.$$.maple.tmp"',
+  'trap \'rm -f -- "$tmp"\' EXIT',
+  'cat > "$tmp" && mv -fT -- "$tmp" "$1"',
+].join('\n');
+
+export async function writeAtomic(runner: Runner, path: string, text: string): Promise<void> {
+  const result = await runner.exec(['sh', '-c', SCRIPT, 'sh', path], { input: text });
+  if (result.code !== 0) {
+    throw new Error(`writing ${path}: ${result.stderr.trim()}`);
+  }
+}

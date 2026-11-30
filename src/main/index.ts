@@ -64,7 +64,7 @@ import { createZoom, type Zoom } from '@main/app/window/zoom/windowZoom';
 import { zoomKey } from '@main/app/window/zoom/zoomKey';
 import { fallbackRunner } from '@main/remote/fallbackRunner';
 import { vmHome, type Runner } from '@main/remote/runner';
-import { vmFindingsDir, vmHooksFile, vmTmuxConf } from '@main/remote/vmPaths';
+import { vmDecisionsDir, vmFindingsDir, vmHooksFile, vmTmuxConf } from '@main/remote/vmPaths';
 import { SshRunner, type ConnectHooks } from '@main/remote/sshRunner';
 import { errorText } from '@shared/errors/errorText';
 
@@ -130,7 +130,7 @@ async function start(): Promise<Zoom> {
   const eventsFile = desktop ? join(configDir(), 'hooks.jsonl') : vmHooksFile(home);
   const prepareVm = async (): Promise<string | null> => {
     try {
-      const made = await runner.exec(['mkdir', '-p', vmFindingsDir(home)]);
+      const made = await runner.exec(['mkdir', '-p', vmFindingsDir(home), vmDecisionsDir(home)]);
       if (made.code !== 0) {
         throw new Error(`creating findings dir: ${made.stderr.trim()}`);
       }
@@ -222,8 +222,10 @@ async function start(): Promise<Zoom> {
     limits: pruneLimits(config()),
     askDeleteToday: (bytes) => askDeleteToday((options) => dialog.showMessageBox(options), bytes),
   });
-  const findingsDir = join(configDir(), 'findings');
-  await mkdir(findingsDir, { recursive: true });
+  const findingsDir = desktop ? join(configDir(), 'findings') : vmFindingsDir(home);
+  if (desktop) {
+    await mkdir(findingsDir, { recursive: true });
+  }
   const prepared = connected ? await prepareVm() : null;
   if (prepared !== null) {
     warnings.push(prepared);

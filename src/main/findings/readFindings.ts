@@ -1,49 +1,23 @@
-import { constants } from 'node:fs';
-import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FindingsFile } from '@shared/types/findings/findingsFile';
 import { errorText } from '@shared/errors/errorText';
+import type { Runner } from '@main/remote/runner';
+import { statPaths } from '@main/remote/statPaths';
+import { MAX_BYTES } from '@main/util/paths';
 import { findingsSchema } from './findingsSchema';
-import { isMissing } from '@main/util/isMissing';
 
 const KEY = /^[A-Z][A-Z0-9]*-\d+$/;
-const MAX_BYTES = 2 * 1024 * 1024;
-
-type Read = { text: string } | { refused: string };
 
 function versionOf(data: unknown): unknown {
   return typeof data === 'object' && data !== null && 'version' in data ? data.version : null;
 }
 
-async function readRegular(path: string): Promise<Read> {
-  let handle;
-  try {
-    handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  } catch (err) {
-    if (err instanceof Error && 'code' in err && err.code === 'ELOOP') {
-      return { refused: 'is not a regular file' };
-    }
-    throw err;
-  }
-  try {
-    const stats = await handle.stat();
-    if (!stats.isFile()) {
-      return { refused: 'is not a regular file' };
-    }
-    if (stats.size > MAX_BYTES) {
-      return { refused: 'is over 2 MB' };
-    }
-    return { text: await handle.readFile('utf8') };
-  } finally {
-    await handle.close();
-  }
-}
-
-export async function readFindings(dir: string, key: string): Promise<FindingsFile | null> {
-  return (await readFindingsWithJson(dir, key))?.file ?? null;
+export async function readFindings(runner: Runner, dir: string, key: string): Promise<FindingsFile | null> {
+  return (await readFindingsWithJson(runner, dir, key))?.file ?? null;
 }
 
 export async function readFindingsWithJson(
+  runner: Runner,
   dir: string,
   key: string,
 ): Promise<{ file: FindingsFile; json: unknown } | null> {
@@ -52,21 +26,29 @@ export async function readFindingsWithJson(
   }
   const name = `${key}.json`;
   const path = join(dir, name);
-  let read: Read;
+  const info = (await statPaths(runner, dir, [path])).get(path);
+  if (info === undefined) {
+    return null;
+  }
+
+  if (info.type !== 'f') {
+    throw new Error(`reading findings: ${name} is not a regular file`);
+  }
+
+  if (info.size > MAX_BYTES) {
+    throw new Error(`reading findings: ${name} is over 2 MB`);
+  }
+
+  let text: string;
   try {
-    read = await readRegular(path);
+    text = (await runner.readFile(path)).toString('utf8');
   } catch (err) {
-    if (isMissing(err)) {
-      return null;
-    }
     throw new Error(`reading findings: ${name}: ${errorText(err)}`);
   }
-  if ('refused' in read) {
-    throw new Error(`reading findings: ${name} ${read.refused}`);
-  }
+
   let data: unknown;
   try {
-    data = JSON.parse(read.text);
+    data = JSON.parse(text);
   } catch {
     throw new Error(`reading findings: ${name}: not valid JSON`);
   }

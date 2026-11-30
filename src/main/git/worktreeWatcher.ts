@@ -26,15 +26,6 @@ function ignored(path: string): boolean {
   return path.endsWith('.asar') || path.split(sep).some((part) => IGNORED.includes(part));
 }
 
-export function watchWorktrees(dir: string, onChange: () => void): () => void {
-  const { trigger, cancel } = debounced(onChange);
-  const watcher = watch(dir, trigger);
-  return () => {
-    cancel();
-    watcher.close();
-  };
-}
-
 export function watchWorktree(path: string, onChange: () => void): () => void {
   const { trigger, cancel } = debounced(onChange);
   const options: WatchOptions & { ignore: (path: string) => boolean } = { recursive: true, ignore: ignored };

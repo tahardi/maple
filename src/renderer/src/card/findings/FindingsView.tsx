@@ -3,6 +3,7 @@ import type { Finding } from '@shared/types/findings/finding';
 import type { FindingsFile } from '@shared/types/findings/findingsFile';
 import type { Severity } from '@shared/types/findings/severity';
 import { awaitingHandover } from '@shared/findings/awaitingHandover';
+import { Badge } from '@renderer/shell/blocks/Badge';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import { useMaple } from '@renderer/store';
 import { useLessons } from '@renderer/learning/useLessons';
@@ -25,6 +26,7 @@ type FindingsViewProps = { tabId: string; file: FindingsFile | null; error: stri
 
 export function FindingsView({ tabId, file, error }: FindingsViewProps) {
   const working = useMaple((s) => tabId in s.statuses && s.statuses[tabId].dot === 'working');
+  const fromVm = useMaple((s) => (s.config?.data?.remote ?? null) !== null);
   const { lessons } = useLessons();
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const findings = [...(file?.findings ?? [])].sort((a, b) => ORDER[a.severity] - ORDER[b.severity]);
@@ -41,6 +43,11 @@ export function FindingsView({ tabId, file, error }: FindingsViewProps) {
   }
   return (
     <div className={styles.view}>
+      {fromVm && (
+        <div className={styles.source}>
+          <Badge>From the VM</Badge>
+        </div>
+      )}
       {findings.some(awaitingHandover) && <ApplyDecisionsButton tabId={tabId} />}
       {findings.length === 0 ? (
         <p className={styles.empty}>No findings</p>

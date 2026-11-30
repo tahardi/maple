@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Finding } from '@shared/types/findings/finding';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { TabStatus } from '@shared/types/tabs/tabStatus';
+import { LocalRunner } from '@main/remote/localRunner';
 import type { IpcDeps } from './index';
 import { registerLearning } from './learning';
 
@@ -121,6 +122,7 @@ function register(vaultDir: string | null, world: World = {}) {
     prs: { latest, refresh: vi.fn() },
     worktreeFor: () => (world.noWorktree === true ? null : '/wts/mpl-1'),
     findingsDir: world.findingsDir ?? '/nowhere',
+    runner: new LocalRunner(),
   };
   registerLearning(deps as unknown as IpcDeps, logger, () => Promise.resolve(vaultDir));
   const invoke = (channel: string, ...args: unknown[]): unknown => {
@@ -542,6 +544,15 @@ describe('registerLearning', () => {
     const notePath = () => join(vault, 'Learning', 'Security', 'command-injection.md');
     const savedFindings = () =>
       JSON.parse(readFileSync(join(findingsDir, 'MPL-1.json'), 'utf8')) as { findings: Record<string, unknown>[] };
+
+    test('writes the lesson pointer through the runner', async () => {
+      // given
+      const { invoke } = register(vault, { findingsDir, tabs: [CARD] });
+      // when
+      await invoke('learning:fromFinding', 'card-1', 'F1', 'later');
+      // then
+      expect(savedFindings().findings[0]).toMatchObject({ lesson: { note: LESSON, mode: 'later' } });
+    });
 
     test('fromFinding later writes the entry and the lesson field and sends no prompt', async () => {
       // given

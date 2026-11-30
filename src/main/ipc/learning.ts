@@ -30,7 +30,7 @@ const modeArg = z.enum(['now', 'later']);
 const lessonPathArg = z.string().max(4096).refine(isLessonPath, 'not a lesson note');
 
 export function registerLearning(
-  { watchVault, sessions, status, prs, worktreeFor, findingsDir }: IpcDeps,
+  { watchVault, sessions, status, prs, worktreeFor, findingsDir, runner }: IpcDeps,
   logger: Logger = appLogger,
   vaultDir: () => Promise<string | null> = configuredVaultDir,
 ): void {
@@ -198,7 +198,7 @@ export function registerLearning(
         if (mode === 'now') {
           readyLearningTab(card.projectKey);
         }
-        const read = await readFindingsWithJson(findingsDir, key);
+        const read = await readFindingsWithJson(runner, findingsDir, key);
         const finding = read?.file.findings.find((f) => f.id === findingId);
         if (read === null || finding === undefined) {
           throw new Error(`starting lesson: no finding ${findingId} on ${key}`);
@@ -216,7 +216,7 @@ export function registerLearning(
         await writeNote(dir, note, text);
         const lesson = { note, mode, at: new Date().toISOString() };
         const findings = read.file.findings.map((f) => (f.id === findingId ? { ...f, lesson } : f));
-        await saveFindings(findingsDir, { ...read.file, findings }, read.json);
+        await saveFindings(runner, findingsDir, { ...read.file, findings }, read.json);
         return { note, learningTabId: mode === 'now' ? teach(card.projectKey, learning, note) : null };
       });
     }),

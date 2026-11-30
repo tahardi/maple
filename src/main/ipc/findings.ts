@@ -1,3 +1,4 @@
+import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import type { Fetched } from '@shared/types/app/fetched';
@@ -13,9 +14,11 @@ import { queueFindings } from '@main/findings/queueFindings';
 import { saveFindings } from '@main/findings/saveFindings';
 import { readDecisions } from '@main/findings/decisions/readDecisions';
 import { saveDecisions } from '@main/findings/decisions/saveDecisions';
+import { pushDecisions } from '@main/findings/decisions/pushDecisions';
+import type { StoredDecision } from '@main/findings/decisions/storedDecision';
 import { recordsOf } from '@main/findings/decisions/recordsOf';
 import { trustDecisions } from '@main/findings/decisions/trustDecisions';
-import { watchWorktrees } from '@main/git/worktreeWatcher';
+import { pollFindings } from '@main/findings/pollFindings';
 import type { IpcDeps } from './index';
 import { tabIdArg } from './args';
 import { emit } from './emit';
@@ -31,9 +34,18 @@ const decisionArg = z
   .nullable();
 
 export function registerFindings(
-  { sessions, status, window, findingsDir, decisionsDir }: IpcDeps,
+  { sessions, status, window, findingsDir, decisionsDir, runner }: IpcDeps,
   logger: Logger = appLogger,
 ): void {
+  const vmDecisions = join(dirname(findingsDir), 'decisions');
+
+  const record = async (key: string, decisions: readonly StoredDecision[]): Promise<void> => {
+    await saveDecisions(decisionsDir, key, decisions);
+    if (vmDecisions !== decisionsDir) {
+      await pushDecisions(runner, vmDecisions, key, decisions);
+    }
+  };
+
   const trusted = async (file: FindingsFile, key: string): Promise<FindingsFile> =>
     trustDecisions(file, await readDecisions(decisionsDir, key));
 
@@ -53,7 +65,7 @@ export function registerFindings(
         if (status.statuses().some((s) => s.tabId === tabId && s.dot === 'working')) {
           throw new Error(`${doing}: Claude is working`);
         }
-        const read = await readFindingsWithJson(findingsDir, key);
+        const read = await readFindingsWithJson(runner, findingsDir, key);
         if (read === null) {
           throw new Error(`${doing}: no findings for ${key}`);
         }
@@ -67,8 +79,8 @@ export function registerFindings(
           applied: file.findings[i].applied,
           handedOver: undefined,
         }));
-        await saveFindings(findingsDir, { ...edited, findings }, json);
-        await saveDecisions(decisionsDir, key, recordsOf(edited));
+        await saveFindings(runner, findingsDir, { ...edited, findings }, json);
+        await record(key, recordsOf(edited));
         after(key);
       });
     } catch (err) {
@@ -78,11 +90,11 @@ export function registerFindings(
   };
 
   try {
-    watchWorktrees(findingsDir, () => {
+    pollFindings(runner, findingsDir, () => {
       emit(window(), 'findings', 'onChanged');
     });
   } catch (err) {
-    logger.warn('findings', 'failed', { operation: 'watchWorktrees', args: [findingsDir], error: errorText(err) });
+    logger.warn('findings', 'failed', { operation: 'pollFindings', args: [findingsDir], error: errorText(err) });
   }
 
   handle('findings', 'get', z.tuple([tabIdArg]), async (tabId): Promise<Fetched<FindingsFile>> => {
@@ -92,14 +104,14 @@ export function registerFindings(
     }
     try {
       const data = await queueFindings(key, async () => {
-        const read = await readFindings(findingsDir, key);
+        const read = await readFindings(runner, findingsDir, key);
         if (read === null) {
           return null;
         }
         const stored = await readDecisions(decisionsDir, key);
         const trustedFile = trustDecisions(read, stored);
         if (!isDeepStrictEqual(recordsOf(trustedFile), stored)) {
-          await saveDecisions(decisionsDir, key, recordsOf(trustedFile));
+          await record(key, recordsOf(trustedFile));
         }
         return trustedFile;
       });

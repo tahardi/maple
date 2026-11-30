@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { watchWorktree, watchWorktrees } from './worktreeWatcher';
+import { watchWorktree } from './worktreeWatcher';
 
 vi.mock('node:fs', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs')>();
@@ -110,32 +110,5 @@ describe('watchWorktree', () => {
     await sleep(600);
     // then
     expect(onChange).not.toHaveBeenCalled();
-  });
-});
-
-describe('watchWorktrees', () => {
-  let dir: string;
-  let stop: () => void = () => undefined;
-
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'maple-watch-'));
-  });
-
-  afterEach(() => {
-    stop();
-    rmSync(dir, { recursive: true, force: true });
-  });
-
-  test('calls onChange once when worktree dirs are added', async () => {
-    // given
-    const onChange = vi.fn();
-    stop = watchWorktrees(dir, onChange);
-    await sleep(100);
-    // when
-    mkdirSync(join(dir, 'maple-mpl-1-a'));
-    mkdirSync(join(dir, 'maple-mpl-2-b'));
-    await sleep(600);
-    // then
-    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });
