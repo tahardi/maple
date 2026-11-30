@@ -2,8 +2,7 @@ import type { Runner } from './runner';
 
 const SCRIPT = [
   'umask 077',
-  'set -C',
-  'tmp="$1.$$.maple.tmp"',
+  'tmp=$(mktemp -- "$1.maple.XXXXXXXXXX") || exit 1',
   'trap \'rm -f -- "$tmp"\' EXIT',
   'cat > "$tmp" && mv -fT -- "$tmp" "$1"',
 ].join('\n');

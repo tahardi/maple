@@ -284,6 +284,37 @@ describe('readFindings', () => {
     expect(got).toEqual(file([finding()]));
   });
 
+  test('reads a file of exactly 2 MB past the size check', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), ' '.repeat(MAX_BYTES));
+    // when
+    const read = readFindings(runner, dir, 'MPL-1');
+    // then
+    await expect(read).rejects.toThrow('reading findings: MPL-1.json: not valid JSON');
+  });
+
+  test('fails rather than showing no findings when the VM read fails', async () => {
+    // given
+    const refusing = fakeRunner({
+      exec: vi.fn().mockResolvedValue({ stdout: '', stderr: 'Permission denied\n', code: 1 }),
+    });
+    // when
+    const read = readFindings(refusing, dir, 'MPL-1');
+    // then
+    await expect(read).rejects.toThrow('reading findings: MPL-1.json: Permission denied');
+  });
+
+  test('checks and reads the file in one VM command with the path as its own argument', async () => {
+    // given
+    const exec = vi.fn().mockResolvedValue({ stdout: '', stderr: '', code: 3 });
+    // when
+    await readFindings(fakeRunner({ exec }), '/vm/findings', 'MPL-1');
+    // then
+    expect(exec).toHaveBeenCalledTimes(1);
+    const cmd: unknown = exec.mock.calls[0][0];
+    expect(cmd).toEqual(['sh', '-c', expect.any(String), 'sh', '/vm/findings/MPL-1.json', String(MAX_BYTES)]);
+  });
+
   test('fails when the runner cannot reach the VM', async () => {
     // given
     const down = fakeRunner({ exec: vi.fn().mockRejectedValue(new Error('reaching the VM: down')) });

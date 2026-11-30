@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -37,18 +37,6 @@ describe('saveFindings', () => {
     // then
     expect(JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8'))).toEqual(file);
     expect(await readdir(dir)).toEqual(['MPL-1.json']);
-  });
-
-  test('never writes through a file planted at a temp name', async () => {
-    // given
-    const target = join(dir, 'target.txt');
-    await writeFile(target, 'keep');
-    await symlink(target, join(dir, 'MPL-1.json.maple.tmp'));
-    // when
-    await saveFindings(runner, dir, file);
-    // then
-    expect(await readFile(target, 'utf8')).toBe('keep');
-    expect(JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8'))).toEqual(file);
   });
 
   test('a failed save leaves the old file, removes its temp file, and names the file in the error', async () => {

@@ -236,8 +236,8 @@ boundaries:
     checks: >-
       git runs in the VM through the runner with argument arrays, core.fsmonitor=false, and repo filter commands
       blanked; worktree reads and viewer writes are refused unless realpath, run in the VM, keeps them inside the
-      worktree; findings files are read through the runner and refused in the VM unless find says they are regular
-      files under 2 MB, then schema-checked and shown as plain text; Taylor's decisions record is written by the
+      worktree; findings files are read through the runner by one VM command that opens the file once and refuses it
+      unless it is a regular file, not a symlink, and under 2 MB, then schema-checked and shown as plain text; Taylor's decisions record is written by the
       desktop only, and a copy is placed in the VM outside every path a session may write, so a session can read a
       decision and cannot forge one; decisions, severity overrides, handovers, and applied marks a session writes into
       a findings file are replaced from the desktop record on every read. Gap: any session can write any card's

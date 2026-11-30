@@ -39,11 +39,15 @@ export function registerFindings(
 ): void {
   const vmDecisions = join(dirname(findingsDir), 'decisions');
 
-  const record = async (key: string, decisions: readonly StoredDecision[]): Promise<void> => {
-    await saveDecisions(decisionsDir, key, decisions);
+  const push = async (key: string, decisions: readonly StoredDecision[]): Promise<void> => {
     if (vmDecisions !== decisionsDir) {
       await pushDecisions(runner, vmDecisions, key, decisions);
     }
+  };
+
+  const record = async (key: string, decisions: readonly StoredDecision[]): Promise<void> => {
+    await saveDecisions(decisionsDir, key, decisions);
+    await push(key, decisions);
   };
 
   const trusted = async (file: FindingsFile, key: string): Promise<FindingsFile> =>
@@ -110,8 +114,14 @@ export function registerFindings(
         }
         const stored = await readDecisions(decisionsDir, key);
         const trustedFile = trustDecisions(read, stored);
-        if (!isDeepStrictEqual(recordsOf(trustedFile), stored)) {
-          await record(key, recordsOf(trustedFile));
+        const records = recordsOf(trustedFile);
+        if (!isDeepStrictEqual(records, stored)) {
+          await saveDecisions(decisionsDir, key, records);
+          try {
+            await push(key, records);
+          } catch (err) {
+            logger.warn('findings', 'failed', { operation: 'pushDecisions', tabId, error: errorText(err) });
+          }
         }
         return trustedFile;
       });

@@ -20,6 +20,7 @@ import type { StoredDecision } from '@main/findings/decisions/storedDecision';
 import { recordActions } from './recordActions';
 import { registerFindings } from './findings';
 import { LocalRunner } from '@main/remote/localRunner';
+import type { Runner } from '@main/remote/runner';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
@@ -74,7 +75,12 @@ function statusOf(dot: TabStatus['dot']): TabStatus {
   return { tabId: 'card', dot, sessionAlive: true, exitCode: null, resumeFailed: false, sync: null };
 }
 
-function register(findingsDir: string, decisionsDir: string, statuses: TabStatus[] = []) {
+function register(
+  findingsDir: string,
+  decisionsDir: string,
+  statuses: TabStatus[] = [],
+  runner: Runner = new LocalRunner(),
+) {
   registerFindings(
     {
       window: () => win,
@@ -104,7 +110,7 @@ function register(findingsDir: string, decisionsDir: string, statuses: TabStatus
       watchVault: () => undefined,
       findingsDir,
       decisionsDir,
-      runner: new LocalRunner(),
+      runner,
       home: '/home/dev',
     },
     logger,
@@ -240,6 +246,62 @@ describe('registerFindings', () => {
     const desktop: unknown = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8'));
     const vm: unknown = JSON.parse(await readFile(join(dirname(dir), 'decisions', 'MPL-1.json'), 'utf8'));
     expect(vm).toEqual(desktop);
+  });
+
+  test('findings:decide keeps the desktop record when the VM push fails', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    await rm(join(root, 'decisions'), { recursive: true });
+    const invoke = register(dir, decisions);
+    // when
+    const run = invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
+    // then
+    await expect(run).rejects.toThrow(/^pushing decisions: MPL-1\.json: writing /);
+    const stored = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as StoredDecision[];
+    expect(stored.map((r) => r.decision?.kind)).toEqual(['fix-later']);
+  });
+
+  test('findings:get still shows the findings when the VM push fails', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, decisions);
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
+    const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
+    await writeFile(
+      join(dir, 'MPL-1.json'),
+      JSON.stringify({ ...file, findings: [{ ...saved.findings[0], what: 'changed text' }] }),
+    );
+    await rm(join(root, 'decisions'), { recursive: true });
+    // when
+    const got = await invoke('findings:get', 'card');
+    // then
+    expect(got).toMatchObject({ data: { findings: [{ id: 'F1', decision: null }] }, error: null });
+    expect(logger.warn).toHaveBeenCalledWith('findings', 'failed', {
+      operation: 'pushDecisions',
+      tabId: 'card',
+      error: expect.stringMatching(/^pushing decisions: MPL-1\.json: writing /) as string,
+    });
+  });
+
+  test('writes the record once when the VM decisions dir is the desktop one', async () => {
+    // given
+    const local = new LocalRunner();
+    const exec = vi.fn(local.exec.bind(local));
+    const runner: Runner = {
+      exec,
+      spawnPty: local.spawnPty.bind(local),
+      readFile: local.readFile.bind(local),
+      follow: local.follow.bind(local),
+    };
+    const shared = join(root, 'decisions');
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, shared, [], runner);
+    // when
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
+    // then
+    const stored = JSON.parse(await readFile(join(shared, 'MPL-1.json'), 'utf8')) as StoredDecision[];
+    expect(stored.map((r) => r.decision?.kind)).toEqual(['fix-later']);
+    expect(exec.mock.calls.some(([cmd]) => cmd.includes(join(shared, 'MPL-1.json')))).toBe(false);
   });
 
   test('findings:decide saves the decision', async () => {
