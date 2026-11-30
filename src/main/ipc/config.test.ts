@@ -85,6 +85,7 @@ function deps(window: () => BrowserWindow | null = () => null) {
     status: {} as StatusEngine,
     setActiveTab: vi.fn(),
     warnings: () => [],
+    xenaStatus: () => null,
     setNotifications: vi.fn(() => Promise.resolve()),
     setZoom: vi.fn(() => Promise.resolve()),
     configLoaded: vi.fn(() => Promise.resolve()),

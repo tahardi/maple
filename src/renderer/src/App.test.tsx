@@ -167,6 +167,41 @@ describe('App', () => {
     expect(within(danger).queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
   });
 
+  test('shows a red notice for every Xena reason', async () => {
+    // given
+    fakeMaple({
+      app: {
+        xenaStatus: () =>
+          Promise.resolve({
+            red: true,
+            reasons: ['VM network is cut', '2 open alerts'],
+            checkedAt: '2026-11-29T12:00:00.000Z',
+          }),
+      },
+    });
+    // when
+    render(<App />);
+    // then
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveAttribute('data-tone', 'danger');
+    expect(notice).toHaveTextContent('VM network is cut');
+    expect(notice).toHaveTextContent('2 open alerts');
+    expect(within(notice).queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
+  });
+
+  test.each([
+    { name: 'null', status: null },
+    { name: 'not red', status: { red: false, reasons: [], checkedAt: '2026-11-29T12:00:00.000Z' } },
+  ])('shows no Xena notice when the status is $name', async ({ status }) => {
+    // given
+    fakeMaple({ app: { xenaStatus: () => Promise.resolve(status) } });
+    // when
+    render(<App />);
+    // then
+    expect(await screen.findByText('No active sprint')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   test('shows Home when warnings fail to load', async () => {
     // given
     fakeMaple({ app: { warnings: () => Promise.reject(new Error('invoking app:warnings: gone')) } });

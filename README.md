@@ -8,6 +8,8 @@ Personal agentic IDE for running Jira cards with Claude. Built with Electron, Re
 - A C++ toolchain and Python, for building `node-pty`
 - tmux, so Claude sessions keep running if Maple crashes
 
+`make` installs dependencies with `npm ci --ignore-scripts`, so no package's install script runs, and then runs Maple's own `postinstall`, which downloads Electron and rebuilds `node-pty`. Do not run plain `npm install` or `npm ci` by hand.
+
 ## Usage
 
 ```bash
@@ -120,6 +122,8 @@ Maple runs Claude sessions with permissions skipped and holds a Jira token, so i
 - The main process checks every IPC argument, reads files only inside a tab's worktree, and never returns the Jira token.
 - `git` and `gh` run with argument arrays, never through a shell. Commands for the VM, `claude` included, are shell-quoted argument by argument before ssh sends them.
 - The hook socket is private to the user and drops oversized lines.
+- Terminal clipboard writes (OSC 52) from the VM reach the desktop clipboard. Clipboard reads are never answered.
+- With `remote` set, Maple runs `xena status --json` on the desktop every 30 seconds and shows a red notice when Xena reports a cut network, a service that is down, an open alert, a failed guardrail run, or audit drift.
 
 ## Live Tests
 

@@ -17,6 +17,8 @@ import { hookSocketPath, startHookServer } from '@main/sessions/hooks/hookServer
 import { writeHooksFile } from '@main/sessions/hooks/hooksFile';
 import { claimInstance } from '@main/app/instance';
 import { defaultRunner } from '@main/app/preflight';
+import { watchXenaStatus } from '@main/xena/status';
+import type { XenaStatus } from '@shared/types/app/xenaStatus';
 import { findWorktrees } from '@main/git/findWorktrees';
 import { currentBranch, headSha, originRepo } from '@main/git/repoIdentity';
 import { PrPoller } from '@main/github/PrPoller';
@@ -178,6 +180,13 @@ async function start(): Promise<Zoom> {
       },
     });
   }
+  let latestXena: XenaStatus | null = null;
+  const stopXena = remote
+    ? watchXenaStatus(defaultRunner, (s) => {
+        latestXena = s;
+        emit(mainWindow, 'app', 'onXenaStatus', s);
+      })
+    : () => undefined;
   const vmLoad = new VmLoad({ runner, linked: ssh ? () => ssh.check() : undefined });
   let stopQueue: () => void = () => undefined;
   let stopLoad: () => void = () => undefined;
@@ -310,6 +319,7 @@ async function start(): Promise<Zoom> {
     stopQueue();
     stopLoad();
     stopKeepAlive();
+    stopXena();
     stopAutoSync();
     stopPrPoller();
     sessions.killAll();
@@ -376,6 +386,7 @@ async function start(): Promise<Zoom> {
       await store.patch({ notifications: on });
     },
     warnings: () => warnings,
+    xenaStatus: () => latestXena,
     configLoaded: async (next) => {
       await gate.loaded(next);
       prPoller.refresh();

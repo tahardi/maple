@@ -3,6 +3,7 @@ import type { BrowserWindow } from 'electron';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import type { Dot } from '@shared/types/tabs/dot';
+import type { XenaStatus } from '@shared/types/app/xenaStatus';
 import type { PrPoller } from '@main/github/PrPoller';
 import type { SessionManager } from '@main/sessions/SessionManager';
 import type { StartQueue } from '@main/sessions/StartQueue';
@@ -35,6 +36,7 @@ export type IpcDeps = {
   setNotifications: (on: boolean) => Promise<void>;
   setZoom: (change: ZoomChange) => Promise<void>;
   warnings: () => string[];
+  xenaStatus: () => XenaStatus | null;
   configLoaded: (config: MapleConfig | null) => Promise<void>;
   setLastProject: (key: string) => Promise<void>;
   lastProject: () => Promise<string | null>;

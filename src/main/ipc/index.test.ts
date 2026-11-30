@@ -61,6 +61,7 @@ describe('registerIpc', () => {
     status,
     setActiveTab: vi.fn(),
     warnings: () => [],
+    xenaStatus: () => null,
     setNotifications: vi.fn(),
     setZoom: vi.fn(),
     configLoaded: () => Promise.resolve(),
