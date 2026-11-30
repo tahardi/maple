@@ -560,11 +560,11 @@ describe('ClaudeProcesses', () => {
   });
 
   test.each([
-    { name: 'an exit after the resume window', ms: 6000, code: 0, input: 'none', ptys: 1, last: ['--resume', 's1'] },
-    { name: 'a lost ssh link', ms: 400, code: 255, input: 'none', ptys: 2, last: ['--resume', 's1'] },
-    { name: 'an exit after the user typed', ms: 400, code: 0, input: 'write', ptys: 1, last: ['--resume', 's1'] },
-    { name: 'an exit after a prompt was sent', ms: 400, code: 0, input: 'prompt', ptys: 1, last: ['--resume', 's1'] },
-  ] as const)('$name does not start fresh', async ({ ms, code, input, ptys: want, last }) => {
+    { name: 'an exit after the resume window', ms: 6000, code: 0, input: 'none', ptys: 1 },
+    { name: 'a lost ssh link', ms: 400, code: 255, input: 'none', ptys: 2 },
+    { name: 'an exit after the user typed', ms: 400, code: 0, input: 'write', ptys: 1 },
+    { name: 'an exit after a prompt was sent', ms: 400, code: 0, input: 'prompt', ptys: 1 },
+  ] as const)('$name does not start fresh', async ({ ms, code, input, ptys: want }) => {
     // given
     vi.useFakeTimers();
     const { processes, ptys } = setup();
@@ -581,7 +581,7 @@ describe('ClaudeProcesses', () => {
     await vi.advanceTimersByTimeAsync(5000);
     // then
     expect(ptys).toHaveLength(want);
-    expect(ptys[want - 1].args.slice(-2)).toEqual(last);
+    expect(ptys[want - 1].args.slice(-2)).toEqual(['--resume', 's1']);
   });
 
   test('an exit that is not 255 is reported at once', () => {
