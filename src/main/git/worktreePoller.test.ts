@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -258,6 +258,28 @@ describe('WATCH_SCRIPT', () => {
     }
     writeFileSync(join(worktree, '.gitattributes'), `* filter=${filter}\n`);
     utimesSync(join(worktree, 'keep.txt'), new Date(), new Date(Date.now() + 5000));
+
+    // when
+    await new LocalRunner().exec(['sh', '-c', WATCH_SCRIPT], { cwd: worktree });
+
+    // then
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  test('never runs a clean filter from a submodule config', async () => {
+    // given
+    const worktree = buildRepo(root);
+    const sub = join(root, 'sub');
+    mkdirSync(sub);
+    gitIn(sub, 'init', '-b', 'main');
+    writeFileSync(join(sub, 's.txt'), 's\n');
+    gitIn(sub, 'add', '.');
+    gitIn(sub, 'commit', '-m', 'sub');
+    gitIn(worktree, '-c', 'protocol.file.allow=always', 'submodule', 'add', sub, 'sub');
+    const marker = join(root, 'ran');
+    gitIn(join(worktree, 'sub'), 'config', 'filter.evil.clean', `touch ${marker}; cat`);
+    writeFileSync(join(worktree, 'sub', '.gitattributes'), '* filter=evil\n');
+    utimesSync(join(worktree, 'sub', 's.txt'), new Date(), new Date(Date.now() + 5000));
 
     // when
     await new LocalRunner().exec(['sh', '-c', WATCH_SCRIPT], { cwd: worktree });
