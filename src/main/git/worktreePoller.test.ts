@@ -287,4 +287,21 @@ describe('WATCH_SCRIPT', () => {
     // then
     expect(existsSync(marker)).toBe(false);
   });
+
+  test('never runs a hook when status refreshes the index', async () => {
+    // given
+    const worktree = buildRepo(root);
+    const hooks = join(root, 'hooks');
+    const marker = join(root, 'ran');
+    mkdirSync(hooks);
+    writeFileSync(join(hooks, 'post-index-change'), `#!/bin/sh\ntouch ${marker}\n`, { mode: 0o755 });
+    gitIn(worktree, 'config', 'core.hooksPath', hooks);
+    utimesSync(join(worktree, 'keep.txt'), new Date(), new Date(Date.now() + 5000));
+
+    // when
+    await new LocalRunner().exec(['sh', '-c', WATCH_SCRIPT], { cwd: worktree });
+
+    // then
+    expect(existsSync(marker)).toBe(false);
+  });
 });

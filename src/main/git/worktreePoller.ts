@@ -12,7 +12,7 @@ export const WATCH_SCRIPT = [
   'n=$((n + 1))',
   'done',
   'export GIT_CONFIG_COUNT=$n',
-  'set -- -c core.fsmonitor=false',
+  'set -- --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null',
   'git "$@" rev-parse HEAD && git "$@" status --porcelain=v1 -z --untracked-files=all --ignore-submodules=all && ' +
     '{ git "$@" ls-files -z -m -o --exclude-standard | xargs -0 -r stat -c "%s %.Y %n" -- 2>/dev/null || true; }',
 ].join('\n');
