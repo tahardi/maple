@@ -91,7 +91,8 @@ components:
   - id: config-dir
     what: Maple's config, state, logs, events, findings, and snapshots
     trusted_with: >-
-      Holding Maple's settings, board state, scrubbed logs, findings and Taylor's decisions, and the SSH control socket
+      Holding Maple's settings, board state, scrubbed logs, findings and Taylor's decisions, and the SSH
+      control socket only when XDG_RUNTIME_DIR is unset
     limited_by: >-
       File permissions only; the main process schema-checks what it reads back, and caps findings files at 2 MB. Gap,
       accepted until Xena: any session can write it
@@ -121,7 +122,7 @@ components:
     limited_by: >-
       A read-only contents token, no pull_request_target, and every action pinned to a full commit SHA
   - id: xena-vm
-    what: The Xena VM, reached over one SSH master connection whose control socket lives in Maple's config dir
+    what: The Xena VM, reached over one SSH master connection whose control socket lives in Taylor's XDG runtime dir
     trusted_with: >-
       Running Xena's work and sending back command output, file reads, log lines, and the live terminal streams of
       sessions and shells, which can set the desktop clipboard through OSC 52 codes
