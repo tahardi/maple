@@ -55,7 +55,7 @@ Maple has fifteen parts:
 - `claude-config`: the global `~/.claude`, symlinked to the dotclaude repo.
 - `outside-services`: Jira and GitHub, reached as Taylor.
 - `ci`: GitHub Actions on every PR and push to `main`.
-- `xena-vm`: the Xena VM, reached over one SSH master connection whose control socket is in Maple's config dir.
+- `xena-vm`: the Xena VM, reached over one SSH master connection whose control socket is in Taylor's XDG runtime dir.
 - `vault-gateway`: the desktop vault gateway socket, forwarded into the VM at `~/.xena/vault.sock`.
 - `obsidian`: Obsidian, or whatever app is registered for `obsidian://` links, which Maple asks to open vault notes.
 - `xena-status`: the desktop `xena` CLI, which Maple runs as `xena status --json` every 30 seconds when `remote` is set,
@@ -104,9 +104,7 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
 - `local-runner`: trusted with running sessions and shells locally when nothing else is possible. Limited only by
   being set by hand. With no remote block, sessions start with permissions skipped and with Maple's hooks file, which
   forces the Bash sandbox and adds Maple's findings folder to the paths it may write.
-- `config-dir`: trusted with Maple's settings, state, logs, findings, decisions, and the SSH control socket. Limited
-  only by file permissions, the schema checks the main process runs on what it reads back, and a size cap on findings
-  files; any session can write it.
+- `config-dir`: trusted with Maple's settings, state, logs, findings, decisions, and the SSH control socket only when `XDG_RUNTIME_DIR` is unset. Limited only by file permissions, the schema checks the main process runs on what it reads back, and a size cap on findings files; any session can write it.
 - `vault`: trusted with Taylor's notes. Limited by notes drawn as Markdown with no raw HTML, and access only inside
   the vault; any session can change any note.
 - `claude-config`: trusted with the skills, hooks, settings, and memory every session follows. Limited by Maple's

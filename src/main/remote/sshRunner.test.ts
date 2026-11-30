@@ -11,6 +11,7 @@ import { FOLLOW_RESTART_MS } from './runner';
 import {
   BACKOFF_MS,
   backoffMs,
+  controlPath,
   LINK_CHECK_MS,
   LINK_DOWN,
   REACHABLE_TIMEOUT_MS,
@@ -48,7 +49,7 @@ const BASE = [
   '-o',
   'ControlMaster=auto',
   '-o',
-  'ControlPath=/cfg/ssh-%C',
+  'ControlPath=/run/u/maple-ssh-%C',
   '-o',
   'ControlPersist=10m',
   '-o',
@@ -60,6 +61,14 @@ const BASE = [
   '-o',
   'ServerAliveCountMax=3',
 ];
+
+beforeEach(() => {
+  vi.stubEnv('XDG_RUNTIME_DIR', '/run/u');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 function fakeChild(stdout: string | Buffer, code: number, stderr = ''): FakeChild {
   const child = Object.assign(new EventEmitter(), {
@@ -146,6 +155,36 @@ describe('remoteCommand', () => {
     const text = remoteCommand(cmd, cwd);
     // then
     expect(text).toBe(want);
+  });
+});
+
+describe('controlPath', () => {
+  test.each([
+    { name: 'the runtime dir when it is set', runtimeDir: '/run/u', configDir: '/cfg', want: '/run/u/maple-ssh-%C' },
+    {
+      name: 'the config dir when XDG_RUNTIME_DIR is unset',
+      runtimeDir: undefined,
+      configDir: '/cfg',
+      want: '/cfg/ssh-%C',
+    },
+    { name: 'the config dir when XDG_RUNTIME_DIR is empty', runtimeDir: '', configDir: '/cfg', want: '/cfg/ssh-%C' },
+  ])('uses $name', ({ runtimeDir, configDir, want }) => {
+    // given
+    vi.stubEnv('XDG_RUNTIME_DIR', runtimeDir);
+    // when
+    const path = controlPath(configDir);
+    // then
+    expect(path).toBe(want);
+  });
+
+  test('keeps the socket path inside the 108-byte limit for a worktree config dir', () => {
+    // given
+    vi.stubEnv('XDG_RUNTIME_DIR', '/run/user/1000');
+    const dir = '/home/bear/Documents/code/wts/maple-xena-183-try-vm-config/.maple-try';
+    // when
+    const bytes = Buffer.byteLength(controlPath(dir).replace('%C', 'a'.repeat(40)));
+    // then
+    expect(bytes).toBeLessThan(108);
   });
 });
 
