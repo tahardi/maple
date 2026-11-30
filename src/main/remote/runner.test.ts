@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { RemoteConfig } from '@shared/types/config/remoteConfig';
-import { collect, FOLLOW_MAX_LINE, followLines, vmHome } from './runner';
+import { collect, FOLLOW_MAX_LINE, FOLLOW_RESTART_MS, followLines, vmHome } from './runner';
 
 type FakeChild = EventEmitter & { stdout: PassThrough; stderr: PassThrough; stdin: PassThrough; kill: () => void };
 
@@ -207,6 +207,21 @@ describe('followLines', () => {
     vi.advanceTimersByTime(5000);
     // then
     expect(start).toHaveBeenCalledTimes(2);
+  });
+
+  test('retries 5 seconds after a start that gives no child', () => {
+    // given
+    const child = openChild();
+    const start = vi.fn<() => ChildProcessWithoutNullStreams | null>().mockReturnValueOnce(null);
+    start.mockReturnValueOnce(asChild(child));
+    const lines: string[] = [];
+    followLines(start, (line) => lines.push(line));
+    // when
+    vi.advanceTimersByTime(FOLLOW_RESTART_MS);
+    child.stdout.emit('data', Buffer.from('ok\n'));
+    // then
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(lines).toEqual(['ok']);
   });
 
   test('stop kills the child and never restarts', () => {

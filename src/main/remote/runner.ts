@@ -83,7 +83,10 @@ export function collect(
   });
 }
 
-export function followLines(start: () => ChildProcessWithoutNullStreams, onLine: (line: string) => void): () => void {
+export function followLines(
+  start: () => ChildProcessWithoutNullStreams | null,
+  onLine: (line: string) => void,
+): () => void {
   let stopped = false;
   let timer: NodeJS.Timeout | null = null;
   let child: ChildProcessWithoutNullStreams | null = null;
@@ -92,6 +95,11 @@ export function followLines(start: () => ChildProcessWithoutNullStreams, onLine:
     let partial = '';
     let dropping = false;
     child = start();
+    if (child === null) {
+      timer = setTimeout(run, FOLLOW_RESTART_MS);
+      return;
+    }
+
     child.stdout.on('data', (chunk: Buffer) => {
       const parts = (partial + chunk.toString('utf8')).split('\n');
       partial = parts.pop() ?? '';

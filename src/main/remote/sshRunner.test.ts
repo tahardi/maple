@@ -7,7 +7,16 @@ import { PassThrough } from 'node:stream';
 import type { IPty, spawn as ptySpawn } from 'node-pty';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { RemoteConfig } from '@shared/types/config/remoteConfig';
-import { BACKOFF_MS, backoffMs, REACHABLE_TIMEOUT_MS, remoteCommand, shellQuote, SshRunner } from './sshRunner';
+import { FOLLOW_RESTART_MS } from './runner';
+import {
+  BACKOFF_MS,
+  backoffMs,
+  LINK_DOWN,
+  REACHABLE_TIMEOUT_MS,
+  remoteCommand,
+  shellQuote,
+  SshRunner,
+} from './sshRunner';
 
 type FakeChild = EventEmitter & { stdout: PassThrough; stderr: PassThrough; stdin: PassThrough; kill: () => void };
 
@@ -59,7 +68,11 @@ function fakeChild(stdout: string | Buffer, code: number, stderr = ''): FakeChil
   });
   child.stdout.end(stdout);
   child.stderr.end(stderr);
-  setImmediate(() => child.emit('close', code));
+  child.on('newListener', (event: string) => {
+    if (event === 'close') {
+      setImmediate(() => child.emit('close', code));
+    }
+  });
   return child;
 }
 
@@ -69,6 +82,10 @@ function fakeSpawn(...children: FakeChild[]): typeof childSpawn {
     spawn.mockReturnValueOnce(child as unknown as ChildProcessWithoutNullStreams);
   }
   return spawn as unknown as typeof childSpawn;
+}
+
+function live(): FakeChild {
+  return fakeChild('', 0);
 }
 
 function connectedSocket(): typeof netConnect {
@@ -133,7 +150,7 @@ describe('SshRunner', () => {
 
   test('exec runs the quoted command over the master connection', async () => {
     // given
-    const spawn = fakeSpawn(fakeChild('clean', 0, 'note'));
+    const spawn = fakeSpawn(live(), fakeChild('clean', 0, 'note'));
     // when
     const result = await runner(spawn).exec(['git', 'status'], { cwd: '/home/dev/x' });
     // then
@@ -148,7 +165,7 @@ describe('SshRunner', () => {
     child.stdin.on('data', (chunk: Buffer) => {
       chunks.push(chunk);
     });
-    const spawn = fakeSpawn(child);
+    const spawn = fakeSpawn(live(), child);
     // when
     await runner(spawn).exec(['cat'], { input: 'x' });
     // then
@@ -161,7 +178,7 @@ describe('SshRunner', () => {
     vi.useFakeTimers();
     const child = openChild();
     // when
-    const result = runner(fakeSpawn(child)).exec(['git', 'fetch'], { timeout: 50 });
+    const result = runner(fakeSpawn(live(), child)).exec(['git', 'fetch'], { timeout: 50 });
     const checked = expect(result).rejects.toThrow('running command: timing out after 50ms');
     await vi.advanceTimersByTimeAsync(50);
     // then
@@ -171,7 +188,7 @@ describe('SshRunner', () => {
 
   test('exec passes ssh failures through as code 255', async () => {
     // given
-    const spawn = fakeSpawn(fakeChild('', 255, 'Connection refused'));
+    const spawn = fakeSpawn(live(), fakeChild('', 255, 'Connection refused'));
     // when
     const result = await runner(spawn).exec(['git', 'status']);
     // then
@@ -180,7 +197,7 @@ describe('SshRunner', () => {
 
   test('readFile returns raw bytes', async () => {
     // given
-    const spawn = fakeSpawn(fakeChild(Buffer.from([0, 1, 2]), 0));
+    const spawn = fakeSpawn(live(), fakeChild(Buffer.from([0, 1, 2]), 0));
     // when
     const bytes = await runner(spawn).readFile('/home/dev/f');
     // then
@@ -190,7 +207,7 @@ describe('SshRunner', () => {
 
   test('readFile throws ENOENT when the file is missing', async () => {
     // given
-    const spawn = fakeSpawn(fakeChild('', 1, 'cat: /home/dev/f: No such file or directory\n'));
+    const spawn = fakeSpawn(live(), fakeChild('', 1, 'cat: /home/dev/f: No such file or directory\n'));
     // when
     const result = runner(spawn).readFile('/home/dev/f');
     // then
@@ -202,7 +219,7 @@ describe('SshRunner', () => {
 
   test('readFile throws the stderr for any other failure', async () => {
     // given
-    const spawn = fakeSpawn(fakeChild('', 1, 'cat: /home/dev/f: Permission denied\n'));
+    const spawn = fakeSpawn(live(), fakeChild('', 1, 'cat: /home/dev/f: Permission denied\n'));
     // when
     const result = runner(spawn).readFile('/home/dev/f');
     // then
@@ -341,6 +358,91 @@ describe('SshRunner.check', () => {
     // then
     expect(spawn).toHaveBeenCalledWith('ssh', [...BASE, '-O', 'check', TARGET]);
     expect(alive).toBe(want);
+  });
+});
+
+describe('SshRunner link gate', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test.each([
+    { name: 'exec', call: (ssh: SshRunner) => ssh.exec(['git', 'status']) },
+    { name: 'readFile', call: (ssh: SshRunner) => ssh.readFile('/home/dev/f') },
+  ])('$name fails fast while the master is down', async ({ call }) => {
+    // given
+    const spawn = fakeSpawn(fakeChild('', 255));
+    // when
+    const result = call(runner(spawn));
+    // then
+    await expect(result).rejects.toThrow(LINK_DOWN);
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(spawn).toHaveBeenCalledWith('ssh', [...BASE, '-O', 'check', TARGET]);
+  });
+
+  test('shares one master check between calls that overlap', async () => {
+    // given
+    const spawn = fakeSpawn(fakeChild('', 0), fakeChild('a', 0), fakeChild('b', 0));
+    const ssh = runner(spawn);
+    // when
+    const first = ssh.exec(['echo', 'a']);
+    const second = ssh.exec(['echo', 'b']);
+    await Promise.all([first, second]);
+    // then
+    const calls = vi.mocked(spawn).mock.calls as unknown as [string, string[]][];
+    expect(spawn).toHaveBeenCalledTimes(3);
+    expect(calls.filter(([, args]) => args.includes('-O'))).toHaveLength(1);
+  });
+
+  test('runs the command again once the master is back', async () => {
+    // given
+    const spawn = fakeSpawn(fakeChild('', 255), fakeChild('', 0), fakeChild('clean', 0));
+    const ssh = runner(spawn);
+    // when
+    const first = ssh.exec(['git', 'status']);
+    await expect(first).rejects.toThrow(LINK_DOWN);
+    const second = await ssh.exec(['git', 'status']);
+    // then
+    expect(second).toEqual({ stdout: 'clean', stderr: '', code: 0 });
+  });
+
+  test('spawnPty refuses while the last check failed', async () => {
+    // given
+    const spawnPty = vi.fn<typeof ptySpawn>(() => ({}) as IPty);
+    const ssh = new SshRunner(remote, configDir, {
+      spawn: fakeSpawn(fakeChild('', 255)),
+      spawnPty,
+      connect: connectedSocket(),
+    });
+    await expect(ssh.exec(['true'])).rejects.toThrow(LINK_DOWN);
+    // when
+    const open = (): IPty =>
+      ssh.spawnPty(['tmux', 'new-session'], { cwd: '/home/dev/x', env: {}, cols: 120, rows: 40 });
+    // then
+    expect(open).toThrow(LINK_DOWN);
+    expect(spawnPty).not.toHaveBeenCalled();
+  });
+
+  test('follow skips the spawn while the last check failed and retries', async () => {
+    // given
+    vi.useFakeTimers();
+    const spawn = fakeSpawn(fakeChild('', 255));
+    const ssh = runner(spawn);
+    const checked = expect(ssh.exec(['true'])).rejects.toThrow(LINK_DOWN);
+    await vi.advanceTimersByTimeAsync(0);
+    await checked;
+    const onLine = vi.fn();
+    // when
+    let stop: () => void = () => undefined;
+    const follow = (): void => {
+      stop = ssh.follow('/home/dev/.xena/hooks.jsonl', onLine);
+    };
+    // then
+    expect(follow).not.toThrow();
+    expect(spawn).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(FOLLOW_RESTART_MS);
+    expect(spawn).toHaveBeenCalledTimes(1);
+    stop();
   });
 });
 
@@ -766,7 +868,7 @@ describe('SshRunner.keepAlive', () => {
     stop();
     // then
     expect(child.kill).toHaveBeenCalled();
-    expect(h.failed).toHaveBeenCalledWith(new Error('running command: timing out after 30000ms'));
+    expect(h.failed).toHaveBeenCalledWith(new Error('running command: timing out after 3000ms'));
   });
 
   test('stop ends the interval', async () => {

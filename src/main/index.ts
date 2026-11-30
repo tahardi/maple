@@ -194,7 +194,7 @@ async function start(): Promise<Zoom> {
         emit(mainWindow, 'app', 'onXenaStatus', s);
       })
     : () => undefined;
-  const vmLoad = new VmLoad({ runner, linked: ssh ? () => ssh.check() : undefined });
+  const vmLoad = new VmLoad({ runner });
   let stopQueue: () => void = () => undefined;
   let stopLoad: () => void = () => undefined;
   const gate = createConfigGate(

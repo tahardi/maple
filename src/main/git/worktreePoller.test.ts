@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { LocalRunner } from '@main/remote/localRunner';
 import type { ExecResult } from '@main/remote/runner';
+import { LINK_DOWN } from '@main/remote/sshRunner';
 import { fakeRunner } from '@main/testing/fakeRunner';
 import { buildRepo, gitIn } from './testRepo';
 import { pollWorktree, pollWorktrees, WATCH_SCRIPT } from './worktreePoller';
@@ -155,6 +156,23 @@ describe('pollWorktree', () => {
     // then
     expect(exec).toHaveBeenCalledTimes(2);
     expect(onChange).not.toHaveBeenCalled();
+  });
+  test('a poll tick asks the VM for nothing while the link is down', async () => {
+    // given
+    const exec = vi.fn(() => Promise.reject(new Error(LINK_DOWN)));
+    const onChange = vi.fn();
+    const stop = pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
+
+    // when
+    await vi.advanceTimersByTimeAsync(10_000);
+    const stopping = (): void => {
+      stop();
+    };
+
+    // then
+    expect(stopping).not.toThrow();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(exec).toHaveBeenCalledTimes(6);
   });
 });
 
