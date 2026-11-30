@@ -1,10 +1,10 @@
 import { spawn as childSpawn } from 'node:child_process';
 import { connect as netConnect } from 'node:net';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { spawn as ptySpawn, type IPty } from 'node-pty';
 import type { RemoteConfig } from '@shared/types/config/remoteConfig';
 import { parentEnv } from '@main/util/parentEnv';
+import { remoteCommand, sshArgs, sshTarget } from './sshCommand';
 import {
   collect,
   followLines,
@@ -32,15 +32,6 @@ export const BACKOFF_MAX_MS = 300_000;
 export function backoffMs(failures: number): number {
   const wait = BACKOFF_MS * 2 ** (failures - 1);
   return wait > BACKOFF_MAX_MS / 2 ? BACKOFF_MAX_MS : wait;
-}
-
-export function shellQuote(arg: string): string {
-  return `'${arg.replaceAll("'", "'\\''")}'`;
-}
-
-export function remoteCommand(cmd: string[], cwd?: string): string {
-  const run = `exec ${cmd.map(shellQuote).join(' ')}`;
-  return cwd === undefined ? run : `cd ${shellQuote(cwd)} && ${run}`;
 }
 
 export class SshRunner implements Runner {
@@ -208,36 +199,11 @@ export class SshRunner implements Runner {
   }
 
   private get target(): string {
-    return `${this.remote.user}@${this.remote.host}`;
+    return sshTarget(this.remote);
   }
 
   private base(): string[] {
-    return [
-      '-F',
-      'none',
-      '-i',
-      this.remote.keyPath,
-      '-o',
-      'IdentitiesOnly=yes',
-      '-o',
-      `UserKnownHostsFile=${this.remote.knownHostsPath}`,
-      '-o',
-      'StrictHostKeyChecking=yes',
-      '-o',
-      'ControlMaster=auto',
-      '-o',
-      `ControlPath=${join(this.configDir, 'ssh-%C')}`,
-      '-o',
-      'ControlPersist=10m',
-      '-o',
-      'ForwardX11=no',
-      '-o',
-      'ForwardAgent=no',
-      '-o',
-      'ServerAliveInterval=15',
-      '-o',
-      'ServerAliveCountMax=3',
-    ];
+    return sshArgs(this.remote, this.configDir);
   }
 
   private run(

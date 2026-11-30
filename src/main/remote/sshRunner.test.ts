@@ -1,5 +1,4 @@
 import type { ChildProcessWithoutNullStreams, spawn as childSpawn } from 'node:child_process';
-import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import type { connect as netConnect, Socket } from 'node:net';
 import { homedir } from 'node:os';
@@ -7,7 +6,7 @@ import { PassThrough } from 'node:stream';
 import type { IPty, spawn as ptySpawn } from 'node-pty';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { RemoteConfig } from '@shared/types/config/remoteConfig';
-import { BACKOFF_MS, backoffMs, REACHABLE_TIMEOUT_MS, remoteCommand, shellQuote, SshRunner } from './sshRunner';
+import { BACKOFF_MS, backoffMs, REACHABLE_TIMEOUT_MS, SshRunner } from './sshRunner';
 
 type FakeChild = EventEmitter & { stdout: PassThrough; stderr: PassThrough; stdin: PassThrough; kill: () => void };
 
@@ -87,44 +86,6 @@ function runner(
   const spawnPty = vi.fn<typeof ptySpawn>();
   return new SshRunner(config, configDir, { spawn, spawnPty, connect });
 }
-
-describe('shellQuote', () => {
-  test.each([
-    { arg: 'abc', want: "'abc'" },
-    { arg: "it's", want: "'it'\\''s'" },
-    { arg: '', want: "''" },
-  ])('quotes $arg', ({ arg, want }) => {
-    // given
-    const input = arg;
-    // when
-    const quoted = shellQuote(input);
-    // then
-    expect(quoted).toBe(want);
-  });
-
-  test('survives sh -c as one word', () => {
-    // given
-    const s = "a b; rm -rf ~ $(x) 'q'";
-    // when
-    const out = execFileSync('sh', ['-c', `printf %s ${shellQuote(s)}`]).toString('utf8');
-    // then
-    expect(out).toBe(s);
-  });
-});
-
-describe('remoteCommand', () => {
-  test.each([
-    { name: 'plain', cwd: undefined, want: "exec 'git' 'status'" },
-    { name: 'cwd', cwd: '/home/dev/x', want: "cd '/home/dev/x' && exec 'git' 'status'" },
-  ])('builds the $name form', ({ cwd, want }) => {
-    // given
-    const cmd = ['git', 'status'];
-    // when
-    const text = remoteCommand(cmd, cwd);
-    // then
-    expect(text).toBe(want);
-  });
-});
 
 describe('SshRunner', () => {
   afterEach(() => {

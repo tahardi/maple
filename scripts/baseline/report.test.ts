@@ -64,6 +64,8 @@ describe('report.mjs', () => {
   let claudeDir = '';
   let configDir = '';
   let project = '';
+  let vmHome = '';
+  let vmProject = '';
 
   beforeAll(async () => {
     fetched = await mkdtemp(join(tmpdir(), 'maple-baseline-fetched-'));
@@ -87,6 +89,9 @@ describe('report.mjs', () => {
     configDir = join(dir, 'config');
     project = join(claudeDir, 'projects', '-home-x-maple');
     await mkdir(project, { recursive: true });
+    vmHome = join(dir, 'vm');
+    vmProject = join(vmHome, '.claude', 'projects', '-home-dev-maple');
+    await mkdir(vmProject, { recursive: true });
     await mkdir(configDir);
     await writeFile(join(configDir, 'config.json'), JSON.stringify({ vaultDir: join(dir, 'vault') }));
     await cp(join(fetched, 'data'), dataDir, { recursive: true });
@@ -98,6 +103,23 @@ describe('report.mjs', () => {
 
   function report(...args: string[]): Promise<Result> {
     return runScript('report.mjs', [dataDir, ...args], { CLAUDE_CONFIG_DIR: claudeDir, MAPLE_CONFIG_DIR: configDir });
+  }
+
+  async function reportVm(env: Record<string, string> = {}): Promise<Result> {
+    const remote = {
+      host: '192.0.2.5',
+      user: 'dev',
+      keyPath: join(dir, 'key'),
+      knownHostsPath: join(dir, 'known_hosts'),
+      vaultSocket: null,
+    };
+    await writeFile(join(configDir, 'config.json'), JSON.stringify({ vaultDir: join(dir, 'vault'), remote }));
+    return runScript('report.mjs', [dataDir], {
+      CLAUDE_CONFIG_DIR: claudeDir,
+      MAPLE_CONFIG_DIR: configDir,
+      FAKE_VM_HOME: vmHome,
+      ...env,
+    });
   }
 
   async function editGh(edit: (gh: GhData) => void): Promise<void> {
@@ -277,6 +299,106 @@ describe('report.mjs', () => {
     // then
     expect(rowFor(result, 'MPL-97')['Claude $']).toBe(want.toFixed(2));
     expect(rowFor(result, 'MPL-6')['Claude $']).toBe('');
+  });
+
+  test('counts a VM session for the card', async () => {
+    // given
+    await writeFile(
+      join(vmProject, `${S1}.jsonl`),
+      [cardStart('MPL-97</command-args>'), assistantLine('msg_1'), assistantLine('msg_1')].join('\n') + '\n',
+    );
+    await mkdir(join(vmProject, S1, 'subagents'), { recursive: true });
+    await writeFile(
+      join(vmProject, S1, 'subagents', 'agent-a.jsonl'),
+      assistantLine('msg_2', 'claude-opus-5-5') + '\n',
+    );
+    const cost = await sessionCost(new LocalRunner(), S1, join(vmHome, '.claude', 'projects'));
+    // when
+    const result = await reportVm();
+    // then
+    expect(result.code).toBe(0);
+    expect(rowFor(result, 'MPL-97')['Claude $']).toBe((cost?.dollars ?? Number.NaN).toFixed(2));
+  });
+
+  test('adds VM dollars to desktop dollars for the same card', async () => {
+    // given
+    await writeFile(
+      join(project, `${S1}.jsonl`),
+      [cardStart('MPL-97</command-args>'), assistantLine('msg_1')].join('\n') + '\n',
+    );
+    await writeFile(
+      join(vmProject, `${S2}.jsonl`),
+      [cardStart('MPL-97</command-args>'), assistantLine('msg_2', 'claude-opus-5-5')].join('\n') + '\n',
+    );
+    const desktop = await sessionCost(new LocalRunner(), S1, join(claudeDir, 'projects'));
+    const vm = await sessionCost(new LocalRunner(), S2, join(vmHome, '.claude', 'projects'));
+    const want = (desktop?.dollars ?? Number.NaN) + (vm?.dollars ?? Number.NaN);
+    // when
+    const result = await reportVm();
+    // then
+    expect(rowFor(result, 'MPL-97')['Claude $']).toBe(want.toFixed(2));
+  });
+
+  test('ignores a VM session for another card', async () => {
+    // given
+    await writeFile(
+      join(vmProject, `${S1}.jsonl`),
+      [cardStart('MPL-970</command-args>'), assistantLine('msg_1')].join('\n') + '\n',
+    );
+    // when
+    const result = await reportVm();
+    // then
+    expect(result.code).toBe(0);
+    expect(rowFor(result, 'MPL-97')['Claude $']).toBe('');
+  });
+
+  test('warns and keeps desktop dollars when the VM has no transcripts dir', async () => {
+    // given
+    await writeFile(
+      join(project, `${S1}.jsonl`),
+      [cardStart('MPL-97</command-args>'), assistantLine('msg_1')].join('\n') + '\n',
+    );
+    await rm(join(vmHome, '.claude'), { recursive: true });
+    const desktop = await sessionCost(new LocalRunner(), S1, join(claudeDir, 'projects'));
+    // when
+    const result = await reportVm();
+    // then
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain('reading vm transcripts: ');
+    expect(rowFor(result, 'MPL-97')['Claude $']).toBe((desktop?.dollars ?? Number.NaN).toFixed(2));
+  });
+
+  test('exits 1 with "reading vm transcripts: ..." when the VM is unreachable', async () => {
+    // when
+    const result = await reportVm({ FAKE_VM_DOWN: '1' });
+    // then
+    expect(result.code).toBe(1);
+    expect(result.stderr).toMatch(/^reading vm transcripts: /);
+  });
+
+  test.each([
+    {
+      name: 'a user entry that is not a card start',
+      lines: [userLine('look at MPL-97'), cardStart('MPL-97</command-args>'), assistantLine('msg_1')],
+    },
+    {
+      name: 'a card key inside an assistant line',
+      lines: [
+        JSON.stringify({
+          type: 'assistant',
+          message: { type: 'user', content: '<command-args>MPL-97</command-args>' },
+        }),
+        assistantLine('msg_1'),
+      ],
+    },
+  ])('skips a VM session whose first user entry is $name', async ({ lines }) => {
+    // given
+    await writeFile(join(vmProject, `${S1}.jsonl`), lines.join('\n') + '\n');
+    // when
+    const result = await reportVm();
+    // then
+    expect(result.code).toBe(0);
+    expect(rowFor(result, 'MPL-97')['Claude $']).toBe('');
   });
 
   test('leaves dollars blank when a transcript uses an unknown model', async () => {

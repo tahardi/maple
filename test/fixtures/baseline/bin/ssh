@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
+
+if (process.env.FAKE_VM_DOWN) {
+  process.stderr.write('ssh: connect to host 192.0.2.5 port 22: No route to host\n');
+  process.exit(255);
+}
+const command = process.argv.at(-1).replaceAll('/home/dev', process.env.FAKE_VM_HOME);
+const result = spawnSync('sh', ['-c', command], { stdio: 'inherit' });
+process.exit(result.status ?? 1);
