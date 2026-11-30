@@ -41,7 +41,7 @@ describe('registerIpc', () => {
     uuid: vi.fn(),
     tmuxConf: '',
     endTmux: vi.fn(),
-    reconnect: vi.fn(),
+    reconnect: vi.fn(() => Promise.resolve(true)),
     runner: fakeRunner(),
     home: '/home/dev',
     hooks: null,

@@ -1,10 +1,21 @@
 import { useState } from 'react';
 import { errorText } from '@shared/errors/errorText';
+import { SSH_LOST_CODE } from '@shared/sessions/sshLostCode';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import styles from './SessionEnded.module.css';
 
 type SessionEndedProps = { tabId: string; exitCode: number | null; resumeFailed: boolean };
+
+function endedMessage(exitCode: number | null, resumeFailed: boolean): string {
+  if (exitCode === SSH_LOST_CODE) {
+    return 'Lost the VM link';
+  }
+
+  const label = resumeFailed ? 'Resume failed' : 'Session ended';
+  const code = exitCode === null ? 'unknown' : String(exitCode);
+  return `${label} (exit code ${code})`;
+}
 
 export function SessionEnded({ tabId, exitCode, resumeFailed }: SessionEndedProps) {
   const [pending, setPending] = useState<'resume' | 'fresh' | null>(null);
@@ -24,9 +35,7 @@ export function SessionEnded({ tabId, exitCode, resumeFailed }: SessionEndedProp
 
   return (
     <div className={styles.overlay}>
-      <p>
-        {resumeFailed ? 'Resume failed' : 'Session ended'} (exit code {exitCode ?? 'unknown'})
-      </p>
+      <p>{endedMessage(exitCode, resumeFailed)}</p>
       <div className={styles.buttons}>
         <Button
           label="Resume"

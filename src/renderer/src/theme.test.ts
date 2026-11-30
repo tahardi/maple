@@ -288,6 +288,21 @@ describe('theme', () => {
     expect(matches, `${path} contains ${matches.join(', ')}`).toEqual([]);
   });
 
+  const paneOverlays = modules.filter(([, css]) =>
+    /background:\s*var\(--overlay\)/.test(css.replace(/::backdrop\s*\{[^}]*\}/g, '')),
+  );
+
+  test.each(paneOverlays)('%s layers its overlay above the terminal canvas', (path, css) => {
+    // given
+    const layer = /z-index:\s*var\(--z-(?:menu|dialog)\)/;
+
+    // when
+    const layered = layer.test(css);
+
+    // then
+    expect(layered, `${path} paints var(--overlay) with no z-index token`).toBe(true);
+  });
+
   test.each(modules)('%s keeps the focus ring', (path, css) => {
     // given
     const source = css;
