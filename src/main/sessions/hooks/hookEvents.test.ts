@@ -3,7 +3,8 @@ import { describe, expect, test, vi } from 'vitest';
 import type { Runner } from '@main/remote/runner';
 import { followHookEvents } from './hookEvents';
 
-function setup() {
+function setup(start = 0) {
+  let clock = start;
   const stop = vi.fn();
   let feed: (line: string) => void = () => undefined;
   const follow = vi.fn((_path: string, onLine: (line: string) => void) => {
@@ -13,9 +14,13 @@ function setup() {
   const runner = { follow } as unknown as Runner;
   const onEvent = vi.fn<(e: HookEvent) => void>();
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const unfollow = followHookEvents(runner, '/home/dev/.xena/hooks.jsonl', onEvent, logger);
+  const isTab = (tabId: string) => tabId === 't1';
+  const unfollow = followHookEvents(runner, '/home/dev/.xena/hooks.jsonl', isTab, onEvent, logger, () => clock);
   return {
     follow,
+    advance: (ms: number) => {
+      clock += ms;
+    },
     stop,
     onEvent,
     logger,
@@ -108,7 +113,13 @@ describe('followHookEvents', () => {
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
     // when
-    const stop = followHookEvents(runner, '/f', () => undefined, logger);
+    const stop = followHookEvents(
+      runner,
+      '/f',
+      () => true,
+      () => undefined,
+      logger,
+    );
 
     // then
     expect(logger.warn).toHaveBeenCalledWith('hook', 'failed', {
@@ -116,6 +127,37 @@ describe('followHookEvents', () => {
       error: 'reaching the VM: no remote',
     });
     expect(stop).not.toThrow();
+  });
+
+  test('drops events for unknown tabs without logging or handing them on', () => {
+    // given
+    const { onEvent, logger, feed } = setup();
+
+    // when
+    feed('{"tabId":"ghost","event":"Stop","notificationType":null}');
+
+    // then
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  test('warns about dropped unknown-tab events at most once a minute, with the count', () => {
+    // given
+    const { logger, feed, advance } = setup(1_000_000);
+    const ghost = '{"tabId":"ghost","event":"Stop","notificationType":null}';
+
+    // when
+    feed(ghost);
+    feed(ghost);
+    advance(59_999);
+    feed(ghost);
+    advance(1);
+    feed(ghost);
+
+    // then
+    expect(logger.warn).toHaveBeenCalledTimes(2);
+    expect(logger.warn).toHaveBeenNthCalledWith(1, 'hook', 'unknown tab', { dropped: 1 });
+    expect(logger.warn).toHaveBeenNthCalledWith(2, 'hook', 'unknown tab', { dropped: 3 });
   });
 
   test('ignores blank lines silently', () => {

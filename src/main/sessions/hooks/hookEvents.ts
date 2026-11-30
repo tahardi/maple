@@ -23,12 +23,30 @@ function parseLine(line: string): HookEvent | null {
   }
 }
 
+const UNKNOWN_WARN_MS = 60_000;
+
 export function followHookEvents(
   runner: Runner,
   path: string,
+  isTab: (tabId: string) => boolean,
   onEvent: (e: HookEvent) => void,
   logger: Logger = appLogger,
+  now: () => number = Date.now,
 ): () => void {
+  let unknown = 0;
+  let warnedAt = -Infinity;
+
+  const dropUnknown = (): void => {
+    unknown += 1;
+    if (now() - warnedAt < UNKNOWN_WARN_MS) {
+      return;
+    }
+
+    logger.warn('hook', 'unknown tab', { dropped: unknown });
+    unknown = 0;
+    warnedAt = now();
+  };
+
   const onLine = (line: string): void => {
     if (line.length > MAX_LINE) {
       logger.warn('hook', 'dropped', { bytes: line.length });
@@ -36,7 +54,9 @@ export function followHookEvents(
     }
 
     const event = parseLine(line);
-    if (event) {
+    if (event && !isTab(event.tabId)) {
+      dropUnknown();
+    } else if (event) {
       logger.info('hook', 'received', { ...event });
       onEvent(event);
     } else if (line.trim() !== '') {

@@ -275,11 +275,16 @@ async function start(): Promise<Zoom> {
     transcriptOffset: (id) => transcriptOffset(runner, id, projectsDir(home)),
     headSha: (worktree) => headSha(runner, worktree),
   });
-  const stopHooks = followHookEvents(runner, eventsFile, (e) => {
-    status.hook(e);
-    recorder.hook(e);
-    prEvents.hook(e);
-  });
+  const stopHooks = followHookEvents(
+    runner,
+    eventsFile,
+    (tabId) => sessions.get(tabId) !== null,
+    (e) => {
+      status.hook(e);
+      recorder.hook(e);
+      prEvents.hook(e);
+    },
+  );
   const autoSync = new AutoSync({
     sessions,
     status,

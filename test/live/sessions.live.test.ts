@@ -53,7 +53,13 @@ describe('SessionManager with a real claude', () => {
     dir = await mkdtemp(join(tmpdir(), 'maple-live-'));
     events = [];
     await writeFile(join(dir, 'hooks.jsonl'), '');
-    stop = followHookEvents(new LocalRunner(), join(dir, 'hooks.jsonl'), (e) => events.push(e), silent);
+    stop = followHookEvents(
+      new LocalRunner(),
+      join(dir, 'hooks.jsonl'),
+      () => true,
+      (e) => events.push(e),
+      silent,
+    );
   });
 
   afterEach(async () => {

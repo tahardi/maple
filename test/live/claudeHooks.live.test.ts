@@ -40,6 +40,7 @@ describe('claude hooks', () => {
     stop = followHookEvents(
       new LocalRunner(),
       eventsFile,
+      () => true,
       (e) => events.push(e),
       createLogger(() => undefined),
     );
