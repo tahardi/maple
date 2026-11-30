@@ -11,6 +11,7 @@ import { FOLLOW_RESTART_MS } from './runner';
 import {
   BACKOFF_MS,
   backoffMs,
+  LINK_CHECK_MS,
   LINK_DOWN,
   REACHABLE_TIMEOUT_MS,
   remoteCommand,
@@ -443,6 +444,58 @@ describe('SshRunner link gate', () => {
     await vi.advanceTimersByTimeAsync(FOLLOW_RESTART_MS);
     expect(spawn).toHaveBeenCalledTimes(1);
     stop();
+  });
+
+  test('follow closes the gate when its ssh loses the link', async () => {
+    // given
+    vi.useFakeTimers();
+    const spawn = fakeSpawn(fakeChild('', 255));
+    const ssh = runner(spawn);
+    // when
+    const stop = ssh.follow('/home/dev/.xena/hooks.jsonl', () => undefined);
+    await vi.advanceTimersByTimeAsync(FOLLOW_RESTART_MS * 2);
+    stop();
+    // then
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(() => ssh.spawnPty(['tmux', 'new-session'], { cwd: '/home/dev/x', env: {}, cols: 120, rows: 40 })).toThrow(
+      LINK_DOWN,
+    );
+  });
+
+  test('a hung master check closes the gate', async () => {
+    // given
+    vi.useFakeTimers();
+    const check = openChild();
+    const ssh = runner(fakeSpawn(check));
+    // when
+    const result = ssh.exec(['git', 'status']);
+    const checked = expect(result).rejects.toThrow(LINK_DOWN);
+    await vi.advanceTimersByTimeAsync(LINK_CHECK_MS);
+    // then
+    await checked;
+    expect(check.kill).toHaveBeenCalled();
+    expect(() => ssh.spawnPty(['tmux', 'new-session'], { cwd: '/home/dev/x', env: {}, cols: 120, rows: 40 })).toThrow(
+      LINK_DOWN,
+    );
+  });
+
+  test('a successful reconnect opens the gate again', async () => {
+    // given
+    const spawnPty = vi.fn<typeof ptySpawn>(() => ({}) as IPty);
+    const ssh = new SshRunner(remote, configDir, {
+      spawn: fakeSpawn(fakeChild('', 255), fakeChild('', 255), fakeChild('', 0)),
+      spawnPty,
+      connect: connectedSocket(),
+    });
+    await expect(ssh.exec(['true'])).rejects.toThrow(LINK_DOWN);
+    const h = hooks();
+    // when
+    const restarted = await ssh.connect(h);
+    ssh.spawnPty(['tmux', 'new-session'], { cwd: '/home/dev/x', env: {}, cols: 120, rows: 40 });
+    // then
+    expect(restarted).toBe(true);
+    expect(h.touch).toHaveBeenCalledTimes(1);
+    expect(spawnPty).toHaveBeenCalledTimes(1);
   });
 });
 

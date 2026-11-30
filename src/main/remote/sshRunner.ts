@@ -29,6 +29,7 @@ export const REACHABLE_TIMEOUT_MS = 3_000;
 export const BACKOFF_MS = 30_000;
 export const BACKOFF_MAX_MS = 300_000;
 export const LINK_CHECK_MS = 3_000;
+export const SSH_FAILED = 255;
 export const LINK_DOWN = 'reaching the VM: the link is down; Maple reconnects when the VM answers';
 
 export function backoffMs(failures: number): number {
@@ -97,10 +98,19 @@ export class SshRunner implements Runner {
 
   follow(path: string, onLine: (line: string) => void): () => void {
     const command = remoteCommand(['tail', '-n', '0', '-F', '--', path]);
-    return followLines(
-      () => (this.linked ? this.deps.spawn('ssh', [...this.base(), this.target, '--', command]) : null),
-      onLine,
-    );
+    return followLines(() => {
+      if (!this.linked) {
+        return null;
+      }
+
+      const child = this.deps.spawn('ssh', [...this.base(), this.target, '--', command]);
+      child.on('close', (code: number | null) => {
+        if (code === SSH_FAILED) {
+          this.linked = false;
+        }
+      });
+      return child;
+    }, onLine);
   }
 
   async start(): Promise<void> {
@@ -166,10 +176,16 @@ export class SshRunner implements Runner {
   // ponytail: one extra ssh -O check per runner call, deduped; add a short result cache if the spawn churn shows
   private linkState(): Promise<boolean> {
     this.checking ??= this.check(LINK_CHECK_MS)
-      .then((up) => {
-        this.linked = up;
-        return up;
-      })
+      .then(
+        (up) => {
+          this.linked = up;
+          return up;
+        },
+        (err: unknown) => {
+          this.linked = false;
+          throw err;
+        },
+      )
       .finally(() => {
         this.checking = null;
       });
@@ -271,7 +287,7 @@ export class SshRunner implements Runner {
     maxBuffer: number,
     timeoutMs?: number,
   ): ReturnType<typeof collect> {
-    if (!(await this.linkState())) {
+    if (!(await this.linkState().catch(() => false))) {
       throw new Error(LINK_DOWN);
     }
 

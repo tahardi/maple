@@ -224,6 +224,17 @@ describe('followLines', () => {
     expect(lines).toEqual(['ok']);
   });
 
+  test('stop ends the retry after a start that gives no child', () => {
+    // given
+    const start = vi.fn<() => ChildProcessWithoutNullStreams | null>(() => null);
+    const stop = followLines(start, () => undefined);
+    // when
+    stop();
+    vi.advanceTimersByTime(FOLLOW_RESTART_MS * 2);
+    // then
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
   test('stop kills the child and never restarts', () => {
     // given
     const child = openChild();
