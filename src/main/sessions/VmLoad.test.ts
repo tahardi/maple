@@ -55,6 +55,19 @@ describe('VmLoad', () => {
     expect(vmLoad.current()).toEqual(goodLoad);
   });
 
+  test('read skips the VM while the link to it is down', async () => {
+    // given
+    const exec = vi.fn();
+    const vmLoad = new VmLoad({ runner: fakeRunner({ exec }), linked: () => Promise.resolve(false) });
+
+    // when
+    await vmLoad.read();
+
+    // then
+    expect(exec).not.toHaveBeenCalled();
+    expect(vmLoad.current()).toEqual({ loadAverage: Infinity, cores: 1, freeBytes: 0 });
+  });
+
   test('a failed read keeps the last reading and logs a warning', async () => {
     // given
     const log = logger();

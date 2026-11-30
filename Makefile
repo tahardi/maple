@@ -35,9 +35,13 @@ audit:
 
 .PHONY: run
 run: node_modules/.package-lock.json
-	@npm run dev -- -- --ozone-platform=x11
+	@npm run dev -- -- --ozone-platform=x11 \
+	    $(dev_stderr)
 
 try_config_dir := $(CURDIR)/.maple-try
+
+# ponytail: drops one known Chromium line; widen only if another one gets as noisy.
+dev_stderr := 2> >(grep --line-buffered -v 'Frame latency is negative' >&2)
 
 .PHONY: try
 try: node_modules/.package-lock.json
@@ -45,7 +49,8 @@ try: node_modules/.package-lock.json
 	@cp $(HOME)/.config/maple/config.json $(try_config_dir)/config.json
 	@MAPLE_CONFIG_DIR=$(try_config_dir) \
 	    TMUX_TMPDIR=$(try_config_dir) \
-	    npm run dev -- -- --ozone-platform=x11
+	    npm run dev -- -- --ozone-platform=x11 \
+	    $(dev_stderr)
 
 .PHONY: test-all
 test-all: test-unit test-socket test-live test-e2e

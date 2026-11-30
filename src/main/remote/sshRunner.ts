@@ -1,4 +1,5 @@
 import { spawn as childSpawn } from 'node:child_process';
+import { connect as netConnect } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { spawn as ptySpawn, type IPty } from 'node-pty';
@@ -15,16 +16,23 @@ import {
   type Runner,
 } from './runner';
 
-export type SshDeps = { spawn: typeof childSpawn; spawnPty: typeof ptySpawn };
+export type SshDeps = { spawn: typeof childSpawn; spawnPty: typeof ptySpawn; connect: typeof netConnect };
 
-export type KeepAliveHooks = {
-  touch: () => void;
-  restarted: () => void;
-  failed: (err: unknown) => void;
-};
+export type ConnectHooks = { touch: () => void; unreachable: () => void };
+
+export type KeepAliveHooks = ConnectHooks & { restarted: () => void; failed: (err: unknown) => void };
 
 export const KEEP_ALIVE_MS = 30_000;
 export const START_TIMEOUT_MS = 60_000;
+export const SSH_PORT = 22;
+export const REACHABLE_TIMEOUT_MS = 3_000;
+export const BACKOFF_MS = 30_000;
+export const BACKOFF_MAX_MS = 300_000;
+
+export function backoffMs(failures: number): number {
+  const wait = BACKOFF_MS * 2 ** (failures - 1);
+  return wait > BACKOFF_MAX_MS / 2 ? BACKOFF_MAX_MS : wait;
+}
 
 export function shellQuote(arg: string): string {
   return `'${arg.replaceAll("'", "'\\''")}'`;
@@ -37,11 +45,14 @@ export function remoteCommand(cmd: string[], cwd?: string): string {
 
 export class SshRunner implements Runner {
   private connecting: Promise<boolean> | null = null;
+  private failures = 0;
+  private nextAttempt = 0;
+  private reported = false;
 
   constructor(
     private readonly remote: RemoteConfig,
     private readonly configDir: string,
-    private readonly deps: SshDeps = { spawn: childSpawn, spawnPty: ptySpawn },
+    private readonly deps: SshDeps = { spawn: childSpawn, spawnPty: ptySpawn, connect: netConnect },
   ) {}
 
   async exec(cmd: string[], opts: ExecOptions = {}): Promise<ExecResult> {
@@ -107,26 +118,69 @@ export class SshRunner implements Runner {
     }
   }
 
+  async reachable(): Promise<boolean> {
+    const socket = this.deps.connect({ host: this.remote.host, port: SSH_PORT });
+    return new Promise((resolve) => {
+      const settle = (answered: boolean): void => {
+        socket.destroy();
+        resolve(answered);
+      };
+
+      socket.setTimeout(REACHABLE_TIMEOUT_MS);
+      socket.once('connect', () => {
+        settle(true);
+      });
+      socket.on('error', () => {
+        settle(false);
+      });
+      socket.once('timeout', () => {
+        settle(false);
+      });
+    });
+  }
+
   async check(): Promise<boolean> {
     const child = this.deps.spawn('ssh', [...this.base(), '-O', 'check', this.target]);
     const result = await collect(child, undefined, MAX_BUFFER);
     return result.code === 0;
   }
 
-  connect(touch: () => void): Promise<boolean> {
-    this.connecting ??= this.reconnect(touch).finally(() => {
+  connect(hooks: ConnectHooks): Promise<boolean> {
+    this.connecting ??= this.reconnect(hooks).finally(() => {
       this.connecting = null;
     });
     return this.connecting;
   }
 
-  private async reconnect(touch: () => void): Promise<boolean> {
+  private async reconnect(hooks: ConnectHooks): Promise<boolean> {
     if (await this.check()) {
+      this.failures = 0;
+      this.nextAttempt = 0;
+      this.reported = false;
       return false;
     }
 
-    touch();
-    await this.start();
+    if (!(await this.reachable())) {
+      if (!this.reported) {
+        this.reported = true;
+        hooks.unreachable();
+      }
+      return false;
+    }
+
+    if (Date.now() < this.nextAttempt) {
+      return false;
+    }
+
+    hooks.touch();
+    try {
+      await this.start();
+    } catch (err) {
+      this.failures += 1;
+      this.nextAttempt = Date.now() + backoffMs(this.failures);
+      throw err;
+    }
+
     return true;
   }
 
@@ -138,7 +192,7 @@ export class SshRunner implements Runner {
       }
       busy = true;
       try {
-        if (await this.connect(hooks.touch)) {
+        if (await this.connect(hooks)) {
           hooks.restarted();
         }
       } catch (err) {
