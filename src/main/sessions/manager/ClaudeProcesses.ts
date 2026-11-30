@@ -218,8 +218,12 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     const quick = Date.now() - proc.launchedAt < RESUME_WINDOW_MS;
     if (exitCode !== SSH_LOST_CODE && proc.resumed && quick) {
       this.log.warn('session', 'resume found no conversation, starting fresh', { tabId: tab.id, code: exitCode });
-      this.launch(tab, { resume: false, prompt: null });
-      return;
+      try {
+        this.launch(tab, { resume: false, prompt: null });
+        return;
+      } catch (err) {
+        this.log.warn('session', 'failed', { operation: 'startFresh', tabId: tab.id, error: errorText(err) });
+      }
     }
 
     this.exited(tab, proc, exitCode);

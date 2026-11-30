@@ -542,6 +542,28 @@ describe('ClaudeProcesses', () => {
     });
   });
 
+  test('a fresh start whose project is gone reports the exit instead of throwing', async () => {
+    // given
+    vi.useFakeTimers();
+    const current = { ...config };
+    const { processes, ptys, logger } = setup(current);
+    const exit = vi.fn();
+    processes.on('exit', exit);
+    processes.launch(tab('planner'), { resume: true, prompt: null });
+    current.projects = [];
+    await vi.advanceTimersByTimeAsync(400);
+    // when
+    ptys[0].emitExit(0);
+    // then
+    expect(exit).toHaveBeenCalledWith('t1', 0);
+    expect(processes.isAlive('t1')).toBe(false);
+    expect(logger.warn).toHaveBeenCalledWith('session', 'failed', {
+      operation: 'startFresh',
+      tabId: 't1',
+      error: 'starting session: unknown project DIG',
+    });
+  });
+
   test('a fresh start that also exits at once is reported', async () => {
     // given
     vi.useFakeTimers();
