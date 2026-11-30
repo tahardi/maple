@@ -31,8 +31,8 @@ The main threat is a well-meaning Claude session that does harm it does not reco
 
 - `misled-session`: a Claude session steered by text it reads, a malicious skill or plugin, or code it runs. It reaches
   the sessions, hook server, config dir, vault, Claude config, main process, shell terminals, Jira and GitHub, the
-  app window (through text Maple shows), CI (through workflow changes), the Xena VM, and Obsidian (through the
-  notes and link handlers it can write).
+  app window (through text Maple shows), CI (through workflow changes), the Xena VM, Xena status (through the VM
+  checks it can affect), and Obsidian (through the notes and link handlers it can write).
 - `public-reader`: anyone who reads the public code and findings to plan an attack, opens fork PRs, or comments on
   Taylor's PRs. It reaches CI, the app window, and sessions; Maple ignores fork PRs but shows every author's review
   comments, and sessions read them.
@@ -40,7 +40,7 @@ The main threat is a well-meaning Claude session that does harm it does not reco
 
 ## Trust Boundaries
 
-Maple has fourteen parts:
+Maple has fifteen parts:
 
 - `renderer`: the sandboxed app window.
 - `main-process`: the Node process that runs git, gh, the Jira client, the pollers, and IPC handlers.
@@ -58,6 +58,8 @@ Maple has fourteen parts:
 - `xena-vm`: the Xena VM, reached over one SSH master connection whose control socket is in Maple's config dir.
 - `vault-gateway`: the desktop vault gateway socket, forwarded into the VM at `~/.xena/vault.sock`.
 - `obsidian`: Obsidian, or whatever app is registered for `obsidian://` links, which Maple asks to open vault notes.
+- `xena-status`: the desktop `xena` CLI, which Maple runs as `xena status --json` every 30 seconds when `remote` is set,
+  and whose reasons the window shows as a red notice.
 
 The boundaries between them:
 
@@ -133,6 +135,10 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
   limit, and any program in the VM can replace the desktop clipboard at any time.
 - `vault-gateway`: trusted with deciding which vault requests from the VM to allow. Its limits are unknown; they live
   in Xena.
+- `xena-status`: trusted with telling Maple whether Xena's network cut, services, alerts, guardrail runs, and audit look
+  healthy, as short reason lines. Limited by running with no shell, a 20 second timeout, an output cap, a strict schema
+  check that keeps only built reason lines, its stderr going to the log only, and text-only drawing. It is found
+  through PATH, and anything that can change Xena's state files can make it report green.
 - `obsidian`: trusted with opening one vault note when Taylor asks. Limited to Markdown notes inside the vault, but
   whatever app owns `obsidian://` links runs with its plugins.
 
@@ -145,7 +151,9 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
 
 ## Build, Deploy, and Monitor
 
-Sessions run `make pre-pr` in the sandbox, and GitHub Actions runs format, lint, typecheck, tests, audit, package, and
+Sessions run `make pre-pr` in the sandbox. `make` installs with `npm ci --ignore-scripts`, so no package's install
+script runs, and then runs only Maple's own `postinstall`, which downloads Electron and rebuilds `node-pty`, whose
+native build steps still run. GitHub Actions runs format, lint, typecheck, tests, audit, package, and
 e2e on every PR. Taylor runs `make install` from the main checkout after a pull; the build is unsigned and nothing
 checks its commit. `make try` runs unreviewed branch code on the desktop. Monitoring is the scrubbed main log, the
 event log, state backups, the Findings tab, and bug reports, with no alerts. The Security Pass reads this model from

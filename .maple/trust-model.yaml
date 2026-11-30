@@ -129,6 +129,18 @@ components:
     what: The desktop vault gateway socket, forwarded into the VM at ~/.xena/vault.sock
     trusted_with: Deciding which vault requests from the VM to allow
     limited_by: unknown; Maple only forwards the socket, and the gateway's own checks live in Xena
+  - id: xena-status
+    what: >-
+      The desktop xena CLI, which Maple runs as xena status --json every 30 seconds when remote is set, and whose
+      parsed reasons the window shows as a red notice
+    trusted_with: >-
+      Telling Maple whether Xena's network cut, services, alerts, guardrail runs, and audit look healthy, as short
+      reason lines drawn as text
+    limited_by: >-
+      Run on the desktop with an argument array and no shell, a 20 second timeout and the default 1 MB output cap, a
+      strict schema check that keeps only built reason lines, its stderr sent to the log only, and React text
+      rendering with no HTML. Gaps: the binary is found through PATH, and anything that can change Xena's state files
+      can make it report green
   - id: obsidian
     what: Obsidian, or whatever desktop app is registered for obsidian:// links, which Maple asks to open vault notes
     trusted_with: Opening one vault note when Taylor asks
@@ -153,6 +165,7 @@ attackers:
       - renderer
       - ci
       - xena-vm
+      - xena-status
       - obsidian
   - id: public-reader
     who: >-
@@ -262,9 +275,11 @@ users:
     access: The credentials Xena installs in the VM, including a Jira bot token, and Taylor's Claude login
 build:
   built: >-
-    make pre-pr in sandboxed sessions with npm install scripts on; GitHub Actions on every PR and push to main runs
-    format, lint, typecheck, unit and socket tests, npm audit, package, and e2e; exact dependency pins, a committed
-    lockfile, and weekly Dependabot updates
+    make pre-pr in sandboxed sessions, with dependencies installed by npm ci --ignore-scripts so no package's install
+    script runs, then Maple's own postinstall, which downloads Electron and rebuilds node-pty from source, so
+    node-pty's native build steps still run; GitHub Actions on every PR and push to main runs the same make targets
+    for format, lint, typecheck, unit and socket tests, npm audit, package, and e2e; exact dependency pins, a
+    committed lockfile, and weekly Dependabot updates
   deployed: >-
     Taylor runs make install from the main checkout after a pull, which copies an unsigned build to
     ~/.local/share/maple/app and adds a launcher that starts it through the login shell; make install-apparmor grants
