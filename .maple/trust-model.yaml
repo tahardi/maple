@@ -153,6 +153,18 @@ components:
     limited_by: >-
       Only Markdown notes inside the vault get a link, with symlinks resolved, broken links refused, and the path
       encoded. Gap: whatever app is registered for those links runs, with its plugins active
+  - id: baseline-report
+    what: >-
+      The baseline report script Taylor runs by hand on the desktop, which reads Claude transcripts from the desktop
+      and, when remote is set, from the VM over the same SSH options and control socket as Maple
+    trusted_with: >-
+      Turning transcripts into per-card dollar totals in a table Taylor reads, using the VM key as a path passed to
+      ssh and never read
+    limited_by: >-
+      VM transcripts treated as untrusted: only card keys matching the MPL number pattern and numbers reach the table,
+      VM file names are quoted and passed after -- back to the VM only, and control characters in VM file names and
+      error text are replaced before printing. Gaps: any program in the VM can forge or inflate any card's dollar
+      figure, and each ssh read buffers up to 256 MB
 attackers:
   - id: misled-session
     who: >-
@@ -173,6 +185,7 @@ attackers:
       - xena-vm
       - xena-status
       - obsidian
+      - baseline-report
   - id: public-reader
     who: >-
       Anyone on the internet, who can read all of Maple's and Xena's code, this model, and past findings, and can open
@@ -240,11 +253,12 @@ boundaries:
       Timeouts on every call, argument arrays, card keys checked by pattern, fork PRs ignored, merges pinned to the
       head commit and base branch, token never logged, logs scrubbed
   - id: vm-to-desktop
-    between: [xena-vm, main-process, renderer, vault-gateway]
+    between: [xena-vm, main-process, renderer, vault-gateway, baseline-report]
     crosses: >-
       Command output, file reads, and followed log lines from the VM, including the hooks events file, the raw
       ssh -t terminal streams of sessions and shells, escape codes included, which the main process passes to the
-      window, OSC 52 clipboard text inside those streams, and VM requests through the forwarded vault socket
+      window, OSC 52 clipboard text inside those streams, VM requests through the forwarded vault socket, and VM
+      transcripts, file names, and error text read by the baseline report
     checks: >-
       Pinned host key with strict checking, ssh config ignored, no agent or X11 forwarding, arguments shell-quoted,
       environment values sent through SendEnv and never on a command line, output size and time limits; the main
@@ -252,7 +266,9 @@ boundaries:
       add-on, OSC 52 clipboard reads are never answered, and planner output is only scanned for card keys; vault
       requests are checked only by the gateway. Gaps: the terminal streams have no size or time limit, OSC 52 clipboard
       writes reach the desktop clipboard unchecked at any time, not only after Taylor selects text, and any desktop
-      process running as Taylor can reuse the open SSH connection through the control socket without a touch
+      process running as Taylor can reuse the open SSH connection through the control socket without a touch; the
+      baseline report keeps only card keys and numbers from VM transcripts and replaces control characters in VM text
+      it prints, but cannot tell forged dollar figures from real ones
   - id: main-to-obsidian
     between: [main-process, obsidian]
     crosses: obsidian://open links for one vault note, handed to the desktop's link handler
