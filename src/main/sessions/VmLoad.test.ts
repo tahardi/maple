@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { LINK_DOWN } from '@main/remote/sshRunner';
 import { fakeRunner } from '@main/testing/fakeRunner';
 import { LOAD_COMMAND, parseLoad, VmLoad } from './VmLoad';
 
@@ -55,17 +56,19 @@ describe('VmLoad', () => {
     expect(vmLoad.current()).toEqual(goodLoad);
   });
 
-  test('read skips the VM while the link to it is down', async () => {
+  test('a read keeps the last reading when the link is down', async () => {
     // given
-    const exec = vi.fn();
-    const vmLoad = new VmLoad({ runner: fakeRunner({ exec }), linked: () => Promise.resolve(false) });
+    const log = logger();
+    const exec = vi.fn().mockRejectedValue(new Error(LINK_DOWN));
+    const vmLoad = new VmLoad({ runner: fakeRunner({ exec }), logger: log });
 
     // when
     await vmLoad.read();
 
     // then
-    expect(exec).not.toHaveBeenCalled();
     expect(vmLoad.current()).toEqual({ loadAverage: Infinity, cores: 1, freeBytes: 0 });
+    expect(log.warn).toHaveBeenCalledTimes(1);
+    expect(log.warn).toHaveBeenCalledWith('remote', 'failed', { operation: 'vmLoad', error: LINK_DOWN });
   });
 
   test('a failed read keeps the last reading and logs a warning', async () => {

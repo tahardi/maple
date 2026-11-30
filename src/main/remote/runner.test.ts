@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { RemoteConfig } from '@shared/types/config/remoteConfig';
-import { collect, FOLLOW_MAX_LINE, followLines, vmHome } from './runner';
+import { collect, FOLLOW_MAX_LINE, FOLLOW_RESTART_MS, followLines, MAX_STDERR, vmHome } from './runner';
 
 type FakeChild = EventEmitter & { stdout: PassThrough; stderr: PassThrough; stdin: PassThrough; kill: () => void };
 
@@ -123,6 +123,17 @@ describe('collect', () => {
     await expect(result).rejects.toThrow('running command: output exceeds 4 bytes');
     expect(child.kill).toHaveBeenCalled();
   });
+
+  test('rejects and kills the child when stderr passes its cap', async () => {
+    // given
+    const child = openChild();
+    // when
+    const result = collect(asChild(child), undefined, 1024);
+    child.stderr.emit('data', Buffer.alloc(MAX_STDERR + 1, 'e'));
+    // then
+    await expect(result).rejects.toThrow(`running command: error output exceeds ${String(MAX_STDERR)} bytes`);
+    expect(child.kill).toHaveBeenCalled();
+  });
 });
 
 describe('followLines', () => {
@@ -207,6 +218,32 @@ describe('followLines', () => {
     vi.advanceTimersByTime(5000);
     // then
     expect(start).toHaveBeenCalledTimes(2);
+  });
+
+  test('retries 5 seconds after a start that gives no child', () => {
+    // given
+    const child = openChild();
+    const start = vi.fn<() => ChildProcessWithoutNullStreams | null>().mockReturnValueOnce(null);
+    start.mockReturnValueOnce(asChild(child));
+    const lines: string[] = [];
+    followLines(start, (line) => lines.push(line));
+    // when
+    vi.advanceTimersByTime(FOLLOW_RESTART_MS);
+    child.stdout.emit('data', Buffer.from('ok\n'));
+    // then
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(lines).toEqual(['ok']);
+  });
+
+  test('stop ends the retry after a start that gives no child', () => {
+    // given
+    const start = vi.fn<() => ChildProcessWithoutNullStreams | null>(() => null);
+    const stop = followLines(start, () => undefined);
+    // when
+    stop();
+    vi.advanceTimersByTime(FOLLOW_RESTART_MS * 2);
+    // then
+    expect(start).toHaveBeenCalledTimes(1);
   });
 
   test('stop kills the child and never restarts', () => {
