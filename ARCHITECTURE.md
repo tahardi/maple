@@ -243,7 +243,7 @@ In the VM home: `.xena/maple-tmux.conf`, config for the `maple` tmux server, rew
 `.local/state/maple/findings/`, where sessions write findings.
 
 Outside it: the Jira credentials file at `MAPLE_JIRA_ENV` (default `~/.config/jira/env`), shared with other tools, and
-`.maple-try/` in the repo, the throwaway config dir `make try` uses. Its sessions share the VM's tmux server; tab ids never
+`.maple-try/` in the repo, the throwaway config dir `make try` uses, which holds a copy of the VM config. Its sessions share the VM's tmux server; tab ids never
 collide.
 
 ## Glossary
