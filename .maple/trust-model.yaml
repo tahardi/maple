@@ -236,13 +236,10 @@ boundaries:
     checks: >-
       git runs in the VM through the runner with argument arrays, core.fsmonitor=false, and repo filter commands
       blanked; worktree reads and viewer writes are refused unless realpath, run in the VM, keeps them inside the
-      worktree; findings files are read through the runner by one VM command that opens the file once and refuses it
-      unless it is a regular file, not a symlink, and under 2 MB, then schema-checked and shown as plain text; Taylor's
-      decisions record is written by the desktop only, and a copy is placed in the VM outside every path a session may
-      write, so a session can read a decision and cannot forge one; decisions, severity overrides, handovers, and
-      applied marks a session writes into a findings file are replaced from the desktop record on every read. Gap: any
-      session can write any card's findings file. Gap: a worktree's GitHub origin remote picks which repo the card tab's
-      PR and merge come from, even a repo not in the project config
+      worktree; findings files capped at 2 MB, schema-checked, and shown
+      as plain text. Gap: any session can write any card's findings file, including forged decisions. Gap: a
+      worktree's GitHub origin remote picks which repo the card tab's PR and merge come from, even a repo not in the
+      project config
   - id: sessions-to-host-files
     between: [sessions, main-process, shell-terminals, claude-config, config-dir, vault]
     crosses: File writes and edits through Claude's Write and Edit tools, which the Bash sandbox does not cover
