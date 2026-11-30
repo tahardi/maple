@@ -236,8 +236,14 @@ boundaries:
     checks: >-
       git runs in the VM through the runner with argument arrays, core.fsmonitor=false, and repo filter commands
       blanked; worktree reads and viewer writes are refused unless realpath, run in the VM, keeps them inside the
-      worktree; findings files capped at 2 MB, schema-checked, and shown
-      as plain text. Gap: any session can write any card's findings file, including forged decisions. Gap: a
+      worktree; findings files are read through the runner by one VM command that opens the file once and refuses it
+      unless it is a regular file, not a symlink, and under 2 MB, then schema-checked and shown as plain text; Taylor's
+      decisions record is written and read by the desktop only, so a session cannot change what Maple shows or acts on;
+      a copy, including Taylor's reasons, is pushed into the VM for sessions to read; decisions and severity overrides a
+      session writes into a findings file are replaced from the desktop record on every read. Gap: the VM copy sits in
+      the dev user's home, so any session can forge it, and the /card skill trusts it for Apply decisions and its count
+      of findings that need Taylor. Gap: once a finding is handed over, a session's applied mark is taken from the
+      findings file and saved to the desktop record. Gap: any session can write any card's findings file. Gap: a
       worktree's GitHub origin remote picks which repo the card tab's PR and merge come from, even a repo not in the
       project config
   - id: sessions-to-host-files

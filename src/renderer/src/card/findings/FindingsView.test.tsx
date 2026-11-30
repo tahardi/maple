@@ -362,4 +362,23 @@ describe('FindingsView', () => {
     expect(screen.getByRole('button', { name: 'Learn now' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Learn later' })).toBeInTheDocument();
   });
+
+  test('says the findings came from the VM', () => {
+    // given
+    const remote = { host: '192.168.150.10', user: 'dev', keyPath: '/k', knownHostsPath: '/h', vaultSocket: null };
+    useMaple.setState({ config: { ...FAKE_CONFIG, data: FAKE_CONFIG.data && { ...FAKE_CONFIG.data, remote } } });
+    // when
+    render(<FindingsView tabId="t1" file={findingsFile([finding()])} error={null} />);
+    // then
+    expect(screen.getByText('From the VM')).toBeInTheDocument();
+  });
+
+  test('says nothing about the VM without a remote', () => {
+    // given
+    useMaple.setState({ config: FAKE_CONFIG });
+    // when
+    render(<FindingsView tabId="t1" file={findingsFile([finding()])} error={null} />);
+    // then
+    expect(screen.queryByText('From the VM')).not.toBeInTheDocument();
+  });
 });

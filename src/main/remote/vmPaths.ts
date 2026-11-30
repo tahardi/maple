@@ -8,6 +8,10 @@ export function vmFindingsDir(home: string): string {
   return join(home, '.local', 'state', 'maple', 'findings');
 }
 
+export function vmDecisionsDir(home: string): string {
+  return join(home, '.local', 'state', 'maple', 'decisions');
+}
+
 export function vmHooksFile(home: string): string {
   return join(home, '.xena', 'hooks.jsonl');
 }

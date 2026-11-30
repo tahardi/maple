@@ -1,8 +1,10 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { FindingsFile } from '@shared/types/findings/findingsFile';
+import { LocalRunner } from '@main/remote/localRunner';
+import { fakeRunner } from '@main/testing/fakeRunner';
 import { saveFindings } from './saveFindings';
 
 const file: FindingsFile = {
@@ -17,6 +19,7 @@ const file: FindingsFile = {
 
 describe('saveFindings', () => {
   let dir = '';
+  const runner = new LocalRunner();
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'maple-save-findings-'));
@@ -30,22 +33,10 @@ describe('saveFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), '{"old":true}');
     // when
-    await saveFindings(dir, file);
+    await saveFindings(runner, dir, file);
     // then
     expect(JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8'))).toEqual(file);
     expect(await readdir(dir)).toEqual(['MPL-1.json']);
-  });
-
-  test('never writes through a file planted at a temp name', async () => {
-    // given
-    const target = join(dir, 'target.txt');
-    await writeFile(target, 'keep');
-    await symlink(target, join(dir, 'MPL-1.json.maple.tmp'));
-    // when
-    await saveFindings(dir, file);
-    // then
-    expect(await readFile(target, 'utf8')).toBe('keep');
-    expect(JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8'))).toEqual(file);
   });
 
   test('a failed save leaves the old file, removes its temp file, and names the file in the error', async () => {
@@ -53,7 +44,7 @@ describe('saveFindings', () => {
     await mkdir(join(dir, 'MPL-1.json'));
     await writeFile(join(dir, 'MPL-1.json', 'old'), 'keep');
     // when
-    const run = saveFindings(dir, file);
+    const run = saveFindings(runner, dir, file);
     // then
     await expect(run).rejects.toThrow(/^saving findings: MPL-1\.json: /);
     expect(await readdir(dir)).toEqual(['MPL-1.json']);
@@ -80,7 +71,7 @@ describe('saveFindings', () => {
       severityOverride: 'low' as const,
     };
     // when
-    await saveFindings(dir, { ...file, findings: [finding] }, base);
+    await saveFindings(runner, dir, { ...file, findings: [finding] }, base);
     // then
     expect(JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8'))).toEqual({
       ...file,
@@ -116,7 +107,12 @@ describe('saveFindings', () => {
     };
     const base = { ...file, findings: [{ ...finding, visual: stored }] };
     // when
-    await saveFindings(dir, { ...file, findings: [{ ...finding, visual: read, severityOverride: 'low' }] }, base);
+    await saveFindings(
+      runner,
+      dir,
+      { ...file, findings: [{ ...finding, visual: read, severityOverride: 'low' }] },
+      base,
+    );
     // then
     expect(JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8'))).toEqual({
       ...file,
@@ -124,11 +120,41 @@ describe('saveFindings', () => {
     });
   });
 
+  test('leaves no temp file behind', async () => {
+    // given
+    // when
+    await saveFindings(runner, dir, file);
+    // then
+    expect(await readdir(dir)).toEqual(['MPL-1.json']);
+  });
+
+  test('replaces a file written by the VM', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, round: 3 }));
+    // when
+    await saveFindings(runner, dir, file);
+    // then
+    expect(JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8'))).toEqual(file);
+  });
+
+  test('fails without touching the file when the runner refuses', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), 'keep');
+    const refusing = fakeRunner({
+      exec: vi.fn().mockResolvedValue({ stdout: '', stderr: 'Permission denied', code: 1 }),
+    });
+    // when
+    const run = saveFindings(refusing, dir, file);
+    // then
+    await expect(run).rejects.toThrow(/^saving findings: MPL-1\.json: writing /);
+    expect(await readFile(join(dir, 'MPL-1.json'), 'utf8')).toBe('keep');
+  });
+
   test('refuses a bad card key', async () => {
     // given
     const bad = { ...file, card: '../MPL-1' };
     // when
-    const run = saveFindings(dir, bad);
+    const run = saveFindings(runner, dir, bad);
     // then
     await expect(run).rejects.toThrow('saving findings: bad card key ../MPL-1');
   });

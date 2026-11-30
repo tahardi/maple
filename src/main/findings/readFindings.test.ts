@@ -2,7 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { LocalRunner } from '@main/remote/localRunner';
+import { fakeRunner } from '@main/testing/fakeRunner';
+import { MAX_BYTES } from '@main/util/paths';
 import { readFindings } from './readFindings';
 
 function finding(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -61,19 +64,23 @@ function file(findings: Record<string, unknown>[], overrides: Record<string, unk
 
 describe('readFindings', () => {
   let dir = '';
+  let outside = '';
+  const runner = new LocalRunner();
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'maple-findings-'));
+    outside = await mkdtemp(join(tmpdir(), 'maple-outside-'));
   });
 
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
   });
 
   test('returns null when the file is missing', async () => {
     // given
     // when
-    const got = await readFindings(dir, 'MPL-1');
+    const got = await readFindings(runner, dir, 'MPL-1');
     // then
     expect(got).toBeNull();
   });
@@ -188,7 +195,7 @@ describe('readFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify(content));
     // when
-    const got = await readFindings(dir, 'MPL-1');
+    const got = await readFindings(runner, dir, 'MPL-1');
     // then
     expect(got).toEqual(want);
   });
@@ -223,24 +230,33 @@ describe('readFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), content);
     // when
-    const read = readFindings(dir, 'MPL-1');
+    const read = readFindings(runner, dir, 'MPL-1');
     // then
     await expect(read).rejects.toThrow(want);
   });
 
   test.each([
     {
-      name: 'a symlink',
+      name: 'a symlink to a file outside the folder',
       make: async (path: string) => {
-        await writeFile(join(dir, 'secret.json'), '{}');
-        await symlink(join(dir, 'secret.json'), path);
+        await writeFile(join(outside, 'secret.json'), JSON.stringify(file([finding()])));
+        await symlink(join(outside, 'secret.json'), path);
       },
+      want: 'reading findings: MPL-1.json is not a regular file',
+    },
+    {
+      name: 'a symlink to nothing',
+      make: async (path: string) => {
+        await symlink(join(outside, 'gone.json'), path);
+      },
+      want: 'reading findings: MPL-1.json is not a regular file',
     },
     {
       name: 'a folder',
       make: async (path: string) => {
         await mkdir(path);
       },
+      want: 'reading findings: MPL-1.json is not a regular file',
     },
     {
       name: 'a named pipe',
@@ -248,29 +264,77 @@ describe('readFindings', () => {
         execFileSync('mkfifo', [path]);
         return Promise.resolve();
       },
+      want: 'reading findings: MPL-1.json is not a regular file',
     },
-  ])('throws on $name in place of the file', async ({ make }) => {
+    {
+      name: 'a file over 2 MB',
+      make: async (path: string) => {
+        await writeFile(path, ' '.repeat(MAX_BYTES + 1));
+      },
+      want: 'reading findings: MPL-1.json is over 2 MB',
+    },
+  ])('refuses $name in place of the file', async ({ make, want }) => {
     // given
     await make(join(dir, 'MPL-1.json'));
     // when
-    const read = readFindings(dir, 'MPL-1');
+    const read = readFindings(runner, dir, 'MPL-1');
     // then
-    await expect(read).rejects.toThrow('reading findings: MPL-1.json is not a regular file');
+    await expect(read).rejects.toThrow(want);
   });
 
-  test('throws on a file over 2 MB without parsing it', async () => {
+  test('reads a findings file through the runner', async () => {
     // given
-    await writeFile(join(dir, 'MPL-1.json'), ' '.repeat(2 * 1024 * 1024 + 1));
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify(file([finding()])));
     // when
-    const read = readFindings(dir, 'MPL-1');
+    const got = await readFindings(runner, dir, 'MPL-1');
     // then
-    await expect(read).rejects.toThrow('reading findings: MPL-1.json is over 2 MB');
+    expect(got).toEqual(file([finding()]));
+  });
+
+  test('reads a file of exactly 2 MB past the size check', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), ' '.repeat(MAX_BYTES));
+    // when
+    const read = readFindings(runner, dir, 'MPL-1');
+    // then
+    await expect(read).rejects.toThrow('reading findings: MPL-1.json: not valid JSON');
+  });
+
+  test('fails rather than showing no findings when the VM read fails', async () => {
+    // given
+    const refusing = fakeRunner({
+      exec: vi.fn().mockResolvedValue({ stdout: '', stderr: 'Permission denied\n', code: 1 }),
+    });
+    // when
+    const read = readFindings(refusing, dir, 'MPL-1');
+    // then
+    await expect(read).rejects.toThrow('reading findings: MPL-1.json: Permission denied');
+  });
+
+  test('checks and reads the file in one VM command with the path as its own argument', async () => {
+    // given
+    const exec = vi.fn().mockResolvedValue({ stdout: '', stderr: '', code: 3 });
+    // when
+    await readFindings(fakeRunner({ exec }), '/vm/findings', 'MPL-1');
+    // then
+    expect(exec).toHaveBeenCalledTimes(1);
+    const cmd: unknown = exec.mock.calls[0][0];
+    expect(cmd).toEqual(['sh', '-c', expect.any(String), 'sh', '/vm/findings/MPL-1.json', String(MAX_BYTES)]);
+  });
+
+  test('fails when the runner cannot reach the VM', async () => {
+    // given
+    const down = fakeRunner({ exec: vi.fn().mockRejectedValue(new Error('reaching the VM: down')) });
+    // when
+    const read = readFindings(down, dir, 'MPL-1');
+    // then
+    await expect(read).rejects.toThrow('reaching the VM');
   });
 
   test.each(['../MPL-1', 'mpl-1', 'MPL-1.json', 'MPL-'])('throws on the bad card key %s', async (key) => {
     // given
     // when
-    const read = readFindings(dir, key);
+    const read = readFindings(runner, dir, key);
     // then
     await expect(read).rejects.toThrow(`reading findings: bad card key ${key}`);
   });

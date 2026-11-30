@@ -1,49 +1,38 @@
-import { constants } from 'node:fs';
-import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FindingsFile } from '@shared/types/findings/findingsFile';
-import { errorText } from '@shared/errors/errorText';
+import type { Runner } from '@main/remote/runner';
+import { MAX_BYTES } from '@main/util/paths';
 import { findingsSchema } from './findingsSchema';
-import { isMissing } from '@main/util/isMissing';
 
 const KEY = /^[A-Z][A-Z0-9]*-\d+$/;
-const MAX_BYTES = 2 * 1024 * 1024;
+const MISSING = 3;
+const IRREGULAR = 4;
+const TOO_BIG = 5;
 
-type Read = { text: string } | { refused: string };
+const READ_SCRIPT = [
+  'p=$1',
+  'max=$2',
+  `if [ ! -e "$p" ] && [ ! -L "$p" ]; then exit ${String(MISSING)}; fi`,
+  `if [ -L "$p" ] || [ ! -f "$p" ]; then exit ${String(IRREGULAR)}; fi`,
+  'exec 3< "$p" || exit 1',
+  'here=$(stat -c %d:%i -- "$p") || exit 1',
+  'opened=$(stat -L -c %d:%i /dev/fd/3) || exit 1',
+  `if [ "$here" != "$opened" ] || [ ! -f /dev/fd/3 ]; then exit ${String(IRREGULAR)}; fi`,
+  'size=$(stat -L -c %s /dev/fd/3) || exit 1',
+  `if [ "$size" -gt "$max" ]; then exit ${String(TOO_BIG)}; fi`,
+  'head -c "$max" <&3',
+].join('\n');
 
 function versionOf(data: unknown): unknown {
   return typeof data === 'object' && data !== null && 'version' in data ? data.version : null;
 }
 
-async function readRegular(path: string): Promise<Read> {
-  let handle;
-  try {
-    handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  } catch (err) {
-    if (err instanceof Error && 'code' in err && err.code === 'ELOOP') {
-      return { refused: 'is not a regular file' };
-    }
-    throw err;
-  }
-  try {
-    const stats = await handle.stat();
-    if (!stats.isFile()) {
-      return { refused: 'is not a regular file' };
-    }
-    if (stats.size > MAX_BYTES) {
-      return { refused: 'is over 2 MB' };
-    }
-    return { text: await handle.readFile('utf8') };
-  } finally {
-    await handle.close();
-  }
-}
-
-export async function readFindings(dir: string, key: string): Promise<FindingsFile | null> {
-  return (await readFindingsWithJson(dir, key))?.file ?? null;
+export async function readFindings(runner: Runner, dir: string, key: string): Promise<FindingsFile | null> {
+  return (await readFindingsWithJson(runner, dir, key))?.file ?? null;
 }
 
 export async function readFindingsWithJson(
+  runner: Runner,
   dir: string,
   key: string,
 ): Promise<{ file: FindingsFile; json: unknown } | null> {
@@ -52,21 +41,27 @@ export async function readFindingsWithJson(
   }
   const name = `${key}.json`;
   const path = join(dir, name);
-  let read: Read;
-  try {
-    read = await readRegular(path);
-  } catch (err) {
-    if (isMissing(err)) {
-      return null;
-    }
-    throw new Error(`reading findings: ${name}: ${errorText(err)}`);
+  const result = await runner.exec(['sh', '-c', READ_SCRIPT, 'sh', path, String(MAX_BYTES)]);
+  if (result.code === MISSING) {
+    return null;
   }
-  if ('refused' in read) {
-    throw new Error(`reading findings: ${name} ${read.refused}`);
+
+  if (result.code === IRREGULAR) {
+    throw new Error(`reading findings: ${name} is not a regular file`);
   }
+
+  if (result.code === TOO_BIG) {
+    throw new Error(`reading findings: ${name} is over 2 MB`);
+  }
+
+  if (result.code !== 0) {
+    throw new Error(`reading findings: ${name}: ${result.stderr.trim()}`);
+  }
+
+  const text = result.stdout;
   let data: unknown;
   try {
-    data = JSON.parse(read.text);
+    data = JSON.parse(text);
   } catch {
     throw new Error(`reading findings: ${name}: not valid JSON`);
   }

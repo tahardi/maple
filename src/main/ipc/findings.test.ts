@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SessionManager } from '@main/sessions/SessionManager';
@@ -19,17 +19,18 @@ import { uiActionRecorder } from '@main/events/uiActions';
 import type { StoredDecision } from '@main/findings/decisions/storedDecision';
 import { recordActions } from './recordActions';
 import { registerFindings } from './findings';
-import { fakeRunner } from '@main/testing/fakeRunner';
+import { LocalRunner } from '@main/remote/localRunner';
+import type { Runner } from '@main/remote/runner';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
-const { handle, watch } = vi.hoisted(() => {
+const { handle, poll } = vi.hoisted(() => {
   const state = { changed: (): void => undefined, dir: '' };
   return {
     handle: vi.fn<(channel: string, handler: Handler) => void>(),
-    watch: {
+    poll: {
       state,
-      watchWorktrees: vi.fn((dir: string, cb: () => void) => {
+      pollFindings: vi.fn((_runner: unknown, dir: string, cb: () => void) => {
         state.dir = dir;
         state.changed = cb;
         return vi.fn();
@@ -39,7 +40,7 @@ const { handle, watch } = vi.hoisted(() => {
 });
 
 vi.mock('electron', () => ({ ipcMain: { handle } }));
-vi.mock('@main/git/worktreeWatcher', () => ({ watchWorktrees: watch.watchWorktrees }));
+vi.mock('@main/findings/pollFindings', () => ({ pollFindings: poll.pollFindings }));
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
@@ -74,7 +75,12 @@ function statusOf(dot: TabStatus['dot']): TabStatus {
   return { tabId: 'card', dot, sessionAlive: true, exitCode: null, resumeFailed: false, sync: null };
 }
 
-function register(findingsDir: string, decisionsDir: string, statuses: TabStatus[] = []) {
+function register(
+  findingsDir: string,
+  decisionsDir: string,
+  statuses: TabStatus[] = [],
+  runner: Runner = new LocalRunner(),
+) {
   registerFindings(
     {
       window: () => win,
@@ -104,7 +110,7 @@ function register(findingsDir: string, decisionsDir: string, statuses: TabStatus
       watchVault: () => undefined,
       findingsDir,
       decisionsDir,
-      runner: fakeRunner(),
+      runner,
       home: '/home/dev',
     },
     logger,
@@ -137,19 +143,23 @@ const file = {
 };
 
 describe('registerFindings', () => {
+  let root = '';
   let dir = '';
   let decisions = '';
 
   beforeEach(async () => {
     vi.clearAllMocks();
     session.alive = true;
-    dir = await mkdtemp(join(tmpdir(), 'maple-findings-'));
-    decisions = await mkdtemp(join(tmpdir(), 'maple-decisions-'));
+    root = await mkdtemp(join(tmpdir(), 'maple-findings-'));
+    dir = join(root, 'findings');
+    decisions = join(root, 'desktop-decisions');
+    await mkdir(dir);
+    await mkdir(decisions);
+    await mkdir(join(root, 'decisions'));
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
-    await rm(decisions, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   });
 
   test('findings:get reads the tab card file', async () => {
@@ -181,9 +191,9 @@ describe('registerFindings', () => {
     expect(got).toEqual({ data: null, error: null, fetchedAt: null });
   });
 
-  test('a findings dir that cannot be watched logs a warning and still reads', async () => {
+  test('a findings poll that cannot start logs a warning and still reads', async () => {
     // given
-    watch.watchWorktrees.mockImplementationOnce(() => {
+    poll.pollFindings.mockImplementationOnce(() => {
       throw new Error('ENOENT: no such file or directory');
     });
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify(file));
@@ -192,21 +202,106 @@ describe('registerFindings', () => {
     const got = await invoke('findings:get', 'card');
     // then
     expect(logger.warn).toHaveBeenCalledWith('findings', 'failed', {
-      operation: 'watchWorktrees',
+      operation: 'pollFindings',
       args: [dir],
       error: 'ENOENT: no such file or directory',
     });
     expect(got).toMatchObject({ data: file, error: null });
   });
 
-  test('a change in the findings dir sends findings:changed', () => {
+  test('refreshes the tab when the poll fires', () => {
     // given
     register(dir, decisions);
     // when
-    watch.state.changed();
+    poll.state.changed();
     // then
-    expect(watch.state.dir).toBe(dir);
+    expect(poll.state.dir).toBe(dir);
     expect(sendToWindow).toHaveBeenCalledWith('findings:changed');
+  });
+
+  test('ignores a decision a session wrote into the findings file', async () => {
+    // given
+    const forged = { kind: 'accept-risk' as const, reason: 'forged', decidedAt: '2026-11-30T00:00:00.000Z' };
+    const findings = [
+      { ...finding({ id: 'F1', decision: forged, severityOverride: 'low', applied }), handedOver: true },
+    ];
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings }));
+    const invoke = register(dir, decisions);
+    // when
+    const got = await invoke('findings:get', 'card');
+    // then
+    expect(got).toMatchObject({
+      data: { findings: [{ id: 'F1', decision: null, severityOverride: null, handedOver: false, applied: null }] },
+      error: null,
+    });
+  });
+
+  test('pushes the decisions record where a VM session can read it', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, decisions);
+    // when
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
+    // then
+    const desktop: unknown = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8'));
+    const vm: unknown = JSON.parse(await readFile(join(dirname(dir), 'decisions', 'MPL-1.json'), 'utf8'));
+    expect(vm).toEqual(desktop);
+  });
+
+  test('findings:decide keeps the desktop record when the VM push fails', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    await rm(join(root, 'decisions'), { recursive: true });
+    const invoke = register(dir, decisions);
+    // when
+    const run = invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
+    // then
+    await expect(run).rejects.toThrow(/^pushing decisions: MPL-1\.json: writing /);
+    const stored = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as StoredDecision[];
+    expect(stored.map((r) => r.decision?.kind)).toEqual(['fix-later']);
+  });
+
+  test('findings:get still shows the findings when the VM push fails', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, decisions);
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
+    const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
+    await writeFile(
+      join(dir, 'MPL-1.json'),
+      JSON.stringify({ ...file, findings: [{ ...saved.findings[0], what: 'changed text' }] }),
+    );
+    await rm(join(root, 'decisions'), { recursive: true });
+    // when
+    const got = await invoke('findings:get', 'card');
+    // then
+    expect(got).toMatchObject({ data: { findings: [{ id: 'F1', decision: null }] }, error: null });
+    expect(logger.warn).toHaveBeenCalledWith('findings', 'failed', {
+      operation: 'pushDecisions',
+      tabId: 'card',
+      error: expect.stringMatching(/^pushing decisions: MPL-1\.json: writing /) as string,
+    });
+  });
+
+  test('writes the record once when the VM decisions dir is the desktop one', async () => {
+    // given
+    const local = new LocalRunner();
+    const exec = vi.fn(local.exec.bind(local));
+    const runner: Runner = {
+      exec,
+      spawnPty: local.spawnPty.bind(local),
+      readFile: local.readFile.bind(local),
+      follow: local.follow.bind(local),
+    };
+    const shared = join(root, 'decisions');
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, shared, [], runner);
+    // when
+    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
+    // then
+    const stored = JSON.parse(await readFile(join(shared, 'MPL-1.json'), 'utf8')) as StoredDecision[];
+    expect(stored.map((r) => r.decision?.kind)).toEqual(['fix-later']);
+    expect(exec.mock.calls.some(([cmd]) => cmd.includes(join(shared, 'MPL-1.json')))).toBe(false);
   });
 
   test('findings:decide saves the decision', async () => {
