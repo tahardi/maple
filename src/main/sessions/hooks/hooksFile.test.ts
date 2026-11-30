@@ -1,83 +1,168 @@
 import { execFileSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { HookEvent } from '@shared/types/tabs/hookEvent';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { writeHooksFile } from './hooksFile';
+import { eventSchema } from './hookEvents';
+import { hookCommand, writeHooksFile } from './hooksFile';
 
 type Hooks = { hooks: Record<string, { matcher?: string; hooks: { type: string; command: string }[] }[]> };
 
-describe('writeHooksFile', () => {
+const EVENTS: HookEvent['event'][] = ['UserPromptSubmit', 'Stop', 'SessionStart', 'Notification'];
+
+function jqCommand(event: string): string {
+  return (
+    `/usr/bin/jq -c --arg tabId "$MAPLE_TAB_ID" --arg event ${event} ` +
+    `'{tabId:$tabId,event:$event,notificationType:((.notification_type|strings)//null),` +
+    `backgroundTasks:[(.background_tasks//[])[].type|strings],crons:((.session_crons//[])|length),` +
+    `sessionId:((.session_id|strings)//null),source:((.source|strings)//null)}' ` +
+    `>> "\${MAPLE_HOOKS_FILE:-/dev/null}"`
+  );
+}
+
+describe('hookCommand', () => {
   let dir = '';
 
   beforeEach(async () => {
-    dir = await mkdtemp(join(tmpdir(), 'maple-hooks-'));
+    dir = await mkdtemp(join(tmpdir(), 'hooks-file-'));
   });
 
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  test('writes the five hooks with quoted exec and script paths', async () => {
-    // given
-    const execPath = '/opt/Maple/maple';
-    const scriptPath = '/opt/Maple/resources/maple-hook.mjs';
+  test.each(EVENTS)('builds the %s command', (event) => {
     // when
-    const path = await writeHooksFile(dir, execPath, scriptPath, '/f');
+    const command = hookCommand(event);
+
+    // then
+    expect(command).toBe(jqCommand(event));
+  });
+
+  test('writes nothing and succeeds when no events file is set', () => {
+    // given
+    const env = { ...process.env, MAPLE_TAB_ID: 'tab-1', MAPLE_HOOKS_FILE: undefined };
+
+    // when
+    execFileSync('sh', ['-c', hookCommand('Stop')], { env, cwd: dir, input: '{}' });
+
+    // then
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  test.each([
+    { name: 'an empty payload', payload: {} },
+    {
+      name: 'mistyped simple values',
+      payload: { session_id: 1, background_tasks: [{ type: 2 }], session_crons: [], notification_type: [], source: {} },
+    },
+  ])('defaults $name', async ({ payload }) => {
+    // given
+    const path = join(dir, 'hooks.jsonl');
+    const env = { ...process.env, MAPLE_TAB_ID: 'tab-1', MAPLE_HOOKS_FILE: path };
+
+    // when
+    execFileSync('sh', ['-c', hookCommand('Stop')], { env, input: JSON.stringify(payload) });
+
+    // then
+    const line = JSON.parse(await readFile(path, 'utf8')) as unknown;
+    expect(eventSchema.parse(line)).toEqual({
+      tabId: 'tab-1',
+      event: 'Stop',
+      notificationType: null,
+      backgroundTasks: [],
+      crons: 0,
+      sessionId: null,
+      source: null,
+    });
+  });
+
+  test('the commands append valid event lines', async () => {
+    // given
+    const path = join(dir, 'hooks.jsonl');
+    const payload = {
+      session_id: '0f8c2b1e-4d5a-4b6c-8e7f-9a0b1c2d3e4f',
+      background_tasks: [{ type: 'shell' }],
+      session_crons: [1],
+      source: 'resume',
+    };
+    const env = { ...process.env, MAPLE_TAB_ID: 'tab-1', MAPLE_HOOKS_FILE: path };
+
+    // when
+    for (const event of EVENTS) {
+      const stdin = event === 'Notification' ? { ...payload, notification_type: 'permission_prompt' } : payload;
+      execFileSync('sh', ['-c', hookCommand(event)], { env, input: JSON.stringify(stdin) });
+    }
+
+    // then
+    const lines = (await readFile(path, 'utf8')).trimEnd().split('\n');
+    expect(lines.map((line) => eventSchema.parse(JSON.parse(line)))).toEqual(
+      EVENTS.map((event) => ({
+        tabId: 'tab-1',
+        event,
+        notificationType: event === 'Notification' ? 'permission_prompt' : null,
+        backgroundTasks: ['shell'],
+        crons: 1,
+        sessionId: '0f8c2b1e-4d5a-4b6c-8e7f-9a0b1c2d3e4f',
+        source: 'resume',
+      })),
+    );
+  });
+});
+
+describe('writeHooksFile', () => {
+  let dir = '';
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'hooks-file-'));
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  test('writes the four hooks and the sandbox block', async () => {
+    // when
+    const path = await writeHooksFile(dir, '/f', '/e/hooks.jsonl');
+
     // then
     expect(path).toBe(join(dir, 'hooksFile.json'));
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as Hooks;
-    expect(Object.keys(parsed.hooks).sort()).toEqual([
-      'Notification',
-      'PreToolUse',
-      'SessionStart',
-      'Stop',
-      'UserPromptSubmit',
-    ]);
-    for (const [event, groups] of Object.entries(parsed.hooks)) {
-      expect(groups[0].hooks[0]).toEqual({
-        type: 'command',
-        command: `ELECTRON_RUN_AS_NODE=1 '${execPath}' '${scriptPath}' ${event}`,
-      });
-    }
+    const parsed = JSON.parse(await readFile(path, 'utf8')) as Hooks & { sandbox: unknown };
+    expect(Object.keys(parsed.hooks).sort()).toEqual(['Notification', 'SessionStart', 'Stop', 'UserPromptSubmit']);
     expect(parsed.hooks.Notification[0].matcher).toBe('permission_prompt');
     expect(parsed.hooks.SessionStart[0].matcher).toBeUndefined();
+    expect(parsed.sandbox).toHaveProperty('enabled', true);
   });
 
-  test('matches note writes with the PreToolUse hook', async () => {
-    // given
-    const execPath = '/maple';
-    const scriptPath = '/s.mjs';
+  test('writes the same commands the VM managed settings hold', async () => {
     // when
-    const path = await writeHooksFile(dir, execPath, scriptPath, '/f');
+    const path = await writeHooksFile(dir, '/f', '/e/hooks.jsonl');
+
     // then
     const parsed = JSON.parse(await readFile(path, 'utf8')) as Hooks;
-    expect(parsed.hooks.PreToolUse[0].matcher).toBe('Write|Edit|MultiEdit|mcp__anchorhold__anchorhold_write_note');
-    expect(parsed.hooks.PreToolUse[0].hooks[0].command.endsWith(' PreToolUse')).toBe(true);
+    for (const event of EVENTS) {
+      expect(parsed.hooks[event][0].hooks).toEqual([{ type: 'command', command: hookCommand(event) }]);
+    }
   });
 
-  test('escapes single quotes in paths', async () => {
-    // given
-    const execPath = "/home/o'neil/maple";
-    const scriptPath = "/home/o'neil/maple-hook.mjs";
+  test('pins the events file so a repo setting cannot move it', async () => {
     // when
-    const path = await writeHooksFile(dir, execPath, scriptPath, '/f');
+    const path = await writeHooksFile(dir, '/f', '/home/me/.config/maple/hooks.jsonl');
+
     // then
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as Hooks;
-    const command = parsed.hooks.Stop[0].hooks[0].command;
-    expect(command).toBe(`ELECTRON_RUN_AS_NODE=1 '/home/o'\\''neil/maple' '/home/o'\\''neil/maple-hook.mjs' Stop`);
-    expect(
-      execFileSync('sh', ['-c', `set -- ${command.replace('ELECTRON_RUN_AS_NODE=1 ', '')}; printf '%s\\n' "$@"`], {
-        encoding: 'utf8',
-      }),
-    ).toBe(`${execPath}\n${scriptPath}\nStop\n`);
+    const parsed = JSON.parse(await readFile(path, 'utf8')) as { env: unknown };
+    expect(parsed.env).toEqual({ MAPLE_HOOKS_FILE: '/home/me/.config/maple/hooks.jsonl' });
   });
 
   test('turns the sandbox on with no escape hatch and allows writes to the findings dir', async () => {
     // given
     const findingsDir = '/home/me/.config/maple/findings';
+
     // when
-    const path = await writeHooksFile(dir, '/maple', '/s.mjs', findingsDir);
+    const path = await writeHooksFile(dir, findingsDir, '/e/hooks.jsonl');
+
     // then
     const parsed = JSON.parse(await readFile(path, 'utf8')) as { sandbox: unknown };
     expect(parsed.sandbox).toEqual({
@@ -91,8 +176,10 @@ describe('writeHooksFile', () => {
   test('creates the config dir when it is missing', async () => {
     // given
     const missing = join(dir, 'nested', 'maple');
+
     // when
-    const path = await writeHooksFile(missing, '/maple', '/s.mjs', '/f');
+    const path = await writeHooksFile(missing, '/f', '/e/hooks.jsonl');
+
     // then
     expect(JSON.parse(await readFile(path, 'utf8'))).toHaveProperty('hooks.Stop');
   });

@@ -1,27 +1,26 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { HookEvent } from '@shared/types/tabs/hookEvent';
 
-function quote(value: string): string {
-  return `'${value.replaceAll("'", `'\\''`)}'`;
+const EVENT_FILTER =
+  '{tabId:$tabId,event:$event,notificationType:((.notification_type|strings)//null),' +
+  'backgroundTasks:[(.background_tasks//[])[].type|strings],crons:((.session_crons//[])|length),' +
+  'sessionId:((.session_id|strings)//null),source:((.source|strings)//null)}';
+
+export function hookCommand(event: HookEvent['event']): string {
+  const target = '"${MAPLE_HOOKS_FILE:-/dev/null}"';
+  return `/usr/bin/jq -c --arg tabId "$MAPLE_TAB_ID" --arg event ${event} '${EVENT_FILTER}' >> ${target}`;
 }
 
-export async function writeHooksFile(
-  dir: string,
-  execPath: string,
-  scriptPath: string,
-  findingsDir: string,
-): Promise<string> {
-  const cmd = `ELECTRON_RUN_AS_NODE=1 ${quote(execPath)} ${quote(scriptPath)}`;
-  const hook = (event: string) => [{ type: 'command', command: `${cmd} ${event}` }];
+export async function writeHooksFile(dir: string, findingsDir: string, eventsFile: string): Promise<string> {
+  const hook = (event: HookEvent['event']) => [{ type: 'command', command: hookCommand(event) }];
   const content = {
+    env: { MAPLE_HOOKS_FILE: eventsFile },
     hooks: {
       Stop: [{ hooks: hook('Stop') }],
       UserPromptSubmit: [{ hooks: hook('UserPromptSubmit') }],
       SessionStart: [{ hooks: hook('SessionStart') }],
       Notification: [{ matcher: 'permission_prompt', hooks: hook('Notification') }],
-      PreToolUse: [
-        { matcher: 'Write|Edit|MultiEdit|mcp__anchorhold__anchorhold_write_note', hooks: hook('PreToolUse') },
-      ],
     },
     sandbox: {
       enabled: true,

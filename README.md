@@ -19,10 +19,9 @@ make lint
 make typecheck
 make audit  # fail on high or critical npm advisories
 make package  # build Maple and package it into dist/linux-unpacked
-make test-unit  # run the unit tests, except the socket tests
-make test-socket  # run the tests that open Unix sockets, which sandboxed runs cannot do
+make test-unit  # run the unit tests
 make test-e2e  # build the app and run the Playwright smoke test (needs a display and tmux, so not in the sandbox)
-make test-all  # run test-unit, test-socket, test-live, and test-e2e
+make test-all  # run test-unit, test-live, and test-e2e
 make clean  # delete node_modules and build and test output
 make run     # start the app in development mode (needs a display, so not in the sandbox)
 make try  # start a separate Maple with its own tabs and sessions, safe to close next to your main one
@@ -42,11 +41,10 @@ It uses your real Jira projects, so give every made-up test card the `test-card`
 ## Tests
 
 - **Unit** (`make test-unit`): Vitest tests next to the code in `src/`. They mock the outside world: recorded Jira and GitHub JSON in `test/fixtures/`, a fake `node-pty`, and git repos built in a temp dir. Fast and free; `make pre-pr` runs them.
-- **Socket** (`make test-socket`): the few unit tests that open Unix sockets for Claude's hooks. They are kept apart because the Claude sandbox blocks sockets.
 - **E2E** (`test/e2e/`, `make test-e2e`): builds Maple and drives the real Electron window with Playwright. Everything outside Maple is fake: a local Jira server serving the recorded JSON, a stub `claude` that echoes its arguments, and a temp config dir. They check that the main process, IPC, and renderer work together. They need a display and tmux.
 - **Live** (`test/live/`, `make test-live`): call Maple's Jira, GitHub, preflight, and session code against the real Jira, `gh`, and `claude`, using your credentials. They check that the outside world still matches the fixtures and fakes the other tests rely on. They cost money and can break when real data changes.
 
-CI runs unit, socket, and e2e on every PR. Live tests run only by hand. The Claude sandbox can run only `make pre-pr`.
+CI runs unit and e2e on every PR. Live tests run only by hand. The Claude sandbox can run only `make pre-pr`.
 
 ## Config
 
@@ -121,7 +119,7 @@ Maple runs Claude sessions with permissions skipped and holds a Jira token, so i
 - Card sessions write findings to `~/.local/state/maple/findings` in the VM, which the VM's managed settings allow.
 - The main process checks every IPC argument, reads files only inside a tab's worktree, and never returns the Jira token.
 - `git` and `gh` run with argument arrays, never through a shell. Commands for the VM, `claude` included, are shell-quoted argument by argument before ssh sends them.
-- The hook socket is private to the user and drops oversized lines.
+- Claude hooks append to an events file Maple follows through the runner; Maple validates every line and drops oversized ones.
 - Terminal clipboard writes (OSC 52) from the VM reach the desktop clipboard. Clipboard reads are never answered.
 - With `remote` set, Maple runs `xena status --json` on the desktop every 30 seconds and shows a red notice when Xena reports a cut network, a service that is down, an open alert, a failed guardrail run, or audit drift.
 

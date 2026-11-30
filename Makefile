@@ -53,15 +53,11 @@ try: node_modules/.package-lock.json
 	    $(dev_stderr)
 
 .PHONY: test-all
-test-all: test-unit test-socket test-live test-e2e
+test-all: test-unit test-live test-e2e
 
 .PHONY: test-unit
 test-unit: node_modules/.package-lock.json
 	@npm run test
-
-.PHONY: test-socket
-test-socket: node_modules/.package-lock.json
-	@npm run test:socket
 
 .PHONY: test-live
 test-live: node_modules/.package-lock.json

@@ -43,7 +43,7 @@ function tab(kind: TabState['kind'], projectKey = 'DIG'): TabState {
 
 const desktopHooks: DesktopHooks = {
   file: '/tmp/maple/hooksFile.json',
-  socket: '/tmp/maple.sock',
+  events: '/tmp/maple/hooks.jsonl',
   findingsDir: '/tmp/maple/findings',
 };
 
@@ -79,7 +79,11 @@ describe('ClaudeProcesses', () => {
     // when
     processes.launch(tab('card'), { resume: false, prompt: '/card DIG-44' });
     // then
-    const env = { MAPLE_TAB_ID: 't1', MAPLE_FINDINGS_DIR: '/home/dev/.local/state/maple/findings' };
+    const env = {
+      MAPLE_TAB_ID: 't1',
+      MAPLE_HOOKS_FILE: '/home/dev/.xena/hooks.jsonl',
+      MAPLE_FINDINGS_DIR: '/home/dev/.local/state/maple/findings',
+    };
     const claude = ['claude', ...base, '--session-id', 's1', '/card DIG-44'];
     expect(vi.mocked(spawnFn).mock.calls[0][0]).toEqual([
       'tmux',
@@ -120,8 +124,21 @@ describe('ClaudeProcesses', () => {
     expect(assignments).toEqual(want === undefined ? [] : [`MAPLE_FINDINGS_DIR=${want}`]);
   });
 
+  test.each([
+    { hooks: null, want: '/home/dev/.xena/hooks.jsonl' },
+    { hooks: desktopHooks, want: '/tmp/maple/hooks.jsonl' },
+  ])('launch gives MAPLE_HOOKS_FILE to a session with hooks $hooks: $want', ({ hooks, want }) => {
+    // given
+    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, hooks);
+    // when
+    processes.launch(tab('vault'), { resume: false, prompt: null });
+    // then
+    const assignments = ptys[0].args.filter((arg) => arg.startsWith('MAPLE_HOOKS_FILE='));
+    expect(assignments).toEqual([`MAPLE_HOOKS_FILE=${want}`]);
+  });
+
   test.each([{ resume: false }, { resume: true }])(
-    'launch without hooks gives no session the snapshot dir, the vault dir, the hook socket, or settings: resume $resume',
+    'launch without hooks passes no settings flag: resume $resume',
     ({ resume }) => {
       // given
       const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, null);
@@ -129,21 +146,23 @@ describe('ClaudeProcesses', () => {
       processes.launch(tab('card'), { resume, prompt: null });
       // then
       const joined = ptys[0].args.join(' ');
-      for (const name of ['MAPLE_SNAPSHOT_DIR', 'MAPLE_VAULT_DIR', 'MAPLE_SOCKET', '--settings']) {
-        expect(joined).not.toContain(name);
-      }
+      expect(joined).not.toContain('--settings');
     },
   );
 
   test.each([{ resume: false }, { resume: true }])(
-    'launch with desktop hooks passes the hooks settings, socket, and desktop findings dir: resume $resume',
+    'launch with desktop hooks passes the hooks settings, events file, and desktop findings dir: resume $resume',
     ({ resume }) => {
       // given
       const { processes, spawnFn } = setup(config, desktopHooks);
       // when
       processes.launch(tab('card'), { resume, prompt: '/card DIG-44' });
       // then
-      const env = { MAPLE_TAB_ID: 't1', MAPLE_SOCKET: '/tmp/maple.sock', MAPLE_FINDINGS_DIR: '/tmp/maple/findings' };
+      const env = {
+        MAPLE_TAB_ID: 't1',
+        MAPLE_HOOKS_FILE: '/tmp/maple/hooks.jsonl',
+        MAPLE_FINDINGS_DIR: '/tmp/maple/findings',
+      };
       const claude = [
         'claude',
         '--dangerously-skip-permissions',

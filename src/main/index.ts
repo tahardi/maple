@@ -13,7 +13,7 @@ import {
   DEFAULT_WAIT_MINUTES,
   loadConfig,
 } from '@main/app/config/config';
-import { hookSocketPath, startHookServer } from '@main/sessions/hooks/hookServer';
+import { followHookEvents } from '@main/sessions/hooks/hookEvents';
 import { writeHooksFile } from '@main/sessions/hooks/hooksFile';
 import { claimInstance } from '@main/app/instance';
 import { defaultRunner } from '@main/app/preflight';
@@ -64,7 +64,7 @@ import { createZoom, type Zoom } from '@main/app/window/zoom/windowZoom';
 import { zoomKey } from '@main/app/window/zoom/zoomKey';
 import { fallbackRunner } from '@main/remote/fallbackRunner';
 import { vmHome, type Runner } from '@main/remote/runner';
-import { vmFindingsDir, vmTmuxConf } from '@main/remote/vmPaths';
+import { vmFindingsDir, vmHooksFile, vmTmuxConf } from '@main/remote/vmPaths';
 import { SshRunner, type ConnectHooks } from '@main/remote/sshRunner';
 import { errorText } from '@shared/errors/errorText';
 
@@ -126,11 +126,18 @@ async function start(): Promise<Zoom> {
   const runner: Runner = ssh ?? fallbackRunner();
   const home = vmHome(remote);
   const tmuxConf = vmTmuxConf(home);
+  const desktop = ssh === null && process.env.MAPLE_LOCAL_RUNNER === '1';
+  const eventsFile = desktop ? join(configDir(), 'hooks.jsonl') : vmHooksFile(home);
   const prepareVm = async (): Promise<string | null> => {
     try {
       const made = await runner.exec(['mkdir', '-p', vmFindingsDir(home)]);
       if (made.code !== 0) {
         throw new Error(`creating findings dir: ${made.stderr.trim()}`);
+      }
+
+      const reset = await runner.exec(['sh', '-c', 'mkdir -p "$(dirname "$1")" && : > "$1"', 'sh', eventsFile]);
+      if (reset.code !== 0) {
+        throw new Error(`resetting hook events file: ${reset.stderr.trim()}`);
       }
 
       await writeTmuxConf(runner, home);
@@ -214,19 +221,8 @@ async function start(): Promise<Zoom> {
   if (prepared !== null) {
     warnings.push(prepared);
   }
-  const socketPath = hookSocketPath();
-  const desktop = ssh === null && process.env.MAPLE_LOCAL_RUNNER === '1';
   const hooks = desktop
-    ? {
-        file: await writeHooksFile(
-          configDir(),
-          process.execPath,
-          join(import.meta.dirname, 'maple-hook.mjs'),
-          findingsDir,
-        ),
-        socket: socketPath,
-        findingsDir,
-      }
+    ? { file: await writeHooksFile(configDir(), findingsDir, eventsFile), events: eventsFile, findingsDir }
     : null;
   appLogger.info('hook', hooks ? 'desktop hooks on' : 'desktop hooks off', { localRunner: desktop });
   const creds = readCreds(jiraEnvPath());
@@ -298,11 +294,16 @@ async function start(): Promise<Zoom> {
     transcriptOffset: (id) => transcriptOffset(runner, id, projectsDir(home)),
     headSha: (worktree) => headSha(runner, worktree),
   });
-  const stopHooks = await startHookServer(socketPath, (e) => {
-    status.hook(e);
-    recorder.hook(e);
-    prEvents.hook(e);
-  });
+  const stopHooks = followHookEvents(
+    runner,
+    eventsFile,
+    (tabId) => sessions.get(tabId) !== null,
+    (e) => {
+      status.hook(e);
+      recorder.hook(e);
+      prEvents.hook(e);
+    },
+  );
   const autoSync = new AutoSync({
     sessions,
     status,
@@ -324,7 +325,7 @@ async function start(): Promise<Zoom> {
     stopPrPoller();
     sessions.killAll();
     terminals.closeAll();
-    void stopHooks();
+    stopHooks();
     void recorder.drain().then(() => {
       app.exit(0);
     });

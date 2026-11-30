@@ -18,7 +18,7 @@ Maple is one Electron app that drives Claude sessions running in tmux on the Xen
 - **Shell terminals.** A card tab can also open plain shells (`src/main/sessions/Terminals.ts`). They run `bash -l` in
   the VM through the runner, outside tmux, with no environment from the desktop, back the `terminal` IPC area, and
   close on quit.
-- **Hook script.** Claude runs `resources/maple-hook.mjs` on each hook. It sends one JSON line to Maple's hook socket.
+- **Hook events file.** Each Claude hook runs one `jq` command that turns the hook's stdin into one JSON line and appends it to the file `MAPLE_HOOKS_FILE` names. Maple follows that file through the runner.
 - **Outside tools.** `git` runs in the VM through the runner, and so do worktree file reads, metadata, path checks, and
   writes from the viewer. `gh` runs as a desktop child process. Both take argument arrays and timeouts. Jira is called
   over REST by one client, `src/main/jira/JiraClient.ts`. `src/shared/` holds types and pure helpers both sides import.
@@ -35,8 +35,8 @@ flowchart LR
     IPC --> SQ["Start queue"]
     SQ --> SM
     SM --> SE["Status engine"]
-    HS["Hook server"] --> SE
-    HS --> ER["Event recorder"]
+    HE["Hook events"] --> SE
+    HE --> ER["Event recorder"]
     SE -->|"fresh PR"| PP["PR poller"]
     AS["Auto-sync"] -->|"latest PR"| PP
     AS -->|"sync prompt"| SM
@@ -44,8 +44,8 @@ flowchart LR
   end
   SM -->|"node-pty"| TMUX["tmux -L maple"]
   TMUX --> CL["claude"]
-  CL -->|"hooks"| HK["maple-hook.mjs"]
-  HK -->|"JSON line"| HS
+  CL -->|"jq appends"| HF["hooks.jsonl"]
+  HF -->|"runner follow"| HE
   PP -->|"gh GraphQL"| GH["GitHub"]
   JC -->|"REST"| JIRA["Jira"]
   SM --> CFG[("config dir")]
@@ -95,14 +95,7 @@ uses the Jira bot token Xena installs.
 reattaches to the same tmux session, up to three times in a row before it reports the exit. Any output resets the
 count.
 
-**Hooks.** Under the local-runner switch with no remote block, Maple writes its hooks file to the config dir and starts
-each session with `--settings <hooks file>` and `MAPLE_SOCKET`, so hook events reach the hook socket. The hooks file
-also forces the Bash sandbox and lets sessions write to Maple's findings folder, which `MAPLE_FINDINGS_DIR` names for
-card and learning tabs. VM sessions get no `--settings`. Xena installs Maple's hooks in the VM as managed settings,
-which also turn the Bash sandbox on, and the hooks append to `~/.xena/hooks.jsonl` keyed on `MAPLE_TAB_ID`; XENA-41 has
-Maple follow that file. Until then, no hook events reach Maple from VM sessions. The hook server,
-`src/main/sessions/hooks/hookServer.ts`, still listens on its socket, validates each line, and hands it to the status
-engine, the event recorder, and PR events.
+**Hooks.** Every session gets `MAPLE_HOOKS_FILE`, the events file its hooks append to: `~/.xena/hooks.jsonl` in the VM, or `hooks.jsonl` in the config dir under the local-runner switch with no remote block. Each hook is one `jq` command that reads Claude's stdin and appends one event line keyed on `MAPLE_TAB_ID`. Both the VM's managed settings and Maple's desktop hooks file also set `MAPLE_HOOKS_FILE` in their `env`, which outranks a repo's own settings, so a repo cannot point the hooks at another file. In the VM, Xena installs those commands as managed settings, which also turn the Bash sandbox on, and sessions get no `--settings`. On the desktop, Maple writes the same commands to its hooks file in the config dir and starts each session with `--settings <hooks file>`. The hooks file also forces the Bash sandbox and lets sessions write to Maple's findings folder, which `MAPLE_FINDINGS_DIR` names for card and learning tabs. Maple creates and empties the events file when it prepares the runner, then follows it with `src/main/sessions/hooks/hookEvents.ts`, which drops lines over 64 KB (the runner stops buffering a line once it passes that size), validates the rest, and hands each event to the status engine, the event recorder, and PR events. Anything in the VM can write the file, so the worst a bad line can do is change status dots.
 
 **Worktrees.** For each card tab the worktree tracker watches `worktreesDir` for folders named after the card key. A
 card may have several worktrees; the tab keeps one selected.
@@ -218,8 +211,7 @@ user switches away while it is still `queued`.
   the last chosen project, and seen dots (`src/main/app/state/state.ts`).
 - `state.json.1` to `.N`: launch backups, newest first, `stateBackups` kept (`src/main/app/state/backupState.ts`).
 - `state.json.corrupt`: an unreadable `state.json`, moved aside at launch.
-- `maple.sock`: the hook socket. It lives in `XDG_RUNTIME_DIR` instead when that is set and `MAPLE_CONFIG_DIR` is
-  not.
+- `hooksFile.json` and `hooks.jsonl`: the desktop hooks settings and the events file they append to, under the local-runner switch only.
 - `logs/main.log`: the main process log with secrets scrubbed (`src/main/app/log/log.ts`).
 - `events/<YYYY-MM-DD>.jsonl`: the event log, one file per local day (`src/main/events/eventLog.ts`).
 - `snapshots/<sessionId>/`: vault notes as they were before a card session first wrote them
@@ -269,8 +261,8 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
   actions) in `events/`, kept as a record of what happened.
 - **Home**: the first tab, with the sprint board, the backlog, the start queue, and the planner. It has no session of
   its own.
-- **Hook**: a command Claude runs on an event such as Stop. Maple's hook script reports each one to the hook socket.
-- **Hook socket**: the Unix socket, `maple.sock`, the hook server listens on.
+- **Hook**: a command Claude runs on an event such as Stop. Each one appends a line to the hook events file.
+- **Hook events file**: `hooks.jsonl`, which hooks append to and Maple follows through the runner.
 - **`idle`** (Idle): no turn has run since spawn, Claude exited mid-turn, or a planner, vault, or learning turn ended.
 - **Learning**: the pinned tab after Vault, shown when `vaultDir` is set. It lists the lesson notes in
   `Learning/Security/`, one per kind of vulnerability, with their to-learn, learned, and comfortable states, and runs

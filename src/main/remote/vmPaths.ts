@@ -7,3 +7,7 @@ export function vmTmuxConf(home: string): string {
 export function vmFindingsDir(home: string): string {
   return join(home, '.local', 'state', 'maple', 'findings');
 }
+
+export function vmHooksFile(home: string): string {
+  return join(home, '.xena', 'hooks.jsonl');
+}

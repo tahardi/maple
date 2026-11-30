@@ -1,4 +1,4 @@
 export type PreflightProblem = {
-  tool: 'claude' | 'gh' | 'git' | 'tmux' | 'ssh' | 'gh-auth' | 'jira-env' | 'claude-trust';
+  tool: 'claude' | 'gh' | 'git' | 'tmux' | 'jq' | 'ssh' | 'gh-auth' | 'jira-env' | 'claude-trust';
   message: string;
 };

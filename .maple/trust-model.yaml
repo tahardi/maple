@@ -54,11 +54,16 @@ components:
       writing findings and decisions, and the SSH connection to the Xena VM
     limited_by: Nothing; it is the trusted base
   - id: hook-server
-    what: The hook script Claude runs and the Unix socket that takes its events
+    what: >-
+      The jq hook commands Claude runs, which append one line per event to the hooks events file any VM program
+      can write, and the main process code that follows that file over SSH, or locally under the local-runner switch
     trusted_with: Passing session status and permission events from Claude sessions to the main process
     limited_by: >-
-      A socket private to the user, oversized lines dropped, every line validated, and events that carry no commands,
-      so the worst case is a wrong status dot or a queued sync prompt
+      The events file path pinned by the VM's managed settings or Maple's desktop hooks settings, oversized lines
+      dropped, every line validated with each text field length-capped and the session id held to the UUID pattern,
+      events for tabs that are not open dropped before logging, junk lines counted once a minute without their text,
+      and events that carry no commands, so the worst case is a wrong status dot or a queued sync prompt; no rate
+      limit yet (XENA-187)
   - id: sessions
     what: >-
       Claude sessions in tmux on the Xena VM, reached through ssh -t, run with permissions skipped under the VM's
@@ -193,17 +198,21 @@ boundaries:
   - id: main-to-sessions
     between: [main-process, sessions]
     crosses: >-
-      Session start over ssh -t with permissions skipped, and only the tab id and VM findings dir as tmux -e
-      arguments
+      Session start over ssh -t with permissions skipped, and only the tab id, VM findings dir, and hooks events
+      file path as tmux -e arguments
     checks: >-
       The ssh pty gets an empty environment, so ssh sends no variables; every argument is shell-quoted; no desktop
-      token, socket, or settings file is passed
+      token, socket, or settings file is passed; the hooks events file path is fixed by Maple and pinned again in
+      the managed or desktop hooks settings
   - id: sessions-to-hook-server
     between: [sessions, hook-server]
-    crosses: One JSON line per hook event
+    crosses: One JSON line per hook event, appended to the hooks events file
     checks: >-
-      Socket private to the user, oversized lines dropped, every line validated; events carry no commands, so the worst
-      case is a wrong status dot or a queued sync prompt
+      Any process in the VM can write the file, so every line is untrusted: lines over 64 KB are dropped while
+      reading, every line is validated with length caps on each text field, and events for tab ids that are not open
+      are dropped before they are logged or handled; events carry no commands, so the worst case is a wrong status
+      dot or a queued sync prompt. Gap: any VM program can write the file at any rate, and events for an open tab are
+      not rate-limited (XENA-187)
   - id: sessions-to-main-files
     between: [sessions, main-process]
     crosses: >-
@@ -232,9 +241,9 @@ boundaries:
   - id: vm-to-desktop
     between: [xena-vm, main-process, renderer, vault-gateway]
     crosses: >-
-      Command output, file reads, and followed log lines from the VM, the raw ssh -t terminal streams of sessions and
-      shells, escape codes included, which the main process passes to the window, OSC 52 clipboard text inside those
-      streams, and VM requests through the forwarded vault socket
+      Command output, file reads, and followed log lines from the VM, including the hooks events file, the raw
+      ssh -t terminal streams of sessions and shells, escape codes included, which the main process passes to the
+      window, OSC 52 clipboard text inside those streams, and VM requests through the forwarded vault socket
     checks: >-
       Pinned host key with strict checking, ssh config ignored, no agent or X11 forwarding, arguments shell-quoted,
       environment values sent through SendEnv and never on a command line, output size and time limits; the main
@@ -278,8 +287,8 @@ build:
     make pre-pr in sandboxed sessions, with dependencies installed by npm ci --ignore-scripts so no package's install
     script runs, then Maple's own postinstall, which downloads Electron and rebuilds node-pty from source, so
     node-pty's native build steps still run; GitHub Actions on every PR and push to main runs the same make targets
-    for format, lint, typecheck, unit and socket tests, npm audit, package, and e2e; exact dependency pins, a
-    committed lockfile, and weekly Dependabot updates
+    for format, lint, typecheck, unit tests, npm audit, package, and e2e; exact dependency pins, a committed
+    lockfile, and weekly Dependabot updates
   deployed: >-
     Taylor runs make install from the main checkout after a pull, which copies an unsigned build to
     ~/.local/share/maple/app and adds a launcher that starts it through the login shell; make install-apparmor grants
@@ -296,4 +305,5 @@ accepted:
   - {"identity": {"kind": "code", "class": "forgeable-decision-store", "file": "src/main/findings/decisions/readDecisions.ts", "hash": "f7e642723da94e3a"}, "title": "Sessions can write Maple's decisions record directly and give it a matching fingerprint", "reason": "This is the known gap, accepted until Xena, that lets sessions write anywhere Taylor can. The fingerprint method is public and has no secret, so only moving sessions into the VM closes it.", "card": "MPL-419", "finding": "F3", "at": "2026-11-17"}
   - {"identity": {"kind": "code", "class": "sandbox-removed", "file": "src/main/sessions/manager/ClaudeProcesses.ts", "hash": "233d27fadfe180d0"}, "title": "With the local escape hatch on, Claude sessions run on the desktop with permissions skipped and no forced sandbox", "reason": "This is only used for testing. You explicitly have to set the flag. Normal Maple runs do not do this", "card": "XENA-39", "finding": "F1", "at": "2026-11-23"}
   - {"identity": {"kind": "code", "class": "untrusted-project-settings-cwd", "file": "src/main/sessions/manager/ClaudeProcesses.ts", "hash": "de9c12da1e6d9832"}, "title": "Desktop vault sessions now start in the vault, so they load Claude settings any session can plant there", "reason": "This only applies with the hand-set local switch, and card sessions there already start in folders sessions can write. It is the same gap as the accepted settings-merge finding, until Xena.", "card": "MPL-471", "finding": "F1", "at": "2026-11-29"}
+  - {"identity": {"kind": "code", "class": "unthrottled-external-calls", "file": "src/main/sessions/hooks/hookEvents.ts", "hash": "77a74ca51688849e"}, "title": "Forged Stop events for a real tab make the desktop call Jira and GitHub every time, with no limit", "reason": "Already tracked as XENA-187; worst case is rate limiting on Taylor's accounts, not data loss.", "card": "XENA-41", "finding": "F7", "at": "2026-11-30"}
 overrides:
