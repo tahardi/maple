@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 
+if (process.env.FAKE_SSH_ARGS) {
+  writeFileSync(process.env.FAKE_SSH_ARGS, JSON.stringify(process.argv.slice(2)));
+}
 if (process.env.FAKE_VM_DOWN) {
   process.stderr.write('ssh: connect to host 192.0.2.5 port 22: No route to host\n');
   process.exit(255);

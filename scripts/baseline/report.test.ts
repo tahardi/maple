@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
@@ -105,13 +105,17 @@ describe('report.mjs', () => {
     return runScript('report.mjs', [dataDir, ...args], { CLAUDE_CONFIG_DIR: claudeDir, MAPLE_CONFIG_DIR: configDir });
   }
 
-  async function reportVm(env: Record<string, string> = {}): Promise<Result> {
+  async function reportVm(
+    env: Record<string, string> = {},
+    paths: { keyPath?: string; knownHostsPath?: string } = {},
+  ): Promise<Result> {
     const remote = {
       host: '192.0.2.5',
       user: 'dev',
       keyPath: join(dir, 'key'),
       knownHostsPath: join(dir, 'known_hosts'),
       vaultSocket: null,
+      ...paths,
     };
     await writeFile(join(configDir, 'config.json'), JSON.stringify({ vaultDir: join(dir, 'vault'), remote }));
     return runScript('report.mjs', [dataDir], {
@@ -374,6 +378,43 @@ describe('report.mjs', () => {
     // then
     expect(result.code).toBe(1);
     expect(result.stderr).toMatch(/^reading vm transcripts: /);
+  });
+
+  test('warns and leaves the card blank when a VM transcript cannot be read', async () => {
+    // given
+    await writeFile(
+      join(vmProject, `${S1}.jsonl`),
+      [cardStart('MPL-97</command-args>'), assistantLine('msg_1')].join('\n') + '\n',
+    );
+    await mkdir(join(vmProject, S1, 'subagents'), { recursive: true });
+    const agent = join(vmProject, S1, 'subagents', 'agent-a.jsonl');
+    await writeFile(agent, assistantLine('msg_2') + '\n');
+    await chmod(agent, 0o000);
+    // when
+    const result = await reportVm();
+    // then
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain(`reading ${join(vmProject, `${S1}.jsonl`)}: `);
+    expect(rowFor(result, 'MPL-97')['Claude $']).toBe('');
+  });
+
+  test('passes ssh the expanded key and known hosts paths and a control path under the config dir', async () => {
+    // given
+    const home = join(dir, 'home');
+    const argsFile = join(dir, 'ssh-args.json');
+    await mkdir(home);
+    // when
+    const result = await reportVm(
+      { HOME: home, FAKE_SSH_ARGS: argsFile },
+      { keyPath: '~/key', knownHostsPath: '~/known_hosts' },
+    );
+    // then
+    expect(result.code).toBe(0);
+    const args = JSON.parse(await readFile(argsFile, 'utf8')) as string[];
+    expect(args[args.indexOf('-i') + 1]).toBe(join(home, 'key'));
+    expect(args).toContain(`UserKnownHostsFile=${join(home, 'known_hosts')}`);
+    expect(args).toContain(`ControlPath=${join(configDir, 'ssh-%C')}`);
+    expect(args.slice(-3, -1)).toEqual(['dev@192.0.2.5', '--']);
   });
 
   test.each([
