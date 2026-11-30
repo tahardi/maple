@@ -241,14 +241,22 @@ describe('WATCH_SCRIPT', () => {
         ['filter.evil.required', 'true'],
       ],
     },
-  ])('never runs $name from the worktree config', async ({ config }) => {
+    {
+      name: "a clean filter whose name holds '='",
+      filter: 'a=b',
+      config: (marker: string) => [
+        ['filter.a=b.clean', `touch ${marker}; cat`],
+        ['filter.a=b.required', 'true'],
+      ],
+    },
+  ])('never runs $name from the worktree config', async ({ config, filter = 'evil' }) => {
     // given
     const worktree = buildRepo(root);
     const marker = join(root, 'ran');
     for (const [key, value] of config(marker)) {
       gitIn(worktree, 'config', key, value);
     }
-    writeFileSync(join(worktree, '.gitattributes'), '* filter=evil\n');
+    writeFileSync(join(worktree, '.gitattributes'), `* filter=${filter}\n`);
     utimesSync(join(worktree, 'keep.txt'), new Date(), new Date(Date.now() + 5000));
 
     // when

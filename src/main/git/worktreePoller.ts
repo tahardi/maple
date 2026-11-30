@@ -3,11 +3,16 @@ import type { ExecResult, Runner } from '@main/remote/runner';
 export const WATCH_SCRIPT = [
   'set -f',
   "IFS='\n'",
-  'set -- -c core.fsmonitor=false',
+  'n=0',
   'for k in $(git -c core.fsmonitor=false config --name-only --get-regexp ' +
     "'^filter\\..*\\.(clean|smudge|process|required)$')",
-  'do case $k in *.required) set -- "$@" -c "$k=false" ;; *) set -- "$@" -c "$k=" ;; esac',
+  'do',
+  'case $k in *.required) v=false ;; *) v= ;; esac',
+  'export "GIT_CONFIG_KEY_$n=$k" "GIT_CONFIG_VALUE_$n=$v"',
+  'n=$((n + 1))',
   'done',
+  'export GIT_CONFIG_COUNT=$n',
+  'set -- -c core.fsmonitor=false',
   'git "$@" rev-parse HEAD && git "$@" status --porcelain=v1 -z --untracked-files=all && ' +
     '{ git "$@" ls-files -z -m -o --exclude-standard | xargs -0 -r stat -c "%s %.Y %n" -- 2>/dev/null || true; }',
 ].join('\n');
