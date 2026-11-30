@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { RemoteConfig } from '@shared/types/config/remoteConfig';
-import { collect, FOLLOW_MAX_LINE, FOLLOW_RESTART_MS, followLines, vmHome } from './runner';
+import { collect, FOLLOW_MAX_LINE, FOLLOW_RESTART_MS, followLines, MAX_STDERR, vmHome } from './runner';
 
 type FakeChild = EventEmitter & { stdout: PassThrough; stderr: PassThrough; stdin: PassThrough; kill: () => void };
 
@@ -121,6 +121,17 @@ describe('collect', () => {
     const result = collect(asChild(child), undefined, 4);
     // then
     await expect(result).rejects.toThrow('running command: output exceeds 4 bytes');
+    expect(child.kill).toHaveBeenCalled();
+  });
+
+  test('rejects and kills the child when stderr passes its cap', async () => {
+    // given
+    const child = openChild();
+    // when
+    const result = collect(asChild(child), undefined, 1024);
+    child.stderr.emit('data', Buffer.alloc(MAX_STDERR + 1, 'e'));
+    // then
+    await expect(result).rejects.toThrow(`running command: error output exceeds ${String(MAX_STDERR)} bytes`);
     expect(child.kill).toHaveBeenCalled();
   });
 });

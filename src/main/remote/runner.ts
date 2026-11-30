@@ -17,6 +17,7 @@ export type Runner = {
 };
 
 export const MAX_BUFFER = 64 * 1024 * 1024;
+export const MAX_STDERR = 1024 * 1024;
 export const FOLLOW_RESTART_MS = 5000;
 export const FOLLOW_MAX_LINE = 64 * 1024;
 
@@ -29,6 +30,7 @@ export function collect(
   return new Promise((resolve, reject) => {
     const out: Buffer[] = [];
     let size = 0;
+    let errSize = 0;
     let stderr = '';
     let done = false;
 
@@ -66,6 +68,14 @@ export function collect(
       out.push(chunk);
     });
     child.stderr.on('data', (chunk: Buffer) => {
+      if (done) {
+        return;
+      }
+      errSize += chunk.length;
+      if (errSize > MAX_STDERR) {
+        fail(new Error(`running command: error output exceeds ${String(MAX_STDERR)} bytes`));
+        return;
+      }
       stderr += chunk.toString('utf8');
     });
     child.on('error', (err: NodeJS.ErrnoException) => {
