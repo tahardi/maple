@@ -151,6 +151,7 @@ describe('controlPath', () => {
       configDir: '/cfg',
       want: '/cfg/ssh-%C',
     },
+    { name: 'the config dir when XDG_RUNTIME_DIR is empty', runtimeDir: '', configDir: '/cfg', want: '/cfg/ssh-%C' },
   ])('uses $name', ({ runtimeDir, configDir, want }) => {
     // given
     vi.stubEnv('XDG_RUNTIME_DIR', runtimeDir);
