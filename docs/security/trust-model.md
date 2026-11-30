@@ -65,9 +65,7 @@ The boundaries between them:
   strict CSP. The sender frame is not checked.
 - `main-to-renderer`: outside text such as cards, PR comments, files, and terminal output. It renders as text, except
   code blocks, which Monaco's colorizer draws as escaped HTML. Links open in the browser.
-- `main-to-sessions`: Maple starts Claude in the VM over `ssh -t` with permissions skipped. Only the tab id and the VM
-  findings dir cross, as tmux arguments; the ssh pty gets an empty environment, so no desktop token, socket, or
-  settings file reaches the session.
+- `main-to-sessions`: Maple starts Claude in the VM over `ssh -t` with permissions skipped. Only the tab id, the VM findings dir, and the hooks events file path cross, as tmux arguments; the ssh pty gets an empty environment, so no desktop token, socket, or settings file reaches the session.
 - `sessions-to-hook-server`: one JSON line per hook event, appended to the hooks events file. Any VM process can write it, so lines over 64 KB are dropped while reading, every line is validated, and unknown tab ids are ignored. Events carry no commands.
 - `sessions-to-main-files`: worktrees, git config, findings, and notes Maple reads. git runs in the VM through the
   runner with fsmonitor off and repo filters blanked, worktree paths are checked with realpath in the VM, and findings
@@ -77,15 +75,7 @@ The boundaries between them:
   Taylor can except a short deny list, including the installed app, shell startup files, and Claude config.
 - `main-to-outside`: Jira and gh calls as Taylor, with timeouts, argument arrays, fork PRs ignored, and merges pinned to
   the head commit.
-- `vm-to-desktop`: command output, file reads, and log lines from the VM, the raw terminal streams of sessions and
-  shells, escape codes included, which reach the app window, clipboard text sent in OSC 52 codes inside those streams,
-  and VM requests through the forwarded vault socket. SSH pins the host key, ignores ssh config, turns off agent and X11
-  forwarding, quotes every argument, sends environment values outside the command line, and limits command output size
-  and time. Maple treats VM output as untrusted. Terminal streams are drawn only as terminal text, with no link add-on,
-  clipboard reads are never answered, and planner output is only scanned for card keys, but the streams have no size or
-  time limit. Clipboard writes from the VM reach the desktop clipboard unchecked at any time, not only after Taylor
-  selects text. Only the gateway checks vault requests. Any desktop process running as Taylor can reuse the open SSH
-  connection without a touch.
+- `vm-to-desktop`: command output, file reads, and log lines from the VM, including the hooks events file, the raw terminal streams of sessions and shells, escape codes included, which reach the app window, clipboard text sent in OSC 52 codes inside those streams, and VM requests through the forwarded vault socket. SSH pins the host key, ignores ssh config, turns off agent and X11 forwarding, quotes every argument, sends environment values outside the command line, and limits command output size and time. Maple treats VM output as untrusted. Terminal streams are drawn only as terminal text, with no link add-on, clipboard reads are never answered, and planner output is only scanned for card keys, but the streams have no size or time limit. Clipboard writes from the VM reach the desktop clipboard unchecked at any time, not only after Taylor selects text. Only the gateway checks vault requests. Any desktop process running as Taylor can reuse the open SSH connection without a touch.
 - `main-to-obsidian`: Open in Obsidian hands one `obsidian://open` link to the desktop's link handler. Only Markdown
   notes inside the vault get through, with symlinks resolved and broken links refused, and the path is encoded.
   Whatever app is registered for those links runs, and Obsidian opens notes sessions wrote with its plugins active.

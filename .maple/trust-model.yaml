@@ -183,8 +183,8 @@ boundaries:
   - id: main-to-sessions
     between: [main-process, sessions]
     crosses: >-
-      Session start over ssh -t with permissions skipped, and only the tab id and VM findings dir as tmux -e
-      arguments
+      Session start over ssh -t with permissions skipped, and only the tab id, VM findings dir, and hooks events
+      file path as tmux -e arguments
     checks: >-
       The ssh pty gets an empty environment, so ssh sends no variables; every argument is shell-quoted; no desktop
       token, socket, or settings file is passed
@@ -223,9 +223,9 @@ boundaries:
   - id: vm-to-desktop
     between: [xena-vm, main-process, renderer, vault-gateway]
     crosses: >-
-      Command output, file reads, and followed log lines from the VM, the raw ssh -t terminal streams of sessions and
-      shells, escape codes included, which the main process passes to the window, OSC 52 clipboard text inside those
-      streams, and VM requests through the forwarded vault socket
+      Command output, file reads, and followed log lines from the VM, including the hooks events file, the raw
+      ssh -t terminal streams of sessions and shells, escape codes included, which the main process passes to the
+      window, OSC 52 clipboard text inside those streams, and VM requests through the forwarded vault socket
     checks: >-
       Pinned host key with strict checking, ssh config ignored, no agent or X11 forwarding, arguments shell-quoted,
       environment values sent through SendEnv and never on a command line, output size and time limits; the main
