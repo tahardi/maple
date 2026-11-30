@@ -77,8 +77,8 @@ describe('followHookEvents', () => {
       line: '{"tabId":"t1","event":"Stop","notificationType":null,"backgroundTasks":[1]}',
     },
     { name: 'a string cron count', line: '{"tabId":"t1","event":"Stop","notificationType":null,"crons":"2"}' },
-    { name: 'a 70,000-character line', line: long, log: ['dropped', { bytes: 70_000 }] },
-  ])('drops $name', ({ line, log = ['malformed', { line: line.slice(0, 200) }] }) => {
+    { name: 'a 70,000-character line', line: long, log: ['dropped', { dropped: 1 }] },
+  ])('drops $name', ({ line, log = ['malformed', { dropped: 1 }] }) => {
     // given
     const { onEvent, logger, feed } = setup();
 
@@ -99,8 +99,8 @@ describe('followHookEvents', () => {
     feed('x'.repeat(65_537));
 
     // then
-    expect(logger.warn).toHaveBeenNthCalledWith(1, 'hook', 'malformed', { line: 'x'.repeat(200) });
-    expect(logger.warn).toHaveBeenNthCalledWith(2, 'hook', 'dropped', { bytes: 65_537 });
+    expect(logger.warn).toHaveBeenNthCalledWith(1, 'hook', 'malformed', { dropped: 1 });
+    expect(logger.warn).toHaveBeenNthCalledWith(2, 'hook', 'dropped', { dropped: 1 });
   });
 
   test('warns and follows nothing when the runner refuses to follow', () => {
@@ -158,6 +158,27 @@ describe('followHookEvents', () => {
     expect(logger.warn).toHaveBeenCalledTimes(2);
     expect(logger.warn).toHaveBeenNthCalledWith(1, 'hook', 'unknown tab', { dropped: 1 });
     expect(logger.warn).toHaveBeenNthCalledWith(2, 'hook', 'unknown tab', { dropped: 3 });
+  });
+
+  test.each([
+    { name: 'malformed', line: '{"tabId":' },
+    { name: 'dropped', line: 'x'.repeat(70_000) },
+  ])('warns about $name lines at most once a minute, with the count and no line text', ({ name, line }) => {
+    // given
+    const { logger, feed, advance } = setup(1_000_000);
+
+    // when
+    feed(line);
+    feed(line);
+    advance(59_999);
+    feed(line);
+    advance(1);
+    feed(line);
+
+    // then
+    expect(logger.warn).toHaveBeenCalledTimes(2);
+    expect(logger.warn).toHaveBeenNthCalledWith(1, 'hook', name, { dropped: 1 });
+    expect(logger.warn).toHaveBeenNthCalledWith(2, 'hook', name, { dropped: 3 });
   });
 
   test('ignores blank lines silently', () => {

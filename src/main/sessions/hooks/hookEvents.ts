@@ -23,7 +23,7 @@ function parseLine(line: string): HookEvent | null {
   }
 }
 
-const UNKNOWN_WARN_MS = 60_000;
+const WARN_MS = 60_000;
 
 export function followHookEvents(
   runner: Runner,
@@ -33,34 +33,35 @@ export function followHookEvents(
   logger: Logger = appLogger,
   now: () => number = Date.now,
 ): () => void {
-  let unknown = 0;
-  let warnedAt = -Infinity;
+  const counts = new Map<string, { dropped: number; warnedAt: number }>();
 
-  const dropUnknown = (): void => {
-    unknown += 1;
-    if (now() - warnedAt < UNKNOWN_WARN_MS) {
+  const drop = (reason: string): void => {
+    const count = counts.get(reason) ?? { dropped: 0, warnedAt: -Infinity };
+    count.dropped += 1;
+    counts.set(reason, count);
+    if (now() - count.warnedAt < WARN_MS) {
       return;
     }
 
-    logger.warn('hook', 'unknown tab', { dropped: unknown });
-    unknown = 0;
-    warnedAt = now();
+    logger.warn('hook', reason, { dropped: count.dropped });
+    count.dropped = 0;
+    count.warnedAt = now();
   };
 
   const onLine = (line: string): void => {
     if (line.length > MAX_LINE) {
-      logger.warn('hook', 'dropped', { bytes: line.length });
+      drop('dropped');
       return;
     }
 
     const event = parseLine(line);
     if (event && !isTab(event.tabId)) {
-      dropUnknown();
+      drop('unknown tab');
     } else if (event) {
       logger.info('hook', 'received', { ...event });
       onEvent(event);
     } else if (line.trim() !== '') {
-      logger.warn('hook', 'malformed', { line: line.slice(0, 200) });
+      drop('malformed');
     }
   };
 
