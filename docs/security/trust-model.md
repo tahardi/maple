@@ -156,6 +156,7 @@ Risks accepted from findings:
 - Sessions can write Maple's decisions record directly and give it a matching fingerprint (MPL-419 F3): This is the known gap, accepted until Xena, that lets sessions write anywhere Taylor can. The fingerprint method is public and has no secret, so only moving sessions into the VM closes it.
 - With the local escape hatch on, Claude sessions run on the desktop with permissions skipped and no forced sandbox (XENA-39 F1): This is only used for testing. You explicitly have to set the flag. Normal Maple runs do not do this
 - Desktop vault sessions now start in the vault, so they load Claude settings any session can plant there (MPL-471 F1): This only applies with the hand-set local switch, and card sessions there already start in folders sessions can write. It is the same gap as the accepted settings-merge finding, until Xena.
+- Forged Stop events for a real tab make the desktop call Jira and GitHub every time, with no limit (XENA-41 F7): Already tracked as XENA-187; worst case is rate limiting on Taylor's accounts, not data loss.
 
 ## Severity Overrides
 
