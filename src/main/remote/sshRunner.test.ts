@@ -16,6 +16,7 @@ import {
   REACHABLE_TIMEOUT_MS,
   remoteCommand,
   shellQuote,
+  SSH_FAILED,
   SshRunner,
 } from './sshRunner';
 
@@ -69,11 +70,13 @@ function fakeChild(stdout: string | Buffer, code: number, stderr = ''): FakeChil
   });
   child.stdout.end(stdout);
   child.stderr.end(stderr);
-  child.on('newListener', (event: string) => {
+  const closeOnListen = (event: string): void => {
     if (event === 'close') {
+      child.off('newListener', closeOnListen);
       setImmediate(() => child.emit('close', code));
     }
-  });
+  };
+  child.on('newListener', closeOnListen);
   return child;
 }
 
@@ -84,6 +87,8 @@ function fakeSpawn(...children: FakeChild[]): typeof childSpawn {
   }
   return spawn as unknown as typeof childSpawn;
 }
+
+const ptyOpts = { cwd: '/home/dev/x', env: {}, cols: 120, rows: 40 };
 
 function live(): FakeChild {
   return fakeChild('', 0);
@@ -449,17 +454,33 @@ describe('SshRunner link gate', () => {
   test('follow closes the gate when its ssh loses the link', async () => {
     // given
     vi.useFakeTimers();
-    const spawn = fakeSpawn(fakeChild('', 255));
-    const ssh = runner(spawn);
+    const spawnPty = vi.fn<typeof ptySpawn>(() => ({}) as IPty);
+    const spawn = fakeSpawn(fakeChild('', SSH_FAILED));
+    const ssh = new SshRunner(remote, configDir, { spawn, spawnPty, connect: connectedSocket() });
     // when
     const stop = ssh.follow('/home/dev/.xena/hooks.jsonl', () => undefined);
     await vi.advanceTimersByTimeAsync(FOLLOW_RESTART_MS * 2);
     stop();
     // then
     expect(spawn).toHaveBeenCalledTimes(1);
-    expect(() => ssh.spawnPty(['tmux', 'new-session'], { cwd: '/home/dev/x', env: {}, cols: 120, rows: 40 })).toThrow(
-      LINK_DOWN,
-    );
+    expect(() => ssh.spawnPty(['tmux', 'new-session'], ptyOpts)).toThrow(LINK_DOWN);
+    expect(spawnPty).not.toHaveBeenCalled();
+  });
+
+  test.each([{ code: 0 }, { code: 1 }])('follow keeps the gate open when its ssh exits $code', async ({ code }) => {
+    // given
+    vi.useFakeTimers();
+    const spawnPty = vi.fn<typeof ptySpawn>(() => ({}) as IPty);
+    const spawn = fakeSpawn(fakeChild('', code), openChild());
+    const ssh = new SshRunner(remote, configDir, { spawn, spawnPty, connect: connectedSocket() });
+    // when
+    const stop = ssh.follow('/home/dev/.xena/hooks.jsonl', () => undefined);
+    await vi.advanceTimersByTimeAsync(FOLLOW_RESTART_MS);
+    stop();
+    ssh.spawnPty(['tmux', 'new-session'], ptyOpts);
+    // then
+    expect(spawn).toHaveBeenCalledTimes(2);
+    expect(spawnPty).toHaveBeenCalledTimes(1);
   });
 
   test('a hung master check closes the gate', async () => {
