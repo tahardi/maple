@@ -236,8 +236,9 @@ boundaries:
     checks: >-
       git runs in the VM through the runner with argument arrays, core.fsmonitor=false, repo filter commands
       blanked, and GIT_NO_LAZY_FETCH=1, so a worktree marked as a partial clone can never make git fetch through its
-      own remote or ssh command (git older than 2.42 ignores it); worktree reads and viewer writes are refused unless realpath, run in the VM, keeps them inside the
-      worktree; findings files are read through the runner by one VM command that opens the file once and refuses it
+      own remote or ssh command (git older than 2.42 ignores it); worktree reads and viewer writes are refused unless
+      realpath, run in the VM, keeps them inside the worktree; findings files are read through the runner by one VM
+      command that opens the file once and refuses it
       unless it is a regular file, not a symlink, and under 2 MB, then schema-checked and shown as plain text; Taylor's
       decisions record is written and read by the desktop only, so a session cannot change what Maple shows or acts on;
       a copy, including Taylor's reasons, is pushed into the VM for sessions to read; decisions and severity overrides a
