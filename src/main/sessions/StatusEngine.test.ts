@@ -1408,17 +1408,16 @@ describe('StatusEngine', () => {
     for (let i = 0; i < 5; i++) {
       engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
     }
-
-    // then
-    expect(getCard).toHaveBeenCalledOnce();
-    expect(prFor).toHaveBeenCalledOnce();
-    expect(engine.lookingUp('t1')).toBe(true);
-
+    const busy = engine.lookingUp('t1');
     deferred.release();
     await vi.waitFor(() => {
       expect(engine.lookingUp('t1')).toBe(false);
     });
+
+    // then
+    expect(busy).toBe(true);
     expect(getCard).toHaveBeenCalledOnce();
+    expect(prFor).toHaveBeenCalledOnce();
   });
 
   test.each([
@@ -1464,7 +1463,7 @@ describe('StatusEngine', () => {
     expect(busy).toBe(false);
   });
 
-  test('a Stop after a new prompt during a lookup runs one more lookup once the first ends', async () => {
+  test('a Stop after a new prompt during a lookup is held until the first lookup ends', () => {
     // given
     const deferred = deferredCard();
     const { sessions, engine, getCard } = setup({ getCard: deferred.getCard });
@@ -1479,7 +1478,19 @@ describe('StatusEngine', () => {
     // then
     expect(engine.lookingUp('t1')).toBe(false);
     expect(getCard).toHaveBeenCalledOnce();
+  });
 
+  test('a held Stop runs one more lookup once the first ends', async () => {
+    // given
+    const deferred = deferredCard();
+    const { sessions, engine, getCard } = setup({ getCard: deferred.getCard });
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    engine.hook({ tabId: 't1', event: 'UserPromptSubmit', notificationType: null });
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+
+    // when
     deferred.release();
     await vi.waitFor(() => {
       expect(getCard).toHaveBeenCalledTimes(2);
@@ -1488,10 +1499,13 @@ describe('StatusEngine', () => {
     await vi.waitFor(() => {
       expect(engine.statuses()[0]?.dot).toBe('ready');
     });
+
+    // then
     expect(getCard).toHaveBeenCalledTimes(2);
+    expect(engine.lookingUp('t1')).toBe(false);
   });
 
-  test('a prompt after a Stop dropped during a lookup cancels the extra lookup', async () => {
+  test('a prompt after a Stop held during a lookup cancels the extra lookup', async () => {
     // given
     const deferred = deferredCard();
     const { sessions, engine, getCard } = setup({ getCard: deferred.getCard });
@@ -1535,14 +1549,15 @@ describe('StatusEngine', () => {
 
     // when
     sessions.emit('spawn', 't1', true);
+    const busy = engine.lookingUp('t1');
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
 
     // then
-    expect(engine.lookingUp('t1')).toBe(false);
-    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    expect(busy).toBe(false);
     expect(getCard).toHaveBeenCalledTimes(2);
   });
 
-  test('the wait limit firing during a lookup waits for it, then looks up once more', async () => {
+  test('the wait limit firing during a lookup starts no second lookup while the first runs', () => {
     // given
     vi.useFakeTimers();
     const deferred = deferredCard();
@@ -1556,13 +1571,29 @@ describe('StatusEngine', () => {
 
     // then
     expect(getCard).toHaveBeenCalledOnce();
+  });
+
+  test('the wait limit firing during a lookup looks up once more when the first ends', async () => {
+    // given
+    vi.useFakeTimers();
+    const deferred = deferredCard();
+    const { sessions, engine, getCard } = setup({ getCard: deferred.getCard });
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null, backgroundTasks: ['shell'] });
+    vi.advanceTimersByTime(WAIT_LIMIT_MS);
+
+    // when
     deferred.release();
     await vi.waitFor(() => {
       expect(getCard).toHaveBeenCalledTimes(2);
     });
+
+    // then
+    expect(getCard).toHaveBeenCalledTimes(2);
   });
 
-  test('a respawn after a dropped Stop cancels the extra lookup', async () => {
+  test('a respawn after a held Stop cancels the extra lookup', async () => {
     // given
     const deferred = deferredCard();
     const { sessions, engine, getCard } = setup({ getCard: deferred.getCard });
