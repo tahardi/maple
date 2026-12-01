@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export function gitIn(cwd: string, ...args: string[]): void {
@@ -8,6 +8,14 @@ export function gitIn(cwd: string, ...args: string[]): void {
     ['-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args],
     { cwd, stdio: 'ignore' },
   );
+}
+
+export function gitOut(cwd: string, ...args: string[]): string {
+  return execFileSync(
+    'git',
+    ['-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args],
+    { cwd, encoding: 'utf8' },
+  ).trim();
 }
 
 export function buildRepo(root: string): string {
@@ -28,4 +36,17 @@ export function buildRepo(root: string): string {
   gitIn(repo, 'push', '-u', 'origin', 'main');
   gitIn(repo, 'worktree', 'add', worktree, '-b', 'feature', 'origin/main');
   return worktree;
+}
+
+export function markPartialClone(worktree: string, sshCommand: string): string {
+  gitIn(worktree, 'config', 'core.repositoryformatversion', '1');
+  gitIn(worktree, 'config', 'remote.origin.promisor', 'true');
+  gitIn(worktree, 'config', 'remote.origin.partialclonefilter', 'blob:none');
+  gitIn(worktree, 'config', 'remote.origin.url', 'ssh://promisor.invalid/repo');
+  gitIn(worktree, 'config', 'core.sshCommand', sshCommand);
+
+  const tree = gitOut(worktree, 'rev-parse', 'HEAD^{tree}');
+  const objects = join(gitOut(worktree, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'objects');
+  rmSync(join(objects, tree.slice(0, 2), tree.slice(2)));
+  return tree;
 }

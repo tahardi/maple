@@ -2,6 +2,7 @@ import { errorText } from '@shared/errors/errorText';
 import { MAX_BUFFER, type ExecResult, type Runner } from '@main/remote/runner';
 
 export const NO_FSMONITOR = ['-c', 'core.fsmonitor=false'];
+export const NO_LAZY_FETCH = 'GIT_NO_LAZY_FETCH=1';
 
 export async function runGit(
   runner: Runner,
@@ -10,9 +11,8 @@ export async function runGit(
   okCodes = [0],
   env: Record<string, string> = {},
 ): Promise<ExecResult> {
-  const pairs = Object.entries(env).map(([key, value]) => `${key}=${value}`);
-  const git = ['git', ...NO_FSMONITOR, ...args];
-  const cmd = pairs.length === 0 ? git : ['env', ...pairs, ...git];
+  const pairs = [NO_LAZY_FETCH, ...Object.entries(env).map(([key, value]) => `${key}=${value}`)];
+  const cmd = ['env', ...pairs, 'git', ...NO_FSMONITOR, ...args];
 
   let result: ExecResult;
   try {
