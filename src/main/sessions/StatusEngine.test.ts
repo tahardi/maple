@@ -67,17 +67,19 @@ function perWorktree(a: PrInfo | null, b: PrInfo | null) {
 const WAIT_LIMIT_MS = 60_000;
 
 function deferredCard() {
-  let release: () => void = () => undefined;
+  const pending: (() => void)[] = [];
   const getCard = () =>
     new Promise<Card>((resolve) => {
-      release = () => {
+      pending.push(() => {
         resolve(card);
-      };
+      });
     });
   return {
     getCard,
     release: () => {
-      release();
+      for (const resolve of pending.splice(0)) {
+        resolve();
+      }
     },
   };
 }
@@ -1460,5 +1462,122 @@ describe('StatusEngine', () => {
 
     // then
     expect(busy).toBe(false);
+  });
+
+  test('a Stop after a new prompt during a lookup runs one more lookup once the first ends', async () => {
+    // given
+    const deferred = deferredCard();
+    const { sessions, engine, getCard } = setup({ getCard: deferred.getCard });
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    engine.hook({ tabId: 't1', event: 'UserPromptSubmit', notificationType: null });
+
+    // when
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+
+    // then
+    expect(engine.lookingUp('t1')).toBe(false);
+    expect(getCard).toHaveBeenCalledOnce();
+
+    deferred.release();
+    await vi.waitFor(() => {
+      expect(getCard).toHaveBeenCalledTimes(2);
+    });
+    deferred.release();
+    await vi.waitFor(() => {
+      expect(engine.statuses()[0]?.dot).toBe('ready');
+    });
+    expect(getCard).toHaveBeenCalledTimes(2);
+  });
+
+  test('a prompt after a Stop dropped during a lookup cancels the extra lookup', async () => {
+    // given
+    const deferred = deferredCard();
+    const { sessions, engine, getCard } = setup({ getCard: deferred.getCard });
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    engine.hook({ tabId: 't1', event: 'UserPromptSubmit', notificationType: null });
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+
+    // when
+    engine.hook({ tabId: 't1', event: 'UserPromptSubmit', notificationType: null });
+    deferred.release();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    // then
+    expect(getCard).toHaveBeenCalledOnce();
+    expect(engine.statuses()[0]?.dot).toBe('working');
+  });
+
+  test('a failed card lookup releases the guard', async () => {
+    // given
+    const { sessions, engine, getCard } = setup({ getCard: () => Promise.reject(new Error('reading card: 503')) });
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    await vi.waitFor(() => {
+      expect(engine.lookingUp('t1')).toBe(false);
+    });
+
+    // when
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+
+    // then
+    expect(getCard).toHaveBeenCalledTimes(2);
+  });
+
+  test('a respawn during a lookup starts the tab unlocked', () => {
+    // given
+    const deferred = deferredCard();
+    const { sessions, engine, getCard } = setup({ getCard: deferred.getCard });
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+
+    // when
+    sessions.emit('spawn', 't1', true);
+
+    // then
+    expect(engine.lookingUp('t1')).toBe(false);
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    expect(getCard).toHaveBeenCalledTimes(2);
+  });
+
+  test('the wait limit firing during a lookup waits for it, then looks up once more', async () => {
+    // given
+    vi.useFakeTimers();
+    const deferred = deferredCard();
+    const { sessions, engine, getCard } = setup({ getCard: deferred.getCard });
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null, backgroundTasks: ['shell'] });
+
+    // when
+    vi.advanceTimersByTime(WAIT_LIMIT_MS);
+
+    // then
+    expect(getCard).toHaveBeenCalledOnce();
+    deferred.release();
+    await vi.waitFor(() => {
+      expect(getCard).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  test('a respawn after a dropped Stop cancels the extra lookup', async () => {
+    // given
+    const deferred = deferredCard();
+    const { sessions, engine, getCard } = setup({ getCard: deferred.getCard });
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    engine.hook({ tabId: 't1', event: 'UserPromptSubmit', notificationType: null });
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+
+    // when
+    sessions.emit('spawn', 't1', true);
+    deferred.release();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    // then
+    expect(getCard).toHaveBeenCalledOnce();
+    expect(engine.statuses()[0]?.dot).toBe('working');
   });
 });

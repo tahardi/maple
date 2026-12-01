@@ -14,7 +14,7 @@ function setup(start = 0) {
   const runner = { follow } as unknown as Runner;
   const onEvent = vi.fn<(e: HookEvent) => void>();
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const isTab = (tabId: string) => tabId === 't1';
+  const isTab = (tabId: string) => tabId === 't1' || tabId === 't2';
   const lookingUp = vi.fn<(tabId: string) => boolean>(() => false);
   const unfollow = followHookEvents(
     runner,
@@ -320,4 +320,28 @@ describe('followHookEvents', () => {
       expect(logger.warn).not.toHaveBeenCalled();
     },
   );
+
+  test('drops a Stop for a tab that is not open without asking whether it is looking up', () => {
+    // given
+    const { lookingUp, logger, feed } = setup();
+
+    // when
+    feed('{"tabId":"ghost","event":"Stop","notificationType":null}');
+
+    // then
+    expect(lookingUp).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('hook', 'unknown tab', { dropped: 1 });
+  });
+
+  test('passes a Stop for another tab while one tab is looking up', () => {
+    // given
+    const { lookingUp, onEvent, feed } = setup();
+    lookingUp.mockImplementation((tabId) => tabId === 't1');
+
+    // when
+    feed('{"tabId":"t2","event":"Stop","notificationType":null}');
+
+    // then
+    expect(onEvent).toHaveBeenCalledWith({ tabId: 't2', event: 'Stop', notificationType: null });
+  });
 });
