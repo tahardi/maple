@@ -14,9 +14,19 @@ function setup(start = 0) {
   const runner = { follow } as unknown as Runner;
   const onEvent = vi.fn<(e: HookEvent) => void>();
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const isTab = (tabId: string) => tabId === 't1';
-  const unfollow = followHookEvents(runner, '/home/dev/.xena/hooks.jsonl', isTab, onEvent, logger, () => clock);
+  const isTab = (tabId: string) => tabId === 't1' || tabId === 't2';
+  const lookingUp = vi.fn<(tabId: string) => boolean>(() => false);
+  const unfollow = followHookEvents(
+    runner,
+    '/home/dev/.xena/hooks.jsonl',
+    isTab,
+    lookingUp,
+    onEvent,
+    logger,
+    () => clock,
+  );
   return {
+    lookingUp,
     follow,
     advance: (ms: number) => {
       clock += ms;
@@ -165,6 +175,7 @@ describe('followHookEvents', () => {
       runner,
       '/f',
       () => true,
+      () => false,
       () => undefined,
       logger,
     );
@@ -251,5 +262,86 @@ describe('followHookEvents', () => {
 
     // then
     expect(stop).toHaveBeenCalledOnce();
+  });
+
+  test('drops a Stop for a tab whose lookup is still running and warns once', () => {
+    // given
+    const { lookingUp, onEvent, logger, feed } = setup();
+    lookingUp.mockReturnValueOnce(false).mockReturnValue(true);
+
+    // when
+    for (let i = 0; i < 200; i++) {
+      feed('{"tabId":"t1","event":"Stop","notificationType":null}');
+    }
+
+    // then
+    expect(onEvent).toHaveBeenCalledOnce();
+    expect(logger.info).toHaveBeenCalledOnce();
+    expect(logger.info).toHaveBeenCalledWith('hook', 'received', {
+      tabId: 't1',
+      event: 'Stop',
+      notificationType: null,
+    });
+    expect(logger.warn).toHaveBeenCalledOnce();
+    expect(logger.warn).toHaveBeenCalledWith('hook', 'busy tab', { dropped: 1 });
+    expect(lookingUp).toHaveBeenCalledWith('t1');
+  });
+
+  test('reports the dropped count on the next warning a minute later', () => {
+    // given
+    const { lookingUp, logger, feed, advance } = setup();
+    lookingUp.mockReturnValueOnce(false).mockReturnValue(true);
+    const stop = '{"tabId":"t1","event":"Stop","notificationType":null}';
+    for (let i = 0; i < 200; i++) {
+      feed(stop);
+    }
+
+    // when
+    advance(60_000);
+    feed(stop);
+
+    // then
+    expect(logger.warn).toHaveBeenCalledTimes(2);
+    expect(logger.warn).toHaveBeenNthCalledWith(2, 'hook', 'busy tab', { dropped: 199 });
+  });
+
+  test.each([{ event: 'UserPromptSubmit' }, { event: 'Notification' }, { event: 'SessionStart' }])(
+    'passes a $event through while the tab is looking up',
+    ({ event }) => {
+      // given
+      const { lookingUp, onEvent, logger, feed } = setup();
+      lookingUp.mockReturnValue(true);
+
+      // when
+      feed(`{"tabId":"t1","event":"${event}","notificationType":null}`);
+
+      // then
+      expect(onEvent).toHaveBeenCalledWith({ tabId: 't1', event, notificationType: null });
+      expect(logger.warn).not.toHaveBeenCalled();
+    },
+  );
+
+  test('drops a Stop for a tab that is not open without asking whether it is looking up', () => {
+    // given
+    const { lookingUp, logger, feed } = setup();
+
+    // when
+    feed('{"tabId":"ghost","event":"Stop","notificationType":null}');
+
+    // then
+    expect(lookingUp).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('hook', 'unknown tab', { dropped: 1 });
+  });
+
+  test('passes a Stop for another tab while one tab is looking up', () => {
+    // given
+    const { lookingUp, onEvent, feed } = setup();
+    lookingUp.mockImplementation((tabId) => tabId === 't1');
+
+    // when
+    feed('{"tabId":"t2","event":"Stop","notificationType":null}');
+
+    // then
+    expect(onEvent).toHaveBeenCalledWith({ tabId: 't2', event: 'Stop', notificationType: null });
   });
 });

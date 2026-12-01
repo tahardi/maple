@@ -34,6 +34,8 @@ type Tracked = {
   resumedAt: number | null;
   background: boolean;
   asking: boolean;
+  lookup: number | null;
+  again: number | null;
   waitLimit?: NodeJS.Timeout;
 };
 
@@ -56,6 +58,8 @@ export class StatusEngine extends EventEmitter<Events> {
         resumedAt: resumed ? Date.now() : null,
         background: false,
         asking: false,
+        lookup: null,
+        again: null,
       });
       if (prev && prev.status.dot !== dot) {
         this.log.info('dot', 'changed', { tabId, from: prev.status.dot, to: dot, input: 'spawn' });
@@ -142,6 +146,11 @@ export class StatusEngine extends EventEmitter<Events> {
     return this.tabs.get(tabId)?.asking ?? false;
   }
 
+  lookingUp(tabId: string): boolean {
+    const tracked = this.tabs.get(tabId);
+    return tracked !== undefined && tracked.lookup === tracked.seq;
+  }
+
   statuses(): TabStatus[] {
     return [...this.tabs.values()].map((t) => t.status);
   }
@@ -176,6 +185,31 @@ export class StatusEngine extends EventEmitter<Events> {
   }
 
   private async stop(tabId: string): Promise<void> {
+    const tracked = this.tabs.get(tabId);
+    if (!tracked) {
+      return;
+    }
+
+    if (tracked.lookup !== null) {
+      tracked.again = tracked.lookup === tracked.seq ? tracked.again : tracked.seq;
+      return;
+    }
+
+    const running = this.lookup(tabId);
+    tracked.lookup = tracked.seq;
+    try {
+      await running;
+    } finally {
+      tracked.lookup = null;
+      const again = tracked.again;
+      tracked.again = null;
+      if (again === tracked.seq && this.tabs.get(tabId) === tracked) {
+        void this.stop(tabId);
+      }
+    }
+  }
+
+  private async lookup(tabId: string): Promise<void> {
     const tab = this.deps.sessions.get(tabId);
     const seq = this.bump(tabId);
     if (!tab || seq === null) {

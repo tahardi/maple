@@ -41,6 +41,7 @@ describe('claude hooks', () => {
       new LocalRunner(),
       eventsFile,
       () => true,
+      () => false,
       (e) => events.push(e),
       createLogger(() => undefined),
     );
