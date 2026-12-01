@@ -57,6 +57,7 @@ describe('SessionManager with a real claude', () => {
       new LocalRunner(),
       join(dir, 'hooks.jsonl'),
       () => true,
+      () => false,
       (e) => events.push(e),
       silent,
     );

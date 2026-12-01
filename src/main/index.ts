@@ -307,6 +307,7 @@ async function start(): Promise<Zoom> {
     runner,
     eventsFile,
     (tabId) => sessions.get(tabId) !== null,
+    (tabId) => status.lookingUp(tabId),
     (e) => {
       status.hook(e);
       recorder.hook(e);

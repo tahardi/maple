@@ -32,6 +32,7 @@ export function followHookEvents(
   runner: Runner,
   path: string,
   isTab: (tabId: string) => boolean,
+  lookingUp: (tabId: string) => boolean,
   onEvent: (e: HookEvent) => void,
   logger: Logger = appLogger,
   now: () => number = Date.now,
@@ -60,6 +61,8 @@ export function followHookEvents(
     const event = parseLine(line);
     if (event && !isTab(event.tabId)) {
       drop('unknown tab');
+    } else if (event?.event === 'Stop' && lookingUp(event.tabId)) {
+      drop('busy tab');
     } else if (event) {
       logger.info('hook', 'received', { ...event });
       onEvent(event);

@@ -45,6 +45,7 @@ const openPr: PrInfo = {
 };
 
 const noWorktreeTab: TabState = { ...cardTab, worktreePath: null, worktreePaths: [] };
+const plannerTab: TabState = { ...cardTab, kind: 'planner', cardKey: null };
 const failingPr: PrInfo = { ...openPr, number: 4, checks: { ...openPr.checks, failed: 1 } };
 const mergedPr: PrInfo = { ...openPr, number: 5, state: 'MERGED' };
 const twoRepoTab: TabState = {
@@ -64,6 +65,22 @@ function perWorktree(a: PrInfo | null, b: PrInfo | null) {
 }
 
 const WAIT_LIMIT_MS = 60_000;
+
+function deferredCard() {
+  let release: () => void = () => undefined;
+  const getCard = () =>
+    new Promise<Card>((resolve) => {
+      release = () => {
+        resolve(card);
+      };
+    });
+  return {
+    getCard,
+    release: () => {
+      release();
+    },
+  };
+}
 
 type Overrides = {
   tab?: TabState | null;
@@ -1377,5 +1394,71 @@ describe('StatusEngine', () => {
     engine.hook({ tabId: 't1', event: 'UserPromptSubmit', notificationType: null });
     // then
     expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  test('a burst of Stop events starts one card lookup', async () => {
+    // given
+    const deferred = deferredCard();
+    const { sessions, engine, getCard, prFor } = setup({ getCard: deferred.getCard });
+    sessions.emit('spawn', 't1', true);
+
+    // when
+    for (let i = 0; i < 5; i++) {
+      engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    }
+
+    // then
+    expect(getCard).toHaveBeenCalledOnce();
+    expect(prFor).toHaveBeenCalledOnce();
+    expect(engine.lookingUp('t1')).toBe(true);
+
+    deferred.release();
+    await vi.waitFor(() => {
+      expect(engine.lookingUp('t1')).toBe(false);
+    });
+    expect(getCard).toHaveBeenCalledOnce();
+  });
+
+  test.each([
+    { name: 'a card tab', tab: cardTab },
+    { name: 'a planner tab', tab: plannerTab },
+  ])('lookingUp is true the moment a Stop for $name is handled', async ({ tab }) => {
+    // given
+    const { sessions, engine } = setup({ tab });
+    sessions.emit('spawn', 't1', true);
+
+    // when
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+
+    // then
+    expect(engine.lookingUp('t1')).toBe(true);
+    await vi.waitFor(() => {
+      expect(engine.lookingUp('t1')).toBe(false);
+    });
+  });
+
+  test('an interrupt during a card lookup starts no second lookup', () => {
+    // given
+    const deferred = deferredCard();
+    const { sessions, engine, getCard } = setup({ getCard: deferred.getCard });
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+
+    // when
+    sessions.emit('interrupt', 't1');
+
+    // then
+    expect(getCard).toHaveBeenCalledOnce();
+  });
+
+  test('lookingUp is false for an unknown tab', () => {
+    // given
+    const { engine } = setup();
+
+    // when
+    const busy = engine.lookingUp('nope');
+
+    // then
+    expect(busy).toBe(false);
   });
 });
