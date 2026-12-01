@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { fakeRunnerPty, type FakePty } from '@main/testing/fakeSpawn';
@@ -67,8 +70,50 @@ function setup(current: MapleConfig = config, hooks: DesktopHooks | null = null)
 }
 
 describe('ClaudeProcesses', () => {
-  afterEach(() => {
+  let dir = '';
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'maple-claude-processes-'));
+    vi.stubEnv('MAPLE_CONFIG_DIR', dir);
+  });
+
+  afterEach(async () => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
+    await rm(dir, { recursive: true, force: true, maxRetries: 5 });
+  });
+
+  test('launch points the vault gateway at the tab session', async () => {
+    // given
+    const { processes } = setup();
+
+    // when
+    processes.launch(tab('vault'), { resume: false, prompt: null });
+
+    // then
+    await vi.waitFor(async () => {
+      expect(await readFile(join(dir, 'snapshots', 'session'), 'utf8')).toBe('s1\n');
+    });
+  });
+
+  test('launch still starts the session when the pointer file cannot be written', async () => {
+    // given
+    const { processes, ptys, logger } = setup();
+    await writeFile(join(dir, 'blocked'), '');
+    vi.stubEnv('MAPLE_CONFIG_DIR', join(dir, 'blocked'));
+
+    // when
+    processes.launch(tab('card'), { resume: false, prompt: null });
+
+    // then
+    expect(ptys).toHaveLength(1);
+    await vi.waitFor(() => {
+      expect(logger.warn).toHaveBeenCalledWith(
+        'vault',
+        'failed',
+        expect.objectContaining({ operation: 'setActiveSession' }),
+      );
+    });
   });
 
   test('launch spawns claude in tmux on the VM with a new session id and the prompt', () => {
