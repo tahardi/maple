@@ -6,7 +6,7 @@ import { LocalRunner } from '@main/remote/localRunner';
 import type { ExecResult } from '@main/remote/runner';
 import { LINK_DOWN } from '@main/remote/sshRunner';
 import { fakeRunner } from '@main/testing/fakeRunner';
-import { buildRepo, gitIn } from './testRepo';
+import { buildRepo, gitIn, markPartialClone } from './testRepo';
 import { pollWorktree, pollWorktrees, WATCH_SCRIPT } from './worktreePoller';
 
 function result(stdout: string, code = 0): ExecResult {
@@ -233,7 +233,27 @@ describe('WATCH_SCRIPT', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     rmSync(root, { recursive: true, force: true });
+  });
+
+  test('never starts a fetch through the worktree ssh command in a partial clone', async () => {
+    // given
+    const worktree = buildRepo(root);
+    const marker = join(root, 'ran');
+    const ssh = join(root, 'fake-ssh.sh');
+    writeFileSync(ssh, '#!/bin/sh\ntouch "' + marker + '"\nexit 1\n', { mode: 0o755 });
+    markPartialClone(worktree, ssh);
+    vi.stubEnv('GIT_SSH_COMMAND', undefined);
+
+    // when
+    const { code, stderr } = await new LocalRunner().exec(['sh', '-c', WATCH_SCRIPT], { cwd: worktree });
+
+    // then
+    expect(existsSync(marker)).toBe(false);
+    expect(code).toBe(128);
+    expect(stderr).toMatch(/bad tree object/);
+    expect(stderr).not.toMatch(/Could not read from remote repository|git-upload-pack/);
   });
 
   test('exits 0 and stats the edited file while another file is deleted', async () => {
