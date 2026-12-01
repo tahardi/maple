@@ -216,6 +216,7 @@ user switches away while it is still `queued`.
 - `logs/main.log`: the main process log with secrets scrubbed (`src/main/app/log/log.ts`).
 - `events/<YYYY-MM-DD>.jsonl`: the event log, one file per local day (`src/main/events/eventLog.ts`).
 - `snapshots/<sessionId>/`: vault notes as they were before a card session first wrote them
+- `snapshots/session`: the active session id on one line, written whenever a session starts or Taylor focuses a tab and removed when no tab is active; the Xena vault gateway reads it to pick the folder a snapshot goes in (`src/main/vault/activeSession.ts`)
   (`src/main/vault/snapshots.ts`).
 - `findings/<KEY>.json`: each card's security findings, in the shape the vault note
   `Projects/Maple/Findings Contract.md` gives. Maple creates the folder at launch and reads each file with

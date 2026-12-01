@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { TabState } from '@shared/types/tabs/tabState';
@@ -103,15 +106,21 @@ function spawned(pty: FakePty): string[] {
 }
 
 describe('SessionManager', () => {
-  beforeEach(() => {
+  let dir = '';
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'maple-session-manager-'));
+    vi.stubEnv('MAPLE_CONFIG_DIR', dir);
     vi.mocked(findWorktrees).mockReset().mockResolvedValue([]);
     vi.mocked(pollWorktrees)
       .mockReset()
       .mockReturnValue(() => undefined);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
+    await rm(dir, { recursive: true, force: true, maxRetries: 5 });
   });
 
   test('startCard spawns claude with a new session and the card prompt', () => {

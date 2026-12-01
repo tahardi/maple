@@ -4,8 +4,12 @@ import { configDir } from '@main/app/config/config';
 import { isInside, MAX_BYTES } from '@main/util/paths';
 import { isMissing } from '@main/util/isMissing';
 
+export function snapshotsRoot(): string {
+  return join(configDir(), 'snapshots');
+}
+
 export function snapshotDir(sessionId: string): string {
-  return join(configDir(), 'snapshots', sessionId);
+  return join(snapshotsRoot(), sessionId);
 }
 
 export async function readSnapshot(sessionId: string, path: string): Promise<string | null> {

@@ -3,6 +3,7 @@ import type { CloseResult } from '@shared/types/tabs/closeResult';
 import { appLogger, logFailure, type Logger } from '@main/app/log/log';
 import { sessionCost } from '@main/sessions/transcripts/sessionCost';
 import { projectsDir } from '@main/sessions/transcripts/transcripts';
+import { setActiveSession } from '@main/vault/activeSession';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
 import { closeNeedsConfirm } from '@main/sessions/closeNeedsConfirm';
@@ -56,6 +57,11 @@ export function registerTabs(
   });
   on('tabs', 'setActive', z.tuple([tabIdArg.nullable()]), (tabId) => {
     setActiveTab(tabId);
+
+    const sessionId = tabId === null ? null : (sessions.get(tabId)?.sessionId ?? null);
+    logFailure(logger, 'vault', { operation: 'setActiveSession', args: [sessionId ?? 'none'] }, () =>
+      setActiveSession(sessionId),
+    ).catch(() => undefined);
   });
   handle('tabs', 'cost', z.tuple([tabIdArg]), (tabId) =>
     logged('tabs:cost', [tabId], () => {

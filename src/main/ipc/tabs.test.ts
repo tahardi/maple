@@ -1,6 +1,9 @@
 import { EventEmitter } from 'node:events';
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { TabStatus } from '@shared/types/tabs/tabStatus';
@@ -141,8 +144,17 @@ function invoke(channel: string, ...args: unknown[]): unknown {
 }
 
 describe('registerTabs', () => {
-  beforeEach(() => {
+  let dir = '';
+
+  beforeEach(async () => {
     vi.clearAllMocks();
+    dir = await mkdtemp(join(tmpdir(), 'maple-tabs-'));
+    vi.stubEnv('MAPLE_CONFIG_DIR', dir);
+  });
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await rm(dir, { recursive: true, force: true, maxRetries: 5 });
   });
 
   test.each([
@@ -407,6 +419,39 @@ describe('registerTabs', () => {
     listener?.({}, tabId);
     // then
     expect(setActiveTab).toHaveBeenCalledWith(tabId);
+  });
+
+  test('tabs:setActive points the vault gateway at that tab session', async () => {
+    // given
+    setup();
+    const listener = on.mock.calls.find(([name]) => name === 'tabs:setActive')?.[1];
+
+    // when
+    listener?.({}, 't1');
+
+    // then
+    await vi.waitFor(async () => {
+      expect(await readFile(join(dir, 'snapshots', 'session'), 'utf8')).toBe('s1\n');
+    });
+  });
+
+  test.each([
+    { name: 'with no tab', tabId: null },
+    { name: 'for a tab it does not know', tabId: 't9' },
+  ])('tabs:setActive clears the session file $name', async ({ tabId }) => {
+    // given
+    setup();
+    const listener = on.mock.calls.find(([name]) => name === 'tabs:setActive')?.[1];
+    await mkdir(join(dir, 'snapshots'), { recursive: true });
+    await writeFile(join(dir, 'snapshots', 'session'), 's1\n');
+
+    // when
+    listener?.({}, tabId);
+
+    // then
+    await vi.waitFor(async () => {
+      expect(await readdir(join(dir, 'snapshots'))).toEqual([]);
+    });
   });
 
   test.each([
