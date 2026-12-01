@@ -1,7 +1,9 @@
 import { pollOutput } from '@main/remote/pollOutput';
 import type { Runner } from '@main/remote/runner';
+import { NO_LAZY_FETCH } from './gitRunner';
 
 export const WATCH_SCRIPT = [
+  `export ${NO_LAZY_FETCH}`,
   'set -f',
   "IFS='\n'",
   'n=0',

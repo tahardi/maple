@@ -6,7 +6,7 @@ import { LocalRunner } from '@main/remote/localRunner';
 import { MAX_BUFFER } from '@main/remote/runner';
 import { fakeRunner } from '@main/testing/fakeRunner';
 import { runGit, showOrNull } from './gitRunner';
-import { buildRepo, gitIn } from './testRepo';
+import { buildRepo, gitIn, markPartialClone } from './testRepo';
 
 describe('gitRunner', () => {
   const runner = new LocalRunner();
@@ -19,6 +19,7 @@ describe('gitRunner', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     rmSync(root, { recursive: true, force: true });
   });
 
@@ -36,6 +37,24 @@ describe('gitRunner', () => {
       expect(existsSync(marker)).toBe(false);
     });
 
+    test('never starts a fetch through the worktree ssh command in a partial clone', async () => {
+      // given
+      const marker = join(root, 'ran');
+      const ssh = join(root, 'fake-ssh.sh');
+      writeFileSync(ssh, '#!/bin/sh\ntouch "' + marker + '"\nexit 1\n', { mode: 0o755 });
+      markPartialClone(worktree, ssh);
+      vi.stubEnv('GIT_SSH_COMMAND', undefined);
+
+      // when
+      const result = await runGit(runner, worktree, ['show', 'HEAD:keep.txt'], [0, 128]);
+
+      // then
+      expect(existsSync(marker)).toBe(false);
+      expect(result.code).toBe(128);
+      expect(result.stderr).toMatch(/exists on disk, but not in 'HEAD'/);
+      expect(result.stderr).not.toMatch(/Could not read from remote repository|git-upload-pack/);
+    });
+
     test('prefixes env overrides with env so a filter name with an equals sign survives', async () => {
       // given
       const exec = vi.fn().mockResolvedValue({ stdout: '', stderr: '', code: 0 });
@@ -51,6 +70,7 @@ describe('gitRunner', () => {
       expect(exec).toHaveBeenCalledWith(
         [
           'env',
+          'GIT_NO_LAZY_FETCH=1',
           'GIT_CONFIG_COUNT=4',
           'GIT_CONFIG_KEY_0=filter.with=equals.clean',
           'GIT_CONFIG_VALUE_0=',
@@ -63,14 +83,14 @@ describe('gitRunner', () => {
       );
     });
 
-    test('runs git with no env prefix when no overrides are given', async () => {
+    test('runs git with lazy fetching off when no other overrides are given', async () => {
       // given
       const exec = vi.fn().mockResolvedValue({ stdout: '', stderr: '', code: 0 });
       const fake = fakeRunner({ exec });
       // when
       await runGit(fake, '/wt', ['status']);
       // then
-      expect(exec).toHaveBeenCalledWith(['git', '-c', 'core.fsmonitor=false', 'status'], {
+      expect(exec).toHaveBeenCalledWith(['env', 'GIT_NO_LAZY_FETCH=1', 'git', '-c', 'core.fsmonitor=false', 'status'], {
         cwd: '/wt',
         maxBuffer: MAX_BUFFER,
       });
