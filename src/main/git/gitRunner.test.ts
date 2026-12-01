@@ -44,8 +44,10 @@ describe('gitRunner', () => {
       writeFileSync(ssh, '#!/bin/sh\ntouch "' + marker + '"\nexit 1\n', { mode: 0o755 });
       markPartialClone(worktree, ssh);
       vi.stubEnv('GIT_SSH_COMMAND', undefined);
+
       // when
       const result = await runGit(runner, worktree, ['show', 'HEAD:keep.txt'], [0, 128]);
+
       // then
       expect(existsSync(marker)).toBe(false);
       expect(result.code).toBe(128);
