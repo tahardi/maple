@@ -6,7 +6,8 @@ import type { TabState } from '@shared/types/tabs/tabState';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import { errorText } from '@shared/errors/errorText';
 import { SSH_LOST_CODE } from '@shared/sessions/sshLostCode';
-import { appLogger, type Logger } from '@main/app/log/log';
+import { appLogger, logFailure, type Logger } from '@main/app/log/log';
+import { setActiveSession } from '@main/vault/activeSession';
 import { vmFindingsDir, vmHooksFile } from '@main/remote/vmPaths';
 import { tmuxArgs } from '../tmux';
 import type { SessionDeps } from '../SessionManager';
@@ -103,6 +104,9 @@ export class ClaudeProcesses extends EventEmitter<Events> {
       resumed: resume,
     });
     this.emit('spawn', tab.id, prompt !== null, resume);
+    logFailure(this.log, 'vault', { operation: 'setActiveSession', args: [tab.sessionId] }, () =>
+      setActiveSession(tab.sessionId),
+    ).catch(() => undefined);
     pty.onData((data) => {
       this.onData(tab, proc, data);
     });
