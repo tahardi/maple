@@ -903,20 +903,14 @@ describe('registerFindings', () => {
     expect(saved.findings).toEqual([finding({ id: 'F1', severityOverride: 'low' })]);
   });
 
-  test('findings:override rejects an unknown severity', () => {
+  test.each([
+    { name: 'an unknown severity', fingerprint: FP, severity: 'critical' },
+    { name: 'a fingerprint over 64 characters', fingerprint: 'a'.repeat(65), severity: 'low' },
+  ])('findings:override rejects $name', ({ fingerprint, severity }) => {
     // given
     const invoke = register(dir, decisions);
     // when
-    const run = () => invoke('findings:override', 'card', 'F1', FP, 'critical');
-    // then
-    expect(run).toThrow('handling findings:override: arguments are invalid');
-  });
-
-  test('findings:override rejects a fingerprint over 64 characters', () => {
-    // given
-    const invoke = register(dir, decisions);
-    // when
-    const run = () => invoke('findings:override', 'card', 'F1', 'a'.repeat(65), 'low');
+    const run = () => invoke('findings:override', 'card', 'F1', fingerprint, severity);
     // then
     expect(run).toThrow('handling findings:override: arguments are invalid');
   });
