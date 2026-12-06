@@ -25,6 +25,7 @@ import { emit } from './emit';
 import { handle } from './handle';
 
 const findingIdArg = z.string().min(1).max(20);
+const fingerprintArg = z.string().max(64);
 const severityArg = z.enum(['high', 'medium', 'low']).nullable();
 const decisionArg = z
   .object({
@@ -82,6 +83,7 @@ export function registerFindings(
           ...f,
           applied: file.findings[i].applied,
           handedOver: undefined,
+          fingerprint: undefined,
         }));
         await saveFindings(runner, findingsDir, { ...edited, findings }, json);
         await record(key, recordsOf(edited));
@@ -133,10 +135,14 @@ export function registerFindings(
     }
   });
 
-  handle('findings', 'decide', z.tuple([tabIdArg, findingIdArg, decisionArg]), (tabId, id, decision) =>
-    change(tabId, 'findings:decide', 'deciding finding', (file) =>
-      applyDecision(file, id, decision, new Date().toISOString()),
-    ),
+  handle(
+    'findings',
+    'decide',
+    z.tuple([tabIdArg, findingIdArg, fingerprintArg, decisionArg]),
+    (tabId, id, fingerprint, decision) =>
+      change(tabId, 'findings:decide', 'deciding finding', (file) =>
+        applyDecision(file, id, fingerprint, decision, new Date().toISOString()),
+      ),
   );
 
   handle('findings', 'apply', z.tuple([tabIdArg]), (tabId) =>
@@ -160,7 +166,13 @@ export function registerFindings(
     ),
   );
 
-  handle('findings', 'override', z.tuple([tabIdArg, findingIdArg, severityArg]), (tabId, id, severity) =>
-    change(tabId, 'findings:override', 'overriding severity', (file) => applyOverride(file, id, severity)),
+  handle(
+    'findings',
+    'override',
+    z.tuple([tabIdArg, findingIdArg, fingerprintArg, severityArg]),
+    (tabId, id, fingerprint, severity) =>
+      change(tabId, 'findings:override', 'overriding severity', (file) =>
+        applyOverride(file, id, fingerprint, severity),
+      ),
   );
 }

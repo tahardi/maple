@@ -5,6 +5,7 @@ import type { DecisionInput } from '@shared/types/findings/decisionInput';
 import { applyDecision, applyOverride } from './applyDecision';
 
 const NOW = '2026-11-12T13:00:00.000Z';
+const FP = 'f'.repeat(64);
 
 function finding(id: string, overrides: Partial<Finding> = {}): Finding {
   return {
@@ -22,6 +23,7 @@ function finding(id: string, overrides: Partial<Finding> = {}): Finding {
     applied: null,
     decision: null,
     severityOverride: null,
+    fingerprint: FP,
     ...overrides,
   };
 }
@@ -50,7 +52,7 @@ describe('applyDecision', () => {
     // given
     const given = file([finding('F1')]);
     // when
-    const got = applyDecision(given, 'F1', input, NOW);
+    const got = applyDecision(given, 'F1', FP, input, NOW);
     // then
     expect(got.findings[0].decision).toEqual({ ...input, decidedAt: NOW });
   });
@@ -59,7 +61,7 @@ describe('applyDecision', () => {
     // given
     const given = file([finding('F1', { decision: { kind: 'fix-now', reason: null, decidedAt: NOW } })]);
     // when
-    const got = applyDecision(given, 'F1', null, NOW);
+    const got = applyDecision(given, 'F1', FP, null, NOW);
     // then
     expect(got.findings[0].decision).toBeNull();
   });
@@ -69,7 +71,7 @@ describe('applyDecision', () => {
     const decision = { kind: 'fix-now' as const, reason: null, decidedAt: NOW };
     const given = file([finding('F1', { decision, handedOver: true })]);
     // when
-    const got = applyDecision(given, 'F1', { kind: 'not-real', reason: null }, NOW);
+    const got = applyDecision(given, 'F1', FP, { kind: 'not-real', reason: null }, NOW);
     // then
     expect(got.findings[0].handedOver).toBe(false);
   });
@@ -79,7 +81,7 @@ describe('applyDecision', () => {
     const decision = { kind: 'fix-now' as const, reason: null, decidedAt: NOW };
     const given = file([finding('F1', { decision, handedOver: true })]);
     // when
-    const got = applyDecision(given, 'F1', null, NOW);
+    const got = applyDecision(given, 'F1', FP, null, NOW);
     // then
     expect(got.findings[0].handedOver).toBe(false);
   });
@@ -88,7 +90,7 @@ describe('applyDecision', () => {
     // given
     const given = file([finding('F1'), finding('F2'), finding('F3')]);
     // when
-    const got = applyDecision(given, 'F2', { kind: 'not-real', reason: null }, NOW);
+    const got = applyDecision(given, 'F2', FP, { kind: 'not-real', reason: null }, NOW);
     // then
     expect(got).toEqual({
       ...given,
@@ -100,7 +102,14 @@ describe('applyDecision', () => {
     });
   });
 
-  test.each<{ name: string; given: FindingsFile; id: string; input: DecisionInput; error: string }>([
+  test.each<{
+    name: string;
+    given: FindingsFile;
+    id: string;
+    fingerprint?: string;
+    input: DecisionInput;
+    error: string;
+  }>([
     {
       name: 'accept risk without a reason',
       given: file([finding('F1')]),
@@ -129,10 +138,18 @@ describe('applyDecision', () => {
       input: { kind: 'fix-now', reason: null },
       error: 'deciding finding: F1 is already applied',
     },
-  ])('throws for $name', ({ given, id, input, error }) => {
+    {
+      name: 'a finding that changed',
+      given: file([finding('F1')]),
+      id: 'F1',
+      fingerprint: '0'.repeat(64),
+      input: { kind: 'fix-now', reason: null },
+      error: 'deciding finding: F1 changed since you opened it',
+    },
+  ])('throws for $name', ({ given, id, fingerprint = FP, input, error }) => {
     // given
     // when
-    const run = () => applyDecision(given, id, input, NOW);
+    const run = () => applyDecision(given, id, fingerprint, input, NOW);
     // then
     expect(run).toThrow(error);
   });
@@ -145,7 +162,7 @@ describe('applyOverride', () => {
       // given
       const given = file([finding('F1', { severityOverride: 'medium' }), finding('F2')]);
       // when
-      const got = applyOverride(given, 'F1', severity);
+      const got = applyOverride(given, 'F1', FP, severity);
       // then
       expect(got.findings).toEqual([{ ...given.findings[0], severityOverride: severity }, given.findings[1]]);
     },
@@ -156,22 +173,28 @@ describe('applyOverride', () => {
     const decision = { kind: 'fix-now' as const, reason: null, decidedAt: NOW };
     const given = file([finding('F1', { decision, handedOver: true })]);
     // when
-    const got = applyOverride(given, 'F1', 'low');
+    const got = applyOverride(given, 'F1', FP, 'low');
     // then
     expect(got.findings[0].handedOver).toBe(true);
   });
 
-  test.each([
+  test.each<{ name: string; given: FindingsFile; fingerprint?: string; error: string }>([
     { name: 'an unknown id', given: file([finding('F1')]), error: 'overriding severity: no finding F2 on MPL-1' },
     {
       name: 'an applied finding',
       given: file([finding('F2', { applied })]),
       error: 'overriding severity: F2 is already applied',
     },
-  ])('throws for $name', ({ given, error }) => {
+    {
+      name: 'a finding that changed',
+      given: file([finding('F2')]),
+      fingerprint: '0'.repeat(64),
+      error: 'overriding severity: F2 changed since you opened it',
+    },
+  ])('throws for $name', ({ given, fingerprint = FP, error }) => {
     // given
     // when
-    const run = () => applyOverride(given, 'F2', 'low');
+    const run = () => applyOverride(given, 'F2', fingerprint, 'low');
     // then
     expect(run).toThrow(error);
   });

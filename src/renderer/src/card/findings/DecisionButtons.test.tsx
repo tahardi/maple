@@ -4,15 +4,22 @@ import type { DecisionInput } from '@shared/types/findings/decisionInput';
 import type { Recommendation } from '@shared/types/findings/recommendation';
 import type { Severity } from '@shared/types/findings/severity';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
-import { finding } from '@renderer/testing/findingsFixture';
+import type { Finding } from '@shared/types/findings/finding';
+import { finding as fixture } from '@renderer/testing/findingsFixture';
 import { DecisionButtons } from './DecisionButtons';
 
+const FP = 'f'.repeat(64);
+
+function finding(overrides: Partial<Finding> = {}): Finding {
+  return fixture({ fingerprint: FP, ...overrides });
+}
+
 function fakeFindings() {
-  const decide = vi.fn<(tabId: string, id: string, decision: DecisionInput | null) => Promise<void>>(() =>
-    Promise.resolve(),
-  );
-  const override = vi.fn<(tabId: string, id: string, severity: Severity | null) => Promise<void>>(() =>
-    Promise.resolve(),
+  const decide = vi.fn<
+    (tabId: string, id: string, fingerprint: string, decision: DecisionInput | null) => Promise<void>
+  >(() => Promise.resolve());
+  const override = vi.fn<(tabId: string, id: string, fingerprint: string, severity: Severity | null) => Promise<void>>(
+    () => Promise.resolve(),
   );
   fakeMaple({ findings: { decide, override } });
   return { decide, override };
@@ -38,7 +45,7 @@ describe('DecisionButtons', () => {
       await userEvent.click(within(dialog).getByRole('button', { name: 'Accept risk' }));
     }
     // then
-    expect(decide).toHaveBeenCalledWith('t1', 'F1', decision);
+    expect(decide).toHaveBeenCalledWith('t1', 'F1', FP, decision);
   });
 
   test.each<{ decision: Recommendation['decision'] | null; want: string; value: string }>([
@@ -68,7 +75,7 @@ describe('DecisionButtons', () => {
     // when
     await userEvent.click(within(dialog).getByRole('button', { name: 'Accept risk' }));
     // then
-    expect(decide).toHaveBeenCalledWith('t1', 'F1', { kind: 'accept-risk', reason: 'Only Taylor can reach this.' });
+    expect(decide).toHaveBeenCalledWith('t1', 'F1', FP, { kind: 'accept-risk', reason: 'Only Taylor can reach this.' });
   });
 
   test('draws no decision as primary', () => {
@@ -89,7 +96,7 @@ describe('DecisionButtons', () => {
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Fix later' }));
     // then
-    expect(decide).toHaveBeenCalledWith('t1', 'F1', null);
+    expect(decide).toHaveBeenCalledWith('t1', 'F1', FP, null);
   });
 
   test('shows the chosen decision as pressed with its reason', () => {
@@ -130,7 +137,7 @@ describe('DecisionButtons', () => {
     // when
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Severity' }), option);
     // then
-    expect(override).toHaveBeenCalledWith('t1', 'F1', severity);
+    expect(override).toHaveBeenCalledWith('t1', 'F1', FP, severity);
   });
 
   test('a decision waiting on IPC shows busy and blocks the others', async () => {
@@ -154,6 +161,20 @@ describe('DecisionButtons', () => {
     // then
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('deciding finding: Claude is working');
+    });
+  });
+
+  test('a decision on a changed finding shows the refusal', async () => {
+    // given
+    const error =
+      "Error invoking remote method 'findings:decide': Error: deciding finding: F1 changed since you opened it";
+    fakeMaple({ findings: { decide: vi.fn(() => Promise.reject(new Error(error))) } });
+    render(<DecisionButtons tabId="t1" finding={finding()} working={false} />);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Fix now' }));
+    // then
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('deciding finding: F1 changed since you opened it');
     });
   });
 
@@ -181,7 +202,7 @@ describe('DecisionButtons', () => {
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Accept risk' }));
     // then
-    expect(decide).toHaveBeenCalledWith('t1', 'F1', null);
+    expect(decide).toHaveBeenCalledWith('t1', 'F1', FP, null);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

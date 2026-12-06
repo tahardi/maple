@@ -233,6 +233,8 @@ user switches away while it is still `queued`.
   finding's `applied` from the findings file only while its decision is handed over, stores it the first time it sees
   it, and keeps showing it even if the session later drops it. Otherwise the file's own `applied` is ignored, though
   Maple writes it back unchanged so the session still skips work it already did.
+  Maple sends each finding's fingerprint to the window, and refuses a decision or override whose fingerprint no
+  longer matches the file.
 - `electron/`: Electron's own data, only when `MAPLE_CONFIG_DIR` is set.
 
 `config.json` and `state.json` each carry a format `version`; a file without one counts as version 1. `state.json` is
