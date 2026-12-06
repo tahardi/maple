@@ -31,7 +31,11 @@ typecheck: node_modules/.package-lock.json
 
 .PHONY: audit
 audit:
-	@npm audit --audit-level=high
+	@found=$$({ npm audit --json || true; } | jq \
+		--raw-output \
+		--rawfile ignore scripts/audit/ignore.txt \
+		--from-file scripts/audit/highs.jq) || exit 1; \
+	if [ -n "$$found" ]; then echo "$$found"; exit 1; fi
 
 .PHONY: run
 run: node_modules/.package-lock.json
