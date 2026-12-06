@@ -22,6 +22,7 @@ type Props = {
   onOpenCard: () => void;
   onOpenPr: () => void;
   findingsLabel: string | null;
+  findingsNeedYou: boolean;
   onOpenFindings: () => void;
   commentCount: number;
   onOpenComments: () => void;
@@ -61,6 +62,7 @@ export function CardHeader({
   onOpenCard,
   onOpenPr,
   findingsLabel,
+  findingsNeedYou,
   onOpenFindings,
   commentCount,
   onOpenComments,
@@ -81,11 +83,6 @@ export function CardHeader({
         <span className={styles.title}>{cardKey}</span>
       )}
       {card && <Badge>{card.status}</Badge>}
-      {findingsLabel !== null && (
-        <button className={styles.findings} onClick={onOpenFindings}>
-          {findingsLabel}
-        </button>
-      )}
       {info && (
         <>
           <button className={styles.pr} title="Open PR description" onClick={onOpenPr}>
@@ -98,6 +95,18 @@ export function CardHeader({
           <button className={styles.comments} onClick={onOpenComments}>
             {`Comments (${String(commentCount)})`}
           </button>
+        </>
+      )}
+      {findingsLabel !== null && (
+        <button
+          className={findingsNeedYou ? `${styles.findings} ${styles.needsYou}` : styles.findings}
+          onClick={onOpenFindings}
+        >
+          {findingsLabel}
+        </button>
+      )}
+      {info && (
+        <>
           {reviewedSha !== null &&
             (info.state === 'OPEN' && reviewUpdated ? (
               <Badge tone="warning">{`Updated to ${reviewedSha.slice(0, 7)}`}</Badge>

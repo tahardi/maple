@@ -14,6 +14,7 @@ import { FAKE_CONFIG, fakeMaple } from '../testing/fakeMaple';
 import { card, SPRINT } from '../testing/sprintFixture';
 import { finding, findingsFile } from '../testing/findingsFixture';
 import { CardTab } from './CardTab';
+import headerStyles from './CardHeader.module.css';
 import { TerminalPane } from '@renderer/card/terminal/TerminalPane';
 
 vi.mock('@renderer/card/viewer/editor/monacoSetup', () => ({}));
@@ -2171,7 +2172,7 @@ describe('CardTab', () => {
   });
 
   test.each([
-    { dot: 'ready' as const, count: 2, label: '2 findings need you' },
+    { dot: 'ready' as const, count: 2, label: 'Findings (2)' },
     { dot: 'working' as const, count: 2, label: 'Findings (2)' },
     { dot: 'ready' as const, count: 0, label: null },
   ])('the findings button with a $dot dot and $count findings reads $label', async ({ dot, count, label }) => {
@@ -2195,6 +2196,31 @@ describe('CardTab', () => {
       expect(await banner.findByRole('button', { name: label })).toBeInTheDocument();
     }
   });
+
+  test.each([
+    { dot: 'ready' as const, open: 2, warn: true },
+    { dot: 'working' as const, open: 2, warn: false },
+    { dot: 'ready' as const, open: 0, warn: false },
+  ])(
+    'the findings button with a $dot dot and $open undecided findings is warning-colored: $warn',
+    async ({ dot, open, warn }) => {
+      // given
+      const decision = { kind: 'not-real' as const, reason: null, decidedAt: '2026-11-12T12:00:00.000Z' };
+      const file =
+        open === 0
+          ? findingsFile([finding({ decision })])
+          : findingsFile(Array.from({ length: open }, (_, i) => finding({ id: `F${String(i + 1)}` })));
+      fakeMaple({ findings: { get: vi.fn(() => Promise.resolve({ data: file, error: null, fetchedAt: null })) } });
+      useMaple.setState({
+        statuses: { t1: { tabId: 't1', dot, sessionAlive: true, exitCode: null, resumeFailed: false, sync: null } },
+      });
+      // when
+      render(<CardTab tab={tab} />);
+      // then
+      const button = await within(screen.getByRole('banner')).findByRole('button', { name: /^Findings \(/ });
+      expect(button.classList.contains(headerStyles.needsYou)).toBe(warn);
+    },
+  );
 
   test('a findings file that cannot be read still shows a button that opens its error', async () => {
     // given
