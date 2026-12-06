@@ -164,6 +164,18 @@ describe('DecisionButtons', () => {
     });
   });
 
+  test('a finding with no fingerprint sends an empty one', async () => {
+    // given
+    const { decide, override } = fakeFindings();
+    render(<DecisionButtons tabId="t1" finding={fixture()} working={false} />);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Fix now' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Severity' }), 'low');
+    // then
+    expect(decide).toHaveBeenCalledWith('t1', 'F1', '', { kind: 'fix-now', reason: null });
+    expect(override).toHaveBeenCalledWith('t1', 'F1', '', 'low');
+  });
+
   test('a decision on a changed finding shows the refusal', async () => {
     // given
     const error =

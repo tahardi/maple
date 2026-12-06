@@ -589,7 +589,10 @@ describe('registerFindings', () => {
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
     await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
-    await invoke('findings:decide', 'card', 'F3', FP, { kind: 'not-real', reason: null });
+    await invoke('findings:decide', 'card', 'F3', findingFingerprint(finding({ id: 'F3' })), {
+      kind: 'not-real',
+      reason: null,
+    });
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
     const marked = saved.findings.map((f) => (f.id === 'F3' ? { ...f, applied } : f));
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: marked }));
@@ -861,22 +864,30 @@ describe('registerFindings', () => {
     // when
     await Promise.all([
       invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null }),
-      invoke('findings:decide', 'card', 'F2', FP, { kind: 'not-real', reason: null }),
+      invoke('findings:decide', 'card', 'F2', findingFingerprint(finding({ id: 'F2' })), {
+        kind: 'not-real',
+        reason: null,
+      }),
     ]);
     // then
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
     expect(saved.findings.map((f) => f.decision?.kind)).toEqual(['fix-now', 'not-real']);
   });
 
-  test.each([
+  test.each<{ name: string; fingerprint?: string; decision: unknown }>([
     { name: 'an unknown kind', decision: { kind: 'ignore', reason: null } },
     { name: 'a reason over 500 characters', decision: { kind: 'accept-risk', reason: 'x'.repeat(501) } },
     { name: 'an empty reason', decision: { kind: 'accept-risk', reason: '' } },
-  ])('findings:decide rejects $name', ({ decision }) => {
+    {
+      name: 'a fingerprint over 64 characters',
+      fingerprint: 'a'.repeat(65),
+      decision: { kind: 'fix-now', reason: null },
+    },
+  ])('findings:decide rejects $name', ({ fingerprint = FP, decision }) => {
     // given
     const invoke = register(dir, decisions);
     // when
-    const run = () => invoke('findings:decide', 'card', 'F1', FP, decision);
+    const run = () => invoke('findings:decide', 'card', 'F1', fingerprint, decision);
     // then
     expect(run).toThrow('handling findings:decide: arguments are invalid');
   });
@@ -897,6 +908,15 @@ describe('registerFindings', () => {
     const invoke = register(dir, decisions);
     // when
     const run = () => invoke('findings:override', 'card', 'F1', FP, 'critical');
+    // then
+    expect(run).toThrow('handling findings:override: arguments are invalid');
+  });
+
+  test('findings:override rejects a fingerprint over 64 characters', () => {
+    // given
+    const invoke = register(dir, decisions);
+    // when
+    const run = () => invoke('findings:override', 'card', 'F1', 'a'.repeat(65), 'low');
     // then
     expect(run).toThrow('handling findings:override: arguments are invalid');
   });

@@ -146,6 +146,14 @@ describe('applyDecision', () => {
       input: { kind: 'fix-now', reason: null },
       error: 'deciding finding: F1 changed since you opened it',
     },
+    {
+      name: 'an empty fingerprint',
+      given: file([finding('F1')]),
+      id: 'F1',
+      fingerprint: '',
+      input: { kind: 'fix-now', reason: null },
+      error: 'deciding finding: F1 changed since you opened it',
+    },
   ])('throws for $name', ({ given, id, fingerprint = FP, input, error }) => {
     // given
     // when
@@ -189,6 +197,12 @@ describe('applyOverride', () => {
       name: 'a finding that changed',
       given: file([finding('F2')]),
       fingerprint: '0'.repeat(64),
+      error: 'overriding severity: F2 changed since you opened it',
+    },
+    {
+      name: 'an empty fingerprint',
+      given: file([finding('F2')]),
+      fingerprint: '',
       error: 'overriding severity: F2 changed since you opened it',
     },
   ])('throws for $name', ({ given, fingerprint = FP, error }) => {
