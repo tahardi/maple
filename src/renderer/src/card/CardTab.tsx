@@ -190,7 +190,8 @@ export function CardTab({ tab }: { tab: TabState }) {
         onOpenPr={() => {
           openFile(PR_DESCRIPTION, null, true);
         }}
-        findingsLabel={findingsLabel(dot, findings)}
+        findingsLabel={findingsLabel(findings)}
+        findingsNeedYou={dot === 'ready' && undecided(findings.data) > 0}
         onOpenFindings={() => {
           openFile(FINDINGS, null, true);
         }}
