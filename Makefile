@@ -32,6 +32,7 @@ typecheck: node_modules/.package-lock.json
 .PHONY: audit
 audit:
 	@found=$$({ npm audit --json || true; } | jq \
+		--null-input \
 		--raw-output \
 		--rawfile ignore scripts/audit/ignore.txt \
 		--from-file scripts/audit/highs.jq) || exit 1; \
