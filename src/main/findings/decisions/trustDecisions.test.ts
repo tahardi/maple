@@ -42,7 +42,10 @@ describe('trustDecisions', () => {
       name: 'ignores a decision and override Maple never recorded',
       found: finding({ decision, severityOverride: 'low' }),
       stored: [],
-      want: finding({ handedOver: false }),
+      want: finding({
+        fingerprint: findingFingerprint(finding({ decision, severityOverride: 'low' })),
+        handedOver: false,
+      }),
     },
     {
       name: 'uses the recorded decision and override',
@@ -50,7 +53,12 @@ describe('trustDecisions', () => {
       stored: [
         { id: 'F1', identity, decision, severityOverride: 'low', fingerprint, handedOver: false, applied: null },
       ],
-      want: finding({ decision, severityOverride: 'low', handedOver: false }),
+      want: finding({
+        fingerprint: findingFingerprint(finding()),
+        decision,
+        severityOverride: 'low',
+        handedOver: false,
+      }),
     },
     {
       name: 'ignores a record whose finding text changed',
@@ -58,7 +66,11 @@ describe('trustDecisions', () => {
       stored: [
         { id: 'F1', identity, decision, severityOverride: 'low', fingerprint, handedOver: false, applied: null },
       ],
-      want: finding({ title: 'rewritten', handedOver: false }),
+      want: finding({
+        fingerprint: findingFingerprint(finding({ title: 'rewritten' })),
+        title: 'rewritten',
+        handedOver: false,
+      }),
     },
     {
       name: 'ignores a record saved before fingerprints',
@@ -66,25 +78,29 @@ describe('trustDecisions', () => {
       stored: [
         { id: 'F1', identity, decision, severityOverride: 'low', fingerprint: null, handedOver: false, applied: null },
       ],
-      want: finding({ handedOver: false }),
+      want: finding({ fingerprint: findingFingerprint(finding()), handedOver: false }),
     },
     {
       name: 'replaces a decision the file changed',
       found: finding({ decision: { ...decision, kind: 'not-real' } }),
       stored: [{ id: 'F1', identity, decision, severityOverride: null, fingerprint, handedOver: false, applied: null }],
-      want: finding({ decision, handedOver: false }),
+      want: finding({
+        fingerprint: findingFingerprint(finding({ decision: { ...decision, kind: 'not-real' } })),
+        decision,
+        handedOver: false,
+      }),
     },
     {
       name: 'copies the handover from the record',
       found: finding(),
       stored: [{ id: 'F1', identity, decision, severityOverride: null, fingerprint, handedOver: true, applied: null }],
-      want: finding({ decision, handedOver: true }),
+      want: finding({ fingerprint: findingFingerprint(finding()), decision, handedOver: true }),
     },
     {
       name: 'ignores a handedOver in the findings file',
       found: finding({ handedOver: true }),
       stored: [{ id: 'F1', identity, decision, severityOverride: null, fingerprint, handedOver: false, applied: null }],
-      want: finding({ decision, handedOver: false }),
+      want: finding({ fingerprint: findingFingerprint(finding({ handedOver: true })), decision, handedOver: false }),
     },
     {
       name: 'ignores a record whose finding now has another identity',
@@ -92,7 +108,11 @@ describe('trustDecisions', () => {
       stored: [
         { id: 'F1', identity, decision, severityOverride: 'low', fingerprint, handedOver: false, applied: null },
       ],
-      want: finding({ identity: { ...identity, hash: 'fedcba9876543210' }, handedOver: false }),
+      want: finding({
+        fingerprint: findingFingerprint(finding({ identity: { ...identity, hash: 'fedcba9876543210' } })),
+        identity: { ...identity, hash: 'fedcba9876543210' },
+        handedOver: false,
+      }),
     },
     {
       name: 'ignores a record for another id',
@@ -100,7 +120,7 @@ describe('trustDecisions', () => {
       stored: [
         { id: 'F1', identity, decision, severityOverride: 'low', fingerprint, handedOver: false, applied: null },
       ],
-      want: finding({ id: 'F2', handedOver: false }),
+      want: finding({ fingerprint: findingFingerprint(finding({ id: 'F2' })), id: 'F2', handedOver: false }),
     },
     {
       name: 'shows the applied mark Maple stored',
@@ -108,25 +128,25 @@ describe('trustDecisions', () => {
       stored: [
         { id: 'F1', identity, decision, severityOverride: null, fingerprint, handedOver: true, applied: stored },
       ],
-      want: finding({ decision, handedOver: true, applied: stored }),
+      want: finding({ fingerprint: findingFingerprint(finding()), decision, handedOver: true, applied: stored }),
     },
     {
       name: 'takes the file mark for a handed-over finding',
       found: finding({ applied }),
       stored: [{ id: 'F1', identity, decision, severityOverride: null, fingerprint, handedOver: true, applied: null }],
-      want: finding({ decision, handedOver: true, applied }),
+      want: finding({ fingerprint: findingFingerprint(finding({ applied })), decision, handedOver: true, applied }),
     },
     {
       name: 'ignores the file mark on a finding never handed over',
       found: finding({ applied }),
       stored: [{ id: 'F1', identity, decision, severityOverride: null, fingerprint, handedOver: false, applied: null }],
-      want: finding({ decision, handedOver: false }),
+      want: finding({ fingerprint: findingFingerprint(finding({ applied })), decision, handedOver: false }),
     },
     {
       name: 'ignores the file mark on a finding with no record',
       found: finding({ applied }),
       stored: [],
-      want: finding({ handedOver: false }),
+      want: finding({ fingerprint: findingFingerprint(finding({ applied })), handedOver: false }),
     },
     {
       name: 'prefers the stored mark over a different file mark',
@@ -134,7 +154,12 @@ describe('trustDecisions', () => {
       stored: [
         { id: 'F1', identity, decision, severityOverride: null, fingerprint, handedOver: true, applied: stored },
       ],
-      want: finding({ decision, handedOver: true, applied: stored }),
+      want: finding({
+        fingerprint: findingFingerprint(finding({ applied })),
+        decision,
+        handedOver: true,
+        applied: stored,
+      }),
     },
     {
       name: 'keeps the stored mark when the file drops it',
@@ -142,7 +167,28 @@ describe('trustDecisions', () => {
       stored: [
         { id: 'F1', identity, decision, severityOverride: null, fingerprint, handedOver: true, applied: stored },
       ],
-      want: finding({ decision, handedOver: true, applied: stored }),
+      want: finding({
+        fingerprint: findingFingerprint(finding({ applied: null })),
+        decision,
+        handedOver: true,
+        applied: stored,
+      }),
+    },
+    {
+      name: 'sets the fingerprint of the file text',
+      found: finding({ what: 'new text' }),
+      stored: [],
+      want: finding({
+        what: 'new text',
+        fingerprint: findingFingerprint(finding({ what: 'new text' })),
+        handedOver: false,
+      }),
+    },
+    {
+      name: 'ignores a fingerprint in the findings file',
+      found: finding({ fingerprint: 'b'.repeat(64) }),
+      stored: [],
+      want: finding({ fingerprint, handedOver: false }),
     },
   ])('$name', ({ found, stored, want }) => {
     // given

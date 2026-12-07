@@ -13,6 +13,7 @@ export function trustDecisions(file: FindingsFile, stored: readonly StoredDecisi
       );
       return {
         ...finding,
+        fingerprint,
         decision: record?.decision ?? null,
         severityOverride: record?.severityOverride ?? null,
         handedOver: record?.handedOver ?? false,

@@ -49,7 +49,7 @@ export function DecisionButtons({ tabId, finding, working }: DecisionButtonsProp
   };
 
   const decide = (kind: Kind, decision: DecisionInput | null) =>
-    run(kind, () => window.maple.findings.decide(tabId, finding.id, decision));
+    run(kind, () => window.maple.findings.decide(tabId, finding.id, finding.fingerprint ?? '', decision));
 
   return (
     <div className={styles.decisions}>
@@ -83,7 +83,9 @@ export function DecisionButtons({ tabId, finding, working }: DecisionButtonsProp
               const value = e.target.value;
               const severity: Severity | null =
                 value === 'high' || value === 'medium' || value === 'low' ? value : null;
-              void run('override', () => window.maple.findings.override(tabId, finding.id, severity));
+              void run('override', () =>
+                window.maple.findings.override(tabId, finding.id, finding.fingerprint ?? '', severity),
+              );
             }}
           >
             <option value="">{`As reported (${finding.severity})`}</option>

@@ -71,6 +71,9 @@ function finding(overrides: Partial<Finding> = {}): Finding {
   };
 }
 
+const FP = findingFingerprint(finding({ id: 'F1' }));
+const TOKEN_FP = findingFingerprint(finding({ id: 'F2', title: 'Token printed to the log' }));
+
 function statusOf(dot: TabStatus['dot']): TabStatus {
   return { tabId: 'card', dot, sessionAlive: true, exitCode: null, resumeFailed: false, sync: null };
 }
@@ -241,7 +244,7 @@ describe('registerFindings', () => {
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions);
     // when
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-later', reason: null });
     // then
     const desktop: unknown = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8'));
     const vm: unknown = JSON.parse(await readFile(join(dirname(dir), 'decisions', 'MPL-1.json'), 'utf8'));
@@ -254,7 +257,7 @@ describe('registerFindings', () => {
     await rm(join(root, 'decisions'), { recursive: true });
     const invoke = register(dir, decisions);
     // when
-    const run = invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
+    const run = invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-later', reason: null });
     // then
     await expect(run).rejects.toThrow(/^pushing decisions: MPL-1\.json: writing /);
     const stored = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as StoredDecision[];
@@ -265,7 +268,7 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-later', reason: null });
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
     await writeFile(
       join(dir, 'MPL-1.json'),
@@ -297,7 +300,7 @@ describe('registerFindings', () => {
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, shared, [], runner);
     // when
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-later', reason: null });
     // then
     const stored = JSON.parse(await readFile(join(shared, 'MPL-1.json'), 'utf8')) as StoredDecision[];
     expect(stored.map((r) => r.decision?.kind)).toEqual(['fix-later']);
@@ -309,7 +312,7 @@ describe('registerFindings', () => {
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
     // when
-    await invoke('findings:decide', 'card', 'F1', { kind: 'accept-risk', reason: 'Only Taylor runs it' });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'accept-risk', reason: 'Only Taylor runs it' });
     // then
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as typeof file;
     expect(saved.findings).toEqual([
@@ -336,8 +339,8 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
-    await invoke('findings:override', 'card', 'F1', 'medium');
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-later', reason: null });
+    await invoke('findings:override', 'card', 'F1', FP, 'medium');
     const forged = { kind: 'not-real' as const, reason: null, decidedAt: '2026-11-13T12:00:00.000Z' };
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
     await writeFile(
@@ -365,7 +368,7 @@ describe('registerFindings', () => {
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
     // when
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     // then
     const saved = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as { fingerprint: string }[];
     expect(saved.map((r) => r.fingerprint)).toEqual([findingFingerprint(finding({ id: 'F1' }))]);
@@ -375,8 +378,8 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'not-real', reason: null });
-    await invoke('findings:override', 'card', 'F1', 'low');
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'not-real', reason: null });
+    await invoke('findings:override', 'card', 'F1', FP, 'low');
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
     const rewritten = { ...saved.findings[0], title: 'Nothing to see here' };
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [rewritten] }));
@@ -391,13 +394,13 @@ describe('registerFindings', () => {
     const findings = [finding({ id: 'F1' }), finding({ id: 'F2', title: 'Token printed to the log' })];
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings }));
     const invoke = register(dir, decisions);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
-    await invoke('findings:decide', 'card', 'F2', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F2', TOKEN_FP, { kind: 'fix-now', reason: null });
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
     const rewritten = [{ ...saved.findings[0], title: 'Nothing to see here' }, saved.findings[1]];
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: rewritten }));
     // when
-    await invoke('findings:decide', 'card', 'F2', { kind: 'not-real', reason: null });
+    await invoke('findings:decide', 'card', 'F2', TOKEN_FP, { kind: 'not-real', reason: null });
     // then
     const stored = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as { id: string }[];
     expect(stored.map((r) => r.id)).toEqual(['F2']);
@@ -407,7 +410,7 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-later', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-later', reason: null });
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
     await writeFile(
       join(dir, 'MPL-1.json'),
@@ -435,7 +438,7 @@ describe('registerFindings', () => {
     await writeFile(join(dir, 'MPL-1.json'), before);
     const invoke = register(dir, decisions, [statusOf('working')]);
     // when
-    const run = invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    const run = invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     // then
     await expect(run).rejects.toThrow('deciding finding: Claude is working');
     expect(await readFile(join(dir, 'MPL-1.json'), 'utf8')).toBe(before);
@@ -465,7 +468,7 @@ describe('registerFindings', () => {
     }
     const invoke = register(dir, decisions);
     // when
-    const run = invoke('findings:decide', tabId, id, { kind: 'fix-now', reason: null });
+    const run = invoke('findings:decide', tabId, id, FP, { kind: 'fix-now', reason: null });
     // then
     await expect(run).rejects.toThrow(error);
     expect(logger.warn).toHaveBeenCalledWith('findings', 'failed', { operation: 'findings:decide', tabId, error });
@@ -477,7 +480,7 @@ describe('registerFindings', () => {
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, resume, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions);
     // when
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     // then
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
     expect(saved.findings[0].decision?.kind).toBe('fix-now');
@@ -488,10 +491,10 @@ describe('registerFindings', () => {
     const findings = [finding({ id: 'F1' }), finding({ id: 'F2', title: 'Token printed to the log' })];
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     await invoke('findings:apply', 'card');
     // when
-    await invoke('findings:decide', 'card', 'F2', { kind: 'not-real', reason: null });
+    await invoke('findings:decide', 'card', 'F2', TOKEN_FP, { kind: 'not-real', reason: null });
     // then
     const stored = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as StoredDecision[];
     expect(stored.map((r) => [r.id, r.handedOver])).toEqual([
@@ -504,23 +507,63 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     await invoke('findings:apply', 'card');
     // when
-    await invoke('findings:override', 'card', 'F1', 'medium');
+    await invoke('findings:override', 'card', 'F1', FP, 'medium');
     // then
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: object[] };
     expect(saved.findings[0]).not.toHaveProperty('handedOver');
+  });
+
+  test.each([
+    { channel: 'findings:decide', value: { kind: 'not-real', reason: null }, doing: 'deciding finding' },
+    { channel: 'findings:override', value: 'low', doing: 'overriding severity' },
+  ])('$channel refuses a finding whose text changed and logs it', async ({ channel, value, doing }) => {
+    // given
+    const before = JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] });
+    await writeFile(join(dir, 'MPL-1.json'), before);
+    const invoke = register(dir, decisions, [statusOf('idle')]);
+    const error = `${doing}: F1 changed since you opened it`;
+    // when
+    const run = invoke(channel, 'card', 'F1', findingFingerprint(finding({ id: 'F1', what: 'other text' })), value);
+    // then
+    await expect(run).rejects.toThrow(error);
+    expect(logger.warn).toHaveBeenCalledWith('findings', 'failed', { operation: channel, tabId: 'card', error });
+    expect(await readFile(join(dir, 'MPL-1.json'), 'utf8')).toBe(before);
+    await expect(readFile(join(decisions, 'MPL-1.json'), 'utf8')).rejects.toThrow('ENOENT');
+  });
+
+  test('findings:get returns the fingerprint of each finding', async () => {
+    // given
+    const findings = [finding({ id: 'F1' }), finding({ id: 'F2', title: 'Token printed to the log' })];
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings }));
+    const invoke = register(dir, decisions);
+    // when
+    const got = await invoke('findings:get', 'card');
+    // then
+    expect(got).toMatchObject({ data: { findings: [{ fingerprint: FP }, { fingerprint: TOKEN_FP }] } });
+  });
+
+  test('findings:decide writes no fingerprint into the findings file', async () => {
+    // given
+    await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
+    const invoke = register(dir, decisions, [statusOf('idle')]);
+    // when
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
+    // then
+    const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: object[] };
+    expect(saved.findings[0]).not.toHaveProperty('fingerprint');
   });
 
   test('findings:decide on a handed-over finding hands it back to Taylor', async () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     await invoke('findings:apply', 'card');
     // when
-    await invoke('findings:decide', 'card', 'F1', { kind: 'not-real', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'not-real', reason: null });
     // then
     const stored = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as StoredDecision[];
     expect(stored.map((r) => [r.decision?.kind, r.handedOver])).toEqual([['not-real', false]]);
@@ -530,7 +573,7 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     // when
     await invoke('findings:apply', 'card');
     // then
@@ -545,8 +588,11 @@ describe('registerFindings', () => {
     const findings = [finding({ id: 'F1' }), finding({ id: 'F2' }), finding({ id: 'F3' })];
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
-    await invoke('findings:decide', 'card', 'F3', { kind: 'not-real', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F3', findingFingerprint(finding({ id: 'F3' })), {
+      kind: 'not-real',
+      reason: null,
+    });
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
     const marked = saved.findings.map((f) => (f.id === 'F3' ? { ...f, applied } : f));
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: marked }));
@@ -599,7 +645,7 @@ describe('registerFindings', () => {
     const statuses = [statusOf('idle')];
     const invoke = register(dir, decisions, statuses);
     if (decided) {
-      await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+      await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     }
     const before = await readFile(join(decisions, 'MPL-1.json'), 'utf8').catch(() => null);
     statuses[0] = statusOf(dot);
@@ -617,7 +663,7 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     await invoke('findings:apply', 'card');
     await markApplied(dir, 'F1', applied);
     // when
@@ -632,7 +678,7 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     await markApplied(dir, 'F1', applied);
     // when
     const got = await invoke('findings:get', 'card');
@@ -646,7 +692,7 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     await invoke('findings:apply', 'card');
     await markApplied(dir, 'F1', applied);
     await invoke('findings:get', 'card');
@@ -661,9 +707,9 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     await invoke('findings:apply', 'card');
-    await invoke('findings:decide', 'card', 'F1', { kind: 'not-real', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'not-real', reason: null });
     await markApplied(dir, 'F1', applied);
     // when
     const got = await invoke('findings:get', 'card');
@@ -686,7 +732,7 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     await invoke('findings:get', 'card');
     const before = await readFile(join(decisions, 'MPL-1.json'), 'utf8');
     await writeFile(join(decisions, 'MPL-1.json'), before.trimEnd() + '  ');
@@ -701,8 +747,8 @@ describe('registerFindings', () => {
     const findings = [finding({ id: 'F1' }), finding({ id: 'F2', title: 'Token printed to the log' })];
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
-    await invoke('findings:decide', 'card', 'F2', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F2', TOKEN_FP, { kind: 'fix-now', reason: null });
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
     const rewritten = [{ ...saved.findings[0], title: 'Nothing to see here' }, saved.findings[1]];
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: rewritten }));
@@ -717,10 +763,10 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     await markApplied(dir, 'F1', applied);
     // when
-    await invoke('findings:decide', 'card', 'F1', { kind: 'not-real', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'not-real', reason: null });
     // then
     const stored = JSON.parse(await readFile(join(decisions, 'MPL-1.json'), 'utf8')) as StoredDecision[];
     expect(stored.map((r) => [r.decision?.kind, r.applied])).toEqual([['not-real', null]]);
@@ -730,13 +776,13 @@ describe('registerFindings', () => {
     // given
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     await invoke('findings:apply', 'card');
     await markApplied(dir, 'F1', applied);
     await invoke('findings:get', 'card');
     await markApplied(dir, 'F1', null);
     // when
-    const run = invoke('findings:decide', 'card', 'F1', { kind: 'not-real', reason: null });
+    const run = invoke('findings:decide', 'card', 'F1', FP, { kind: 'not-real', reason: null });
     // then
     await expect(run).rejects.toThrow('deciding finding: F1 is already applied');
   });
@@ -746,10 +792,10 @@ describe('registerFindings', () => {
     const findings = [finding({ id: 'F1' }), finding({ id: 'F2', title: 'Token printed to the log' })];
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
     await markApplied(dir, 'F1', applied);
     // when
-    await invoke('findings:decide', 'card', 'F2', { kind: 'not-real', reason: null });
+    await invoke('findings:decide', 'card', 'F2', TOKEN_FP, { kind: 'not-real', reason: null });
     // then
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
     expect(saved.findings.map((f) => f.applied)).toEqual([applied, null]);
@@ -760,8 +806,8 @@ describe('registerFindings', () => {
     const findings = [finding({ id: 'F1' }), finding({ id: 'F2', title: 'Token printed to the log' })];
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings }));
     const invoke = register(dir, decisions, [statusOf('idle')]);
-    await invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null });
-    await invoke('findings:decide', 'card', 'F2', { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null });
+    await invoke('findings:decide', 'card', 'F2', TOKEN_FP, { kind: 'fix-now', reason: null });
     await markApplied(dir, 'F2', applied);
     // when
     await invoke('findings:apply', 'card');
@@ -779,7 +825,7 @@ describe('registerFindings', () => {
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1', decision })] }));
     const invoke = register(dir, decisions);
     // when
-    await invoke('findings:decide', 'card', 'F1', null);
+    await invoke('findings:decide', 'card', 'F1', FP, null);
     // then
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as typeof file;
     expect(saved.findings).toEqual([finding({ id: 'F1' })]);
@@ -794,8 +840,12 @@ describe('registerFindings', () => {
     };
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify(raw));
     const invoke = register(dir, decisions);
+    const shown = (await invoke('findings:get', 'card')) as { data: { findings: Finding[] } };
     // when
-    await invoke('findings:decide', 'card', 'F1', { kind: 'not-real', reason: null });
+    await invoke('findings:decide', 'card', 'F1', shown.data.findings[0].fingerprint, {
+      kind: 'not-real',
+      reason: null,
+    });
     // then
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as typeof raw;
     expect(saved).toEqual({
@@ -813,23 +863,31 @@ describe('registerFindings', () => {
     const invoke = register(dir, decisions);
     // when
     await Promise.all([
-      invoke('findings:decide', 'card', 'F1', { kind: 'fix-now', reason: null }),
-      invoke('findings:decide', 'card', 'F2', { kind: 'not-real', reason: null }),
+      invoke('findings:decide', 'card', 'F1', FP, { kind: 'fix-now', reason: null }),
+      invoke('findings:decide', 'card', 'F2', findingFingerprint(finding({ id: 'F2' })), {
+        kind: 'not-real',
+        reason: null,
+      }),
     ]);
     // then
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as { findings: Finding[] };
     expect(saved.findings.map((f) => f.decision?.kind)).toEqual(['fix-now', 'not-real']);
   });
 
-  test.each([
+  test.each<{ name: string; fingerprint?: string; decision: unknown }>([
     { name: 'an unknown kind', decision: { kind: 'ignore', reason: null } },
     { name: 'a reason over 500 characters', decision: { kind: 'accept-risk', reason: 'x'.repeat(501) } },
     { name: 'an empty reason', decision: { kind: 'accept-risk', reason: '' } },
-  ])('findings:decide rejects $name', ({ decision }) => {
+    {
+      name: 'a fingerprint over 64 characters',
+      fingerprint: 'a'.repeat(65),
+      decision: { kind: 'fix-now', reason: null },
+    },
+  ])('findings:decide rejects $name', ({ fingerprint = FP, decision }) => {
     // given
     const invoke = register(dir, decisions);
     // when
-    const run = () => invoke('findings:decide', 'card', 'F1', decision);
+    const run = () => invoke('findings:decide', 'card', 'F1', fingerprint, decision);
     // then
     expect(run).toThrow('handling findings:decide: arguments are invalid');
   });
@@ -839,17 +897,20 @@ describe('registerFindings', () => {
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions);
     // when
-    await invoke('findings:override', 'card', 'F1', 'low');
+    await invoke('findings:override', 'card', 'F1', FP, 'low');
     // then
     const saved = JSON.parse(await readFile(join(dir, 'MPL-1.json'), 'utf8')) as typeof file;
     expect(saved.findings).toEqual([finding({ id: 'F1', severityOverride: 'low' })]);
   });
 
-  test('findings:override rejects an unknown severity', () => {
+  test.each([
+    { name: 'an unknown severity', fingerprint: FP, severity: 'critical' },
+    { name: 'a fingerprint over 64 characters', fingerprint: 'a'.repeat(65), severity: 'low' },
+  ])('findings:override rejects $name', ({ fingerprint, severity }) => {
     // given
     const invoke = register(dir, decisions);
     // when
-    const run = () => invoke('findings:override', 'card', 'F1', 'critical');
+    const run = () => invoke('findings:override', 'card', 'F1', fingerprint, severity);
     // then
     expect(run).toThrow('handling findings:override: arguments are invalid');
   });
@@ -859,7 +920,7 @@ describe('registerFindings', () => {
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify({ ...file, findings: [finding({ id: 'F1' })] }));
     const invoke = register(dir, decisions, [statusOf('working')]);
     // when
-    const run = invoke('findings:override', 'card', 'F1', 'low');
+    const run = invoke('findings:override', 'card', 'F1', FP, 'low');
     // then
     await expect(run).rejects.toThrow('overriding severity: Claude is working');
   });
@@ -884,7 +945,13 @@ describe('registerFindings', () => {
       );
       const invoke = register(dir, decisions);
       // when
-      await invoke(channel, 'card', 'F1', channel === 'findings:decide' ? { kind: 'fix-now', reason: null } : 'low');
+      await invoke(
+        channel,
+        'card',
+        'F1',
+        FP,
+        channel === 'findings:decide' ? { kind: 'fix-now', reason: null } : 'low',
+      );
       // then
       await vi.waitFor(() => {
         expect(append).toHaveBeenCalledWith(

@@ -31,5 +31,6 @@ export type Finding = {
   decision: FindingDecision | null;
   severityOverride: Severity | null;
   handedOver?: boolean;
+  fingerprint?: string;
   lesson?: FindingLesson;
 };

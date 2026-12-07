@@ -7,8 +7,8 @@ import type { Severity } from '../types/findings/severity';
 
 export type FindingsApi = {
   get(tabId: string): Promise<Fetched<FindingsFile>>;
-  decide(tabId: string, findingId: string, decision: DecisionInput | null): Promise<void>;
-  override(tabId: string, findingId: string, severity: Severity | null): Promise<void>;
+  decide(tabId: string, findingId: string, fingerprint: string, decision: DecisionInput | null): Promise<void>;
+  override(tabId: string, findingId: string, fingerprint: string, severity: Severity | null): Promise<void>;
   apply(tabId: string): Promise<void>;
   onChanged(cb: () => void): Unsubscribe;
 };
