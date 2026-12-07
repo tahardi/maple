@@ -69,6 +69,10 @@ button.title:hover {
   text-decoration: underline;
 }
 
+.needsYou {
+  color: var(--warning);
+}
+
 .branch {
   font-family: monospace;
   max-width: 30ch;
