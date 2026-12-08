@@ -28,7 +28,9 @@ assets:
     what: The Obsidian vault, which card sessions can write and Maple shows
     loss: Personal notes leak or change, and the changes carry into later sessions
   - id: findings
-    what: Each card's security findings and Taylor's decisions on them, in the config dir
+    what: >-
+      Each card's security findings and Taylor's decisions on them: the findings files in the VM, Taylor's decisions
+      record in the desktop config dir, and the copy of that record Maple pushes into the VM
     loss: Real risks get hidden or marked as decided when Taylor never decided them
   - id: logs
     what: The main log, the event log, and the log tail attached to bug reports
@@ -72,9 +74,11 @@ components:
       A best-effort try at the card's task, and the Jira bot token and other credentials Xena installs in the VM; not
       an honest report on its own work, so tests, CI, the Security Pass, and Taylor's review check it
     limited_by: >-
-      The VM: sessions run as the VM's dev user, get no desktop variable or token, and receive only their tab id and
-      the VM findings dir, as tmux arguments; hooks and sandbox come from the VM's managed settings. Under the
-      local-runner switch they run on the machine Maple runs on instead, outside every VM limit
+      The VM: sessions run as the VM's dev user, get no desktop variable or token, and receive their tab id, the VM
+      findings dir, and the hooks events file path as tmux arguments; hooks and sandbox come from the VM's managed
+      settings. They also read the card's findings file and the copy of Taylor's decisions record that Maple writes into
+      the VM user's home, so what the desktop pushes there is theirs to read and to overwrite. Under the local-runner
+      switch they run on the machine Maple runs on instead, outside every VM limit
   - id: shell-terminals
     what: Plain bash login shells in a card tab that Taylor drives, run in the Xena VM through ssh -t
     trusted_with: Running whatever Taylor types, as the VM's dev user
@@ -213,12 +217,17 @@ boundaries:
   - id: main-to-sessions
     between: [main-process, sessions]
     crosses: >-
-      Session start over ssh -t with permissions skipped, and only the tab id, VM findings dir, and hooks events
-      file path as tmux -e arguments
+      Session start over ssh -t with permissions skipped, the tab id, VM findings dir, and hooks events file path as
+      tmux -e arguments, and the files the desktop writes into the VM for sessions to read: each card's findings file in
+      ~/.local/state/maple/findings, and a copy of Taylor's decisions record, with his decisions, reasons, and severity
+      overrides, in ~/.local/state/maple/decisions
     checks: >-
       The ssh pty gets an empty environment, so ssh sends no variables; every argument is shell-quoted; no desktop
-      token, socket, or settings file is passed; the hooks events file path is fixed by Maple and pinned again in
-      the managed or desktop hooks settings
+      token, socket, or settings file is passed; the hooks events file path is fixed by Maple and pinned again in the
+      managed or desktop hooks settings; both files are written through the runner by one sh command that takes the text
+      on stdin, writes a umask 077 mktemp file beside the target, and renames it over the target, and the card key is
+      checked against a pattern before either path is built. Gap: both files sit in the VM user's home, so every session
+      can read every card's findings and Taylor's decisions on them
   - id: sessions-to-hook-server
     between: [sessions, hook-server]
     crosses: One JSON line per hook event, appended to the hooks events file
