@@ -311,8 +311,9 @@ users:
 build:
   built: >-
     make pre-pr in sandboxed sessions, with dependencies installed by npm ci --ignore-scripts so no package's install
-    script runs, then Maple's own postinstall, which downloads Electron and rebuilds node-pty from source, so
-    node-pty's native build steps still run; GitHub Actions on every PR and push to main runs the same make targets
+    script runs, then Maple's own postinstall, which downloads Electron, downloads its headers and checks them
+    against the checksums Electron publishes on the same host, and rebuilds node-pty from source, so node-pty's
+    native build steps still run; GitHub Actions on every PR and push to main runs the same make targets
     for format, lint, typecheck, unit tests, npm audit, package, and e2e; exact dependency pins, a committed
     lockfile, and weekly Dependabot updates
   deployed: >-
