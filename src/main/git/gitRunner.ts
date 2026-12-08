@@ -1,8 +1,10 @@
 import { errorText } from '@shared/errors/errorText';
 import { MAX_BUFFER, type ExecResult, type Runner } from '@main/remote/runner';
+import { worktreeGitDir } from './worktreeGitDir';
 
 export const NO_FSMONITOR = ['-c', 'core.fsmonitor=false'];
 export const NO_LAZY_FETCH = 'GIT_NO_LAZY_FETCH=1';
+export const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null'];
 
 export async function runGit(
   runner: Runner,
@@ -11,8 +13,14 @@ export async function runGit(
   okCodes = [0],
   env: Record<string, string> = {},
 ): Promise<ExecResult> {
-  const pairs = [NO_LAZY_FETCH, ...Object.entries(env).map(([key, value]) => `${key}=${value}`)];
-  const cmd = ['env', ...pairs, 'git', ...NO_FSMONITOR, ...args];
+  const gitDir = await worktreeGitDir(runner, cwd);
+  const pairs = [
+    NO_LAZY_FETCH,
+    `GIT_DIR=${gitDir}`,
+    `GIT_WORK_TREE=${cwd}`,
+    ...Object.entries(env).map(([key, value]) => `${key}=${value}`),
+  ];
+  const cmd = ['env', ...pairs, 'git', ...NO_FSMONITOR, ...NO_HOOKS, ...args];
 
   let result: ExecResult;
   try {

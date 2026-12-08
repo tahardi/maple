@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -6,7 +6,14 @@ import { LocalRunner } from '@main/remote/localRunner';
 import { MAX_BUFFER } from '@main/remote/runner';
 import { fakeRunner } from '@main/testing/fakeRunner';
 import { runGit, showOrNull } from './gitRunner';
-import { buildRepo, gitIn, markPartialClone } from './testRepo';
+import { buildRepo, gitIn, linkOutput, markPartialClone } from './testRepo';
+
+const LINK = linkOutput('/home/dev/wts/x', '/home/dev/repo/.git/worktrees/x', '/home/dev/repo');
+const PINNED = ['GIT_DIR=/home/dev/repo/.git/worktrees/x', 'GIT_WORK_TREE=/home/dev/wts/x'];
+
+function linked() {
+  return vi.fn().mockResolvedValueOnce({ stdout: LINK, stderr: '', code: 0 });
+}
 
 describe('gitRunner', () => {
   const runner = new LocalRunner();
@@ -57,7 +64,7 @@ describe('gitRunner', () => {
 
     test('prefixes env overrides with env so a filter name with an equals sign survives', async () => {
       // given
-      const exec = vi.fn().mockResolvedValue({ stdout: '', stderr: '', code: 0 });
+      const exec = linked().mockResolvedValue({ stdout: '', stderr: '', code: 0 });
       const fake = fakeRunner({ exec });
       const env = {
         GIT_CONFIG_COUNT: '4',
@@ -65,35 +72,68 @@ describe('gitRunner', () => {
         GIT_CONFIG_VALUE_0: '',
       };
       // when
-      await runGit(fake, '/wt', ['diff'], [0], env);
+      await runGit(fake, '/home/dev/wts/x', ['diff'], [0], env);
       // then
-      expect(exec).toHaveBeenCalledWith(
+      expect(exec).toHaveBeenNthCalledWith(
+        2,
         [
           'env',
           'GIT_NO_LAZY_FETCH=1',
+          ...PINNED,
           'GIT_CONFIG_COUNT=4',
           'GIT_CONFIG_KEY_0=filter.with=equals.clean',
           'GIT_CONFIG_VALUE_0=',
           'git',
           '-c',
           'core.fsmonitor=false',
+          '-c',
+          'core.hooksPath=/dev/null',
           'diff',
         ],
-        { cwd: '/wt', maxBuffer: MAX_BUFFER },
+        { cwd: '/home/dev/wts/x', maxBuffer: MAX_BUFFER },
       );
     });
 
     test('runs git with lazy fetching off when no other overrides are given', async () => {
       // given
-      const exec = vi.fn().mockResolvedValue({ stdout: '', stderr: '', code: 0 });
+      const exec = linked().mockResolvedValue({ stdout: '', stderr: '', code: 0 });
       const fake = fakeRunner({ exec });
       // when
-      await runGit(fake, '/wt', ['status']);
+      await runGit(fake, '/home/dev/wts/x', ['status']);
       // then
-      expect(exec).toHaveBeenCalledWith(['env', 'GIT_NO_LAZY_FETCH=1', 'git', '-c', 'core.fsmonitor=false', 'status'], {
-        cwd: '/wt',
-        maxBuffer: MAX_BUFFER,
-      });
+      expect(exec).toHaveBeenNthCalledWith(
+        2,
+        [
+          'env',
+          'GIT_NO_LAZY_FETCH=1',
+          ...PINNED,
+          'git',
+          '-c',
+          'core.fsmonitor=false',
+          '-c',
+          'core.hooksPath=/dev/null',
+          'status',
+        ],
+        { cwd: '/home/dev/wts/x', maxBuffer: MAX_BUFFER },
+      );
+    });
+
+    test('never runs git in a worktree whose link points outside its repo', async () => {
+      // given
+      const evil = mkdtempSync(join(tmpdir(), 'evil-'));
+      const copy = join(evil, 'g');
+      cpSync(join(root, 'repo', '.git', 'worktrees', 'maple-mpl-1-feature'), copy, { recursive: true });
+      const marker = join(root, 'fsmonitor-ran');
+      const script = join(root, 'fsmonitor.sh');
+      writeFileSync(script, `#!/bin/sh\ntouch "${marker}"\n`, { mode: 0o755 });
+      writeFileSync(join(copy, 'config'), `[core]\n\tfsmonitor = ${script}\n`);
+      writeFileSync(join(worktree, '.git'), `gitdir: ${copy}\n`);
+      // when
+      const result = runGit(runner, worktree, ['status']);
+      // then
+      await expect(result).rejects.toThrow('checking worktree link:');
+      expect(existsSync(marker)).toBe(false);
+      rmSync(evil, { recursive: true, force: true });
     });
 
     test('returns the result for a code the caller allowed', async () => {
@@ -116,10 +156,10 @@ describe('gitRunner', () => {
 
     test('throws with the git prefix when the runner rejects', async () => {
       // given
-      const exec = vi.fn().mockRejectedValue(new Error('running command: timing out after 50ms'));
+      const exec = linked().mockRejectedValue(new Error('running command: timing out after 50ms'));
       const fake = fakeRunner({ exec });
       // when
-      const result = runGit(fake, '/wt', ['status']);
+      const result = runGit(fake, '/home/dev/wts/x', ['status']);
       // then
       await expect(result).rejects.toThrow('running git status: running command: timing out after 50ms');
     });
@@ -146,12 +186,14 @@ describe('gitRunner', () => {
 
     test('throws when git fails for a reason other than a missing path', async () => {
       // given
-      const exec = vi
-        .fn()
-        .mockResolvedValue({ stdout: '', stderr: 'ssh: connect to host: No route to host\n', code: 255 });
+      const exec = linked().mockResolvedValue({
+        stdout: '',
+        stderr: 'ssh: connect to host: No route to host\n',
+        code: 255,
+      });
       const fake = fakeRunner({ exec });
       // when
-      const text = showOrNull(fake, '/wt', 'HEAD', 'a.ts');
+      const text = showOrNull(fake, '/home/dev/wts/x', 'HEAD', 'a.ts');
       // then
       await expect(text).rejects.toThrow('running git show HEAD:a.ts: ssh: connect to host: No route to host');
     });
