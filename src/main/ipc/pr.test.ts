@@ -27,6 +27,7 @@ const {
   reviewFiles,
   reviewFilePair,
   latestPr,
+  searchPr,
   refreshPrs,
   ghRunner,
 } = vi.hoisted(() => ({
@@ -42,6 +43,7 @@ const {
   reviewFiles: vi.fn(),
   reviewFilePair: vi.fn(),
   latestPr: vi.fn(),
+  searchPr: vi.fn(),
   refreshPrs: vi.fn(),
   ghRunner: vi.fn(),
 }));
@@ -129,7 +131,7 @@ function register(
       setSeen: () => Promise.resolve(),
       seen: () => Promise.resolve({}),
       startQueue: new EventEmitter() as StartQueue,
-      prs: { latest: latestPr, refresh: refreshPrs },
+      prs: { latest: latestPr, search: searchPr, refresh: refreshPrs },
       jira: new Promise<never>(() => undefined),
       jiraCreds: new Promise<never>(() => undefined),
       watchVault: () => undefined,
@@ -260,6 +262,29 @@ describe('registerPr', () => {
     // then
     expect(result).toEqual({ data: null, error: null, fetchedAt: null });
     expect(latestPr).not.toHaveBeenCalled();
+  });
+
+  test('search serves the poller search for the tab worktree and runs no gh command', async () => {
+    // given
+    const search = { repos: ['tahardi/maple'], fromOrigin: true };
+    searchPr.mockResolvedValue(search);
+    const prSearch = register('pr:search', '/wt');
+    // when
+    const result = await prSearch('t1');
+    // then
+    expect(result).toEqual(search);
+    expect(searchPr).toHaveBeenCalledWith('t1', '/wt');
+    expect(gh).not.toHaveBeenCalled();
+  });
+
+  test('search returns nothing when the tab has no worktree', async () => {
+    // given
+    const prSearch = register('pr:search', null);
+    // when
+    const result = await prSearch('t1');
+    // then
+    expect(result).toBeNull();
+    expect(searchPr).not.toHaveBeenCalled();
   });
 
   test('pr:approve approves and merges the pinned commit, then prompts /card', async () => {

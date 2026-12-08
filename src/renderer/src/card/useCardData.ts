@@ -3,6 +3,7 @@ import type { ChangeSet } from '@shared/types/files/changeSet';
 import type { RepoInfo } from '@shared/types/files/repoInfo';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { PrInfo } from '@shared/types/github/prInfo';
+import type { PrSearch } from '@shared/types/github/prSearch';
 import type { Review } from '@shared/types/github/review';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
 import type { TabState } from '@shared/types/tabs/tabState';
@@ -15,6 +16,7 @@ type CardData = {
   files: string[];
   repo: RepoInfo | null;
   pr: Fetched<PrInfo> | null;
+  search: PrSearch | null;
   card: Card | null;
   cost: SessionCost | null;
   outsideSprint: boolean;
@@ -35,6 +37,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
     files: [],
     repo: null,
     pr: null,
+    search: null,
     card: null,
     cost: null,
     outsideSprint: false,
@@ -54,18 +57,29 @@ export function useCardData(tab: TabState): CardDataWithReview {
   const load = useCallback(async (): Promise<void> => {
     const { maple } = window;
     const seq = ++latest.current;
-    const [changes, files, repo, pr, sprint, cost] = await Promise.all([
+    const [changes, files, repo, pr, search, sprint, cost] = await Promise.all([
       worktreePath === null ? null : maple.repo.changes(id).catch(() => null),
       worktreePath === null ? [] : maple.repo.listFiles(id).catch(() => []),
       worktreePath === null ? null : maple.repo.info(id).catch(() => null),
       maple.pr.get(id).catch(() => null),
+      maple.pr.search(id).catch(() => null),
       maple.jira.sprint(projectKey).catch(() => null),
       maple.tabs.cost(id).catch(() => null),
     ]);
     if (seq === latest.current) {
       const cards = sprint?.data?.cards ?? null;
       const card = cards?.find((c) => c.key === cardKey) ?? null;
-      setData({ worktreePath, changes, files, repo, pr, card, cost, outsideSprint: cards !== null && card === null });
+      setData({
+        worktreePath,
+        changes,
+        files,
+        repo,
+        pr,
+        search,
+        card,
+        cost,
+        outsideSprint: cards !== null && card === null,
+      });
     }
   }, [id, projectKey, cardKey, worktreePath]);
 
@@ -90,7 +104,8 @@ export function useCardData(tab: TabState): CardDataWithReview {
   }, [dot, load]);
 
   const { worktreePath: loadedFor, ...rest } = data;
-  const shown = loadedFor === worktreePath ? rest : { ...rest, changes: null, files: [], repo: null, pr: null };
+  const shown =
+    loadedFor === worktreePath ? rest : { ...rest, changes: null, files: [], repo: null, pr: null, search: null };
   const openNumber = shown.pr?.data?.state === 'OPEN' ? shown.pr.data.number : null;
   const openHead = shown.pr?.data?.state === 'OPEN' ? shown.pr.data.headSha : null;
 

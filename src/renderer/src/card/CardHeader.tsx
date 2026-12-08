@@ -3,6 +3,7 @@ import type { Fetched } from '@shared/types/app/fetched';
 import type { Card } from '@shared/types/jira/card';
 import type { ChangeSet } from '@shared/types/files/changeSet';
 import type { PrInfo } from '@shared/types/github/prInfo';
+import type { PrSearch } from '@shared/types/github/prSearch';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
 import { Badge } from '../shell/blocks/Badge';
 import { prLabel } from './prLabel';
@@ -12,7 +13,7 @@ type Props = {
   cardKey: string;
   card: Card | null;
   pr: Fetched<PrInfo> | null;
-  searchedRepos: readonly string[];
+  search: PrSearch | null;
   ci: ReactNode;
   reviewedSha: string | null;
   reviewUpdated: boolean;
@@ -27,9 +28,6 @@ type Props = {
   commentCount: number;
   onOpenComments: () => void;
 };
-
-const NO_PR_HINT =
-  'If the PR is in another repo, add that repo to otherRepos in config.json, then choose File > Reload config.';
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact' });
 
@@ -52,7 +50,7 @@ export function CardHeader({
   cardKey,
   card,
   pr,
-  searchedRepos,
+  search,
   ci,
   reviewedSha,
   reviewUpdated,
@@ -68,7 +66,8 @@ export function CardHeader({
   onOpenComments,
 }: Props) {
   const info = pr?.data ?? null;
-  const noPr = pr !== null && info === null && pr.error === null && pr.fetchedAt !== null && searchedRepos.length > 0;
+  const fetchedNone = pr !== null && info === null && pr.error === null && pr.fetchedAt !== null;
+  const noPr = fetchedNone && search !== null && search.repos.length > 0 ? search : null;
   return (
     <header className={styles.header}>
       {card ? (
@@ -116,7 +115,10 @@ export function CardHeader({
         </>
       )}
       {pr !== null && pr.error !== null && <Badge tone="danger">GitHub unreachable</Badge>}
-      {noPr && <span title={NO_PR_HINT}>{`No PR in ${searchedRepos.join(', ')}`}</span>}
+      {noPr && <span>{`No PR in ${noPr.repos.join(', ')}`}</span>}
+      {noPr && !noPr.fromOrigin && (
+        <span>Add the repo to otherRepos in config.json, then choose File &gt; Reload config.</span>
+      )}
       {branch !== null && (
         <span className={styles.branch} title={branch}>
           {branch}

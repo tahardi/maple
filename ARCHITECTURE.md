@@ -187,7 +187,9 @@ user switches away while it is still `queued`.
 
 - **PR poller** (`src/main/github/PrPoller.ts`): every 60 s, and again whenever a dot settles, one batched `gh`
   GraphQL call fetches the PR for every worktree of every card tab. It is the only source of PR data: the status
-  engine asks it for a fresh result, and auto-sync and the `pr` IPC area read its latest result.
+  engine asks it for a fresh result, and auto-sync and the `pr` IPC area read its latest result. It also records which
+  repos it searched for each worktree: the GitHub `origin` repo alone, else the repo the folder names, else every
+  project repo. `pr.search` serves that, so a card with no PR names only the repos actually searched.
 - **Auto-sync** (`src/main/sessions/AutoSync.ts`): every 120 s, and when the active tab changes, it checks the active
   tab only. If the card is In Review and an open PR conflicts with main, it queues a prompt asking Claude to merge
   main, once per PR head.

@@ -1,5 +1,6 @@
 import type { Fetched } from '@shared/types/app/fetched';
 import type { PrInfo } from '@shared/types/github/prInfo';
+import type { PrSearch } from '@shared/types/github/prSearch';
 import type { Review } from '@shared/types/github/review';
 import type { RepoInfo } from '@shared/types/files/repoInfo';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
@@ -99,6 +100,20 @@ describe('useCardData', () => {
     expect(cost).toHaveBeenCalledWith('t1');
   });
 
+  test('loads the repos the PR poller searched', async () => {
+    // given
+    const want: PrSearch = { repos: ['tahardi/maple'], fromOrigin: true };
+    const search = vi.fn<(tabId: string) => Promise<PrSearch | null>>(() => Promise.resolve(want));
+    fakeMaple({ pr: { search } });
+    // when
+    const { result } = renderHook(() => useCardData(tab));
+    // then
+    await waitFor(() => {
+      expect(result.current.search).toEqual(want);
+    });
+    expect(search).toHaveBeenCalledWith('t1');
+  });
+
   test('loads the repo name and branch for a tab with a worktree', async () => {
     // given
     const want: RepoInfo = { name: 'bearclave', branch: 'bear-1-thing', hasTry: false };
@@ -192,6 +207,7 @@ describe('useCardData', () => {
 
   test.each([
     { name: 'the PR', fail: { pr: { get: () => Promise.reject(new Error('running gh: offline')) } } },
+    { name: 'the PR search', fail: { pr: { search: () => Promise.reject(new Error('running gh: offline')) } } },
     { name: 'the sprint', fail: { jira: { sprint: () => Promise.reject(new Error('fetching sprint: offline')) } } },
     { name: 'the cost', fail: { tabs: { cost: () => Promise.reject(new Error('reading transcript: gone')) } } },
   ])('loads the repo info when $name fails', async ({ fail }) => {
@@ -684,7 +700,10 @@ describe('useCardData', () => {
     });
     fakeMaple({
       repo: { info, listFiles: () => Promise.resolve(['README.md']) },
-      pr: { get: () => Promise.resolve({ data: openPr, error: null, fetchedAt: null }) },
+      pr: {
+        get: () => Promise.resolve({ data: openPr, error: null, fetchedAt: null }),
+        search: () => Promise.resolve({ repos: ['tahardi/maple'], fromOrigin: true }),
+      },
     });
     const { result, rerender } = renderHook(({ t }) => useCardData(t), {
       initialProps: { t: { ...tab, worktreePath: '/wts/a' } },
@@ -692,11 +711,13 @@ describe('useCardData', () => {
     await waitFor(() => {
       expect(result.current.repo?.name).toBe('a');
     });
+    expect(result.current.search).not.toBeNull();
     // when
     rerender({ t: { ...tab, worktreePath: '/wts/b' } });
     // then
     expect(result.current.repo).toBeNull();
     expect(result.current.pr).toBeNull();
+    expect(result.current.search).toBeNull();
     expect(result.current.files).toEqual([]);
     expect(result.current.changes).toBeNull();
     // when
