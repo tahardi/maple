@@ -1,5 +1,5 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { errorText } from '@shared/errors/errorText';
 import type { HookEvent } from '@shared/types/tabs/hookEvent';
 import { worktreeClaudePaths } from './worktreeClaudePaths';
@@ -15,6 +15,7 @@ export function hookCommand(event: HookEvent['event']): string {
 }
 
 export function writeHooksFile(file: string, findingsDir: string, eventsFile: string, worktreesDir: string): void {
+  const wts = resolve(worktreesDir);
   const hook = (event: HookEvent['event']) => [{ type: 'command', command: hookCommand(event) }];
   const content = {
     env: { MAPLE_HOOKS_FILE: eventsFile },
@@ -26,17 +27,17 @@ export function writeHooksFile(file: string, findingsDir: string, eventsFile: st
     },
     permissions: {
       deny: [
-        `Edit(/${worktreesDir}/.claude/**)`,
-        `Edit(/${worktreesDir}/.mcp.json)`,
-        `Edit(/${worktreesDir}/*/.claude/**)`,
-        `Edit(/${worktreesDir}/*/.mcp.json)`,
+        `Edit(/${wts}/.claude/**)`,
+        `Edit(/${wts}/.mcp.json)`,
+        `Edit(/${wts}/*/.claude/**)`,
+        `Edit(/${wts}/*/.mcp.json)`,
       ],
     },
     sandbox: {
       enabled: true,
       failIfUnavailable: true,
       allowUnsandboxedCommands: false,
-      filesystem: { allowWrite: [findingsDir], denyWrite: worktreeClaudePaths(worktreesDir) },
+      filesystem: { allowWrite: [findingsDir], denyWrite: worktreeClaudePaths(wts) },
     },
   };
   try {

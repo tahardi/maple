@@ -55,4 +55,16 @@ describe('worktreeClaudePaths', () => {
     // then
     expect(paths).toEqual([join(missing, '.claude'), join(missing, '.mcp.json')]);
   });
+
+  test('throws when the worktrees dir cannot be read', async () => {
+    // given
+    const file = join(dir, 'file');
+    await writeFile(file, 'x');
+
+    // when
+    const read = () => worktreeClaudePaths(file);
+
+    // then
+    expect(read).toThrow(/^reading worktrees dir: /);
+  });
 });

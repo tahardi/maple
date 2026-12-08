@@ -195,6 +195,20 @@ describe('writeHooksFile', () => {
     });
   });
 
+  test('cleans a trailing slash off the worktrees dir in the file tool rules', async () => {
+    // when
+    writeHooksFile(file, '/f', '/e/hooks.jsonl', `${wts}/`);
+
+    // then
+    const parsed = JSON.parse(await readFile(file, 'utf8')) as { permissions: { deny: string[] } };
+    expect(parsed.permissions.deny).toEqual([
+      `Edit(/${wts}/.claude/**)`,
+      `Edit(/${wts}/.mcp.json)`,
+      `Edit(/${wts}/*/.claude/**)`,
+      `Edit(/${wts}/*/.mcp.json)`,
+    ]);
+  });
+
   test('replaces the file without leaving a temp file behind', () => {
     // given
     writeHooksFile(file, '/f', '/e/hooks.jsonl', wts);

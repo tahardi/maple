@@ -243,6 +243,24 @@ describe('ClaudeProcesses', () => {
     );
   });
 
+  test('launch again covers a worktree created after the first launch', async () => {
+    // given
+    const { processes } = setup(config, desktopHooks);
+    processes.launch(tab('card'), { resume: false, prompt: null });
+    await mkdir(join(config.worktreesDir, 'b'));
+
+    // when
+    processes.launch(tab('card'), { resume: true, prompt: null });
+
+    // then
+    const parsed = JSON.parse(await readFile(desktopHooks.file, 'utf8')) as {
+      sandbox: { filesystem: { denyWrite: string[] } };
+    };
+    expect(parsed.sandbox.filesystem.denyWrite).toEqual(
+      expect.arrayContaining([join(config.worktreesDir, 'b', '.claude'), join(config.worktreesDir, 'b', '.mcp.json')]),
+    );
+  });
+
   test('launch refuses to start when the session settings cannot be written', async () => {
     // given
     await writeFile(join(dir, 'blocker'), 'x');
