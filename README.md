@@ -8,7 +8,7 @@ Personal agentic IDE for running Jira cards with Claude. Built with Electron, Re
 - A C++ toolchain and Python, for building `node-pty`
 - tmux, so Claude sessions keep running if Maple crashes
 
-`make` installs dependencies with `npm ci --ignore-scripts`, so no package's install script runs, and then runs Maple's own `postinstall`, which downloads Electron and rebuilds `node-pty`. Do not run plain `npm install` or `npm ci` by hand.
+`make` installs dependencies with `npm ci --ignore-scripts`, so no package's install script runs, and then runs Maple's own `postinstall`, which downloads Electron, downloads its headers and checks them against Electron's published checksums, and rebuilds `node-pty`. Do not run plain `npm install` or `npm ci` by hand.
 
 ## Usage
 

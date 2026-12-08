@@ -144,8 +144,9 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
 ## Build, Deploy, and Monitor
 
 Sessions run `make pre-pr` in the sandbox. `make` installs with `npm ci --ignore-scripts`, so no package's install
-script runs, and then runs only Maple's own `postinstall`, which downloads Electron and rebuilds `node-pty`, whose
-native build steps still run. GitHub Actions runs format, lint, typecheck, tests, audit, package, and
+script runs, and then runs only Maple's own `postinstall`, which downloads Electron, downloads its headers and checks
+them against the checksums Electron publishes on the same host, and rebuilds `node-pty`, whose native build steps
+still run. GitHub Actions runs format, lint, typecheck, tests, audit, package, and
 e2e on every PR. Taylor runs `make install` from the main checkout after a pull; the build is unsigned and nothing
 checks its commit. `make try` runs unreviewed branch code on the desktop. Monitoring is the scrubbed main log, the
 event log, state backups, the Findings tab, and bug reports, with no alerts. The Security Pass reads this model from
