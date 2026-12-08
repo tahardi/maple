@@ -1,4 +1,7 @@
 import { useWorktreeState } from '@renderer/card/useWorktreeState';
+import { VAULT_PREFIX } from '@renderer/card/vault/VaultSwitch';
+import { useMaple } from '@renderer/store';
+import { movedPath } from '@renderer/vault/path/movedPath';
 import { CARD_DESCRIPTION } from './cardDescription';
 import { closeFiles } from './closeFiles';
 import { close, openPreview, pin, type OpenFileList } from './openFileList';
@@ -6,7 +9,15 @@ import { PR_DESCRIPTION } from './prDescription';
 
 type Descriptions = { pr: boolean; card: boolean };
 
-type State = { list: OpenFileList; activeFile: string | null; line: number | null; opened: Descriptions };
+type Move = { from: string; to: string };
+
+type State = {
+  list: OpenFileList;
+  activeFile: string | null;
+  line: number | null;
+  opened: Descriptions;
+  moves: number;
+};
 
 export type OpenFiles = {
   files: readonly string[];
@@ -24,6 +35,7 @@ const INITIAL: State = {
   activeFile: null,
   line: null,
   opened: { pr: false, card: false },
+  moves: 0,
 };
 
 function withDescription(state: State, kind: keyof Descriptions, path: string): State {
@@ -40,11 +52,28 @@ function withDescriptions(state: State, descriptions: Descriptions): State {
   return descriptions.card && !withPr.opened.card ? withDescription(withPr, 'card', CARD_DESCRIPTION) : withPr;
 }
 
+function withMoves(state: State, moves: readonly Move[]): State {
+  const follow = (path: string) =>
+    moves
+      .slice(state.moves)
+      .reduce((now, { from, to }) => movedPath(now, VAULT_PREFIX + from, VAULT_PREFIX + to), path);
+  return {
+    ...state,
+    list: {
+      files: state.list.files.map(follow),
+      preview: state.list.preview === null ? null : follow(state.list.preview),
+    },
+    activeFile: state.activeFile === null ? null : follow(state.activeFile),
+    moves: moves.length,
+  };
+}
+
 export function useOpenFiles(worktreePath: string | null, descriptions: Descriptions): OpenFiles {
   const [stored, setStored] = useWorktreeState(worktreePath, INITIAL);
-  const state = withDescriptions(stored, descriptions);
+  const moves = useMaple((s) => s.vaultMoves);
+  const state = withDescriptions(withMoves(stored, moves), descriptions);
   const update = (change: (now: State) => State) => {
-    setStored((now) => change(withDescriptions(now, descriptions)));
+    setStored((now) => change(withDescriptions(withMoves(now, moves), descriptions)));
   };
 
   return {

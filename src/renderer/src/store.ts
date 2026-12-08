@@ -9,6 +9,7 @@ import type { KeptTab } from '@shared/types/tabs/keptTab';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { TabStatus } from '@shared/types/tabs/tabStatus';
 import { create } from 'zustand';
+import { movedPath } from '@renderer/vault/path/movedPath';
 
 type MapleState = {
   config: Fetched<MapleConfig> | null;
@@ -26,6 +27,7 @@ type MapleState = {
   lastActive: Record<string, string | null>;
   drafts: Record<string, Record<string, Draft>>;
   lessonNote: string | null;
+  vaultMoves: readonly { from: string; to: string }[];
   init: () => Promise<void>;
   selectProject: (key: string, tabId?: string | null) => void;
   activate: (tabId: string | null) => void;
@@ -37,6 +39,7 @@ type MapleState = {
   setDraft: (tabId: string, path: string, draft: Draft | null) => void;
   showLesson: (tabId: string, note: string) => void;
   selectLesson: (note: string | null) => void;
+  moveVault: (from: string, to: string) => void;
   dismissWarnings: () => void;
   discardKept: (tabId: string) => Promise<void>;
 };
@@ -80,6 +83,7 @@ export const useMaple = create<MapleState>()((set, get) => ({
   lastActive: {},
   drafts: {},
   lessonNote: null,
+  vaultMoves: [],
 
   async init() {
     const { maple } = window;
@@ -162,6 +166,14 @@ export const useMaple = create<MapleState>()((set, get) => ({
 
   selectLesson(note) {
     set({ lessonNote: note });
+  },
+
+  moveVault(from, to) {
+    const { vaultMoves, lessonNote } = get();
+    set({
+      vaultMoves: [...vaultMoves, { from, to }],
+      lessonNote: lessonNote === null ? null : movedPath(lessonNote, from, to),
+    });
   },
 
   activate(tabId) {

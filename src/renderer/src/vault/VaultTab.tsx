@@ -1,5 +1,4 @@
 import { errorText } from '@shared/errors/errorText';
-import type { Draft } from '@shared/types/files/draft';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { ClaudePane } from '@renderer/claude/ClaudePane';
@@ -23,14 +22,13 @@ import { movedPath } from './path/movedPath';
 import { parentOf } from './path/parentOf';
 import styles from './VaultTab.module.css';
 
-const NO_DRAFTS: Record<string, Draft> = {};
-
 export function VaultTab({ tab }: { tab: TabState }) {
   const [openFiles, setOpenFiles] = useState<readonly string[]>([]);
   const [activeFile, setActiveFile] = useState<string | null>(null);
   const vault = useVault(tab.id, true);
   const vaultDir = useMaple((s) => s.config?.data?.vaultDir ?? null);
-  const drafts = useMaple((s) => (Object.hasOwn(s.drafts, tab.id) ? s.drafts[tab.id] : NO_DRAFTS));
+  const drafts = useMaple((s) => s.drafts);
+  const moveVault = useMaple((s) => s.moveVault);
   const [folder, setFolder] = useState('');
   const [naming, setNaming] = useState<'note' | 'folder' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -118,7 +116,8 @@ export function VaultTab({ tab }: { tab: TabState }) {
     );
   };
 
-  const unsaved = (path: string) => Object.hasOwn(drafts, `${VAULT_PREFIX}${path}`);
+  const unsaved = (path: string) =>
+    Object.values(drafts).some((tabDrafts) => Object.hasOwn(tabDrafts, `${VAULT_PREFIX}${path}`));
 
   const fail = (err: unknown) => {
     setError(errorText(err));
@@ -144,6 +143,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
     setMadeFolders((folders) => folders.map((made) => movedPath(made, from, to)));
     setFolder((current) => movedPath(current, from, to));
     vault.refresh();
+    moveVault(from, to);
   };
 
   const move = (folder: string) => {
@@ -163,7 +163,8 @@ export function VaultTab({ tab }: { tab: TabState }) {
 
   const drag = {
     start: (path: string, dir: boolean) => {
-      if (dir && Object.keys(drafts).some((key) => key.startsWith(`${VAULT_PREFIX}${path}/`))) {
+      const inside = (key: string) => key.startsWith(`${VAULT_PREFIX}${path}/`);
+      if (dir && Object.values(drafts).some((tabDrafts) => Object.keys(tabDrafts).some(inside))) {
         setError('moving folder: save or discard the edits inside it first');
         return false;
       }

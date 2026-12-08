@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
+import { useMaple } from '@renderer/store';
 import { CARD_DESCRIPTION } from './cardDescription';
 import { PR_DESCRIPTION } from './prDescription';
 import { useOpenFiles } from './useOpenFiles';
@@ -10,6 +11,10 @@ function renderFiles(initialProps: Props) {
 }
 
 describe('useOpenFiles', () => {
+  beforeEach(() => {
+    useMaple.setState(useMaple.getInitialState(), true);
+  });
+
   test.each([
     { name: 'a PR', pr: true, card: false, expected: [PR_DESCRIPTION], active: PR_DESCRIPTION },
     { name: 'a card without a PR', pr: false, card: true, expected: [CARD_DESCRIPTION], active: CARD_DESCRIPTION },
@@ -130,5 +135,61 @@ describe('useOpenFiles', () => {
     });
     // then
     expect(result.current.line).toBeNull();
+  });
+
+  test('an open vault note follows a move and stays active', () => {
+    // given
+    const { result } = renderFiles({ path: '/a', pr: false, card: false });
+    act(() => {
+      result.current.open('vault:Inbox.md', null, true);
+    });
+    // when
+    act(() => {
+      useMaple.getState().moveVault('Inbox.md', 'Projects/Inbox.md');
+    });
+    // then
+    expect(result.current.files).toEqual(['vault:Projects/Inbox.md']);
+    expect(result.current.activeFile).toBe('vault:Projects/Inbox.md');
+  });
+
+  test('the preview inside a moved vault folder follows it', () => {
+    // given
+    const { result } = renderFiles({ path: '/a', pr: false, card: false });
+    act(() => {
+      result.current.open('vault:Projects/Maple/Spike.md');
+    });
+    // when
+    act(() => {
+      useMaple.getState().moveVault('Projects/Maple', 'Maple');
+    });
+    // then
+    expect(result.current.preview).toBe('vault:Maple/Spike.md');
+  });
+
+  test('a worktree file with the moved path stays put', () => {
+    // given
+    const { result } = renderFiles({ path: '/a', pr: false, card: false });
+    act(() => {
+      result.current.open('Inbox.md', null, true);
+    });
+    // when
+    act(() => {
+      useMaple.getState().moveVault('Inbox.md', 'Done.md');
+    });
+    // then
+    expect(result.current.files).toEqual(['Inbox.md']);
+  });
+
+  test('a vault note opened after a move is not moved again', () => {
+    // given
+    useMaple.getState().moveVault('Inbox.md', 'Done.md');
+    const { result, rerender } = renderFiles({ path: '/a', pr: false, card: false });
+    act(() => {
+      result.current.open('vault:Inbox.md', null, true);
+    });
+    // when
+    rerender({ path: '/a', pr: false, card: false });
+    // then
+    expect(result.current.files).toEqual(['vault:Inbox.md']);
   });
 });
