@@ -668,4 +668,84 @@ describe('PrPoller', () => {
     // then
     expect(result.error).toBe('listing PRs in tahardi/dotclaude: Could not resolve');
   });
+
+  test('search names the origin repo for a worktree with a GitHub origin', async () => {
+    // given
+    const worktree = '/wts/pluckmd-xena-65-x';
+    const { run } = github({});
+    const prs = poller(
+      () => [tab('1', [worktree], { projectKey: 'XENA' })],
+      run,
+      undefined,
+      () => Promise.resolve('tahardi/pluckmd'),
+    );
+    await prs.poll();
+    // when
+    const result = await prs.search('1', worktree);
+    // then
+    expect(result).toEqual({ repos: ['tahardi/pluckmd'], fromOrigin: true });
+  });
+
+  test.each([
+    { name: 'the project repo', projectKey: 'MPL', worktree: '/a', repos: ['tahardi/maple'] },
+    {
+      name: 'the repo the folder names',
+      projectKey: 'XENA',
+      worktree: '/wts/dotclaude-xena-1-x',
+      repos: ['tahardi/dotclaude'],
+    },
+    {
+      name: 'every project repo',
+      projectKey: 'XENA',
+      worktree: '/wts/x-1',
+      repos: ['tahardi/xena', 'tahardi/dotclaude'],
+    },
+  ])('search names $name for a worktree with no GitHub origin', async ({ projectKey, worktree, repos }) => {
+    // given
+    const { run } = github({});
+    const prs = poller(() => [tab('1', [worktree], { projectKey })], run);
+    await prs.poll();
+    // when
+    const result = await prs.search('1', worktree);
+    // then
+    expect(result).toEqual({ repos, fromOrigin: false });
+  });
+
+  test('search serves nothing when the worktree lookup failed', async () => {
+    // given
+    const { run } = github({});
+    const prs = poller(() => [tab('1', ['/a'], { projectKey: 'NOPE' })], run);
+    await prs.poll();
+    // when
+    const result = await prs.search('1', '/a');
+    // then
+    expect(result).toBeNull();
+  });
+
+  test('search waits for the first poll of a new tab', async () => {
+    // given
+    const worktree = '/wts/pluckmd-xena-65-x';
+    const { run } = github({});
+    const prs = poller(
+      () => [tab('1', [worktree], { projectKey: 'XENA' })],
+      run,
+      undefined,
+      () => Promise.resolve('tahardi/pluckmd'),
+    );
+    // when
+    const result = await prs.search('1', worktree);
+    // then
+    expect(result).toEqual({ repos: ['tahardi/pluckmd'], fromOrigin: true });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  test('search serves nothing for a worktree no poll covers', async () => {
+    // given
+    const { run } = github({});
+    const prs = poller(() => [], run);
+    // when
+    const result = await prs.search('9', '/z');
+    // then
+    expect(result).toBeNull();
+  });
 });

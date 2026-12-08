@@ -2,6 +2,7 @@ import type { ReviewComment } from '@shared/types/github/reviewComment';
 import type { Card } from '@shared/types/jira/card';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { PrInfo } from '@shared/types/github/prInfo';
+import type { PrSearch } from '@shared/types/github/prSearch';
 import type { Review } from '@shared/types/github/review';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { VaultNote } from '@shared/types/files/vaultNote';
@@ -149,10 +150,15 @@ function captureRepoChanged(overrides: Parameters<typeof fakeMaple>[0]): { value
   return changed;
 }
 
-function fakeNoPr(status: Card['status']) {
+const BEARCLAVE_SEARCH: PrSearch = { repos: ['tahardi/bearclave'], fromOrigin: false };
+
+function fakeNoPr(status: Card['status'], search: PrSearch | null = BEARCLAVE_SEARCH) {
   const sprint = { id: 1, name: 'S1', startDate: '', endDate: '', cards: [card('MPL-20', status)] };
   fakeMaple({
-    pr: { get: () => Promise.resolve({ data: null, error: null, fetchedAt: '2026-10-18T12:00:00.000Z' }) },
+    pr: {
+      get: () => Promise.resolve({ data: null, error: null, fetchedAt: '2026-10-18T12:00:00.000Z' }),
+      search: () => Promise.resolve(search),
+    },
     jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) },
   });
 }
@@ -835,33 +841,23 @@ describe('CardTab', () => {
     expect(screen.queryByText('No PR in tahardi/bearclave') !== null).toBe(shown);
   });
 
-  test('lists the project repo first, then its other repos, when no PR is found', async () => {
+  test('names the repos the PR poller searched', async () => {
     // given
-    fakeNoPr('In Review');
-    const project = {
-      name: 'Xena',
-      jiraKey: 'MPL',
-      jiraBoardId: 1,
-      plannerDir: '/tmp/planner/xena',
-      repo: 'tahardi/xena',
-      otherRepos: ['tahardi/dotclaude'],
-    };
-    useMaple.setState({
-      config: { ...FAKE_CONFIG, data: FAKE_CONFIG.data && { ...FAKE_CONFIG.data, projects: [project] } },
-    });
+    fakeNoPr('In Review', { repos: ['tahardi/pluckmd'], fromOrigin: true });
     // when
     render(<CardTab tab={tab} />);
     await screen.findByRole('tab', { name: 'Card description', selected: true });
     // then
-    expect(
-      within(screen.getByRole('banner')).getByText('No PR in tahardi/xena, tahardi/dotclaude'),
-    ).toBeInTheDocument();
+    expect(await within(screen.getByRole('banner')).findByText('No PR in tahardi/pluckmd')).toBeInTheDocument();
   });
 
   test('names the searched repos for a card outside the sprint with no PR', async () => {
     // given
     fakeMaple({
-      pr: { get: () => Promise.resolve({ data: null, error: null, fetchedAt: '2026-10-18T12:00:00.000Z' }) },
+      pr: {
+        get: () => Promise.resolve({ data: null, error: null, fetchedAt: '2026-10-18T12:00:00.000Z' }),
+        search: () => Promise.resolve(BEARCLAVE_SEARCH),
+      },
       jira: { sprint: () => Promise.resolve({ data: { ...SPRINT, cards: [] }, error: null, fetchedAt: null }) },
     });
     // when
@@ -870,11 +866,11 @@ describe('CardTab', () => {
     expect(await screen.findByText('No PR in tahardi/bearclave')).toBeInTheDocument();
   });
 
-  test('shows no searched repos for a project missing from config', async () => {
+  test('shows no searched repos when the poller has no search', async () => {
     // given
-    fakeNoPr('In Review');
+    fakeNoPr('In Review', null);
     // when
-    render(<CardTab tab={{ ...tab, projectKey: 'NOPE' }} />);
+    render(<CardTab tab={{ ...tab, projectKey: 'BEAR' }} />);
     await screen.findByRole('tab', { name: 'Card description', selected: true });
     // then
     expect(screen.queryByText(/No PR in/)).toBeNull();

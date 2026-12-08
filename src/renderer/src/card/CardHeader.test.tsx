@@ -2,6 +2,7 @@ import type { Card } from '@shared/types/jira/card';
 import type { ChangeSet } from '@shared/types/files/changeSet';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { PrInfo } from '@shared/types/github/prInfo';
+import type { PrSearch } from '@shared/types/github/prSearch';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -60,7 +61,7 @@ const base = {
   changes: null,
   cost: null,
   onOpenCard: vi.fn(),
-  searchedRepos: [],
+  search: null,
   ci: null,
   reviewedSha: null,
   reviewUpdated: false,
@@ -305,29 +306,45 @@ describe('CardHeader', () => {
     expect(screen.queryByTestId('ci') !== null).toBe(button);
   });
 
-  test('names the searched repos when no PR is found', () => {
+  test('names the origin repo with no config advice when the worktree has a GitHub origin', () => {
     // given
-    const props = { ...base, pr: fetched(null), searchedRepos: ['tahardi/xena', 'tahardi/dotclaude'] };
+    const props = { ...base, pr: fetched(null), search: { repos: ['tahardi/pluckmd'], fromOrigin: true } };
     // when
     render(<CardHeader {...props} />);
     // then
-    expect(screen.getByText('No PR in tahardi/xena, tahardi/dotclaude')).toHaveAttribute(
-      'title',
-      'If the PR is in another repo, add that repo to otherRepos in config.json, then choose File > Reload config.',
-    );
+    expect(screen.getByText('No PR in tahardi/pluckmd')).not.toHaveAttribute('title');
+    expect(screen.queryByText(/otherRepos/)).toBeNull();
   });
 
-  test.each<{ name: string; pr: Fetched<PrInfo>; searchedRepos: readonly string[] }>([
-    { name: 'no repos searched', pr: fetched(null), searchedRepos: [] },
-    { name: 'not fetched yet', pr: { data: null, error: null, fetchedAt: null }, searchedRepos: ['tahardi/xena'] },
-    { name: 'fetch error', pr: fetched(null, 'boom'), searchedRepos: ['tahardi/xena'] },
-  ])('shows no hint when $name', ({ pr: input, searchedRepos }) => {
+  test('names the searched repos and shows the config advice without a GitHub origin', () => {
     // given
-    const props = { ...base, pr: input, searchedRepos };
+    const search = { repos: ['tahardi/xena', 'tahardi/dotclaude'], fromOrigin: false };
+    const props = { ...base, pr: fetched(null), search };
+    // when
+    render(<CardHeader {...props} />);
+    // then
+    expect(screen.getByText('No PR in tahardi/xena, tahardi/dotclaude')).toBeInTheDocument();
+    expect(
+      screen.getByText('Add the repo to otherRepos in config.json, then choose File > Reload config.'),
+    ).toBeInTheDocument();
+  });
+
+  test.each<{ name: string; pr: Fetched<PrInfo>; search: PrSearch | null }>([
+    { name: 'no search', pr: fetched(null), search: null },
+    {
+      name: 'not fetched yet',
+      pr: { data: null, error: null, fetchedAt: null },
+      search: { repos: ['tahardi/xena'], fromOrigin: false },
+    },
+    { name: 'fetch error', pr: fetched(null, 'boom'), search: { repos: ['tahardi/xena'], fromOrigin: false } },
+  ])('shows no hint when $name', ({ pr: input, search }) => {
+    // given
+    const props = { ...base, pr: input, search };
     // when
     render(<CardHeader {...props} />);
     // then
     expect(screen.queryByText(/No PR in/)).toBeNull();
+    expect(screen.queryByText(/otherRepos/)).toBeNull();
   });
 
   test.each<{ name: string; updated: boolean; state: PrInfo['state']; want: string; tone: string | null }>([

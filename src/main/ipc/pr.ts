@@ -7,6 +7,7 @@ import type { FilePair } from '@shared/types/files/filePair';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { PrComment } from '@shared/types/github/prComment';
 import type { PrInfo } from '@shared/types/github/prInfo';
+import type { PrSearch } from '@shared/types/github/prSearch';
 import type { Review } from '@shared/types/github/review';
 import type { ReviewComment } from '@shared/types/github/reviewComment';
 import type { TabState } from '@shared/types/tabs/tabState';
@@ -98,6 +99,13 @@ export function registerPr(deps: IpcDeps, logger: Logger = appLogger, events: Pr
       return { data: null, error: null, fetchedAt: null };
     }
     return deps.prs.latest(tabId, worktree);
+  });
+  handle('pr', 'search', z.tuple([tabIdArg]), async (tabId): Promise<PrSearch | null> => {
+    const worktree = deps.worktreeFor(tabId);
+    if (!worktree) {
+      return null;
+    }
+    return deps.prs.search(tabId, worktree);
   });
   handle('pr', 'review', z.tuple([tabIdArg]), async (tabId): Promise<Fetched<Review>> => {
     const worktree = deps.worktreeFor(tabId);
