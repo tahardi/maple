@@ -339,14 +339,96 @@ describe('PrPoller', () => {
     expect(result).toEqual({ data: null, error: null, fetchedAt: null });
   });
 
-  test('queries only the repo the worktree folder names', async () => {
+  test('serves a worktree only the PR from the repo its folder names', async () => {
+    // given
+    const worktree = '/wts/dotclaude-xena-1-x';
+    const { run } = github({
+      [`tahardi/xena@b${worktree}`]: [{ number: 3, state: 'OPEN' }],
+      [`tahardi/dotclaude@b${worktree}`]: [{ number: 4, state: 'OPEN' }],
+    });
+    const prs = poller(() => [tab('1', [worktree], { projectKey: 'XENA' })], run);
+    await prs.poll();
+    // when
+    const result = await prs.latest('1', worktree);
+    // then
+    expect(result.data?.url).toBe('https://github.com/tahardi/dotclaude/pull/4');
+  });
+
+  test('cardLatest lists a PR in another project repo that has no worktree', async () => {
+    // given
+    const worktree = '/wts/xena-1-x';
+    const { run } = github({
+      [`tahardi/xena@b${worktree}`]: [{ number: 3, state: 'OPEN' }],
+      [`tahardi/dotclaude@b${worktree}`]: [{ number: 4, state: 'OPEN' }],
+    });
+    const prs = poller(() => [tab('1', [worktree], { projectKey: 'XENA' })], run);
+    await prs.poll();
+    // when
+    const result = await prs.cardLatest('1');
+    // then
+    expect(result.data?.map((pr) => pr.url)).toEqual([
+      'https://github.com/tahardi/xena/pull/3',
+      'https://github.com/tahardi/dotclaude/pull/4',
+    ]);
+    expect(result.error).toBeNull();
+  });
+
+  test('cardLatest asks every project repo for every worktree branch', async () => {
     // given
     const { run, queried } = github({});
-    const prs = poller(() => [tab('1', ['/wts/dotclaude-xena-1-x'], { projectKey: 'XENA' })], run);
+    const prs = poller(() => [tab('1', ['/wts/xena-1-x', '/wts/dotclaude-xena-1-y'], { projectKey: 'XENA' })], run);
     // when
     await prs.poll();
     // then
-    expect(queried).toEqual([['tahardi/dotclaude@b/wts/dotclaude-xena-1-x']]);
+    expect(queried[0]).toEqual(
+      expect.arrayContaining([
+        'tahardi/xena@b/wts/xena-1-x',
+        'tahardi/dotclaude@b/wts/xena-1-x',
+        'tahardi/xena@b/wts/dotclaude-xena-1-y',
+        'tahardi/dotclaude@b/wts/dotclaude-xena-1-y',
+      ]),
+    );
+    expect(queried[0]).toHaveLength(4);
+  });
+
+  test('cardLatest keeps the last list and reports the error when a poll fails', async () => {
+    // given
+    const { run } = github({ 'tahardi/maple@b/a': [{ number: 5, state: 'OPEN' }] });
+    const prs = poller(() => [tab('1', ['/a'])], run);
+    await prs.poll();
+    run.mockResolvedValue({ code: 1, stdout: '', stderr: 'gh: offline' });
+    // when
+    await prs.poll();
+    const result = await prs.cardLatest('1');
+    // then
+    expect(result).toEqual({
+      data: [expect.objectContaining({ number: 5 })],
+      error: 'listing PRs: gh: offline',
+      fetchedAt: '2026-11-11T12:00:00.000Z',
+    });
+  });
+
+  test('cardLatest reports the error when no worktree of the tab can be read', async () => {
+    // given
+    const { run } = github({});
+    const branch = () => Promise.reject(new Error('listing branch: git down'));
+    const prs = poller(() => [tab('1', ['/a'])], run, branch);
+    await prs.poll();
+    // when
+    const result = await prs.cardLatest('1');
+    // then
+    expect(result).toEqual({ data: null, error: 'listing branch: git down', fetchedAt: null });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  test('cardLatest serves nothing for a tab no poll covers', async () => {
+    // given
+    const { run } = github({});
+    const prs = poller(() => [], run);
+    // when
+    const result = await prs.cardLatest('9');
+    // then
+    expect(result).toEqual({ data: null, error: null, fetchedAt: null });
   });
 
   test.each([
@@ -355,20 +437,23 @@ describe('PrPoller', () => {
       projectKey: 'XENA',
       worktree: '/wts/pluckmd-xena-65-x',
       origin: 'tahardi/pluckmd',
+      also: ['tahardi/xena', 'tahardi/dotclaude'],
     },
     {
       name: 'the origin repo over the folder name',
       projectKey: 'XENA',
       worktree: '/wts/dotclaude-xena-1-x',
       origin: 'tahardi/maple',
+      also: ['tahardi/xena', 'tahardi/dotclaude'],
     },
     {
       name: 'the origin repo over a single-repo project',
       projectKey: 'MPL',
       worktree: '/wts/dotclaude-mpl-1-x',
       origin: 'tahardi/dotclaude',
+      also: ['tahardi/maple'],
     },
-  ])('queries only $name', async ({ projectKey, worktree, origin }) => {
+  ])('queries $name and every project repo', async ({ projectKey, worktree, origin, also }) => {
     // given
     const { run, queried } = github({});
     const tabs = [tab('1', [worktree], { projectKey })];
@@ -381,7 +466,7 @@ describe('PrPoller', () => {
     // when
     await prs.poll();
     // then
-    expect(queried).toEqual([[`${origin}@b${worktree}`]]);
+    expect(queried).toEqual([[`${origin}@b${worktree}`, ...also.map((repo) => `${repo}@b${worktree}`)]]);
   });
 
   test('never serves another repo PR when the origin repo has none', async () => {

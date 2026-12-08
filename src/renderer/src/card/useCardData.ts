@@ -15,6 +15,7 @@ type CardData = {
   files: string[];
   repo: RepoInfo | null;
   pr: Fetched<PrInfo> | null;
+  prs: Fetched<PrInfo[]> | null;
   card: Card | null;
   cost: SessionCost | null;
   outsideSprint: boolean;
@@ -35,6 +36,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
     files: [],
     repo: null,
     pr: null,
+    prs: null,
     card: null,
     cost: null,
     outsideSprint: false,
@@ -54,18 +56,20 @@ export function useCardData(tab: TabState): CardDataWithReview {
   const load = useCallback(async (): Promise<void> => {
     const { maple } = window;
     const seq = ++latest.current;
-    const [changes, files, repo, pr, sprint, cost] = await Promise.all([
+    const [changes, files, repo, pr, prs, sprint, cost] = await Promise.all([
       worktreePath === null ? null : maple.repo.changes(id).catch(() => null),
       worktreePath === null ? [] : maple.repo.listFiles(id).catch(() => []),
       worktreePath === null ? null : maple.repo.info(id).catch(() => null),
       maple.pr.get(id).catch(() => null),
+      maple.pr.list(id).catch(() => null),
       maple.jira.sprint(projectKey).catch(() => null),
       maple.tabs.cost(id).catch(() => null),
     ]);
     if (seq === latest.current) {
       const cards = sprint?.data?.cards ?? null;
       const card = cards?.find((c) => c.key === cardKey) ?? null;
-      setData({ worktreePath, changes, files, repo, pr, card, cost, outsideSprint: cards !== null && card === null });
+      const outsideSprint = cards !== null && card === null;
+      setData({ worktreePath, changes, files, repo, pr, prs, card, cost, outsideSprint });
     }
   }, [id, projectKey, cardKey, worktreePath]);
 

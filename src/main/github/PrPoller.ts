@@ -8,7 +8,8 @@ import { worktreeRepo } from '@shared/worktree/worktree';
 import { tabWorktrees } from '@shared/worktree/tabWorktrees';
 import { appLogger, type Logger } from '@main/app/log/log';
 import type { Runner } from '@main/app/preflight';
-import { batchKey, fetchPrs, type BatchResult } from './prBatch';
+import { cardPrs } from './cardPrs';
+import { batchKey, fetchPrs, type BatchResult, type RepoBranch } from './prBatch';
 
 export const POLL_MS = 60_000;
 
@@ -22,10 +23,10 @@ export type PrPollerDeps = {
   now?: () => Date;
 };
 
-type Target = { tabId: string; worktree: string; branch: string; repos: string[] };
+type Target = { tabId: string; worktree: string; branch: string; repos: string[]; cardRepos: string[] };
 type Outcome = Target | { tabId: string; worktree: string; error: Error };
 
-const EMPTY: Fetched<PrInfo> = { data: null, error: null, fetchedAt: null };
+const EMPTY = { data: null, error: null, fetchedAt: null };
 
 function keyOf(tabId: string, worktree: string): string {
   return JSON.stringify([tabId, worktree]);
@@ -48,8 +49,18 @@ function choose(target: Target, batch: BatchResult): PrInfo | null | Error {
   return (open ?? found.find((prs) => prs.length > 0))?.[0] ?? null;
 }
 
+function cardPairs(targets: readonly Target[]): { repos: string[]; branches: string[] } {
+  const repos = new Set(targets.flatMap((t) => [...t.cardRepos, ...t.repos]));
+  return { repos: [...repos], branches: [...new Set(targets.map((t) => t.branch))] };
+}
+
+function failed<T>(last: Fetched<T> | undefined, error: Error): Fetched<T> {
+  return { data: last?.data ?? null, error: error.message, fetchedAt: last?.fetchedAt ?? null };
+}
+
 export class PrPoller {
   private results = new Map<string, Fetched<PrInfo>>();
+  private cardResults = new Map<string, Fetched<PrInfo[]>>();
   private running: Promise<void> | null = null;
   private again = false;
   private started = 0;
@@ -117,6 +128,16 @@ export class PrPoller {
     return this.results.get(key) ?? EMPTY;
   }
 
+  async cardLatest(tabId: string): Promise<Fetched<PrInfo[]>> {
+    while (this.running !== null) {
+      await this.running;
+    }
+    if (!this.cardResults.has(tabId)) {
+      await this.poll();
+    }
+    return this.cardResults.get(tabId) ?? EMPTY;
+  }
+
   async fresh(tabId: string, worktree: string): Promise<Fetched<PrInfo>> {
     const shared = this.running !== null && !this.querying;
     const needed = shared ? this.started : this.started + 1;
@@ -138,11 +159,29 @@ export class PrPoller {
         .flatMap((tab) => tabWorktrees(tab).map((worktree) => this.target(tab, worktree))),
     );
     const targets = outcomes.filter((o): o is Target => !('error' in o));
-    const pairs = new Map(
-      targets.flatMap((t) => t.repos.map((repo) => [batchKey({ repo, branch: t.branch }), { repo, branch: t.branch }])),
-    );
+    const cards = new Map<string, Target[]>();
+    for (const t of targets) {
+      cards.set(t.tabId, [...(cards.get(t.tabId) ?? []), t]);
+    }
+    const wanted: RepoBranch[] = [
+      ...targets.flatMap((t) => t.repos.map((repo) => ({ repo, branch: t.branch }))),
+      ...[...cards.values()].flatMap((tabTargets) => {
+        const { repos, branches } = cardPairs(tabTargets);
+        return repos.flatMap((repo) => branches.map((branch) => ({ repo, branch })));
+      }),
+    ];
+    const pairs = new Map(wanted.map((pair) => [batchKey(pair), pair]));
     this.querying = true;
     const batch = await fetchPrs(this.deps.run, [...pairs.values()]);
+    const nextCards = new Map<string, Fetched<PrInfo[]>>();
+    for (const [tabId, tabTargets] of cards) {
+      const { repos, branches } = cardPairs(tabTargets);
+      const found = cardPrs(repos, branches, batch);
+      nextCards.set(
+        tabId,
+        found instanceof Error ? failed(this.cardResults.get(tabId), found) : { data: found, error: null, fetchedAt },
+      );
+    }
     const next = new Map<string, Fetched<PrInfo>>();
     for (const outcome of outcomes) {
       const key = keyOf(outcome.tabId, outcome.worktree);
@@ -151,8 +190,10 @@ export class PrPoller {
         next.set(key, { data: found, error: null, fetchedAt });
         continue;
       }
-      const last = this.results.get(key);
-      next.set(key, { data: last?.data ?? null, error: found.message, fetchedAt: last?.fetchedAt ?? null });
+      next.set(key, failed(this.results.get(key), found));
+      if (!nextCards.has(outcome.tabId)) {
+        nextCards.set(outcome.tabId, failed(this.cardResults.get(outcome.tabId), found));
+      }
       this.log.warn('gh', 'failed', {
         operation: 'pr:poll',
         tabId: outcome.tabId,
@@ -161,6 +202,7 @@ export class PrPoller {
       });
     }
     this.results = next;
+    this.cardResults = nextCards;
   }
 
   private async target(tab: TabState, worktree: string): Promise<Outcome> {
@@ -173,12 +215,12 @@ export class PrPoller {
       if (project === null) {
         throw new Error(`finding project repo: unknown project ${tab.projectKey}`);
       }
+      const cardRepos = [project.repo, ...project.otherRepos];
       if (repo !== null) {
-        return { tabId: tab.id, worktree, branch, repos: [repo] };
+        return { tabId: tab.id, worktree, branch, repos: [repo], cardRepos };
       }
-      const repos = [project.repo, ...project.otherRepos];
-      const named = project.otherRepos.length === 0 ? project.repo : worktreeRepo(worktree, repos);
-      return { tabId: tab.id, worktree, branch, repos: named === null ? repos : [named] };
+      const named = project.otherRepos.length === 0 ? project.repo : worktreeRepo(worktree, cardRepos);
+      return { tabId: tab.id, worktree, branch, repos: named === null ? cardRepos : [named], cardRepos };
     } catch (err) {
       return { tabId: tab.id, worktree, error: asError(err) };
     }

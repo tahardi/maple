@@ -99,6 +99,34 @@ describe('useCardData', () => {
     expect(cost).toHaveBeenCalledWith('t1');
   });
 
+  test('loads every PR of the card', async () => {
+    // given
+    const want: Fetched<PrInfo[]> = { data: [openPr], error: null, fetchedAt: '2026-10-28T12:00:00.000Z' };
+    const list = vi.fn<(tabId: string) => Promise<Fetched<PrInfo[]>>>(() => Promise.resolve(want));
+    fakeMaple({ pr: { list } });
+    // when
+    const { result } = renderHook(() => useCardData(tab));
+    // then
+    await waitFor(() => {
+      expect(result.current.prs).toEqual(want);
+    });
+    expect(list).toHaveBeenCalledWith('t1');
+  });
+
+  test('gives no PR list when the list call fails', async () => {
+    // given
+    const want: RepoInfo = { name: 'bearclave', branch: 'bear-1-thing', hasTry: false };
+    const list = vi.fn<(tabId: string) => Promise<Fetched<PrInfo[]>>>(() => Promise.reject(new Error('boom')));
+    fakeMaple({ pr: { list }, repo: { info: () => Promise.resolve(want) } });
+    // when
+    const { result } = renderHook(() => useCardData(tab));
+    // then
+    await waitFor(() => {
+      expect(result.current.repo).toEqual(want);
+    });
+    expect(result.current.prs).toBeNull();
+  });
+
   test('loads the repo name and branch for a tab with a worktree', async () => {
     // given
     const want: RepoInfo = { name: 'bearclave', branch: 'bear-1-thing', hasTry: false };

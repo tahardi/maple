@@ -9,6 +9,7 @@ import type { ReviewComment } from '../types/github/reviewComment';
 
 export type PrApi = {
   get(tabId: string): Promise<Fetched<PrInfo>>;
+  list(tabId: string): Promise<Fetched<PrInfo[]>>;
   approve(tabId: string, headSha: string): Promise<void>;
   review(tabId: string): Promise<Fetched<Review>>;
   readFile(tabId: string, path: string, oldPath: string | null, baseSha: string, headSha: string): Promise<FilePair>;
@@ -30,6 +31,7 @@ export type PrApi = {
 
 export const PR_CHANNELS = {
   get: 'invoke',
+  list: 'invoke',
   approve: 'invoke',
   review: 'invoke',
   readFile: 'invoke',

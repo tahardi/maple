@@ -99,6 +99,12 @@ export function registerPr(deps: IpcDeps, logger: Logger = appLogger, events: Pr
     }
     return deps.prs.latest(tabId, worktree);
   });
+  handle('pr', 'list', z.tuple([tabIdArg]), async (tabId): Promise<Fetched<PrInfo[]>> => {
+    if (!deps.worktreeFor(tabId)) {
+      return { data: null, error: null, fetchedAt: null };
+    }
+    return deps.prs.cardLatest(tabId);
+  });
   handle('pr', 'review', z.tuple([tabIdArg]), async (tabId): Promise<Fetched<Review>> => {
     const worktree = deps.worktreeFor(tabId);
     if (!worktree) {

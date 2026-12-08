@@ -6,12 +6,14 @@ import type { PrInfo } from '@shared/types/github/prInfo';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
 import { Badge } from '../shell/blocks/Badge';
 import { prLabel } from './prLabel';
+import { OtherPrs } from './prs/OtherPrs';
 import styles from './CardHeader.module.css';
 
 type Props = {
   cardKey: string;
   card: Card | null;
   pr: Fetched<PrInfo> | null;
+  prs: readonly PrInfo[];
   searchedRepos: readonly string[];
   ci: ReactNode;
   reviewedSha: string | null;
@@ -52,6 +54,7 @@ export function CardHeader({
   cardKey,
   card,
   pr,
+  prs,
   searchedRepos,
   ci,
   reviewedSha,
@@ -68,7 +71,13 @@ export function CardHeader({
   onOpenComments,
 }: Props) {
   const info = pr?.data ?? null;
-  const noPr = pr !== null && info === null && pr.error === null && pr.fetchedAt !== null && searchedRepos.length > 0;
+  const noPr =
+    pr !== null &&
+    info === null &&
+    prs.length === 0 &&
+    pr.error === null &&
+    pr.fetchedAt !== null &&
+    searchedRepos.length > 0;
   return (
     <header className={styles.header}>
       {card ? (
@@ -97,6 +106,7 @@ export function CardHeader({
           </button>
         </>
       )}
+      <OtherPrs prs={prs} shownUrl={info?.url ?? null} />
       {findingsLabel !== null && (
         <button
           className={findingsNeedYou ? `${styles.findings} ${styles.needsYou}` : styles.findings}

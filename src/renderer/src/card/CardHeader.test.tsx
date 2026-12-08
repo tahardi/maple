@@ -61,6 +61,7 @@ const base = {
   cost: null,
   onOpenCard: vi.fn(),
   searchedRepos: [],
+  prs: [],
   ci: null,
   reviewedSha: null,
   reviewUpdated: false,
@@ -315,6 +316,30 @@ describe('CardHeader', () => {
       'title',
       'If the PR is in another repo, add that repo to otherRepos in config.json, then choose File > Reload config.',
     );
+  });
+
+  test("lists the card's other PRs after the shown PR", () => {
+    // given
+    const companion = { ...pr, number: 29, url: 'https://github.com/tahardi/dotclaude/pull/29' };
+    const props = { ...base, pr: fetched(pr), prs: [pr, companion] };
+    // when
+    render(<CardHeader {...props} />);
+    // then
+    const shown = screen.getByRole('button', { name: 'maple PR #33' });
+    const other = screen.getByRole('link', { name: 'dotclaude PR #29' });
+    expect(shown.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'maple PR #33' })).toBeNull();
+  });
+
+  test('hides the no PR hint when another repo has a PR', () => {
+    // given
+    const companion = { ...pr, number: 29, url: 'https://github.com/tahardi/dotclaude/pull/29' };
+    const props = { ...base, pr: fetched(null), prs: [companion], searchedRepos: ['tahardi/xena'] };
+    // when
+    render(<CardHeader {...props} />);
+    // then
+    expect(screen.queryByText(/No PR in/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'dotclaude PR #29' })).toBeInTheDocument();
   });
 
   test.each<{ name: string; pr: Fetched<PrInfo>; searchedRepos: readonly string[] }>([

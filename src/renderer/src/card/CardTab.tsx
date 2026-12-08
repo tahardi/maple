@@ -49,7 +49,8 @@ const CLOSED = 'Closed, worktree removed';
 const NO_LINE_COMMENTS: readonly ReviewComment[] = [];
 
 export function CardTab({ tab }: { tab: TabState }) {
-  const { changes, files, repo, pr, review, reviewUpdated, reloadReview, card, cost, outsideSprint } = useCardData(tab);
+  const { changes, files, repo, pr, prs, review, reviewUpdated, reloadReview, card, cost, outsideSprint } =
+    useCardData(tab);
   const config = useMaple((s) => s.config?.data ?? null);
   const dot = useMaple((s) => (tab.id in s.statuses ? s.statuses[tab.id].dot : 'idle'));
   const closeTab = useMaple((s) => s.closeTab);
@@ -177,6 +178,7 @@ export function CardTab({ tab }: { tab: TabState }) {
         cardKey={cardKey}
         card={card}
         pr={pr}
+        prs={prs?.data ?? []}
         searchedRepos={searchedRepos}
         ci={pr?.data && <CiBadge pr={pr.data} reviewError={review?.error ?? null} />}
         reviewedSha={pinned?.headSha ?? null}
