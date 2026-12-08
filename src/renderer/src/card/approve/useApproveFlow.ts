@@ -4,7 +4,6 @@ import type { Review } from '@shared/types/github/review';
 import { prLabel } from '@shared/github/prLabel';
 import { errorText } from '@shared/errors/errorText';
 import { useState } from 'react';
-import { useWorktreeState } from '../useWorktreeState';
 import { approveConfirm } from './approveConfirm';
 
 export type ApproveFlow = {
@@ -19,7 +18,6 @@ export type ApproveFlow = {
 
 export function useApproveFlow(
   tabId: string,
-  worktreePath: string | null,
   review: Review | null,
   unviewed: number,
   undecided: number,
@@ -27,9 +25,9 @@ export function useApproveFlow(
   shownUrl: string | null,
   open: readonly PrInfo[],
 ): ApproveFlow {
-  const [error, setError] = useWorktreeState<{ headSha: string | null; message: string } | null>(worktreePath, null);
+  const [error, setError] = useState<{ headSha: string | null; message: string } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
-  const [merging, setMerging] = useState<ReadonlySet<string | null>>(new Set());
+  const [approving, setApproving] = useState(false);
   const headSha = review?.headSha ?? null;
   const items = open.flatMap((pr) => {
     const sha = pr.url === shownUrl ? headSha : pr.headSha;
@@ -43,27 +41,22 @@ export function useApproveFlow(
   const asking = items.length > 0 && items.length === open.length && pending === key && !blocked;
 
   const send = () => {
-    setError(() => null);
-    const path = worktreePath;
+    setError(null);
     const sha = headSha;
-    setMerging((now) => new Set(now).add(path));
+    setApproving(true);
     window.maple.pr
       .approve(tabId, heads)
       .catch((err: unknown) => {
-        setError(() => ({ headSha: sha, message: errorText(err) }));
+        setError({ headSha: sha, message: errorText(err) });
       })
       .finally(() => {
-        setMerging((now) => {
-          const next = new Set(now);
-          next.delete(path);
-          return next;
-        });
+        setApproving(false);
       });
   };
 
   return {
-    error: error !== null && error.headSha === headSha ? error.message : null,
-    approving: merging.has(worktreePath),
+    error: error !== null && (headSha === null || error.headSha === headSha) ? error.message : null,
+    approving,
     dialog: asking
       ? approveConfirm({
           prs: items,
@@ -84,7 +77,7 @@ export function useApproveFlow(
       setPending(null);
     },
     clearError: () => {
-      setError(() => null);
+      setError(null);
     },
   };
 }

@@ -90,6 +90,13 @@ describe('approveBlocker', () => {
     expect(got).toBe(want);
   });
 
+  test('says the PR list is not loaded when the shown open PR is missing from it', () => {
+    // when
+    const got = blocker({ open: [dotclaude] });
+    // then
+    expect(got).toBe('PR list not loaded');
+  });
+
   test('names the PR whose checks are failing', () => {
     // when
     const got = blocker({ open: [pr, { ...dotclaude, checks: failing }] });

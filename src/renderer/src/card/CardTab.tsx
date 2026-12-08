@@ -129,7 +129,6 @@ export function CardTab({ tab }: { tab: TabState }) {
   const blocker = approveBlocker({ dot, pr: pr?.data ?? null, open, review: pinned, worktreeExists });
   const approval = useApproveFlow(
     tab.id,
-    tab.worktreePath,
     pinned,
     unviewed,
     undecided(findings.data),

@@ -282,9 +282,18 @@ describe('registerPr', () => {
     expect(gh).not.toHaveBeenCalled();
   });
 
-  test('open serves nothing for a tab with no worktree', async () => {
+  test.each([
+    { name: 'an unknown tab', sessions: noTab },
+    {
+      name: 'a tab with no worktree',
+      sessions: {
+        get: () => ({ projectKey: 'DIG', cardKey: 'DIG-44', worktreePath: null, worktreePaths: [] }),
+        sendPrompt: vi.fn(),
+      } as unknown as SessionManager,
+    },
+  ])('open serves nothing for $name', async ({ sessions }) => {
     // given
-    const open = register('pr:open', null, noTab);
+    const open = register('pr:open', null, sessions);
     // when
     const result = await open('t1');
     // then
@@ -292,7 +301,7 @@ describe('registerPr', () => {
     expect(latestPr).not.toHaveBeenCalled();
   });
 
-  test('pr:approve merges every open PR of the tab at its given head, the project repo last, then prompts /card', async () => {
+  test('pr:approve merges every open PR at its head, project repo last, then prompts /card', async () => {
     // given
     latestPr.mockImplementation((_tabId: string, worktree: string) =>
       Promise.resolve(polled(worktree === '/wt' ? dig : pr)),
@@ -325,6 +334,32 @@ describe('registerPr', () => {
       Promise.resolve(polled(worktree === '/wt' ? dig : pr)),
     );
     const { approve, sendPrompt, calls } = approver(
+      { [viewPin]: pinned(head), [digPin]: pinned(digHead), [digMerge]: { code: 1, stdout: '', stderr: 'boom' } },
+      '/wt',
+      'DIG-44',
+      ['/wt', '/wt2'],
+    );
+    // when
+    const result = approve('t1', [heads(dig, digHead), heads(pr, head)]);
+    // then
+    await expect(result).rejects.toThrow(
+      'approving PRs: merged maple PR #33; dig-days PR #2 failed: approving PR: merging: boom',
+    );
+    expect(calls).toContain(merge);
+    expect(events.approved.mock.calls).toEqual([[{ ...eventTab, worktreePaths: ['/wt', '/wt2'] }, pr]]);
+    expect(logger.info.mock.calls.filter(([, msg]) => msg === 'merged')).toEqual([
+      ['gh', 'merged', { tabId: 't1', repo: 'tahardi/maple', number: 33, headSha: head }],
+    ]);
+    expect(sendPrompt).not.toHaveBeenCalled();
+    expect(refreshPrs).toHaveBeenCalledTimes(1);
+  });
+
+  test('pr:approve tries nothing after the first PR fails', async () => {
+    // given
+    latestPr.mockImplementation((_tabId: string, worktree: string) =>
+      Promise.resolve(polled(worktree === '/wt' ? dig : pr)),
+    );
+    const { approve, calls } = approver(
       { [viewPin]: pinned(head), [merge]: { code: 1, stdout: '', stderr: 'boom' } },
       '/wt',
       'DIG-44',
@@ -336,9 +371,7 @@ describe('registerPr', () => {
     await expect(result).rejects.toThrow(
       'approving PRs: merged none; maple PR #33 failed: approving PR: merging: boom; not tried: dig-days PR #2',
     );
-    expect(calls).not.toContain(digMerge);
-    expect(sendPrompt).not.toHaveBeenCalled();
-    expect(refreshPrs).toHaveBeenCalledTimes(1);
+    expect(calls).not.toContain(digPin);
   });
 
   test('pr:approve refuses a PR that is not an open PR of the tab', async () => {

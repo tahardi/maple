@@ -6,7 +6,6 @@ import { fakeMaple } from '../../testing/fakeMaple';
 import { useApproveFlow } from './useApproveFlow';
 
 type Props = {
-  worktree: string | null;
   review: Review | null;
   unviewed: number;
   undecided?: number;
@@ -42,10 +41,9 @@ function reviewAt(headSha: string): Review {
 
 function renderFlow(initialProps: Props) {
   return renderHook(
-    ({ worktree, review, unviewed, undecided, blocked, shownUrl, open }: Props) =>
+    ({ review, unviewed, undecided, blocked, shownUrl, open }: Props) =>
       useApproveFlow(
         't1',
-        worktree,
         review,
         unviewed,
         undecided ?? 0,
@@ -89,7 +87,7 @@ describe('useApproveFlow', () => {
     // given
     const approve = fakeApprove();
     const other = prAt('https://github.com/tahardi/dotclaude/pull/2', 2, 'bbbbbbbbb');
-    const { result } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 0, open: [shown, other] });
+    const { result } = renderFlow({ review: reviewAt('h1'), unviewed: 0, open: [shown, other] });
     act(() => {
       result.current.approve();
     });
@@ -109,7 +107,7 @@ describe('useApproveFlow', () => {
     // given
     const approve = fakeApprove();
     const other = prAt('https://github.com/tahardi/dotclaude/pull/2', 2, 'bbbbbbbbb');
-    const { result } = renderFlow({ worktree: '/a', review: null, unviewed: 0, shownUrl: null, open: [other] });
+    const { result } = renderFlow({ review: null, unviewed: 0, shownUrl: null, open: [other] });
     // when
     approveAndConfirm(result);
     // then
@@ -135,7 +133,7 @@ describe('useApproveFlow', () => {
   ])('approve with $name always asks first', ({ undecided, unviewed, body, danger }) => {
     // given
     const approve = fakeApprove();
-    const { result } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed, undecided });
+    const { result } = renderFlow({ review: reviewAt('h1'), unviewed, undecided });
     // when
     act(() => {
       result.current.approve();
@@ -148,7 +146,7 @@ describe('useApproveFlow', () => {
   test('confirm merges with undecided findings', () => {
     // given
     const approve = fakeApprove();
-    const { result } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 0, undecided: 1 });
+    const { result } = renderFlow({ review: reviewAt('h1'), unviewed: 0, undecided: 1 });
     act(() => {
       result.current.approve();
     });
@@ -165,7 +163,7 @@ describe('useApproveFlow', () => {
   test('confirm approves the reviewed head and closes the dialog', () => {
     // given
     const approve = fakeApprove();
-    const { result } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 1 });
+    const { result } = renderFlow({ review: reviewAt('h1'), unviewed: 1 });
     // when
     approveAndConfirm(result);
     // then
@@ -176,12 +174,12 @@ describe('useApproveFlow', () => {
   test('the dialog closes and confirm approves nothing once a blocker appears', () => {
     // given
     const approve = fakeApprove();
-    const { result, rerender } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 0 });
+    const { result, rerender } = renderFlow({ review: reviewAt('h1'), unviewed: 0 });
     act(() => {
       result.current.approve();
     });
     // when
-    rerender({ worktree: '/a', review: reviewAt('h1'), unviewed: 0, blocked: true });
+    rerender({ review: reviewAt('h1'), unviewed: 0, blocked: true });
     act(() => {
       result.current.confirm();
     });
@@ -193,13 +191,13 @@ describe('useApproveFlow', () => {
   test('the dialog stays closed when the blocker clears', () => {
     // given
     fakeApprove();
-    const { result, rerender } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 0 });
+    const { result, rerender } = renderFlow({ review: reviewAt('h1'), unviewed: 0 });
     act(() => {
       result.current.approve();
     });
-    rerender({ worktree: '/a', review: reviewAt('h1'), unviewed: 0, blocked: true });
+    rerender({ review: reviewAt('h1'), unviewed: 0, blocked: true });
     // when
-    rerender({ worktree: '/a', review: reviewAt('h1'), unviewed: 0, blocked: false });
+    rerender({ review: reviewAt('h1'), unviewed: 0, blocked: false });
     // then
     expect(result.current.dialog).toBeNull();
   });
@@ -207,7 +205,7 @@ describe('useApproveFlow', () => {
   test('cancel closes the dialog without approving', () => {
     // given
     const approve = fakeApprove();
-    const { result } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 1 });
+    const { result } = renderFlow({ review: reviewAt('h1'), unviewed: 1 });
     act(() => {
       result.current.approve();
     });
@@ -223,7 +221,7 @@ describe('useApproveFlow', () => {
   test('a failed approve shows its message without the IPC prefix', async () => {
     // given
     failingApprove();
-    const { result } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 0 });
+    const { result } = renderFlow({ review: reviewAt('h1'), unviewed: 0 });
     // when
     approveAndConfirm(result);
     // then
@@ -235,35 +233,35 @@ describe('useApproveFlow', () => {
   test('the error hides when the review moves to a new commit', async () => {
     // given
     failingApprove();
-    const { result, rerender } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 0 });
+    const { result, rerender } = renderFlow({ review: reviewAt('h1'), unviewed: 0 });
     approveAndConfirm(result);
     await waitFor(() => {
       expect(result.current.error).not.toBeNull();
     });
     // when
-    rerender({ worktree: '/a', review: reviewAt('h2'), unviewed: 0 });
+    rerender({ review: reviewAt('h2'), unviewed: 0 });
     // then
     expect(result.current.error).toBeNull();
   });
 
-  test('the error clears when the worktree switches', async () => {
+  test('the error stays once the shown PR merges and its review goes away', async () => {
     // given
     failingApprove();
-    const { result, rerender } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 0 });
+    const { result, rerender } = renderFlow({ review: reviewAt('h1'), unviewed: 0 });
     approveAndConfirm(result);
     await waitFor(() => {
       expect(result.current.error).not.toBeNull();
     });
     // when
-    rerender({ worktree: '/b', review: reviewAt('h1'), unviewed: 0 });
+    rerender({ review: null, unviewed: 0, shownUrl: null, open: [] });
     // then
-    expect(result.current.error).toBeNull();
+    expect(result.current.error).toBe('approving PR: offline');
   });
 
   test('clearError removes the error', async () => {
     // given
     failingApprove();
-    const { result } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 0 });
+    const { result } = renderFlow({ review: reviewAt('h1'), unviewed: 0 });
     approveAndConfirm(result);
     await waitFor(() => {
       expect(result.current.error).not.toBeNull();
@@ -279,12 +277,12 @@ describe('useApproveFlow', () => {
   test('the dialog closes when the review moves to a new commit', () => {
     // given
     const approve = fakeApprove();
-    const { result, rerender } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 1 });
+    const { result, rerender } = renderFlow({ review: reviewAt('h1'), unviewed: 1 });
     act(() => {
       result.current.approve();
     });
     // when
-    rerender({ worktree: '/a', review: reviewAt('h2'), unviewed: 1 });
+    rerender({ review: reviewAt('h2'), unviewed: 1 });
     // then
     expect(result.current.dialog).toBeNull();
     expect(approve).not.toHaveBeenCalled();
@@ -293,7 +291,7 @@ describe('useApproveFlow', () => {
   test('approving again clears the last error', async () => {
     // given
     const maple = failingApprove();
-    const { result } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 0 });
+    const { result } = renderFlow({ review: reviewAt('h1'), unviewed: 0 });
     approveAndConfirm(result);
     await waitFor(() => {
       expect(result.current.error).not.toBeNull();
@@ -308,7 +306,7 @@ describe('useApproveFlow', () => {
   test('approve does nothing without a review', () => {
     // given
     const approve = fakeApprove();
-    const { result } = renderFlow({ worktree: '/a', review: null, unviewed: 2 });
+    const { result } = renderFlow({ review: null, unviewed: 2 });
     // when
     act(() => {
       result.current.approve();
@@ -336,7 +334,7 @@ describe('useApproveFlow', () => {
         ),
       },
     });
-    const { result } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 0 });
+    const { result } = renderFlow({ review: reviewAt('h1'), unviewed: 0 });
     // when
     approveAndConfirm(result);
     // then
@@ -351,44 +349,52 @@ describe('useApproveFlow', () => {
     });
   });
 
-  test('approving stays with the worktree being merged', () => {
+  test('approving covers the whole tab while a merge runs', () => {
     // given
     fakeMaple({ pr: { approve: vi.fn(() => new Promise<void>(() => undefined)) } });
-    const { result, rerender } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 0 });
+    const { result, rerender } = renderFlow({ review: reviewAt('h1'), unviewed: 0 });
     approveAndConfirm(result);
     // when
-    rerender({ worktree: '/b', review: reviewAt('h1'), unviewed: 0 });
-    // then
-    expect(result.current.approving).toBe(false);
-    // when
-    rerender({ worktree: '/a', review: reviewAt('h1'), unviewed: 0 });
+    rerender({ review: reviewAt('h2'), unviewed: 0 });
     // then
     expect(result.current.approving).toBe(true);
   });
 
-  test('a merge finishing in one worktree leaves another worktree approving', async () => {
+  test('the dialog closes when another open PR moves to a new commit', () => {
     // given
-    const settle = new Map<string, () => void>();
-    fakeMaple({
-      pr: {
-        approve: vi.fn(
-          (_tabId: string, heads: readonly PrHead[]) =>
-            new Promise<void>((resolve) => {
-              settle.set(heads[0]?.headSha ?? '', resolve);
-            }),
-        ),
-      },
+    const approve = fakeApprove();
+    const other = prAt('https://github.com/tahardi/dotclaude/pull/2', 2, 'bbbbbbbbb');
+    const { result, rerender } = renderFlow({
+      review: reviewAt('h1'),
+      unviewed: 0,
+      open: [shown, other],
     });
-    const { result, rerender } = renderFlow({ worktree: '/a', review: reviewAt('ha'), unviewed: 0 });
-    approveAndConfirm(result);
-    rerender({ worktree: '/b', review: reviewAt('hb'), unviewed: 0 });
-    approveAndConfirm(result);
+    act(() => {
+      result.current.approve();
+    });
     // when
-    await act(async () => {
-      settle.get('ha')?.();
-      await Promise.resolve();
+    rerender({
+      review: reviewAt('h1'),
+      unviewed: 0,
+      open: [shown, { ...other, headSha: 'ccccccccc' }],
+    });
+    act(() => {
+      result.current.confirm();
     });
     // then
-    expect(result.current.approving).toBe(true);
+    expect(result.current.dialog).toBeNull();
+    expect(approve).not.toHaveBeenCalled();
+  });
+
+  test('confirm sends nothing while an open PR has no head to approve at', () => {
+    // given
+    const approve = fakeApprove();
+    const other = prAt('https://github.com/tahardi/dotclaude/pull/2', 2, 'bbbbbbbbb');
+    const { result } = renderFlow({ review: null, unviewed: 0, open: [shown, other] });
+    // when
+    approveAndConfirm(result);
+    // then
+    expect(result.current.dialog).toBeNull();
+    expect(approve).not.toHaveBeenCalled();
   });
 });

@@ -21,7 +21,10 @@ export function approveBlocker({ dot, pr, open, review, worktreeExists }: Approv
   if (open.length === 0 && pr?.state !== 'OPEN') {
     return pr === null ? 'No PR yet' : pr.state === 'MERGED' ? 'Already merged' : 'PR closed';
   }
-  const failing = (pr?.state === 'OPEN' ? [pr, ...open] : open).find((p) => p.checks.failed > 0);
+  if (pr?.state === 'OPEN' && !open.some((p) => p.url === pr.url)) {
+    return 'PR list not loaded';
+  }
+  const failing = open.find((p) => p.checks.failed > 0);
   if (failing !== undefined) {
     return `Checks are failing on ${prLabel(failing)}`;
   }

@@ -1171,7 +1171,7 @@ describe('CardTab', () => {
     expect(await screen.findByRole('checkbox', { name: 'Viewed README.md' })).not.toBeChecked();
   });
 
-  test('switching repos clears the Approve error', async () => {
+  test('switching repos keeps the Approve error, since one approval covers the whole tab', async () => {
     // given
     fakeMaple({
       pr: {
@@ -1187,7 +1187,7 @@ describe('CardTab', () => {
     // when
     rerender(<CardTab tab={{ ...twoRepos, worktreePath: '/wts/halo-xena-62-config' }} />);
     // then
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('approving PR: offline');
   });
 
   test('keeps the active file when closing another file tab', async () => {
