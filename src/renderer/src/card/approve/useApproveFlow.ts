@@ -16,6 +16,11 @@ export type ApproveFlow = {
   clearError: () => void;
 };
 
+function samePin(sent: readonly PrHead[], now: PrHead): boolean {
+  const before = sent.find((h) => h.url === now.url);
+  return before === undefined || before.headSha === now.headSha;
+}
+
 export function useApproveFlow(
   tabId: string,
   review: Review | null,
@@ -25,7 +30,7 @@ export function useApproveFlow(
   shownUrl: string | null,
   open: readonly PrInfo[],
 ): ApproveFlow {
-  const [error, setError] = useState<{ headSha: string | null; message: string } | null>(null);
+  const [error, setError] = useState<{ heads: readonly PrHead[]; message: string } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [approving, setApproving] = useState(false);
   const headSha = review?.headSha ?? null;
@@ -42,12 +47,12 @@ export function useApproveFlow(
 
   const send = () => {
     setError(null);
-    const sha = headSha;
+    const sent = heads;
     setApproving(true);
     window.maple.pr
       .approve(tabId, heads)
       .catch((err: unknown) => {
-        setError({ headSha: sha, message: errorText(err) });
+        setError({ heads: sent, message: errorText(err) });
       })
       .finally(() => {
         setApproving(false);
@@ -55,7 +60,7 @@ export function useApproveFlow(
   };
 
   return {
-    error: error !== null && (headSha === null || error.headSha === headSha) ? error.message : null,
+    error: error !== null && heads.every((h) => samePin(error.heads, h)) ? error.message : null,
     approving,
     dialog: asking
       ? approveConfirm({

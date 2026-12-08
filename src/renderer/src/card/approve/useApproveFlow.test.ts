@@ -244,6 +244,41 @@ describe('useApproveFlow', () => {
     expect(result.current.error).toBeNull();
   });
 
+  test('the error stays when the tab shows another worktree with its own PR', async () => {
+    // given
+    failingApprove();
+    const other = prAt('https://github.com/tahardi/dotclaude/pull/2', 2, 'bbbbbbbbb');
+    const listed = [{ ...shown, headSha: 'h1' }, other];
+    const { result, rerender } = renderFlow({ review: reviewAt('h1'), unviewed: 0, open: listed });
+    approveAndConfirm(result);
+    await waitFor(() => {
+      expect(result.current.error).not.toBeNull();
+    });
+    // when
+    rerender({ review: reviewAt('bbbbbbbbb'), unviewed: 0, shownUrl: other.url, open: listed });
+    // then
+    expect(result.current.error).toBe('approving PR: offline');
+    // when
+    rerender({ review: null, unviewed: 0, shownUrl: other.url, open: listed });
+    // then
+    expect(result.current.error).toBe('approving PR: offline');
+  });
+
+  test('the error hides when another open PR moves to a new commit', async () => {
+    // given
+    failingApprove();
+    const other = prAt('https://github.com/tahardi/dotclaude/pull/2', 2, 'bbbbbbbbb');
+    const { result, rerender } = renderFlow({ review: reviewAt('h1'), unviewed: 0, open: [shown, other] });
+    approveAndConfirm(result);
+    await waitFor(() => {
+      expect(result.current.error).not.toBeNull();
+    });
+    // when
+    rerender({ review: reviewAt('h1'), unviewed: 0, open: [shown, { ...other, headSha: 'ccccccccc' }] });
+    // then
+    expect(result.current.error).toBeNull();
+  });
+
   test('the error stays once the shown PR merges and its review goes away', async () => {
     // given
     failingApprove();
