@@ -484,6 +484,18 @@ describe('PrPoller', () => {
     });
   });
 
+  test('logs a failed poll once per worktree and not again for the card list', async () => {
+    // given
+    const { run } = github({});
+    run.mockResolvedValue({ code: 1, stdout: '', stderr: 'gh: offline' });
+    const prs = poller(() => [tab('1', ['/a', '/b'])], run);
+    // when
+    await prs.poll();
+    // then
+    expect(logger.warn).toHaveBeenCalledTimes(2);
+    expect((await prs.cardLatest('1')).error).toBe('listing PRs: gh: offline');
+  });
+
   test('cardLatest serves nothing for a tab no poll covers', async () => {
     // given
     const { run } = github({});

@@ -182,8 +182,8 @@ export class PrPoller {
         continue;
       }
       nextCards.set(tabId, failed(this.cardResults.get(tabId), found));
-      this.log.warn('gh', 'failed', { operation: 'pr:poll', tabId, error: found.message });
     }
+    const logged = new Set<string>();
     const next = new Map<string, Fetched<PrInfo>>();
     for (const outcome of outcomes) {
       const key = keyOf(outcome.tabId, outcome.worktree);
@@ -196,12 +196,18 @@ export class PrPoller {
       if (!nextCards.has(outcome.tabId)) {
         nextCards.set(outcome.tabId, failed(this.cardResults.get(outcome.tabId), found));
       }
+      logged.add(JSON.stringify([outcome.tabId, found.message]));
       this.log.warn('gh', 'failed', {
         operation: 'pr:poll',
         tabId: outcome.tabId,
         worktree: outcome.worktree,
         error: found.message,
       });
+    }
+    for (const [tabId, { error }] of nextCards) {
+      if (error !== null && !logged.has(JSON.stringify([tabId, error]))) {
+        this.log.warn('gh', 'failed', { operation: 'pr:poll', tabId, error });
+      }
     }
     this.results = next;
     this.cardResults = nextCards;
