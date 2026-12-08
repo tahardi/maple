@@ -53,13 +53,16 @@ describe('worktreeGitDir', () => {
 
   test('returns the git folder of a worktree its repo made', async () => {
     // given
-    const want = realpathSync(join(root, 'repo', '.git', 'worktrees', 'maple-mpl-1-feature'));
+    const want = {
+      gitDir: realpathSync(join(root, 'repo', '.git', 'worktrees', 'maple-mpl-1-feature')),
+      commonDir: realpathSync(join(root, 'repo', '.git')),
+    };
 
     // when
     const got = await worktreeGitDir(runner, worktree);
 
     // then
-    expect(got).toBe(want);
+    expect(got).toEqual(want);
   });
 
   test('accepts a worktree linked with relative paths', async () => {
@@ -72,7 +75,7 @@ describe('worktreeGitDir', () => {
     const got = await worktreeGitDir(runner, worktree);
 
     // then
-    expect(got).toBe(realpathSync(b.gitFolder));
+    expect(got.gitDir).toBe(realpathSync(b.gitFolder));
   });
 
   test.each([
@@ -142,6 +145,27 @@ describe('worktreeGitDir', () => {
       },
       want: 'shares',
     },
+    {
+      name: '.git names a missing folder',
+      change: (b: Built) => {
+        relink(b.worktree, join(b.root, 'missing'));
+      },
+      want: '.git names no git folder',
+    },
+    {
+      name: 'link names a repo that is the worktrees folder',
+      change: (b: Built) => {
+        copyTo(b, join(b.root, 'wts', '.git', 'worktrees', 'x'));
+      },
+      want: 'is not inside a repo next to',
+    },
+    {
+      name: 'git folder has no common folder record',
+      change: (b: Built) => {
+        rmSync(join(b.gitFolder, 'commondir'));
+      },
+      want: 'shares nothing',
+    },
   ])('refuses a worktree whose $name', async ({ change, want }) => {
     // given
     change(built());
@@ -153,6 +177,17 @@ describe('worktreeGitDir', () => {
     // then
     await expect(got).rejects.toThrow(prefix);
     await expect(got).rejects.toThrow(want);
+  });
+
+  test('names the worktree when the link read prints nothing', async () => {
+    // given
+    const exec = vi.fn().mockResolvedValue({ stdout: '', stderr: '', code: 0 });
+
+    // when
+    const got = worktreeGitDir(fakeRunner({ exec }), '/home/dev/wts/x');
+
+    // then
+    await expect(got).rejects.toThrow('checking worktree link: /home/dev/wts/x: .git is not a link file');
   });
 
   test('throws the runner stderr when the link read fails', async () => {

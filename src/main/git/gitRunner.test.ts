@@ -9,7 +9,11 @@ import { runGit, showOrNull } from './gitRunner';
 import { buildRepo, gitIn, linkOutput, markPartialClone } from './testRepo';
 
 const LINK = linkOutput('/home/dev/wts/x', '/home/dev/repo/.git/worktrees/x', '/home/dev/repo');
-const PINNED = ['GIT_DIR=/home/dev/repo/.git/worktrees/x', 'GIT_WORK_TREE=/home/dev/wts/x'];
+const PINNED = [
+  'GIT_DIR=/home/dev/repo/.git/worktrees/x',
+  'GIT_COMMON_DIR=/home/dev/repo/.git',
+  'GIT_WORK_TREE=/home/dev/wts/x',
+];
 
 function linked() {
   return vi.fn().mockResolvedValueOnce({ stdout: LINK, stderr: '', code: 0 });
@@ -19,15 +23,20 @@ describe('gitRunner', () => {
   const runner = new LocalRunner();
   let root: string;
   let worktree: string;
+  let evil: string | null;
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'maple-git-'));
     worktree = buildRepo(root);
+    evil = null;
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
     rmSync(root, { recursive: true, force: true });
+    if (evil !== null) {
+      rmSync(evil, { recursive: true, force: true });
+    }
   });
 
   describe('runGit', () => {
@@ -120,7 +129,7 @@ describe('gitRunner', () => {
 
     test('never runs git in a worktree whose link points outside its repo', async () => {
       // given
-      const evil = mkdtempSync(join(tmpdir(), 'evil-'));
+      evil = mkdtempSync(join(tmpdir(), 'evil-'));
       const copy = join(evil, 'g');
       cpSync(join(root, 'repo', '.git', 'worktrees', 'maple-mpl-1-feature'), copy, { recursive: true });
       const marker = join(root, 'fsmonitor-ran');
@@ -133,7 +142,6 @@ describe('gitRunner', () => {
       // then
       await expect(result).rejects.toThrow('checking worktree link:');
       expect(existsSync(marker)).toBe(false);
-      rmSync(evil, { recursive: true, force: true });
     });
 
     test('returns the result for a code the caller allowed', async () => {

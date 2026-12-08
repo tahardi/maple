@@ -49,7 +49,15 @@ describe('pollWorktree', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(exec).toHaveBeenCalledTimes(6);
     expect(exec).toHaveBeenCalledWith(
-      ['env', 'GIT_DIR=/home/dev/repo/.git/worktrees/x', 'GIT_WORK_TREE=/home/dev/wts/x', 'sh', '-c', WATCH_SCRIPT],
+      [
+        'env',
+        'GIT_DIR=/home/dev/repo/.git/worktrees/x',
+        'GIT_COMMON_DIR=/home/dev/repo/.git',
+        'GIT_WORK_TREE=/home/dev/wts/x',
+        'sh',
+        '-c',
+        WATCH_SCRIPT,
+      ],
       { cwd: '/home/dev/wts/x' },
     );
   });

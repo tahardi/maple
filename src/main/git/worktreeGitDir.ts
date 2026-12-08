@@ -19,9 +19,11 @@ export const READ_LINK_SCRIPT = [
   'exit 0',
 ].join('\n');
 
+export type WorktreeGitDir = { gitDir: string; commonDir: string };
+
 const IN_REPO = /^(.+)\/\.git\/worktrees\/[^/]+$/;
 
-function problem(fields: string[]): { error: string } | { gitDir: string } {
+function problem(fields: string[]): { error: string } | WorktreeGitDir {
   const [w = '', kind = '', g = '', r = '', c = ''] = fields;
   if (kind !== 'file') {
     return { error: '.git is not a link file' };
@@ -47,10 +49,10 @@ function problem(fields: string[]): { error: string } | { gitDir: string } {
   if (c !== `${repo}/.git`) {
     return { error: `git folder ${g} shares ${c || 'nothing'}, not ${repo}/.git` };
   }
-  return { gitDir: g };
+  return { gitDir: g, commonDir: c };
 }
 
-export async function worktreeGitDir(runner: Runner, worktree: string): Promise<string> {
+export async function worktreeGitDir(runner: Runner, worktree: string): Promise<WorktreeGitDir> {
   const result = await runner.exec(['sh', '-c', READ_LINK_SCRIPT], { cwd: worktree });
   if (result.code !== 0) {
     throw new Error(`checking worktree link: ${worktree}: ${result.stderr.trim()}`);
@@ -58,7 +60,7 @@ export async function worktreeGitDir(runner: Runner, worktree: string): Promise<
   const fields = result.stdout.split('\0');
   const checked = problem(fields);
   if ('error' in checked) {
-    throw new Error(`checking worktree link: ${fields[0] ?? worktree}: ${checked.error}`);
+    throw new Error(`checking worktree link: ${fields[0] || worktree}: ${checked.error}`);
   }
-  return checked.gitDir;
+  return checked;
 }

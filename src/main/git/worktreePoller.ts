@@ -23,8 +23,9 @@ export const WATCH_SCRIPT = [
 
 export function pollWorktree(runner: Runner, path: string, onChange: () => void, intervalMs = 2000): () => void {
   const read = async () => {
-    const gitDir = await worktreeGitDir(runner, path);
-    return runner.exec(['env', `GIT_DIR=${gitDir}`, `GIT_WORK_TREE=${path}`, 'sh', '-c', WATCH_SCRIPT], { cwd: path });
+    const { gitDir, commonDir } = await worktreeGitDir(runner, path);
+    const pinned = [`GIT_DIR=${gitDir}`, `GIT_COMMON_DIR=${commonDir}`, `GIT_WORK_TREE=${path}`];
+    return runner.exec(['env', ...pinned, 'sh', '-c', WATCH_SCRIPT], { cwd: path });
   };
   return pollOutput(read, onChange, intervalMs);
 }

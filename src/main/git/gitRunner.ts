@@ -13,10 +13,11 @@ export async function runGit(
   okCodes = [0],
   env: Record<string, string> = {},
 ): Promise<ExecResult> {
-  const gitDir = await worktreeGitDir(runner, cwd);
+  const { gitDir, commonDir } = await worktreeGitDir(runner, cwd);
   const pairs = [
     NO_LAZY_FETCH,
     `GIT_DIR=${gitDir}`,
+    `GIT_COMMON_DIR=${commonDir}`,
     `GIT_WORK_TREE=${cwd}`,
     ...Object.entries(env).map(([key, value]) => `${key}=${value}`),
   ];
