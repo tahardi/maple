@@ -14,7 +14,9 @@ import {
   repoName,
 } from './repoIdentity';
 import { fakeRunner } from '@main/testing/fakeRunner';
-import { buildRepo, gitIn } from './testRepo';
+import { buildRepo, gitIn, linkOutput } from './testRepo';
+
+const LINK = linkOutput('/home/dev/wts/x', '/home/dev/repo/.git/worktrees/x', '/home/dev/repo');
 
 const timeout = vi.hoisted(() => ({ ms: 30_000 }));
 
@@ -110,7 +112,7 @@ describe('repoIdentity', () => {
     // when
     const got = repoName(runner, plain);
     // then
-    await expect(got).rejects.toThrow('running git rev-parse');
+    await expect(got).rejects.toThrow('checking worktree link:');
   });
 
   test('currentBranch returns the checked out branch', async () => {
@@ -234,12 +236,13 @@ describe('repoIdentity', () => {
   });
 
   test.each([
-    { name: 'repoName', call: (fake: ReturnType<typeof fakeRunner>) => repoName(fake, '/wt') },
-    { name: 'originRepo', call: (fake: ReturnType<typeof fakeRunner>) => originRepo(fake, '/wt') },
+    { name: 'repoName', call: (fake: ReturnType<typeof fakeRunner>) => repoName(fake, '/home/dev/wts/x') },
+    { name: 'originRepo', call: (fake: ReturnType<typeof fakeRunner>) => originRepo(fake, '/home/dev/wts/x') },
   ])('$name rejects when git fails for a reason other than a missing origin', async ({ call }) => {
     // given
     const exec = vi
       .fn()
+      .mockResolvedValueOnce({ stdout: LINK, stderr: '', code: 0 })
       .mockResolvedValue({ stdout: '', stderr: 'ssh: connect to host: No route to host\n', code: 255 });
     const fake = fakeRunner({ exec });
     // when
@@ -252,10 +255,11 @@ describe('repoIdentity', () => {
     // given
     const exec = vi
       .fn()
+      .mockResolvedValueOnce({ stdout: LINK, stderr: '', code: 0 })
       .mockResolvedValue({ stdout: '', stderr: 'ssh: connect to host: No route to host\n', code: 255 });
     const fake = fakeRunner({ exec });
     // when
-    const got = commitExists(fake, '/wt', 'main');
+    const got = commitExists(fake, '/home/dev/wts/x', 'main');
     // then
     await expect(got).rejects.toThrow('running git rev-parse --verify --quiet main^{commit}: ssh: connect to host');
   });

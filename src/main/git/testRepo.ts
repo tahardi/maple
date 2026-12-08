@@ -50,3 +50,7 @@ export function markPartialClone(worktree: string, sshCommand: string): string {
   rmSync(join(objects, tree.slice(0, 2), tree.slice(2)));
   return tree;
 }
+
+export function linkOutput(worktree: string, gitDir: string, repo: string): string {
+  return [worktree, 'file', gitDir, worktree, `${repo}/.git`, ''].join('\0');
+}

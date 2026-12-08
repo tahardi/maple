@@ -1,6 +1,7 @@
 import { pollOutput } from '@main/remote/pollOutput';
 import type { Runner } from '@main/remote/runner';
 import { NO_LAZY_FETCH } from './gitRunner';
+import { worktreeGitDir } from './worktreeGitDir';
 
 export const WATCH_SCRIPT = [
   `export ${NO_LAZY_FETCH}`,
@@ -21,7 +22,12 @@ export const WATCH_SCRIPT = [
 ].join('\n');
 
 export function pollWorktree(runner: Runner, path: string, onChange: () => void, intervalMs = 2000): () => void {
-  return pollOutput(() => runner.exec(['sh', '-c', WATCH_SCRIPT], { cwd: path }), onChange, intervalMs);
+  const read = async () => {
+    const { gitDir, commonDir } = await worktreeGitDir(runner, path);
+    const pinned = [`GIT_DIR=${gitDir}`, `GIT_COMMON_DIR=${commonDir}`, `GIT_WORK_TREE=${path}`];
+    return runner.exec(['env', ...pinned, 'sh', '-c', WATCH_SCRIPT], { cwd: path });
+  };
+  return pollOutput(read, onChange, intervalMs);
 }
 
 export function pollWorktrees(runner: Runner, dir: string, onChange: () => void, intervalMs = 5000): () => void {

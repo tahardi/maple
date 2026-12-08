@@ -6,11 +6,17 @@ import { LocalRunner } from '@main/remote/localRunner';
 import type { ExecResult } from '@main/remote/runner';
 import { LINK_DOWN } from '@main/remote/sshRunner';
 import { fakeRunner } from '@main/testing/fakeRunner';
-import { buildRepo, gitIn, markPartialClone } from './testRepo';
+import { buildRepo, gitIn, linkOutput, markPartialClone } from './testRepo';
 import { pollWorktree, pollWorktrees, WATCH_SCRIPT } from './worktreePoller';
 
 function result(stdout: string, code = 0): ExecResult {
   return { stdout, stderr: '', code };
+}
+
+const LINK = result(linkOutput('/home/dev/wts/x', '/home/dev/repo/.git/worktrees/x', '/home/dev/repo'));
+
+function linked(...results: ExecResult[]): ExecResult[] {
+  return results.flatMap((next) => [LINK, next]);
 }
 
 function queued(...results: ExecResult[]) {
@@ -32,7 +38,7 @@ describe('pollWorktree', () => {
 
   test('calls onChange when the status output changes', async () => {
     // given
-    const exec = queued(result('a'), result('a'), result('b'));
+    const exec = queued(...linked(result('a'), result('a'), result('b')));
     const onChange = vi.fn();
 
     // when
@@ -41,13 +47,24 @@ describe('pollWorktree', () => {
 
     // then
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(exec).toHaveBeenCalledTimes(3);
-    expect(exec).toHaveBeenCalledWith(['sh', '-c', WATCH_SCRIPT], { cwd: '/home/dev/wts/x' });
+    expect(exec).toHaveBeenCalledTimes(6);
+    expect(exec).toHaveBeenCalledWith(
+      [
+        'env',
+        'GIT_DIR=/home/dev/repo/.git/worktrees/x',
+        'GIT_COMMON_DIR=/home/dev/repo/.git',
+        'GIT_WORK_TREE=/home/dev/wts/x',
+        'sh',
+        '-c',
+        WATCH_SCRIPT,
+      ],
+      { cwd: '/home/dev/wts/x' },
+    );
   });
 
   test('does not call onChange on the first poll', async () => {
     // given
-    const exec = queued(result('a'));
+    const exec = queued(...linked(result('a')));
     const onChange = vi.fn();
 
     // when
@@ -55,7 +72,7 @@ describe('pollWorktree', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     // then
-    expect(exec).toHaveBeenCalledTimes(1);
+    expect(exec).toHaveBeenCalledTimes(2);
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -64,9 +81,9 @@ describe('pollWorktree', () => {
     { name: 'a rejection', fail: (exec: ReturnType<typeof queued>) => exec.mockRejectedValueOnce(new Error('ssh')) },
   ])('calls onChange when the first poll failed with $name and a later one succeeds', async ({ fail }) => {
     // given
-    const exec = queued();
+    const exec = queued(LINK);
     fail(exec);
-    exec.mockResolvedValueOnce(result('a'));
+    exec.mockResolvedValueOnce(LINK).mockResolvedValueOnce(result('a'));
     const onChange = vi.fn();
 
     // when
@@ -74,7 +91,7 @@ describe('pollWorktree', () => {
     await vi.advanceTimersByTimeAsync(2000);
 
     // then
-    expect(exec).toHaveBeenCalledTimes(2);
+    expect(exec).toHaveBeenCalledTimes(4);
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
@@ -99,9 +116,10 @@ describe('pollWorktree', () => {
     { name: 'a rejection', fail: (exec: ReturnType<typeof queued>) => exec.mockRejectedValueOnce(new Error('ssh')) },
   ])('ignores $name and keeps polling', async ({ fail }) => {
     // given
-    const exec = queued(result('a'));
+    const exec = queued(...linked(result('a')), LINK);
     fail(exec);
-    exec.mockResolvedValueOnce(result('a')).mockResolvedValueOnce(result('b'));
+    exec.mockResolvedValueOnce(LINK).mockResolvedValueOnce(result('a'));
+    exec.mockResolvedValueOnce(LINK).mockResolvedValueOnce(result('b'));
     const onChange = vi.fn();
 
     // when
@@ -115,13 +133,13 @@ describe('pollWorktree', () => {
     await vi.advanceTimersByTimeAsync(2000);
 
     // then
-    expect(exec).toHaveBeenCalledTimes(4);
+    expect(exec).toHaveBeenCalledTimes(8);
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   test('stop ends polling', async () => {
     // given
-    const exec = queued(result('a'), result('b'));
+    const exec = queued(...linked(result('a'), result('b')));
     const onChange = vi.fn();
     const stop = pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
     await vi.advanceTimersByTimeAsync(0);
@@ -131,14 +149,14 @@ describe('pollWorktree', () => {
     await vi.advanceTimersByTimeAsync(6000);
 
     // then
-    expect(exec).toHaveBeenCalledTimes(1);
+    expect(exec).toHaveBeenCalledTimes(2);
     expect(onChange).not.toHaveBeenCalled();
   });
 
   test('stop drops the result of a poll still running', async () => {
     // given
     let finish: (next: ExecResult) => void = () => undefined;
-    const exec = queued(result('a'));
+    const exec = queued(...linked(result('a')), LINK);
     exec.mockReturnValueOnce(
       new Promise<ExecResult>((resolve) => {
         finish = resolve;
@@ -154,9 +172,26 @@ describe('pollWorktree', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     // then
-    expect(exec).toHaveBeenCalledTimes(2);
+    expect(exec).toHaveBeenCalledTimes(4);
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  test('never runs the status script in a worktree whose link points outside its repo', async () => {
+    // given
+    const other = result(['/home/dev/wts/x', 'other', '', '', '', ''].join('\0'));
+    const exec = vi.fn(() => Promise.resolve(other));
+    const onChange = vi.fn();
+
+    // when
+    pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
+    await vi.advanceTimersByTimeAsync(4000);
+
+    // then
+    expect(exec).toHaveBeenCalledTimes(3);
+    expect(exec).not.toHaveBeenCalledWith(expect.arrayContaining([WATCH_SCRIPT]), expect.anything());
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   test('a poll tick asks the VM for nothing while the link is down', async () => {
     // given
     const exec = vi.fn(() => Promise.reject(new Error(LINK_DOWN)));
