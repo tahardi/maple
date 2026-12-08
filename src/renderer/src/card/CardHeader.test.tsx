@@ -331,6 +331,7 @@ describe('CardHeader', () => {
 
   test.each<{ name: string; pr: Fetched<PrInfo>; search: PrSearch | null }>([
     { name: 'no search', pr: fetched(null), search: null },
+    { name: 'no repos searched', pr: fetched(null), search: { repos: [], fromOrigin: false } },
     {
       name: 'not fetched yet',
       pr: { data: null, error: null, fetchedAt: null },

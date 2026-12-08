@@ -711,6 +711,28 @@ describe('PrPoller', () => {
     expect(result).toEqual({ repos, fromOrigin: false });
   });
 
+  test('search follows the worktree origin from one poll to the next', async () => {
+    // given
+    const worktree = '/wts/pluckmd-xena-65-x';
+    const { run } = github({});
+    let origin: string | null = 'tahardi/pluckmd';
+    const prs = poller(
+      () => [tab('1', [worktree], { projectKey: 'XENA' })],
+      run,
+      undefined,
+      () => Promise.resolve(origin),
+    );
+    await prs.poll();
+    const first = await prs.search('1', worktree);
+    origin = null;
+    // when
+    await prs.poll();
+    const second = await prs.search('1', worktree);
+    // then
+    expect(first).toEqual({ repos: ['tahardi/pluckmd'], fromOrigin: true });
+    expect(second).toEqual({ repos: ['tahardi/xena', 'tahardi/dotclaude'], fromOrigin: false });
+  });
+
   test('search serves nothing when the worktree lookup failed', async () => {
     // given
     const { run } = github({});
