@@ -177,10 +177,12 @@ export class PrPoller {
     for (const [tabId, tabTargets] of cards) {
       const { repos, branches } = cardPairs(tabTargets);
       const found = cardPrs(repos, branches, batch);
-      nextCards.set(
-        tabId,
-        found instanceof Error ? failed(this.cardResults.get(tabId), found) : { data: found, error: null, fetchedAt },
-      );
+      if (!(found instanceof Error)) {
+        nextCards.set(tabId, { data: found, error: null, fetchedAt });
+        continue;
+      }
+      nextCards.set(tabId, failed(this.cardResults.get(tabId), found));
+      this.log.warn('gh', 'failed', { operation: 'pr:poll', tabId, error: found.message });
     }
     const next = new Map<string, Fetched<PrInfo>>();
     for (const outcome of outcomes) {

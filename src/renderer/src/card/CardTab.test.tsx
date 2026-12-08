@@ -152,7 +152,10 @@ function captureRepoChanged(overrides: Parameters<typeof fakeMaple>[0]): { value
 function fakeNoPr(status: Card['status']) {
   const sprint = { id: 1, name: 'S1', startDate: '', endDate: '', cards: [card('MPL-20', status)] };
   fakeMaple({
-    pr: { get: () => Promise.resolve({ data: null, error: null, fetchedAt: '2026-10-18T12:00:00.000Z' }) },
+    pr: {
+      get: () => Promise.resolve({ data: null, error: null, fetchedAt: '2026-10-18T12:00:00.000Z' }),
+      list: () => Promise.resolve({ data: [], error: null, fetchedAt: '2026-10-18T12:00:00.000Z' }),
+    },
     jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) },
   });
 }
@@ -861,7 +864,10 @@ describe('CardTab', () => {
   test('names the searched repos for a card outside the sprint with no PR', async () => {
     // given
     fakeMaple({
-      pr: { get: () => Promise.resolve({ data: null, error: null, fetchedAt: '2026-10-18T12:00:00.000Z' }) },
+      pr: {
+        get: () => Promise.resolve({ data: null, error: null, fetchedAt: '2026-10-18T12:00:00.000Z' }),
+        list: () => Promise.resolve({ data: [], error: null, fetchedAt: '2026-10-18T12:00:00.000Z' }),
+      },
       jira: { sprint: () => Promise.resolve({ data: { ...SPRINT, cards: [] }, error: null, fetchedAt: null }) },
     });
     // when

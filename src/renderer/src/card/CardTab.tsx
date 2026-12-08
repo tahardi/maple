@@ -178,7 +178,7 @@ export function CardTab({ tab }: { tab: TabState }) {
         cardKey={cardKey}
         card={card}
         pr={pr}
-        prs={prs?.data ?? []}
+        prs={prs}
         searchedRepos={searchedRepos}
         ci={pr?.data && <CiBadge pr={pr.data} reviewError={review?.error ?? null} />}
         reviewedSha={pinned?.headSha ?? null}

@@ -13,7 +13,7 @@ type Props = {
   cardKey: string;
   card: Card | null;
   pr: Fetched<PrInfo> | null;
-  prs: readonly PrInfo[];
+  prs: Fetched<PrInfo[]> | null;
   searchedRepos: readonly string[];
   ci: ReactNode;
   reviewedSha: string | null;
@@ -71,10 +71,12 @@ export function CardHeader({
   onOpenComments,
 }: Props) {
   const info = pr?.data ?? null;
+  const others = prs?.data ?? [];
+  const listedNone = prs !== null && prs.error === null && prs.fetchedAt !== null && others.length === 0;
   const noPr =
     pr !== null &&
     info === null &&
-    prs.length === 0 &&
+    listedNone &&
     pr.error === null &&
     pr.fetchedAt !== null &&
     searchedRepos.length > 0;
@@ -106,7 +108,7 @@ export function CardHeader({
           </button>
         </>
       )}
-      <OtherPrs prs={prs} shownUrl={info?.url ?? null} />
+      <OtherPrs prs={others} shownUrl={info?.url ?? null} />
       {findingsLabel !== null && (
         <button
           className={findingsNeedYou ? `${styles.findings} ${styles.needsYou}` : styles.findings}

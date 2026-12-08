@@ -52,6 +52,12 @@ const fetched = (data: PrInfo | null, error: string | null = null): Fetched<PrIn
   fetchedAt: '2026-10-18T12:00:00.000Z',
 });
 
+const listed = (data: PrInfo[] | null, error: string | null = null): Fetched<PrInfo[]> => ({
+  data,
+  error,
+  fetchedAt: '2026-10-18T12:00:00.000Z',
+});
+
 const base = {
   cardKey: 'MPL-20',
   card: null,
@@ -61,7 +67,7 @@ const base = {
   cost: null,
   onOpenCard: vi.fn(),
   searchedRepos: [],
-  prs: [],
+  prs: listed([]),
   ci: null,
   reviewedSha: null,
   reviewUpdated: false,
@@ -321,7 +327,7 @@ describe('CardHeader', () => {
   test("lists the card's other PRs after the shown PR", () => {
     // given
     const companion = { ...pr, number: 29, url: 'https://github.com/tahardi/dotclaude/pull/29' };
-    const props = { ...base, pr: fetched(pr), prs: [pr, companion] };
+    const props = { ...base, pr: fetched(pr), prs: listed([pr, companion]) };
     // when
     render(<CardHeader {...props} />);
     // then
@@ -334,12 +340,24 @@ describe('CardHeader', () => {
   test('hides the no PR hint when another repo has a PR', () => {
     // given
     const companion = { ...pr, number: 29, url: 'https://github.com/tahardi/dotclaude/pull/29' };
-    const props = { ...base, pr: fetched(null), prs: [companion], searchedRepos: ['tahardi/xena'] };
+    const props = { ...base, pr: fetched(null), prs: listed([companion]), searchedRepos: ['tahardi/xena'] };
     // when
     render(<CardHeader {...props} />);
     // then
     expect(screen.queryByText(/No PR in/)).toBeNull();
     expect(screen.getByRole('link', { name: 'dotclaude PR #29' })).toBeInTheDocument();
+  });
+
+  test.each<{ name: string; prs: Fetched<PrInfo[]> | null }>([
+    { name: 'the card list failed', prs: listed(null, 'listing PRs in tahardi/dotclaude: Could not resolve') },
+    { name: 'the card list has not loaded', prs: null },
+  ])('hides the no PR hint when $name', ({ prs }) => {
+    // given
+    const props = { ...base, pr: fetched(null), prs, searchedRepos: ['tahardi/xena'] };
+    // when
+    render(<CardHeader {...props} />);
+    // then
+    expect(screen.queryByText(/No PR in/)).toBeNull();
   });
 
   test.each<{ name: string; pr: Fetched<PrInfo>; searchedRepos: readonly string[] }>([

@@ -421,6 +421,69 @@ describe('PrPoller', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  test('cardLatest lists a PR in the unlisted origin repo of a worktree', async () => {
+    // given
+    const worktree = '/wts/pluckmd-xena-65-x';
+    const { run } = github({
+      [`tahardi/xena@b${worktree}`]: [{ number: 3, state: 'OPEN' }],
+      [`tahardi/pluckmd@b${worktree}`]: [{ number: 8, state: 'OPEN' }],
+    });
+    const prs = poller(
+      () => [tab('1', [worktree], { projectKey: 'XENA' })],
+      run,
+      undefined,
+      () => Promise.resolve('tahardi/pluckmd'),
+    );
+    await prs.poll();
+    // when
+    const result = await prs.cardLatest('1');
+    // then
+    expect(result.data?.map((pr) => pr.url)).toEqual([
+      'https://github.com/tahardi/xena/pull/3',
+      'https://github.com/tahardi/pluckmd/pull/8',
+    ]);
+  });
+
+  test("cardLatest keeps each tab's list separate", async () => {
+    // given
+    const { run } = github({
+      'tahardi/maple@b/a': [{ number: 5, state: 'OPEN' }],
+      'tahardi/maple@b/b': [{ number: 6, state: 'OPEN' }],
+    });
+    const prs = poller(() => [tab('1', ['/a']), tab('2', ['/b'])], run);
+    await prs.poll();
+    // when
+    const [one, two] = await Promise.all([prs.cardLatest('1'), prs.cardLatest('2')]);
+    // then
+    expect(one.data?.map((pr) => pr.number)).toEqual([5]);
+    expect(two.data?.map((pr) => pr.number)).toEqual([6]);
+  });
+
+  test('cardLatest logs a failed lookup in a repo no worktree uses', async () => {
+    // given
+    const run = vi.fn<Runner>(() =>
+      Promise.resolve({
+        code: 1,
+        stdout: JSON.stringify({
+          data: { p0: { pullRequests: { nodes: [] } }, p1: null },
+          errors: [{ message: 'Could not resolve', path: ['p1'] }],
+        }),
+        stderr: '',
+      }),
+    );
+    const prs = poller(() => [tab('1', ['/wts/xena-1-x'], { projectKey: 'XENA' })], run);
+    await prs.poll();
+    // when
+    const result = await prs.cardLatest('1');
+    // then
+    expect(result.error).toBe('listing PRs in tahardi/dotclaude: Could not resolve');
+    expect(logger.warn).toHaveBeenCalledWith('gh', 'failed', {
+      operation: 'pr:poll',
+      tabId: '1',
+      error: 'listing PRs in tahardi/dotclaude: Could not resolve',
+    });
+  });
+
   test('cardLatest serves nothing for a tab no poll covers', async () => {
     // given
     const { run } = github({});
