@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -75,6 +75,9 @@ describe('ClaudeProcesses', () => {
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'maple-claude-processes-'));
     vi.stubEnv('MAPLE_CONFIG_DIR', dir);
+    desktopHooks.file = join(dir, 'hooksFile.json');
+    config.worktreesDir = join(dir, 'wts');
+    await mkdir(join(config.worktreesDir, 'a'), { recursive: true });
   });
 
   afterEach(async () => {
@@ -212,7 +215,7 @@ describe('ClaudeProcesses', () => {
         'claude',
         '--dangerously-skip-permissions',
         '--settings',
-        '/tmp/maple/hooksFile.json',
+        desktopHooks.file,
         resume ? '--resume' : '--session-id',
         's1',
         '/card DIG-44',
@@ -223,6 +226,37 @@ describe('ClaudeProcesses', () => {
       ]);
     },
   );
+
+  test('launch with desktop hooks denies writes to every worktree Claude folder before spawning', async () => {
+    // given
+    const { processes } = setup(config, desktopHooks);
+
+    // when
+    processes.launch(tab('card'), { resume: false, prompt: null });
+
+    // then
+    const parsed = JSON.parse(await readFile(desktopHooks.file, 'utf8')) as {
+      sandbox: { filesystem: { denyWrite: string[] } };
+    };
+    expect(parsed.sandbox.filesystem.denyWrite).toEqual(
+      expect.arrayContaining([join(config.worktreesDir, 'a', '.claude'), join(config.worktreesDir, 'a', '.mcp.json')]),
+    );
+  });
+
+  test('launch refuses to start when the session settings cannot be written', async () => {
+    // given
+    await writeFile(join(dir, 'blocker'), 'x');
+    const { processes, spawnFn } = setup(config, { ...desktopHooks, file: join(dir, 'blocker', 'hooksFile.json') });
+
+    // when
+    const launch = () => {
+      processes.launch(tab('card'), { resume: false, prompt: null });
+    };
+
+    // then
+    expect(launch).toThrow(/^writing session settings: /);
+    expect(spawnFn).not.toHaveBeenCalled();
+  });
 
   test('launch for an unknown project throws', () => {
     // given
