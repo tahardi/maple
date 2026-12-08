@@ -26,11 +26,27 @@ const review: Review = {
   files: [],
 };
 
-type Overrides = { pr?: PrInfo | null; review?: Review | null; dot?: Dot; worktreeExists?: boolean };
+type Overrides = {
+  pr?: PrInfo | null;
+  open?: readonly PrInfo[];
+  review?: Review | null;
+  dot?: Dot;
+  worktreeExists?: boolean;
+};
+
+const dotclaude: PrInfo = {
+  ...pr,
+  number: 2,
+  url: 'https://github.com/tahardi/dotclaude/pull/2',
+  headSha: 'e'.repeat(40),
+};
+const failing = { passed: 2, failed: 1, pending: 0, total: 3, runs: [] };
 
 function blocker(overrides: Overrides = {}): string | null {
+  const shown = overrides.pr === undefined ? pr : overrides.pr;
   return approveBlocker({
-    pr: overrides.pr === undefined ? pr : overrides.pr,
+    pr: shown,
+    open: overrides.open ?? (shown?.state === 'OPEN' ? [shown] : []),
     review: overrides.review === undefined ? review : overrides.review,
     dot: overrides.dot ?? 'ready',
     worktreeExists: overrides.worktreeExists ?? true,
@@ -41,12 +57,10 @@ describe('approveBlocker', () => {
   test.each([
     { name: 'there is no worktree', overrides: { worktreeExists: false }, reason: 'No worktree' },
     { name: 'the agent is working', overrides: { dot: 'working' as const }, reason: 'Agent is working' },
-    { name: 'there is no PR', overrides: { pr: null }, reason: 'No open PR' },
-    { name: 'the PR is merged', overrides: { pr: { ...pr, state: 'MERGED' as const } }, reason: 'No open PR' },
     {
       name: 'checks are failing',
-      overrides: { pr: { ...pr, checks: { passed: 2, failed: 1, pending: 0, total: 3, runs: [] } } },
-      reason: 'Checks are failing',
+      overrides: { pr: { ...pr, checks: failing } },
+      reason: 'Checks are failing on dig-days PR #7',
     },
     { name: 'the review is not loaded', overrides: { review: null }, reason: 'Review not loaded' },
     {
@@ -59,6 +73,35 @@ describe('approveBlocker', () => {
     const got = blocker(overrides);
     // then
     expect(got).toBe(reason);
+  });
+
+  test.each([
+    { name: 'there is no PR', shown: null, want: 'No PR yet' },
+    {
+      name: 'the shown PR merged and none is open',
+      shown: { ...pr, state: 'MERGED' as const },
+      want: 'Already merged',
+    },
+    { name: 'the shown PR closed and none is open', shown: { ...pr, state: 'CLOSED' as const }, want: 'PR closed' },
+  ])('says $want when $name', ({ shown, want }) => {
+    // when
+    const got = blocker({ pr: shown, open: [] });
+    // then
+    expect(got).toBe(want);
+  });
+
+  test('names the PR whose checks are failing', () => {
+    // when
+    const got = blocker({ open: [pr, { ...dotclaude, checks: failing }] });
+    // then
+    expect(got).toBe('Checks are failing on dotclaude PR #2');
+  });
+
+  test('skips the review checks when the shown PR is merged and another is open', () => {
+    // when
+    const got = blocker({ pr: { ...pr, state: 'MERGED' }, open: [dotclaude], review: null });
+    // then
+    expect(got).toBeNull();
   });
 
   test.each(['waiting', 'ready', 'idle'] as const)('Approve is enabled when the dot is %s', (dot) => {
@@ -84,8 +127,8 @@ describe('approveBlocker', () => {
     },
     {
       name: 'failing checks beat a missing review',
-      overrides: { pr: { ...pr, checks: { passed: 2, failed: 1, pending: 0, total: 3, runs: [] } }, review: null },
-      reason: 'Checks are failing',
+      overrides: { pr: { ...pr, checks: failing }, review: null },
+      reason: 'Checks are failing on dig-days PR #7',
     },
   ])('Approve shows one reason: $name', ({ overrides, reason }) => {
     // when

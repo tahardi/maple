@@ -190,6 +190,38 @@ describe('useCardData', () => {
     expect(rejected).not.toHaveBeenCalled();
   });
 
+  test('loads the open PRs of every worktree', async () => {
+    // given
+    const other: PrInfo = { ...openPr, number: 2, url: 'https://github.com/tahardi/dotclaude/pull/2' };
+    const open = vi.fn<(tabId: string) => Promise<PrInfo[]>>(() => Promise.resolve([openPr, other]));
+    fakeMaple({ pr: { open } });
+    // when
+    const { result } = renderHook(() => useCardData(tab));
+    // then
+    await waitFor(() => {
+      expect(result.current.open).toEqual([openPr, other]);
+    });
+    expect(open).toHaveBeenCalledWith('t1');
+  });
+
+  test('loads no open PRs when the call fails', async () => {
+    // given
+    const want: RepoInfo = { name: 'bearclave', branch: 'bear-1-thing', hasTry: false };
+    fakeMaple({
+      pr: { open: () => Promise.reject(new Error('listing open PRs: offline')) },
+      repo: { info: () => Promise.resolve(want) },
+    });
+    const rejected = watchRejections();
+    // when
+    const { result } = renderHook(() => useCardData(tab));
+    // then
+    await waitFor(() => {
+      expect(result.current.repo).toEqual(want);
+    });
+    expect(result.current.open).toEqual([]);
+    expect(rejected).not.toHaveBeenCalled();
+  });
+
   test.each([
     { name: 'the PR', fail: { pr: { get: () => Promise.reject(new Error('running gh: offline')) } } },
     { name: 'the sprint', fail: { jira: { sprint: () => Promise.reject(new Error('fetching sprint: offline')) } } },

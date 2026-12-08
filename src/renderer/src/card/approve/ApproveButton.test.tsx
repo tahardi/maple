@@ -6,7 +6,7 @@ describe('ApproveButton', () => {
   test('reads Approve & merge and is primary', async () => {
     // given
     const onClick = vi.fn();
-    render(<ApproveButton blocker={null} busy={false} onClick={onClick} onReloadReview={vi.fn()} />);
+    render(<ApproveButton count={1} blocker={null} busy={false} onClick={onClick} onReloadReview={vi.fn()} />);
     const button = screen.getByRole('button', { name: 'Approve & merge' });
     // when
     await userEvent.click(button);
@@ -18,7 +18,9 @@ describe('ApproveButton', () => {
 
   test('shows its blocker beside it when disabled', () => {
     // when
-    render(<ApproveButton blocker="Checks are failing" busy={false} onClick={vi.fn()} onReloadReview={vi.fn()} />);
+    render(
+      <ApproveButton count={1} blocker="Checks are failing" busy={false} onClick={vi.fn()} onReloadReview={vi.fn()} />,
+    );
     // then
     const button = screen.getByRole('button', { name: 'Approve & merge' });
     expect(button).toBeDisabled();
@@ -26,9 +28,16 @@ describe('ApproveButton', () => {
     expect(button).toHaveAccessibleDescription('Checks are failing');
   });
 
+  test('counts the PRs when it covers several', () => {
+    // when
+    render(<ApproveButton count={2} blocker={null} busy={false} onClick={vi.fn()} onReloadReview={vi.fn()} />);
+    // then
+    expect(screen.getByRole('button', { name: 'Approve & merge 2 PRs' })).toBeEnabled();
+  });
+
   test('reads Merging… and is disabled while busy', () => {
     // when
-    render(<ApproveButton blocker={null} busy onClick={vi.fn()} onReloadReview={vi.fn()} />);
+    render(<ApproveButton count={1} blocker={null} busy onClick={vi.fn()} onReloadReview={vi.fn()} />);
     // then
     expect(screen.getByRole('button', { name: 'Merging…' })).toBeDisabled();
   });
@@ -36,7 +45,9 @@ describe('ApproveButton', () => {
   test.each(['Review not loaded', 'PR has new commits'])('offers Reload review when blocked by %s', async (blocker) => {
     // given
     const onReloadReview = vi.fn();
-    render(<ApproveButton blocker={blocker} busy={false} onClick={vi.fn()} onReloadReview={onReloadReview} />);
+    render(
+      <ApproveButton count={1} blocker={blocker} busy={false} onClick={vi.fn()} onReloadReview={onReloadReview} />,
+    );
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Reload review' }));
     // then
@@ -47,7 +58,7 @@ describe('ApproveButton', () => {
     'offers no Reload review when blocked by %s',
     (blocker) => {
       // when
-      render(<ApproveButton blocker={blocker} busy={false} onClick={vi.fn()} onReloadReview={vi.fn()} />);
+      render(<ApproveButton count={1} blocker={blocker} busy={false} onClick={vi.fn()} onReloadReview={vi.fn()} />);
       // then
       expect(screen.queryByRole('button', { name: 'Reload review' })).not.toBeInTheDocument();
     },

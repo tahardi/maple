@@ -1,6 +1,7 @@
 import type { MapleApi } from '@shared/api/mapleApi';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
+import type { PrInfo } from '@shared/types/github/prInfo';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
 import { vi } from 'vitest';
 
@@ -47,7 +48,22 @@ export const FAKE_CONFIG: Fetched<MapleConfig> = {
 
 const unsubscribe = () => vi.fn();
 
+function shownPrIsOpen(get: MapleApi['pr']['get'] | undefined): Pick<MapleApi['pr'], 'get' | 'open'> {
+  let last: Promise<Fetched<PrInfo>> = Promise.resolve({ data: null, error: null, fetchedAt: null });
+  return {
+    get: vi.fn((tabId: string) => {
+      last = get === undefined ? last : get(tabId);
+      return last;
+    }),
+    open: vi.fn(async () => {
+      const { data } = await last;
+      return data?.state === 'OPEN' ? [data] : [];
+    }),
+  };
+}
+
 export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
+  const shownPr = shownPrIsOpen(overrides.pr?.get);
   const maple: MapleApi = {
     config: {
       get: vi.fn(() => Promise.resolve(FAKE_CONFIG)),
@@ -178,7 +194,6 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       ...overrides.learning,
     },
     pr: {
-      get: vi.fn(() => Promise.resolve({ data: null, error: null, fetchedAt: null })),
       approve: vi.fn(() => Promise.resolve()),
       review: vi.fn(() => Promise.resolve({ data: null, error: null, fetchedAt: null })),
       readFile: vi.fn((_tabId: string, path: string) => Promise.resolve({ kind: 'binary' as const, path })),
@@ -190,6 +205,8 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       commentOnPr: vi.fn(() => Promise.resolve()),
       diffLines: vi.fn(() => Promise.resolve({ ranges: {} })),
       ...overrides.pr,
+      ...shownPr,
+      open: overrides.pr?.open ?? shownPr.open,
     },
     findings: {
       get: vi.fn(() => Promise.resolve({ data: null, error: null, fetchedAt: null })),

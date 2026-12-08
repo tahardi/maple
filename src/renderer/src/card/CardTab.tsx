@@ -49,7 +49,8 @@ const CLOSED = 'Closed, worktree removed';
 const NO_LINE_COMMENTS: readonly ReviewComment[] = [];
 
 export function CardTab({ tab }: { tab: TabState }) {
-  const { changes, files, repo, pr, review, reviewUpdated, reloadReview, card, cost, outsideSprint } = useCardData(tab);
+  const { changes, files, repo, pr, open, review, reviewUpdated, reloadReview, card, cost, outsideSprint } =
+    useCardData(tab);
   const config = useMaple((s) => s.config?.data ?? null);
   const dot = useMaple((s) => (tab.id in s.statuses ? s.statuses[tab.id].dot : 'idle'));
   const closeTab = useMaple((s) => s.closeTab);
@@ -125,7 +126,7 @@ export function CardTab({ tab }: { tab: TabState }) {
       vault.notes.map((note) => note.path),
     ),
   ]);
-  const blocker = approveBlocker({ dot, pr: pr?.data ?? null, review: pinned, worktreeExists });
+  const blocker = approveBlocker({ dot, pr: pr?.data ?? null, open, review: pinned, worktreeExists });
   const approval = useApproveFlow(
     tab.id,
     tab.worktreePath,
@@ -133,6 +134,8 @@ export function CardTab({ tab }: { tab: TabState }) {
     unviewed,
     undecided(findings.data),
     blocker !== null,
+    prOpen ? (pr.data?.url ?? null) : null,
+    open,
   );
   const reloadPinnedReview = () => {
     approval.clearError();
@@ -335,6 +338,7 @@ export function CardTab({ tab }: { tab: TabState }) {
             approve={
               <>
                 <ApproveButton
+                  count={open.length}
                   blocker={blocker}
                   busy={approval.approving}
                   onClick={approval.approve}

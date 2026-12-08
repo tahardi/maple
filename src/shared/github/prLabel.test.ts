@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import type { PrInfo } from '@shared/types/github/prInfo';
 import { prLabel } from './prLabel';
 

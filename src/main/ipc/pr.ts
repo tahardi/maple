@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { cardPrompt } from '@shared/prompts/cardPrompt';
 import { prRepo } from '@shared/github/prRepo';
 import { tabWorktrees } from '@shared/worktree/tabWorktrees';
+import { prLabel } from '@shared/github/prLabel';
+import type { PrHead } from '@shared/types/github/prHead';
 import type { DiffLines } from '@shared/types/files/diffLines';
 import type { FilePair } from '@shared/types/files/filePair';
 import type { Fetched } from '@shared/types/app/fetched';
@@ -20,6 +22,9 @@ import {
 } from '@main/github/comments';
 import { ghRunner } from '@main/github/ghRunner';
 import { approveAndMerge, diffLines } from '@main/github/pr';
+import { mergeAll } from '@main/github/mergeAll';
+import { worktreePrs } from '@main/github/worktreePrs';
+import type { PrPoller } from '@main/github/PrPoller';
 import { reviewFilePair, reviewFiles } from '@main/github/reviewDiff';
 import { appLogger, logFailure, type Logger } from '@main/app/log/log';
 import { prEvents, type PrEvents } from '@main/events/PrEvents';
@@ -31,8 +36,31 @@ import { errorText } from '@shared/errors/errorText';
 
 const shaArg = z.string().regex(/^[0-9a-f]{40}$/);
 const pathArg = z.string().min(1).max(4096);
+const headsArg = z
+  .array(z.object({ url: z.url().max(500), headSha: shaArg }))
+  .min(1)
+  .max(20);
+
+function pinHeads(open: readonly PrInfo[], heads: readonly PrHead[], cardKey: string): PrInfo[] {
+  if (open.length === 0) {
+    throw new Error('approving PRs: card has no open PR');
+  }
+  const stray = heads.find((h) => !open.some((pr) => pr.url === h.url));
+  if (stray !== undefined) {
+    throw new Error(`approving PRs: ${stray.url} is not an open PR of ${cardKey}`);
+  }
+  return open.map((pr) => {
+    const head = heads.find((h) => h.url === pr.url);
+    if (head === undefined) {
+      throw new Error(`approving PRs: ${prLabel(pr)} is not in the approval; Approve again once the PR list updates`);
+    }
+    return { ...pr, headSha: head.headSha };
+  });
+}
 
 export function registerPr(deps: IpcDeps, logger: Logger = appLogger, events: PrEvents = prEvents): void {
+  const latest: PrPoller['latest'] = (tabId, worktree) => deps.prs.latest(tabId, worktree);
+
   async function lookup(tabId: string, worktree: string): Promise<PrInfo | null> {
     const { data, error } = await deps.prs.latest(tabId, worktree);
     if (data === null && error !== null) {
@@ -67,22 +95,6 @@ export function registerPr(deps: IpcDeps, logger: Logger = appLogger, events: Pr
       throw new Error(`${verb}: branch has no open PR`);
     }
     return { worktree, run: ghRunner(prRepo(pr.url)), pr };
-  }
-
-  async function holdsCard(tabId: string, worktree: string): Promise<boolean> {
-    const tab = deps.sessions.get(tabId);
-    const others = (tab === null ? [] : tabWorktrees(tab)).filter((path) => path !== worktree);
-    try {
-      const prs = await Promise.all(others.map((path) => lookup(tabId, path)));
-      const open = prs.flatMap((p) => (p?.state === 'OPEN' ? [p.number] : []));
-      if (open.length > 0) {
-        logger.info('gh', 'waiting for other PRs', { tabId, open });
-      }
-      return open.length > 0;
-    } catch (err) {
-      logger.warn('gh', 'failed', { operation: 'pr:approve', tabId, error: errorText(err) });
-      return true;
-    }
   }
 
   function record(tabId: string, write: (tab: TabState) => Promise<void>): void {
@@ -130,20 +142,35 @@ export function registerPr(deps: IpcDeps, logger: Logger = appLogger, events: Pr
         reviewFilePair(await prRunner(tabId, 'reading PR file'), path, oldPath, baseSha, headSha),
       ),
   );
-  handle('pr', 'approve', z.tuple([tabIdArg, shaArg]), (tabId, headSha): Promise<void> =>
+  handle('pr', 'open', z.tuple([tabIdArg]), async (tabId): Promise<PrInfo[]> => {
+    const tab = deps.sessions.get(tabId);
+    return tab === null ? [] : worktreePrs(latest, tabId, tabWorktrees(tab));
+  });
+  handle('pr', 'approve', z.tuple([tabIdArg, headsArg]), (tabId, heads): Promise<void> =>
     logFailure(logger, 'gh', { operation: 'pr:approve', tabId }, async () => {
-      const cardKey = deps.sessions.get(tabId)?.cardKey ?? null;
-      if (cardKey === null) {
-        throw new Error('approving PR: tab has no card worktree');
+      const tab = deps.sessions.get(tabId);
+      const cardKey = tab?.cardKey ?? null;
+      if (tab === null || cardKey === null) {
+        throw new Error('approving PRs: tab has no card worktree');
       }
-      const { worktree, run, pr } = await openPrFor(tabId, 'approving PR');
-      await approveAndMerge(run, pr.number, headSha, cardKey);
-      deps.prs.refresh();
-      record(tabId, (tab) => events.approved(tab, pr));
-      logger.info('gh', 'merged', { tabId, repo: prRepo(pr.url), number: pr.number, headSha });
-      if (!(await holdsCard(tabId, worktree))) {
-        deps.sessions.sendPrompt(tabId, cardPrompt(cardKey));
+      const project = await deps.project(tab.projectKey);
+      if (project === null) {
+        throw new Error(`approving PRs: unknown project ${tab.projectKey}`);
       }
+      const open = await worktreePrs(latest, tabId, tabWorktrees(tab)).catch((err: unknown) => {
+        throw new Error(`approving PRs: ${errorText(err)}`);
+      });
+      const approved = pinHeads(open, heads, cardKey);
+      try {
+        await mergeAll(approved, project.repo, async (pr) => {
+          await approveAndMerge(ghRunner(prRepo(pr.url)), pr.number, pr.headSha, cardKey);
+          record(tabId, (t) => events.approved(t, pr));
+          logger.info('gh', 'merged', { tabId, repo: prRepo(pr.url), number: pr.number, headSha: pr.headSha });
+        });
+      } finally {
+        deps.prs.refresh();
+      }
+      deps.sessions.sendPrompt(tabId, cardPrompt(cardKey));
     }),
   );
   handle(

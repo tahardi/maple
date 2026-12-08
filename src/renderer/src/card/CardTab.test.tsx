@@ -1,6 +1,7 @@
 import type { ReviewComment } from '@shared/types/github/reviewComment';
 import type { Card } from '@shared/types/jira/card';
 import type { Fetched } from '@shared/types/app/fetched';
+import type { PrHead } from '@shared/types/github/prHead';
 import type { PrInfo } from '@shared/types/github/prInfo';
 import type { Review } from '@shared/types/github/review';
 import type { TabState } from '@shared/types/tabs/tabState';
@@ -1308,7 +1309,7 @@ describe('CardTab', () => {
     await clickApprove();
     // then
     const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent('Approves PR #13 and merges it.');
+    expect(dialog).toHaveTextContent('Approves and merges maple PR #13 at aaaaaaa.');
     expect(within(dialog).getByRole('button', { name: 'Approve & merge' })).toHaveAttribute('data-variant', 'primary');
     expect(approve).not.toHaveBeenCalled();
   });
@@ -1322,15 +1323,19 @@ describe('CardTab', () => {
     // when
     await clickApprove();
     // then
-    expect(screen.getByRole('heading', { name: 'Approve & merge PR #13?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Approve & merge maple PR #13?' })).toBeInTheDocument();
   });
 
   test.each([
-    { name: 'confirm approves the head commit', button: 'Approve & merge', calls: [['t1', head]] },
+    {
+      name: 'confirm approves the head commit',
+      button: 'Approve & merge',
+      calls: [['t1', [{ url: pr.url, headSha: head }]]],
+    },
     { name: 'Cancel approves nothing', button: 'Cancel', calls: [] },
   ])('the approve dialog: $name', async ({ button, calls }) => {
     // given
-    const approve = vi.fn<(tabId: string, headSha: string) => Promise<void>>(() => Promise.resolve());
+    const approve = vi.fn<(tabId: string, heads: readonly PrHead[]) => Promise<void>>(() => Promise.resolve());
     fakeMaple({
       pr: { get: () => Promise.resolve({ data: pr, error: null, fetchedAt: null }), review: reviewOf([]), approve },
     });
@@ -1695,7 +1700,7 @@ describe('CardTab', () => {
 
   function fakeApprove(
     paths: readonly string[] = ['src/a.ts'],
-    approve = vi.fn<(tabId: string, headSha: string) => Promise<void>>(() => Promise.resolve()),
+    approve = vi.fn<(tabId: string, heads: readonly PrHead[]) => Promise<void>>(() => Promise.resolve()),
     undecided = 0,
   ) {
     fakeMaple({
@@ -1762,7 +1767,7 @@ describe('CardTab', () => {
     await confirmApprove();
     // then
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(approve).toHaveBeenCalledWith('t1', head);
+    expect(approve).toHaveBeenCalledWith('t1', [{ url: pr.url, headSha: head }]);
   });
 
   test('decided findings add no warning to the approve dialog', async () => {
@@ -1776,7 +1781,7 @@ describe('CardTab', () => {
     // when
     await clickApprove();
     // then
-    expect(screen.getByRole('dialog')).toHaveTextContent('Approves PR #13 and merges it.');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Approves and merges maple PR #13 at aaaaaaa.');
   });
 
   test('shows no Close button in the Claude pane', async () => {

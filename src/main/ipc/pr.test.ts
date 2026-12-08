@@ -181,6 +181,13 @@ const pinned = (sha: string) =>
   ok(JSON.stringify({ headRefOid: sha, headRefName: 'dig-44-trail', baseRefName: 'main', isCrossRepository: false }));
 const postReview = `api --method POST repos/{owner}/{repo}/pulls/33/reviews -f event=APPROVE -f commit_id=${head}`;
 const merge = `pr merge 33 --squash --match-head-commit ${head}`;
+const digHead = 'b'.repeat(40);
+const dig: PrInfo = { ...pr, number: 2, url: 'https://github.com/tahardi/dig-days/pull/2', headSha: digHead };
+const digPin = 'pr view 2 --json headRefOid,headRefName,baseRefName,isCrossRepository';
+const digReview = `api --method POST repos/{owner}/{repo}/pulls/2/reviews -f event=APPROVE -f commit_id=${digHead}`;
+const digMerge = `pr merge 2 --squash --match-head-commit ${digHead}`;
+const heads = (found: PrInfo, headSha: string) => ({ url: found.url, headSha });
+const noTab = { get: () => null, sendPrompt: vi.fn() } as unknown as SessionManager;
 
 describe('registerPr', () => {
   beforeEach(() => {
@@ -262,95 +269,152 @@ describe('registerPr', () => {
     expect(latestPr).not.toHaveBeenCalled();
   });
 
-  test('pr:approve approves and merges the pinned commit, then prompts /card', async () => {
+  test('open serves the open PRs of every worktree and runs no gh command', async () => {
     // given
-    latestPr.mockResolvedValue(polled(pr));
-    const { approve, sendPrompt, calls } = approver({ [viewPin]: pinned(head) });
+    latestPr.mockImplementation((_tabId: string, worktree: string) =>
+      Promise.resolve(polled(worktree === '/wt2' ? dig : worktree === '/wt3' ? { ...pr, state: 'MERGED' } : pr)),
+    );
+    const open = register('pr:open', '/wt', tabSessions('DIG-44', 'DIG', vi.fn(), ['/wt', '/wt2', '/wt3']));
     // when
-    await approve('t1', head);
+    const result = await open('t1');
     // then
-    expect(calls).toEqual([viewPin, viewRepo, postReview, merge, 'prompt']);
+    expect(result).toEqual([pr, dig]);
+    expect(gh).not.toHaveBeenCalled();
+  });
+
+  test('open serves nothing for a tab with no worktree', async () => {
+    // given
+    const open = register('pr:open', null, noTab);
+    // when
+    const result = await open('t1');
+    // then
+    expect(result).toEqual([]);
+    expect(latestPr).not.toHaveBeenCalled();
+  });
+
+  test('pr:approve merges every open PR of the tab at its given head, the project repo last, then prompts /card', async () => {
+    // given
+    latestPr.mockImplementation((_tabId: string, worktree: string) =>
+      Promise.resolve(polled(worktree === '/wt' ? dig : pr)),
+    );
+    const { approve, sendPrompt, calls } = approver(
+      { [viewPin]: pinned(head), [digPin]: pinned(digHead) },
+      '/wt',
+      'DIG-44',
+      ['/wt', '/wt2'],
+    );
+    // when
+    await approve('t1', [heads(dig, digHead), heads(pr, head)]);
+    // then
+    expect(calls).toEqual([viewPin, viewRepo, postReview, merge, digPin, viewRepo, digReview, digMerge, 'prompt']);
+    expect(sendPrompt).toHaveBeenCalledTimes(1);
     expect(sendPrompt).toHaveBeenCalledWith('t1', '/card DIG-44');
     expect(refreshPrs).toHaveBeenCalledTimes(1);
-    expect(latestPr).toHaveBeenCalledWith('t1', '/wt');
-    expect(ghRunner).toHaveBeenCalledWith('tahardi/maple');
+    expect(ghRunner.mock.calls).toEqual([['tahardi/maple'], ['tahardi/dig-days']]);
     expect(logger.info).toHaveBeenCalledWith('gh', 'merged', {
       tabId: 't1',
-      repo: 'tahardi/maple',
-      number: 33,
-      headSha: head,
+      repo: 'tahardi/dig-days',
+      number: 2,
+      headSha: digHead,
     });
   });
 
-  test('pr:approve merges the selected PR but holds /card while another worktree has an open PR', async () => {
+  test('pr:approve stops at the first failed merge, names what merged, and does not prompt /card', async () => {
     // given
     latestPr.mockImplementation((_tabId: string, worktree: string) =>
-      Promise.resolve(polled(worktree === '/wt2' ? { ...pr, number: 34 } : pr)),
+      Promise.resolve(polled(worktree === '/wt' ? dig : pr)),
+    );
+    const { approve, sendPrompt, calls } = approver(
+      { [viewPin]: pinned(head), [merge]: { code: 1, stdout: '', stderr: 'boom' } },
+      '/wt',
+      'DIG-44',
+      ['/wt', '/wt2'],
+    );
+    // when
+    const result = approve('t1', [heads(dig, digHead), heads(pr, head)]);
+    // then
+    await expect(result).rejects.toThrow(
+      'approving PRs: merged none; maple PR #33 failed: approving PR: merging: boom; not tried: dig-days PR #2',
+    );
+    expect(calls).not.toContain(digMerge);
+    expect(sendPrompt).not.toHaveBeenCalled();
+    expect(refreshPrs).toHaveBeenCalledTimes(1);
+  });
+
+  test('pr:approve refuses a PR that is not an open PR of the tab', async () => {
+    // given
+    const { approve, sendPrompt, calls } = approver({ [viewPin]: pinned(head) });
+    // when
+    const result = approve('t1', [heads(pr, head), heads(dig, digHead)]);
+    // then
+    await expect(result).rejects.toThrow(
+      /^approving PRs: https:\/\/github.com\/tahardi\/dig-days\/pull\/2 is not an open PR of DIG-44$/,
+    );
+    expect(calls).toEqual([]);
+    expect(sendPrompt).not.toHaveBeenCalled();
+  });
+
+  test('pr:approve refuses when an open PR of the tab is missing from the approval', async () => {
+    // given
+    latestPr.mockImplementation((_tabId: string, worktree: string) =>
+      Promise.resolve(polled(worktree === '/wt2' ? dig : pr)),
     );
     const { approve, sendPrompt, calls } = approver({ [viewPin]: pinned(head) }, '/wt', 'DIG-44', ['/wt', '/wt2']);
     // when
-    await approve('t1', head);
+    const result = approve('t1', [heads(pr, head)]);
     // then
-    expect(calls).toContain(merge);
-    expect(sendPrompt).not.toHaveBeenCalled();
-    expect(latestPr).toHaveBeenCalledWith('t1', '/wt2');
-    expect(logger.info).toHaveBeenCalledWith('gh', 'waiting for other PRs', { tabId: 't1', open: [34] });
-  });
-
-  test('pr:approve prompts /card once every other worktree PR is merged', async () => {
-    // given
-    latestPr.mockImplementation((_tabId: string, worktree: string) =>
-      Promise.resolve(polled(worktree === '/wt2' ? { ...pr, state: 'MERGED' } : pr)),
+    await expect(result).rejects.toThrow(
+      /^approving PRs: dig-days PR #2 is not in the approval; Approve again once the PR list updates$/,
     );
-    const { approve, sendPrompt } = approver({ [viewPin]: pinned(head) }, '/wt', 'DIG-44', ['/wt', '/wt2']);
-    // when
-    await approve('t1', head);
-    // then
-    expect(sendPrompt).toHaveBeenCalledWith('t1', '/card DIG-44');
-    const otherRead = latestPr.mock.calls.findIndex(([, worktree]) => worktree === '/wt2');
-    expect(refreshPrs.mock.invocationCallOrder[0]).toBeLessThan(latestPr.mock.invocationCallOrder[otherRead]);
+    expect(calls).toEqual([]);
+    expect(sendPrompt).not.toHaveBeenCalled();
   });
 
   test.each([
-    { name: 'another worktree has no PR', worktreePaths: ['/wt', '/wt2'] },
-    { name: 'the tab lists no worktrees', worktreePaths: [] },
-  ])('pr:approve prompts /card when $name', async ({ worktreePaths }) => {
+    { name: 'there is no PR', found: null },
+    { name: 'the PR is merged', found: { ...pr, state: 'MERGED' as const } },
+    { name: 'the PR is closed', found: { ...pr, state: 'CLOSED' as const } },
+  ])('pr:approve refuses when the tab has no open PR because $name', async ({ found }) => {
     // given
-    latestPr.mockImplementation((_tabId: string, worktree: string) =>
-      Promise.resolve(polled(worktree === '/wt2' ? null : pr)),
-    );
-    const { approve, sendPrompt } = approver({ [viewPin]: pinned(head) }, '/wt', 'DIG-44', worktreePaths);
+    latestPr.mockResolvedValue(polled(found));
+    const { approve, sendPrompt, calls } = approver();
     // when
-    await approve('t1', head);
+    const result = approve('t1', [heads(pr, head)]);
     // then
-    expect(sendPrompt).toHaveBeenCalledWith('t1', '/card DIG-44');
+    await expect(result).rejects.toThrow(/^approving PRs: card has no open PR$/);
+    expect(calls).toEqual([]);
+    expect(sendPrompt).not.toHaveBeenCalled();
   });
 
-  test("pr:approve holds /card when another worktree's PR lookup fails", async () => {
+  test('pr:approve rejects with the poll error when a worktree lookup failed', async () => {
     // given
     latestPr.mockImplementation((_tabId: string, worktree: string) =>
-      Promise.resolve(
-        worktree === '/wt2' ? { data: null, error: 'listing PRs: offline', fetchedAt: null } : polled(pr),
-      ),
+      Promise.resolve(worktree === '/wt2' ? { data: null, error: 'offline', fetchedAt: null } : polled(pr)),
     );
     const { approve, sendPrompt, calls } = approver({ [viewPin]: pinned(head) }, '/wt', 'DIG-44', ['/wt', '/wt2']);
     // when
-    const result = approve('t1', head);
+    const result = approve('t1', [heads(pr, head)]);
     // then
-    await expect(result).resolves.toBeUndefined();
-    expect(calls).toContain(merge);
+    await expect(result).rejects.toThrow(/^approving PRs: listing open PRs: offline$/);
+    expect(calls).toEqual([]);
     expect(sendPrompt).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalledWith('gh', 'failed', {
-      operation: 'pr:approve',
-      tabId: 't1',
-      error: 'listing PRs: offline',
-    });
+  });
+
+  test('pr:approve rejects an unknown project', async () => {
+    // given
+    const sessions = tabSessions('NOPE-1', 'NOPE');
+    const approve = register('pr:approve', '/wt', sessions);
+    // when
+    const result = approve('t1', [heads(pr, head)]);
+    // then
+    await expect(result).rejects.toThrow(/^approving PRs: unknown project NOPE$/);
+    expect(latestPr).not.toHaveBeenCalled();
   });
 
   test.each([
     {
       name: 'pr:approve',
-      args: ['t1', head],
+      args: ['t1', [{ url: 'https://github.com/tahardi/maple/pull/33', headSha: 'a'.repeat(40) }]],
       posted: () => gh.mock.calls.map(([, args]) => args.join(' ')).filter((c) => c === postReview || c === merge),
       want: [postReview, merge],
     },
@@ -383,7 +447,7 @@ describe('registerPr', () => {
     latestPr.mockResolvedValue(polled(pr));
     const { approve } = approver({ [viewPin]: pinned(head) });
     // when
-    await approve('t1', head);
+    await approve('t1', [heads(pr, head)]);
     // then
     expect(events.approved).toHaveBeenCalledWith(eventTab, pr);
   });
@@ -396,7 +460,7 @@ describe('registerPr', () => {
       [merge]: { code: 1, stdout: '', stderr: 'Head branch was modified' },
     });
     // when
-    const result = approve('t1', head);
+    const result = approve('t1', [heads(pr, head)]);
     // then
     await expect(result).rejects.toThrow('merging');
     expect(events.approved).not.toHaveBeenCalled();
@@ -407,10 +471,11 @@ describe('registerPr', () => {
     latestPr.mockResolvedValue(polled(pr));
     const { approve, sendPrompt, calls } = approver({ [viewPin]: pinned('d'.repeat(40)) });
     // when
-    const result = approve('t1', head);
+    const result = approve('t1', [heads(pr, head)]);
     // then
     await expect(result).rejects.toThrow(
-      /^approving PR: the PR has new commits since the review loaded; Approve again once the review updates$/,
+      'approving PRs: merged none; maple PR #33 failed: approving PR: the PR has new commits since the review ' +
+        'loaded; Approve again once the review updates',
     );
     expect(calls).toEqual([viewPin, viewRepo]);
     expect(sendPrompt).not.toHaveBeenCalled();
@@ -424,9 +489,11 @@ describe('registerPr', () => {
       [postReview]: { code: 1, stdout: '', stderr: 'HTTP 422' },
     });
     // when
-    const result = approve('t1', head);
+    const result = approve('t1', [heads(pr, head)]);
     // then
-    await expect(result).rejects.toThrow(/^approving PR: reviewing: HTTP 422$/);
+    await expect(result).rejects.toThrow(
+      /^approving PRs: merged none; maple PR #33 failed: approving PR: reviewing: HTTP 422$/,
+    );
     expect(calls).toEqual([viewPin, viewRepo, postReview]);
     expect(sendPrompt).not.toHaveBeenCalled();
   });
@@ -439,72 +506,42 @@ describe('registerPr', () => {
       [merge]: { code: 1, stdout: '', stderr: 'Head branch was modified' },
     });
     // when
-    const result = approve('t1', head);
+    const result = approve('t1', [heads(pr, head)]);
     // then
-    await expect(result).rejects.toThrow(/^approving PR: merging: Head branch was modified$/);
+    const want = 'approving PRs: merged none; maple PR #33 failed: approving PR: merging: Head branch was modified';
+    await expect(result).rejects.toThrow(want);
     expect(sendPrompt).not.toHaveBeenCalled();
-    expect(refreshPrs).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalledWith('gh', 'failed', {
-      operation: 'pr:approve',
-      tabId: 't1',
-      error: 'approving PR: merging: Head branch was modified',
-    });
+    expect(logger.warn).toHaveBeenCalledWith('gh', 'failed', { operation: 'pr:approve', tabId: 't1', error: want });
   });
 
   test.each([
-    { name: 'a short sha', sha: 'abc123' },
-    { name: 'an upper-case sha', sha: 'A'.repeat(40) },
-    { name: 'no sha', sha: undefined },
-  ])('pr:approve rejects $name', ({ sha }) => {
+    { name: 'a short sha', approval: [{ url: pr.url, headSha: 'abc123' }] },
+    { name: 'an upper-case sha', approval: [{ url: pr.url, headSha: 'A'.repeat(40) }] },
+    { name: 'no sha', approval: [{ url: pr.url }] },
+    { name: 'a bare sha', approval: head },
+    { name: 'an empty approval', approval: [] },
+    { name: 'a url that is not a url', approval: [{ url: 'maple#33', headSha: head }] },
+    { name: 'more than 20 PRs', approval: Array.from({ length: 21 }, () => ({ url: pr.url, headSha: head })) },
+  ])('pr:approve rejects $name', ({ approval }) => {
     // given
     const { approve, calls } = approver();
     // when
-    const result = () => approve('t1', sha);
+    const result = () => approve('t1', approval);
     // then
     expect(result).toThrow('handling pr:approve: arguments are invalid');
     expect(calls).toEqual([]);
   });
 
-  test.each([
-    { name: 'the tab has no worktree', worktree: null, cardKey: 'DIG-44', want: 'tab has no card worktree' },
-    { name: 'the tab has no card', worktree: '/wt', cardKey: null, want: 'tab has no card worktree' },
-  ])('pr:approve rejects and calls nothing when $name', async ({ worktree, cardKey, want }) => {
+  test('pr:approve rejects and calls nothing when the tab has no card', async () => {
     // given
     latestPr.mockResolvedValue(polled(pr));
-    const { approve, sendPrompt, calls } = approver({}, worktree, cardKey);
+    const { approve, sendPrompt, calls } = approver({}, '/wt', null);
     // when
-    const result = approve('t1', head);
+    const result = approve('t1', [heads(pr, head)]);
     // then
-    await expect(result).rejects.toThrow(`approving PR: ${want}`);
+    await expect(result).rejects.toThrow(/^approving PRs: tab has no card worktree$/);
     expect(latestPr).not.toHaveBeenCalled();
     expect(calls).toEqual([]);
-    expect(sendPrompt).not.toHaveBeenCalled();
-  });
-
-  test.each([
-    { name: 'there is no PR', found: null },
-    { name: 'the PR is merged', found: { ...pr, state: 'MERGED' as const } },
-    { name: 'the PR is closed', found: { ...pr, state: 'CLOSED' as const } },
-  ])('pr:approve rejects and calls nothing when $name', async ({ found }) => {
-    // given
-    latestPr.mockResolvedValue(polled(found));
-    const { approve, sendPrompt, calls } = approver();
-    // when
-    const result = approve('t1', head);
-    // then
-    await expect(result).rejects.toThrow('approving PR: branch has no open PR');
-    expect(calls).toEqual([]);
-    expect(sendPrompt).not.toHaveBeenCalled();
-  });
-
-  test('pr:approve rejects with the poll error when the poller has no PR', async () => {
-    // given
-    latestPr.mockResolvedValue({ data: null, error: 'listing PRs: offline', fetchedAt: null });
-    const { approve, sendPrompt } = approver();
-    // when
-    const result = approve('t1', head);
-    // then
-    await expect(result).rejects.toThrow(/^approving PR: listing PRs: offline$/);
     expect(sendPrompt).not.toHaveBeenCalled();
   });
 

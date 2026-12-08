@@ -1,3 +1,5 @@
+import type { PrHead } from '@shared/types/github/prHead';
+import type { PrInfo } from '@shared/types/github/prInfo';
 import type { Review } from '@shared/types/github/review';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { fakeMaple } from '../../testing/fakeMaple';
@@ -9,7 +11,30 @@ type Props = {
   unviewed: number;
   undecided?: number;
   blocked?: boolean;
+  shownUrl?: string | null;
+  open?: readonly PrInfo[];
 };
+
+const MERGES = 'Approves and merges maple PR #13 at h1.';
+const SHOWN_URL = 'https://github.com/tahardi/maple/pull/13';
+
+function prAt(url: string, number: number, headSha: string): PrInfo {
+  return {
+    number,
+    url,
+    title: 'title',
+    state: 'OPEN',
+    deviations: null,
+    needsTaylor: null,
+    cardImpacts: null,
+    body: '',
+    headSha,
+    mergeable: 'MERGEABLE',
+    checks: { passed: 0, failed: 0, pending: 0, total: 0, runs: [] },
+  };
+}
+
+const shown = prAt(SHOWN_URL, 13, 'h0');
 
 function reviewAt(headSha: string): Review {
   return { number: 13, headSha, baseSha: 'base', added: 1, removed: 0, files: [] };
@@ -17,14 +42,23 @@ function reviewAt(headSha: string): Review {
 
 function renderFlow(initialProps: Props) {
   return renderHook(
-    ({ worktree, review, unviewed, undecided, blocked }: Props) =>
-      useApproveFlow('t1', worktree, review, unviewed, undecided ?? 0, blocked ?? false),
+    ({ worktree, review, unviewed, undecided, blocked, shownUrl, open }: Props) =>
+      useApproveFlow(
+        't1',
+        worktree,
+        review,
+        unviewed,
+        undecided ?? 0,
+        blocked ?? false,
+        shownUrl === undefined ? SHOWN_URL : shownUrl,
+        open ?? [shown],
+      ),
     { initialProps },
   );
 }
 
 function fakeApprove() {
-  const approve = vi.fn<(tabId: string, headSha: string) => Promise<void>>(() => Promise.resolve());
+  const approve = vi.fn<(tabId: string, heads: readonly PrHead[]) => Promise<void>>(() => Promise.resolve());
   fakeMaple({ pr: { approve } });
   return approve;
 }
@@ -51,10 +85,53 @@ function approveAndConfirm(result: Flow) {
 }
 
 describe('useApproveFlow', () => {
+  test('confirm approves every open PR, the shown one at the review head and the rest at their listed head', () => {
+    // given
+    const approve = fakeApprove();
+    const other = prAt('https://github.com/tahardi/dotclaude/pull/2', 2, 'bbbbbbbbb');
+    const { result } = renderFlow({ worktree: '/a', review: reviewAt('h1'), unviewed: 0, open: [shown, other] });
+    act(() => {
+      result.current.approve();
+    });
+    expect(result.current.dialog?.title).toBe('Approve & merge 2 PRs?');
+    // when
+    act(() => {
+      result.current.confirm();
+    });
+    // then
+    expect(approve).toHaveBeenCalledWith('t1', [
+      { url: SHOWN_URL, headSha: 'h1' },
+      { url: other.url, headSha: 'bbbbbbbbb' },
+    ]);
+  });
+
+  test('confirm approves the other open PRs when the shown one is merged', () => {
+    // given
+    const approve = fakeApprove();
+    const other = prAt('https://github.com/tahardi/dotclaude/pull/2', 2, 'bbbbbbbbb');
+    const { result } = renderFlow({ worktree: '/a', review: null, unviewed: 0, shownUrl: null, open: [other] });
+    // when
+    approveAndConfirm(result);
+    // then
+    expect(approve).toHaveBeenCalledWith('t1', [{ url: other.url, headSha: 'bbbbbbbbb' }]);
+  });
+
   test.each([
-    { name: 'nothing open', undecided: 0, unviewed: 0, body: 'Approves PR #13 and merges it.', danger: false },
-    { name: 'two undecided findings', undecided: 2, unviewed: 0, body: '2 findings not decided.', danger: true },
-    { name: 'two unviewed files', undecided: 0, unviewed: 2, body: '2 changed files not viewed.', danger: true },
+    { name: 'nothing open', undecided: 0, unviewed: 0, body: MERGES, danger: false },
+    {
+      name: 'two undecided findings',
+      undecided: 2,
+      unviewed: 0,
+      body: `2 findings not decided. ${MERGES}`,
+      danger: true,
+    },
+    {
+      name: 'two unviewed files',
+      undecided: 0,
+      unviewed: 2,
+      body: `2 changed files not viewed. ${MERGES}`,
+      danger: true,
+    },
   ])('approve with $name always asks first', ({ undecided, unviewed, body, danger }) => {
     // given
     const approve = fakeApprove();
@@ -64,7 +141,7 @@ describe('useApproveFlow', () => {
       result.current.approve();
     });
     // then
-    expect(result.current.dialog).toEqual({ title: 'Approve & merge PR #13?', body, danger });
+    expect(result.current.dialog).toEqual({ title: 'Approve & merge maple PR #13?', body, danger });
     expect(approve).not.toHaveBeenCalled();
   });
 
@@ -75,14 +152,14 @@ describe('useApproveFlow', () => {
     act(() => {
       result.current.approve();
     });
-    expect(result.current.dialog?.body).toBe('1 finding not decided.');
+    expect(result.current.dialog?.body).toBe(`1 finding not decided. ${MERGES}`);
     // when
     act(() => {
       result.current.confirm();
     });
     // then
     expect(result.current.dialog).toBeNull();
-    expect(approve).toHaveBeenCalledWith('t1', 'h1');
+    expect(approve).toHaveBeenCalledWith('t1', [{ url: SHOWN_URL, headSha: 'h1' }]);
   });
 
   test('confirm approves the reviewed head and closes the dialog', () => {
@@ -93,7 +170,7 @@ describe('useApproveFlow', () => {
     approveAndConfirm(result);
     // then
     expect(result.current.dialog).toBeNull();
-    expect(approve).toHaveBeenCalledWith('t1', 'h1');
+    expect(approve).toHaveBeenCalledWith('t1', [{ url: SHOWN_URL, headSha: 'h1' }]);
   });
 
   test('the dialog closes and confirm approves nothing once a blocker appears', () => {
@@ -295,9 +372,9 @@ describe('useApproveFlow', () => {
     fakeMaple({
       pr: {
         approve: vi.fn(
-          (_tabId: string, headSha: string) =>
+          (_tabId: string, heads: readonly PrHead[]) =>
             new Promise<void>((resolve) => {
-              settle.set(headSha, resolve);
+              settle.set(heads[0]?.headSha ?? '', resolve);
             }),
         ),
       },
