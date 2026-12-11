@@ -2,14 +2,13 @@ import { useWorktreeState } from '@renderer/card/useWorktreeState';
 import { VAULT_PREFIX } from '@renderer/card/vault/VaultSwitch';
 import { useMaple } from '@renderer/store';
 import { movedPath } from '@renderer/vault/path/movedPath';
+import type { VaultMove } from '@renderer/vault/path/vaultMove';
 import { CARD_DESCRIPTION } from './cardDescription';
 import { closeFiles } from './closeFiles';
 import { close, openPreview, pin, type OpenFileList } from './openFileList';
 import { PR_DESCRIPTION } from './prDescription';
 
 type Descriptions = { pr: boolean; card: boolean };
-
-type Move = { from: string; to: string };
 
 type State = {
   list: OpenFileList;
@@ -52,7 +51,7 @@ function withDescriptions(state: State, descriptions: Descriptions): State {
   return descriptions.card && !withPr.opened.card ? withDescription(withPr, 'card', CARD_DESCRIPTION) : withPr;
 }
 
-function withMoves(state: State, moves: readonly Move[]): State {
+function withMoves(state: State, moves: readonly VaultMove[]): State {
   const follow = (path: string) =>
     moves
       .slice(state.moves)

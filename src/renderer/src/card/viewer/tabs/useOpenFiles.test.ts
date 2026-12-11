@@ -192,4 +192,36 @@ describe('useOpenFiles', () => {
     // then
     expect(result.current.files).toEqual(['vault:Inbox.md']);
   });
+
+  test('a moved vault note keeps its new path when another file opens', () => {
+    // given
+    const { result } = renderFiles({ path: '/a', pr: false, card: false });
+    act(() => {
+      result.current.open('vault:Inbox.md', null, true);
+    });
+    act(() => {
+      useMaple.getState().moveVault('Inbox.md', 'Projects/Inbox.md');
+    });
+    // when
+    act(() => {
+      result.current.open('vault:Other.md', null, true);
+    });
+    // then
+    expect(result.current.files).toEqual(['vault:Projects/Inbox.md', 'vault:Other.md']);
+  });
+
+  test('moves made in a row apply in order', () => {
+    // given
+    const { result } = renderFiles({ path: '/a', pr: false, card: false });
+    act(() => {
+      result.current.open('vault:Inbox.md', null, true);
+    });
+    // when
+    act(() => {
+      useMaple.getState().moveVault('Inbox.md', 'Ideas.md');
+      useMaple.getState().moveVault('Ideas.md', 'Projects/Ideas.md');
+    });
+    // then
+    expect(result.current.files).toEqual(['vault:Projects/Ideas.md']);
+  });
 });

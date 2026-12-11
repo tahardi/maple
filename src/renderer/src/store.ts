@@ -10,6 +10,7 @@ import type { TabState } from '@shared/types/tabs/tabState';
 import type { TabStatus } from '@shared/types/tabs/tabStatus';
 import { create } from 'zustand';
 import { movedPath } from '@renderer/vault/path/movedPath';
+import type { VaultMove } from '@renderer/vault/path/vaultMove';
 
 type MapleState = {
   config: Fetched<MapleConfig> | null;
@@ -27,7 +28,7 @@ type MapleState = {
   lastActive: Record<string, string | null>;
   drafts: Record<string, Record<string, Draft>>;
   lessonNote: string | null;
-  vaultMoves: readonly { from: string; to: string }[];
+  vaultMoves: readonly VaultMove[];
   init: () => Promise<void>;
   selectProject: (key: string, tabId?: string | null) => void;
   activate: (tabId: string | null) => void;
