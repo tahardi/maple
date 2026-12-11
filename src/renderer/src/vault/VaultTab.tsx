@@ -20,6 +20,7 @@ import { NoteMenu } from './NoteMenu';
 import { inFolder } from './path/inFolder';
 import { movedPath } from './path/movedPath';
 import { parentOf } from './path/parentOf';
+import type { VaultMove } from './path/vaultMove';
 import styles from './VaultTab.module.css';
 
 export function VaultTab({ tab }: { tab: TabState }) {
@@ -29,6 +30,8 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const vaultDir = useMaple((s) => s.config?.data?.vaultDir ?? null);
   const drafts = useMaple((s) => s.drafts);
   const moveVault = useMaple((s) => s.moveVault);
+  const moves = useMaple((s) => s.vaultMoves);
+  const [applied, setApplied] = useState(moves.length);
   const [folder, setFolder] = useState('');
   const [naming, setNaming] = useState<'note' | 'folder' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -133,17 +136,25 @@ export function VaultTab({ tab }: { tab: TabState }) {
     setRenaming(path);
   };
 
-  const renamed = (from: string, to: string) => {
+  const follow = ({ from, to }: VaultMove) => {
     const old = `${VAULT_PREFIX}${from}`;
     const next = `${VAULT_PREFIX}${to}`;
-    const follow = (file: string | null) => (file === null ? null : movedPath(file, old, next));
-    setOpenFiles((files) => files.map((file) => movedPath(file, old, next)));
-    setActiveFile(follow);
-    setEditFile(follow);
+    const file = (path: string | null) => (path === null ? null : movedPath(path, old, next));
+    setOpenFiles((files) => files.map((path) => movedPath(path, old, next)));
+    setActiveFile(file);
+    setEditFile(file);
     setMadeFolders((folders) => folders.map((made) => movedPath(made, from, to)));
     setFolder((current) => movedPath(current, from, to));
-    vault.refresh();
+  };
+
+  if (applied !== moves.length) {
+    setApplied(moves.length);
+    moves.slice(applied).forEach(follow);
+  }
+
+  const renamed = (from: string, to: string) => {
     moveVault(from, to);
+    vault.refresh();
   };
 
   const move = (folder: string) => {
