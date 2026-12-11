@@ -1,5 +1,4 @@
 import { errorText } from '@shared/errors/errorText';
-import type { Draft } from '@shared/types/files/draft';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { ClaudePane } from '@renderer/claude/ClaudePane';
@@ -21,16 +20,18 @@ import { NoteMenu } from './NoteMenu';
 import { inFolder } from './path/inFolder';
 import { movedPath } from './path/movedPath';
 import { parentOf } from './path/parentOf';
+import type { VaultMove } from './path/vaultMove';
 import styles from './VaultTab.module.css';
-
-const NO_DRAFTS: Record<string, Draft> = {};
 
 export function VaultTab({ tab }: { tab: TabState }) {
   const [openFiles, setOpenFiles] = useState<readonly string[]>([]);
   const [activeFile, setActiveFile] = useState<string | null>(null);
   const vault = useVault(tab.id, true);
   const vaultDir = useMaple((s) => s.config?.data?.vaultDir ?? null);
-  const drafts = useMaple((s) => (Object.hasOwn(s.drafts, tab.id) ? s.drafts[tab.id] : NO_DRAFTS));
+  const drafts = useMaple((s) => s.drafts);
+  const moveVault = useMaple((s) => s.moveVault);
+  const moves = useMaple((s) => s.vaultMoves);
+  const [applied, setApplied] = useState(moves.length);
   const [folder, setFolder] = useState('');
   const [naming, setNaming] = useState<'note' | 'folder' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -118,7 +119,8 @@ export function VaultTab({ tab }: { tab: TabState }) {
     );
   };
 
-  const unsaved = (path: string) => Object.hasOwn(drafts, `${VAULT_PREFIX}${path}`);
+  const unsaved = (path: string) =>
+    Object.values(drafts).some((tabDrafts) => Object.hasOwn(tabDrafts, `${VAULT_PREFIX}${path}`));
 
   const fail = (err: unknown) => {
     setError(errorText(err));
@@ -134,15 +136,24 @@ export function VaultTab({ tab }: { tab: TabState }) {
     setRenaming(path);
   };
 
-  const renamed = (from: string, to: string) => {
+  const follow = ({ from, to }: VaultMove) => {
     const old = `${VAULT_PREFIX}${from}`;
     const next = `${VAULT_PREFIX}${to}`;
-    const follow = (file: string | null) => (file === null ? null : movedPath(file, old, next));
-    setOpenFiles((files) => files.map((file) => movedPath(file, old, next)));
-    setActiveFile(follow);
-    setEditFile(follow);
+    const file = (path: string | null) => (path === null ? null : movedPath(path, old, next));
+    setOpenFiles((files) => files.map((path) => movedPath(path, old, next)));
+    setActiveFile(file);
+    setEditFile(file);
     setMadeFolders((folders) => folders.map((made) => movedPath(made, from, to)));
     setFolder((current) => movedPath(current, from, to));
+  };
+
+  if (applied !== moves.length) {
+    setApplied(moves.length);
+    moves.slice(applied).forEach(follow);
+  }
+
+  const renamed = (from: string, to: string) => {
+    moveVault(from, to);
     vault.refresh();
   };
 
@@ -163,7 +174,8 @@ export function VaultTab({ tab }: { tab: TabState }) {
 
   const drag = {
     start: (path: string, dir: boolean) => {
-      if (dir && Object.keys(drafts).some((key) => key.startsWith(`${VAULT_PREFIX}${path}/`))) {
+      const inside = (key: string) => key.startsWith(`${VAULT_PREFIX}${path}/`);
+      if (dir && Object.values(drafts).some((tabDrafts) => Object.keys(tabDrafts).some(inside))) {
         setError('moving folder: save or discard the edits inside it first');
         return false;
       }

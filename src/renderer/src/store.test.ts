@@ -243,6 +243,51 @@ describe('useMaple', () => {
     expect(setActive).not.toHaveBeenCalled();
   });
 
+  test.each([
+    {
+      name: 'a renamed note',
+      from: 'Learning/a.md',
+      to: 'Learning/b.md',
+      note: 'Learning/a.md',
+      want: 'Learning/b.md',
+    },
+    {
+      name: 'a note inside a moved folder',
+      from: 'Learning/Sec',
+      to: 'Sec',
+      note: 'Learning/Sec/xss.md',
+      want: 'Sec/xss.md',
+    },
+    {
+      name: 'an unrelated note',
+      from: 'Inbox.md',
+      to: 'Done.md',
+      note: 'Learning/Sec/xss.md',
+      want: 'Learning/Sec/xss.md',
+    },
+    { name: 'no note selected', from: 'Inbox.md', to: 'Done.md', note: null, want: null },
+  ])('moveVault moves the selected lesson note: $name', ({ from, to, note, want }) => {
+    // given
+    useMaple.getState().selectLesson(note);
+    // when
+    useMaple.getState().moveVault(from, to);
+    // then
+    expect(useMaple.getState().lessonNote).toBe(want);
+  });
+
+  test('moveVault records each move in order', () => {
+    // given
+    const { moveVault } = useMaple.getState();
+    // when
+    moveVault('a.md', 'b.md');
+    moveVault('Projects', 'Work');
+    // then
+    expect(useMaple.getState().vaultMoves).toEqual([
+      { from: 'a.md', to: 'b.md' },
+      { from: 'Projects', to: 'Work' },
+    ]);
+  });
+
   test('tabs:changed replaces the tabs and returns to Home when the active tab closes', async () => {
     // given
     const { events } = setup();

@@ -918,4 +918,130 @@ describe('VaultTab', () => {
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent('renaming folder: a folder cannot move inside itself');
   });
+
+  test('renaming a note tells the other tabs where it went', async () => {
+    // given
+    const { list } = fakeVault();
+    const rename = vi.fn(() => {
+      list.mockResolvedValue([{ path: 'Ideas.md', modifiedAt: '2026-10-23T12:00:00.000Z' }]);
+      return Promise.resolve();
+    });
+    fakeVault({ rename, list });
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Inbox.md'));
+    fireEvent.contextMenu(screen.getByText('Inbox.md', { selector: 'li span' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'New name for Inbox.md' }));
+    // when
+    await userEvent.keyboard('Ideas{Enter}');
+    // then
+    await waitFor(() => {
+      expect(useMaple.getState().vaultMoves).toEqual([{ from: 'Inbox.md', to: 'Ideas.md' }]);
+    });
+  });
+
+  test('dragging a folder tells the other tabs where it went', async () => {
+    // given
+    withVaultDir();
+    const { list, read } = fakeVault();
+    const renameFolder = vi.fn(() => {
+      list.mockResolvedValue([
+        { path: 'Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+        { path: 'Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+      ]);
+      return Promise.resolve();
+    });
+    fakeVault({ renameFolder, list, read });
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Projects'));
+    await userEvent.click(screen.getByText('Maple'));
+    await userEvent.click(screen.getByText('Spike.md'));
+    // when
+    dragOnto('Maple', screen.getByRole('heading', { name: 'notes' }));
+    // then
+    await waitFor(() => {
+      expect(useMaple.getState().vaultMoves).toEqual([{ from: 'Projects/Maple', to: 'Maple' }]);
+    });
+  });
+
+  test('a note with unsaved edits in another tab cannot be dragged and says why', async () => {
+    // given
+    const rename = vi.fn(() => Promise.resolve());
+    fakeVault({ rename });
+    useMaple.getState().setDraft('c1', 'vault:Inbox.md', { text: '# Edited', disk: '# Inbox' });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('Inbox.md');
+    // when
+    const started = fireEvent.dragStart(row('Inbox.md'));
+    fireEvent.dragOver(row('Projects'));
+    fireEvent.drop(row('Projects'));
+    // then
+    expect(started).toBe(false);
+    expect(await screen.findByRole('alert')).toHaveTextContent('moving note: save or discard your edits first');
+    expect(rename).not.toHaveBeenCalled();
+  });
+
+  test('a folder holding a note with unsaved edits in another tab cannot be dragged and says why', async () => {
+    // given
+    const renameFolder = vi.fn(() => Promise.resolve());
+    fakeVault({ renameFolder });
+    useMaple.getState().setDraft('c1', 'vault:Projects/Maple/Spike.md', { text: '# Edited', disk: '## Findings' });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('Projects');
+    // when
+    const started = fireEvent.dragStart(row('Projects'));
+    // then
+    expect(started).toBe(false);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'moving folder: save or discard the edits inside it first',
+    );
+    expect(renameFolder).not.toHaveBeenCalled();
+  });
+
+  test('Rename and Move to trash are disabled while another tab has unsaved edits to the note', async () => {
+    // given
+    fakeVault();
+    useMaple.getState().setDraft('c1', 'vault:Inbox.md', { text: '# Edited', disk: '# Inbox' });
+    render(<VaultTab tab={vaultTab} />);
+    // when
+    fireEvent.contextMenu(await screen.findByText('Inbox.md'));
+    // then
+    for (const name of [/Rename/, /Move to trash/]) {
+      const item = screen.getByRole('menuitem', { name });
+      expect(item).toBeDisabled();
+      expect(within(item).getByText('Save or discard your edits first')).toBeInTheDocument();
+    }
+  });
+
+  test.each([
+    { key: 'F2', notice: 'renaming note: save or discard your edits first' },
+    { key: 'Delete', notice: 'trashing note: save or discard your edits first' },
+  ])('$key on a note with unsaved edits in another tab shows why and changes nothing', async ({ key, notice }) => {
+    // given
+    const trash = vi.fn(() => Promise.resolve());
+    fakeVault({ trash });
+    useMaple.getState().setDraft('c1', 'vault:Inbox.md', { text: '# Edited', disk: '# Inbox' });
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Inbox.md'));
+    // when
+    await userEvent.keyboard(`{${key}}`);
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent(notice);
+    expect(screen.queryByRole('textbox', { name: 'New name for Inbox.md' })).not.toBeInTheDocument();
+    expect(trash).not.toHaveBeenCalled();
+  });
+
+  test('an open note follows a move made in another Vault tab', async () => {
+    // given
+    fakeVault();
+    render(<VaultTab tab={vaultTab} />);
+    await userEvent.click(await screen.findByText('Inbox.md'));
+    // when
+    act(() => {
+      useMaple.getState().moveVault('Inbox.md', 'Ideas.md');
+    });
+    // then
+    expect(await screen.findByRole('tab', { name: 'Ideas.md' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: 'Inbox.md' })).not.toBeInTheDocument();
+  });
 });
