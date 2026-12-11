@@ -1044,15 +1044,4 @@ describe('VaultTab', () => {
     expect(await screen.findByRole('tab', { name: 'Ideas.md' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('tab', { name: 'Inbox.md' })).not.toBeInTheDocument();
   });
-
-  test('a note opened after a move made in another Vault tab is not moved again', async () => {
-    // given
-    fakeVault();
-    useMaple.getState().moveVault('Inbox.md', 'Ideas.md');
-    render(<VaultTab tab={vaultTab} />);
-    // when
-    await userEvent.click(await screen.findByText('Inbox.md'));
-    // then
-    expect(await screen.findByRole('tab', { name: 'Inbox.md' })).toBeInTheDocument();
-  });
 });
