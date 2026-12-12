@@ -43,7 +43,7 @@ export type IpcDeps = {
   setSeen: (seen: Record<string, Dot>) => Promise<void>;
   seen: () => Promise<Record<string, Dot>>;
   startQueue: StartQueue;
-  prs: Pick<PrPoller, 'latest' | 'refresh'>;
+  prs: Pick<PrPoller, 'latest' | 'search' | 'refresh'>;
   jira: Promise<JiraClient>;
   jiraCreds: Promise<JiraCreds>;
   watchVault: (dir: string) => void;

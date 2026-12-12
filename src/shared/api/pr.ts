@@ -4,11 +4,13 @@ import type { FilePair } from '../types/files/filePair';
 import type { Fetched } from '../types/app/fetched';
 import type { PrComment } from '../types/github/prComment';
 import type { PrInfo } from '../types/github/prInfo';
+import type { PrSearch } from '../types/github/prSearch';
 import type { Review } from '../types/github/review';
 import type { ReviewComment } from '../types/github/reviewComment';
 
 export type PrApi = {
   get(tabId: string): Promise<Fetched<PrInfo>>;
+  search(tabId: string): Promise<PrSearch | null>;
   approve(tabId: string, headSha: string): Promise<void>;
   review(tabId: string): Promise<Fetched<Review>>;
   readFile(tabId: string, path: string, oldPath: string | null, baseSha: string, headSha: string): Promise<FilePair>;
@@ -30,6 +32,7 @@ export type PrApi = {
 
 export const PR_CHANNELS = {
   get: 'invoke',
+  search: 'invoke',
   approve: 'invoke',
   review: 'invoke',
   readFile: 'invoke',
