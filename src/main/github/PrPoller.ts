@@ -1,6 +1,7 @@
 import type { Fetched } from '@shared/types/app/fetched';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import type { PrInfo } from '@shared/types/github/prInfo';
+import type { PrSearch } from '@shared/types/github/prSearch';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { SETTLED_DOTS } from '@shared/status/dots';
@@ -22,7 +23,7 @@ export type PrPollerDeps = {
   now?: () => Date;
 };
 
-type Target = { tabId: string; worktree: string; branch: string; repos: string[] };
+type Target = { tabId: string; worktree: string; branch: string; repos: string[]; fromOrigin: boolean };
 type Outcome = Target | { tabId: string; worktree: string; error: Error };
 
 const EMPTY: Fetched<PrInfo> = { data: null, error: null, fetchedAt: null };
@@ -50,6 +51,7 @@ function choose(target: Target, batch: BatchResult): PrInfo | null | Error {
 
 export class PrPoller {
   private results = new Map<string, Fetched<PrInfo>>();
+  private searches = new Map<string, PrSearch>();
   private running: Promise<void> | null = null;
   private again = false;
   private started = 0;
@@ -117,6 +119,11 @@ export class PrPoller {
     return this.results.get(key) ?? EMPTY;
   }
 
+  async search(tabId: string, worktree: string): Promise<PrSearch | null> {
+    await this.latest(tabId, worktree);
+    return this.searches.get(keyOf(tabId, worktree)) ?? null;
+  }
+
   async fresh(tabId: string, worktree: string): Promise<Fetched<PrInfo>> {
     const shared = this.running !== null && !this.querying;
     const needed = shared ? this.started : this.started + 1;
@@ -161,6 +168,9 @@ export class PrPoller {
       });
     }
     this.results = next;
+    this.searches = new Map(
+      targets.map((t) => [keyOf(t.tabId, t.worktree), { repos: t.repos, fromOrigin: t.fromOrigin }]),
+    );
   }
 
   private async target(tab: TabState, worktree: string): Promise<Outcome> {
@@ -174,11 +184,11 @@ export class PrPoller {
         throw new Error(`finding project repo: unknown project ${tab.projectKey}`);
       }
       if (repo !== null) {
-        return { tabId: tab.id, worktree, branch, repos: [repo] };
+        return { tabId: tab.id, worktree, branch, repos: [repo], fromOrigin: true };
       }
       const repos = [project.repo, ...project.otherRepos];
       const named = project.otherRepos.length === 0 ? project.repo : worktreeRepo(worktree, repos);
-      return { tabId: tab.id, worktree, branch, repos: named === null ? repos : [named] };
+      return { tabId: tab.id, worktree, branch, repos: named === null ? repos : [named], fromOrigin: false };
     } catch (err) {
       return { tabId: tab.id, worktree, error: asError(err) };
     }

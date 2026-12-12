@@ -119,7 +119,7 @@ function register(vaultDir: string | null, world: World = {}) {
     watchVault,
     sessions,
     status: { statuses },
-    prs: { latest, refresh: vi.fn() },
+    prs: { latest, search: () => Promise.resolve(null), refresh: vi.fn() },
     worktreeFor: () => (world.noWorktree === true ? null : '/wts/mpl-1'),
     findingsDir: world.findingsDir ?? '/nowhere',
     runner: new LocalRunner(),

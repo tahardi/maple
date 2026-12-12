@@ -194,6 +194,7 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       ...overrides.learning,
     },
     pr: {
+      search: vi.fn(() => Promise.resolve(null)),
       approve: vi.fn(() => Promise.resolve()),
       review: vi.fn(() => Promise.resolve({ data: null, error: null, fetchedAt: null })),
       readFile: vi.fn((_tabId: string, path: string) => Promise.resolve({ kind: 'binary' as const, path })),

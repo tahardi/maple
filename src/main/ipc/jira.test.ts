@@ -58,7 +58,11 @@ const base = {
   seen: () => Promise.resolve({}),
   watchVault: () => undefined,
   startQueue: new EventEmitter() as StartQueue,
-  prs: { latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }), refresh: () => undefined },
+  prs: {
+    latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),
+    search: () => Promise.resolve(null),
+    refresh: () => undefined,
+  },
   findingsDir: '/tmp/maple/findings',
   decisionsDir: '/tmp/maple/decisions',
   runner: fakeRunner(),

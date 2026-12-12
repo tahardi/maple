@@ -3,6 +3,7 @@ import type { ChangeSet } from '@shared/types/files/changeSet';
 import type { RepoInfo } from '@shared/types/files/repoInfo';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { PrInfo } from '@shared/types/github/prInfo';
+import type { PrSearch } from '@shared/types/github/prSearch';
 import type { Review } from '@shared/types/github/review';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
 import type { TabState } from '@shared/types/tabs/tabState';
@@ -18,6 +19,7 @@ type CardData = {
   repo: RepoInfo | null;
   pr: Fetched<PrInfo> | null;
   open: PrInfo[];
+  search: PrSearch | null;
   card: Card | null;
   cost: SessionCost | null;
   outsideSprint: boolean;
@@ -40,6 +42,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
     repo: null,
     pr: null,
     open: [],
+    search: null,
     card: null,
     cost: null,
     outsideSprint: false,
@@ -59,7 +62,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
   const load = useCallback(async (): Promise<void> => {
     const { maple } = window;
     const seq = ++latest.current;
-    const [changes, listed, repo, pr, open, sprint, cost] = await Promise.all([
+    const [changes, listed, repo, pr, open, search, sprint, cost] = await Promise.all([
       worktreePath === null ? null : maple.repo.changes(id).catch(() => null),
       worktreePath === null
         ? { files: [], filesError: null }
@@ -70,6 +73,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
       worktreePath === null ? null : maple.repo.info(id).catch(() => null),
       maple.pr.get(id).catch(() => null),
       maple.pr.open(id).catch((): PrInfo[] => []),
+      maple.pr.search(id).catch(() => null),
       maple.jira.sprint(projectKey).catch(() => null),
       maple.tabs.cost(id).catch(() => null),
     ]);
@@ -83,6 +87,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
         repo,
         pr,
         open,
+        search,
         card,
         cost,
         outsideSprint: cards !== null && card === null,
@@ -112,7 +117,9 @@ export function useCardData(tab: TabState): CardDataWithReview {
 
   const { worktreePath: loadedFor, ...rest } = data;
   const shown =
-    loadedFor === worktreePath ? rest : { ...rest, changes: null, files: [], filesError: null, repo: null, pr: null };
+    loadedFor === worktreePath
+      ? rest
+      : { ...rest, changes: null, files: [], filesError: null, repo: null, pr: null, search: null };
   const openNumber = shown.pr?.data?.state === 'OPEN' ? shown.pr.data.number : null;
   const openHead = shown.pr?.data?.state === 'OPEN' ? shown.pr.data.headSha : null;
 

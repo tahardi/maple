@@ -49,8 +49,21 @@ const CLOSED = 'Closed, worktree removed';
 const NO_LINE_COMMENTS: readonly ReviewComment[] = [];
 
 export function CardTab({ tab }: { tab: TabState }) {
-  const { changes, files, filesError, repo, pr, open, review, reviewUpdated, reloadReview, card, cost, outsideSprint } =
-    useCardData(tab);
+  const {
+    changes,
+    files,
+    filesError,
+    repo,
+    pr,
+    open,
+    review,
+    reviewUpdated,
+    reloadReview,
+    card,
+    cost,
+    outsideSprint,
+    search,
+  } = useCardData(tab);
   const config = useMaple((s) => s.config?.data ?? null);
   const dot = useMaple((s) => (tab.id in s.statuses ? s.statuses[tab.id].dot : 'idle'));
   const closeTab = useMaple((s) => s.closeTab);
@@ -112,9 +125,7 @@ export function CardTab({ tab }: { tab: TabState }) {
   useQuickOpenKeys(active && worktreeExists ? setQuickOpen : null);
   const wontDo = card?.labels.includes('wont-do') ?? false;
   const placeholder = card?.status === 'Done' ? (wontDo ? CLOSED : MERGED) : WAITING;
-  const project = config?.projects.find((p) => p.jiraKey === tab.projectKey) ?? null;
   const hintsNoPr = card?.status === 'In Review' || outsideSprint;
-  const searchedRepos = hintsNoPr && project !== null ? [project.repo, ...project.otherRepos] : [];
   const hasVault = (config?.vaultDir ?? null) !== null;
   const view = viewOverride ?? (worktreeExists ? 'worktree' : 'vault');
   const showsVault = hasVault && view === 'vault';
@@ -179,7 +190,7 @@ export function CardTab({ tab }: { tab: TabState }) {
         cardKey={cardKey}
         card={card}
         pr={pr}
-        searchedRepos={searchedRepos}
+        search={hintsNoPr ? search : null}
         ci={pr?.data && <CiBadge pr={pr.data} reviewError={review?.error ?? null} />}
         reviewedSha={pinned?.headSha ?? null}
         reviewUpdated={reviewUpdated}
