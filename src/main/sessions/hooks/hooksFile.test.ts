@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { HookEvent } from '@shared/types/tabs/hookEvent';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { eventSchema } from './hookEvents';
 import { hookCommand, writeHooksFile } from './hooksFile';
+import { worktreeClaudePaths } from './worktreeClaudePaths';
 
 type Hooks = { hooks: Record<string, { matcher?: string; hooks: { type: string; command: string }[] }[]> };
 
@@ -114,22 +115,27 @@ describe('hookCommand', () => {
 
 describe('writeHooksFile', () => {
   let dir = '';
+  let wts = '';
+  let file = '';
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'hooks-file-'));
+    wts = await mkdtemp(join(tmpdir(), 'hooks-file-wts-'));
+    await mkdir(join(wts, 'a'));
+    file = join(dir, 'hooksFile.json');
   });
 
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
+    await rm(wts, { recursive: true, force: true });
   });
 
   test('writes the four hooks and the sandbox block', async () => {
     // when
-    const path = await writeHooksFile(dir, '/f', '/e/hooks.jsonl');
+    writeHooksFile(file, '/f', '/e/hooks.jsonl', wts);
 
     // then
-    expect(path).toBe(join(dir, 'hooksFile.json'));
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as Hooks & { sandbox: unknown };
+    const parsed = JSON.parse(await readFile(file, 'utf8')) as Hooks & { sandbox: unknown };
     expect(Object.keys(parsed.hooks).sort()).toEqual(['Notification', 'SessionStart', 'Stop', 'UserPromptSubmit']);
     expect(parsed.hooks.Notification[0].matcher).toBe('permission_prompt');
     expect(parsed.hooks.SessionStart[0].matcher).toBeUndefined();
@@ -138,10 +144,10 @@ describe('writeHooksFile', () => {
 
   test('writes the same commands the VM managed settings hold', async () => {
     // when
-    const path = await writeHooksFile(dir, '/f', '/e/hooks.jsonl');
+    writeHooksFile(file, '/f', '/e/hooks.jsonl', wts);
 
     // then
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as Hooks;
+    const parsed = JSON.parse(await readFile(file, 'utf8')) as Hooks;
     for (const event of EVENTS) {
       expect(parsed.hooks[event][0].hooks).toEqual([{ type: 'command', command: hookCommand(event) }]);
     }
@@ -149,10 +155,10 @@ describe('writeHooksFile', () => {
 
   test('pins the events file so a repo setting cannot move it', async () => {
     // when
-    const path = await writeHooksFile(dir, '/f', '/home/me/.config/maple/hooks.jsonl');
+    writeHooksFile(file, '/f', '/home/me/.config/maple/hooks.jsonl', wts);
 
     // then
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as { env: unknown };
+    const parsed = JSON.parse(await readFile(file, 'utf8')) as { env: unknown };
     expect(parsed.env).toEqual({ MAPLE_HOOKS_FILE: '/home/me/.config/maple/hooks.jsonl' });
   });
 
@@ -161,26 +167,67 @@ describe('writeHooksFile', () => {
     const findingsDir = '/home/me/.config/maple/findings';
 
     // when
-    const path = await writeHooksFile(dir, findingsDir, '/e/hooks.jsonl');
+    writeHooksFile(file, findingsDir, '/e/hooks.jsonl', wts);
 
     // then
-    const parsed = JSON.parse(await readFile(path, 'utf8')) as { sandbox: unknown };
+    const parsed = JSON.parse(await readFile(file, 'utf8')) as { sandbox: unknown };
     expect(parsed.sandbox).toEqual({
       enabled: true,
       failIfUnavailable: true,
       allowUnsandboxedCommands: false,
-      filesystem: { allowWrite: [findingsDir] },
+      filesystem: { allowWrite: [findingsDir], denyWrite: worktreeClaudePaths(wts) },
     });
+  });
+
+  test('denies Claude file tools in every worktree Claude folder and server file', async () => {
+    // when
+    writeHooksFile(file, '/f', '/e/hooks.jsonl', wts);
+
+    // then
+    const parsed = JSON.parse(await readFile(file, 'utf8')) as { permissions: unknown };
+    expect(parsed.permissions).toEqual({
+      deny: [
+        `Edit(/${wts}/.claude/**)`,
+        `Edit(/${wts}/.mcp.json)`,
+        `Edit(/${wts}/*/.claude/**)`,
+        `Edit(/${wts}/*/.mcp.json)`,
+      ],
+    });
+  });
+
+  test('cleans a trailing slash off the worktrees dir in the file tool rules', async () => {
+    // when
+    writeHooksFile(file, '/f', '/e/hooks.jsonl', `${wts}/`);
+
+    // then
+    const parsed = JSON.parse(await readFile(file, 'utf8')) as { permissions: { deny: string[] } };
+    expect(parsed.permissions.deny).toEqual([
+      `Edit(/${wts}/.claude/**)`,
+      `Edit(/${wts}/.mcp.json)`,
+      `Edit(/${wts}/*/.claude/**)`,
+      `Edit(/${wts}/*/.mcp.json)`,
+    ]);
+  });
+
+  test('replaces the file without leaving a temp file behind', () => {
+    // given
+    writeHooksFile(file, '/f', '/e/hooks.jsonl', wts);
+
+    // when
+    writeHooksFile(file, '/f', '/e/hooks.jsonl', wts);
+
+    // then
+    expect(readdirSync(dir)).toEqual(['hooksFile.json']);
   });
 
   test('creates the config dir when it is missing', async () => {
     // given
-    const missing = join(dir, 'nested', 'maple');
+    const missing = join(dir, 'nested', 'maple', 'hooksFile.json');
 
     // when
-    const path = await writeHooksFile(missing, '/f', '/e/hooks.jsonl');
+    writeHooksFile(missing, '/f', '/e/hooks.jsonl', wts);
 
     // then
-    expect(JSON.parse(await readFile(path, 'utf8'))).toHaveProperty('hooks.Stop');
+    expect(JSON.parse(await readFile(missing, 'utf8'))).toHaveProperty('hooks.Stop');
   });
 });

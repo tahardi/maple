@@ -225,6 +225,6 @@ describe('worktreeFiles', () => {
     // when
     await readFilePair(runner, worktree, 'HEAD', 'keep.txt');
     // then
-    expect(readFileSync(log, 'utf8')).toBe('-c core.fsmonitor=false show HEAD:keep.txt\n');
+    expect(readFileSync(log, 'utf8')).toBe('-c core.fsmonitor=false -c core.hooksPath=/dev/null show HEAD:keep.txt\n');
   });
 });
