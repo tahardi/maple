@@ -38,23 +38,37 @@ audit:
 		--from-file scripts/audit/highs.jq) || exit 1; \
 	if [ -n "$$found" ]; then echo "$$found"; exit 1; fi
 
+in_vm := $(wildcard /etc/xena/vm)
+try_config_dir := $(CURDIR)/.maple-try
+
+ifneq ($(in_vm),)
+try_config_src := $(HOME)/.config/maple/config.json
+vm_env := MAPLE_LOCAL_RUNNER=1 DISPLAY=$${DISPLAY:-:1}
+else
+try_config_src := $(HOME)/.config/maple-vm/config.json
+vm_env :=
+endif
+
 .PHONY: run
 run: node_modules/.package-lock.json
-	@npm run dev -- -- --ozone-platform=x11 \
+	@$(vm_env) npm run dev -- -- --ozone-platform=x11 \
 	    $(dev_stderr)
-
-try_config_dir := $(CURDIR)/.maple-try
-try_config_src := $(HOME)/.config/maple-vm/config.json
 
 # ponytail: drops one known Chromium line; widen only if another one gets as noisy.
 dev_stderr := 2> >(grep --line-buffered -v 'Frame latency is negative' >&2)
 
 .PHONY: try
 try: node_modules/.package-lock.json
+	@test -f $(try_config_src) || { \
+	    echo 'make: create the Maple config this machine expects first; see README "Trying a branch"' >&2; \
+	    echo 'make: looked for $(try_config_src)' >&2; \
+	    exit 1; \
+	}
 	@mkdir -p $(try_config_dir)
 	@cp $(try_config_src) $(try_config_dir)/config.json
 	@MAPLE_CONFIG_DIR=$(try_config_dir) \
 	    TMUX_TMPDIR=$(try_config_dir) \
+	    $(vm_env) \
 	    npm run dev -- -- --ozone-platform=x11 \
 	    $(dev_stderr)
 
