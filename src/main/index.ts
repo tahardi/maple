@@ -14,7 +14,6 @@ import {
   loadConfig,
 } from '@main/app/config/config';
 import { followHookEvents } from '@main/sessions/hooks/hookEvents';
-import { writeHooksFile } from '@main/sessions/hooks/hooksFile';
 import { claimInstance } from '@main/app/instance';
 import { defaultRunner } from '@main/app/preflight';
 import { watchXenaStatus } from '@main/xena/status';
@@ -230,9 +229,7 @@ async function start(): Promise<Zoom> {
   if (prepared !== null) {
     warnings.push(prepared);
   }
-  const hooks = desktop
-    ? { file: await writeHooksFile(configDir(), findingsDir, eventsFile), events: eventsFile, findingsDir }
-    : null;
+  const hooks = desktop ? { file: join(configDir(), 'hooksFile.json'), events: eventsFile, findingsDir } : null;
   appLogger.info('hook', hooks ? 'desktop hooks on' : 'desktop hooks off', { localRunner: desktop });
   const creds = readCreds(jiraEnvPath());
   void creds.then(
