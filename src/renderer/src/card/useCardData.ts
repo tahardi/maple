@@ -7,12 +7,14 @@ import type { Review } from '@shared/types/github/review';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { SETTLED_DOTS } from '@shared/status/dots';
+import { errorText } from '@shared/errors/errorText';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMaple } from '../store';
 
 type CardData = {
   changes: ChangeSet | null;
   files: string[];
+  filesError: string | null;
   repo: RepoInfo | null;
   pr: Fetched<PrInfo> | null;
   card: Card | null;
@@ -33,6 +35,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
     worktreePath: tab.worktreePath,
     changes: null,
     files: [],
+    filesError: null,
     repo: null,
     pr: null,
     card: null,
@@ -54,9 +57,14 @@ export function useCardData(tab: TabState): CardDataWithReview {
   const load = useCallback(async (): Promise<void> => {
     const { maple } = window;
     const seq = ++latest.current;
-    const [changes, files, repo, pr, sprint, cost] = await Promise.all([
+    const [changes, listed, repo, pr, sprint, cost] = await Promise.all([
       worktreePath === null ? null : maple.repo.changes(id).catch(() => null),
-      worktreePath === null ? [] : maple.repo.listFiles(id).catch(() => []),
+      worktreePath === null
+        ? { files: [], filesError: null }
+        : maple.repo.listFiles(id).then(
+            (files) => ({ files, filesError: null }),
+            (err: unknown) => ({ files: [], filesError: errorText(err) }),
+          ),
       worktreePath === null ? null : maple.repo.info(id).catch(() => null),
       maple.pr.get(id).catch(() => null),
       maple.jira.sprint(projectKey).catch(() => null),
@@ -65,7 +73,16 @@ export function useCardData(tab: TabState): CardDataWithReview {
     if (seq === latest.current) {
       const cards = sprint?.data?.cards ?? null;
       const card = cards?.find((c) => c.key === cardKey) ?? null;
-      setData({ worktreePath, changes, files, repo, pr, card, cost, outsideSprint: cards !== null && card === null });
+      setData({
+        worktreePath,
+        changes,
+        ...listed,
+        repo,
+        pr,
+        card,
+        cost,
+        outsideSprint: cards !== null && card === null,
+      });
     }
   }, [id, projectKey, cardKey, worktreePath]);
 
@@ -90,7 +107,8 @@ export function useCardData(tab: TabState): CardDataWithReview {
   }, [dot, load]);
 
   const { worktreePath: loadedFor, ...rest } = data;
-  const shown = loadedFor === worktreePath ? rest : { ...rest, changes: null, files: [], repo: null, pr: null };
+  const shown =
+    loadedFor === worktreePath ? rest : { ...rest, changes: null, files: [], filesError: null, repo: null, pr: null };
   const openNumber = shown.pr?.data?.state === 'OPEN' ? shown.pr.data.number : null;
   const openHead = shown.pr?.data?.state === 'OPEN' ? shown.pr.data.headSha : null;
 
