@@ -8,12 +8,14 @@ import type { Review } from '@shared/types/github/review';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { SETTLED_DOTS } from '@shared/status/dots';
+import { errorText } from '@shared/errors/errorText';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMaple } from '../store';
 
 type CardData = {
   changes: ChangeSet | null;
   files: string[];
+  filesError: string | null;
   repo: RepoInfo | null;
   pr: Fetched<PrInfo> | null;
   search: PrSearch | null;
@@ -35,6 +37,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
     worktreePath: tab.worktreePath,
     changes: null,
     files: [],
+    filesError: null,
     repo: null,
     pr: null,
     search: null,
@@ -57,9 +60,14 @@ export function useCardData(tab: TabState): CardDataWithReview {
   const load = useCallback(async (): Promise<void> => {
     const { maple } = window;
     const seq = ++latest.current;
-    const [changes, files, repo, pr, search, sprint, cost] = await Promise.all([
+    const [changes, listed, repo, pr, search, sprint, cost] = await Promise.all([
       worktreePath === null ? null : maple.repo.changes(id).catch(() => null),
-      worktreePath === null ? [] : maple.repo.listFiles(id).catch(() => []),
+      worktreePath === null
+        ? { files: [], filesError: null }
+        : maple.repo.listFiles(id).then(
+            (files) => ({ files, filesError: null }),
+            (err: unknown) => ({ files: [], filesError: errorText(err) }),
+          ),
       worktreePath === null ? null : maple.repo.info(id).catch(() => null),
       maple.pr.get(id).catch(() => null),
       maple.pr.search(id).catch(() => null),
@@ -72,7 +80,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
       setData({
         worktreePath,
         changes,
-        files,
+        ...listed,
         repo,
         pr,
         search,
@@ -105,7 +113,9 @@ export function useCardData(tab: TabState): CardDataWithReview {
 
   const { worktreePath: loadedFor, ...rest } = data;
   const shown =
-    loadedFor === worktreePath ? rest : { ...rest, changes: null, files: [], repo: null, pr: null, search: null };
+    loadedFor === worktreePath
+      ? rest
+      : { ...rest, changes: null, files: [], filesError: null, repo: null, pr: null, search: null };
   const openNumber = shown.pr?.data?.state === 'OPEN' ? shown.pr.data.number : null;
   const openHead = shown.pr?.data?.state === 'OPEN' ? shown.pr.data.headSha : null;
 

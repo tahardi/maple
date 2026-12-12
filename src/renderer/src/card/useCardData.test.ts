@@ -149,6 +149,56 @@ describe('useCardData', () => {
     expect(result.current.repo).toBeNull();
   });
 
+  test('keeps the file list error without the IPC prefix', async () => {
+    // given
+    const listFiles = vi.fn(() =>
+      Promise.reject(
+        new Error(
+          "Error invoking remote method 'repo:listFiles': Error: checking worktree link: /wt: .git is not a link file",
+        ),
+      ),
+    );
+    fakeMaple({ repo: { listFiles } });
+    // when
+    const { result } = renderHook(() => useCardData(tab));
+    // then
+    await waitFor(() => {
+      expect(result.current.filesError).toBe('checking worktree link: /wt: .git is not a link file');
+    });
+    expect(result.current.files).toEqual([]);
+  });
+
+  test('clears the file list error once the files load again', async () => {
+    // given
+    const listFiles = vi
+      .fn<(tabId: string) => Promise<string[]>>()
+      .mockRejectedValueOnce(new Error('checking worktree link: /wt: .git is not a link file'))
+      .mockResolvedValue(['a.go']);
+    let changed: () => void = vi.fn();
+    fakeMaple({
+      repo: {
+        listFiles,
+        onChanged: vi.fn((_tabId: string, cb: () => void) => {
+          changed = cb;
+          return vi.fn();
+        }),
+      },
+    });
+    const { result } = renderHook(() => useCardData(tab));
+    await waitFor(() => {
+      expect(result.current.filesError).not.toBeNull();
+    });
+    // when
+    act(() => {
+      changed();
+    });
+    // then
+    await waitFor(() => {
+      expect(result.current.files).toEqual(['a.go']);
+    });
+    expect(result.current.filesError).toBeNull();
+  });
+
   test('loads the repo info and files when the changes fail', async () => {
     // given
     const want: RepoInfo = { name: 'bearclave', branch: 'bear-1-thing', hasTry: false };

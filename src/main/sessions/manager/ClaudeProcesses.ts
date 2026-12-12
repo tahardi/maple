@@ -10,6 +10,7 @@ import { appLogger, logFailure, type Logger } from '@main/app/log/log';
 import { setActiveSession } from '@main/vault/activeSession';
 import { vmFindingsDir, vmHooksFile } from '@main/remote/vmPaths';
 import { tmuxArgs } from '../tmux';
+import { writeHooksFile } from '../hooks/hooksFile';
 import type { SessionDeps } from '../SessionManager';
 
 const BACKLOG_CHARS = 200_000;
@@ -72,6 +73,9 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     }
     const cwd = this.cwd(tab, project, config.vaultDir);
     const hooks = this.deps.hooks;
+    if (hooks) {
+      writeHooksFile(hooks.file, hooks.findingsDir, hooks.events, config.worktreesDir);
+    }
     const args = [
       '--dangerously-skip-permissions',
       ...(hooks ? ['--settings', hooks.file] : []),

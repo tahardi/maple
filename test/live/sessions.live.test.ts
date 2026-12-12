@@ -9,7 +9,6 @@ import { expandHome } from '../../src/main/app/config/config';
 import { createLogger } from '../../src/main/app/log/log';
 import { LocalRunner } from '../../src/main/remote/localRunner';
 import { followHookEvents } from '../../src/main/sessions/hooks/hookEvents';
-import { writeHooksFile } from '../../src/main/sessions/hooks/hooksFile';
 import { SessionManager } from '../../src/main/sessions/SessionManager';
 import { endTmux, writeTmuxConf } from '../../src/main/sessions/tmux';
 
@@ -111,7 +110,7 @@ describe('SessionManager with a real claude', () => {
       runner,
       home: homedir(),
       hooks: {
-        file: await writeHooksFile(dir, join(dir, 'findings'), join(dir, 'hooks.jsonl')),
+        file: join(dir, 'hooksFile.json'),
         events: join(dir, 'hooks.jsonl'),
         findingsDir: join(dir, 'findings'),
       },

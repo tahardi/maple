@@ -352,6 +352,22 @@ describe('CardTab', () => {
     expect(await screen.findByRole('button', { name: pressed, pressed: true })).toBeInTheDocument();
   });
 
+  test('shows why the worktree files could not load above the tree', async () => {
+    // given
+    fakeMaple({
+      repo: {
+        listFiles: () => Promise.reject(new Error('checking worktree link: /wt: .git is not a link file')),
+      },
+    });
+    // when
+    render(<CardTab tab={tab} />);
+    // then
+    const tree = screen.getByTestId('tree-slot');
+    expect(await within(tree).findByRole('alert')).toHaveTextContent(
+      'checking worktree link: /wt: .git is not a link file',
+    );
+  });
+
   test('shows the session cost in the header', async () => {
     // given
     fakeMaple({
