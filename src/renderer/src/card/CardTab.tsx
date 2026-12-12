@@ -49,7 +49,8 @@ const CLOSED = 'Closed, worktree removed';
 const NO_LINE_COMMENTS: readonly ReviewComment[] = [];
 
 export function CardTab({ tab }: { tab: TabState }) {
-  const { changes, files, repo, pr, review, reviewUpdated, reloadReview, card, cost, outsideSprint } = useCardData(tab);
+  const { changes, files, filesError, repo, pr, review, reviewUpdated, reloadReview, card, cost, outsideSprint } =
+    useCardData(tab);
   const config = useMaple((s) => s.config?.data ?? null);
   const dot = useMaple((s) => (tab.id in s.statuses ? s.statuses[tab.id].dot : 'idle'));
   const closeTab = useMaple((s) => s.closeTab);
@@ -210,6 +211,9 @@ export function CardTab({ tab }: { tab: TabState }) {
               selected={tab.worktreePath}
               onSelect={(path) => void window.maple.tabs.selectWorktree(tab.id, path)}
             />
+          )}
+          {!showsVault && tab.worktreePath !== null && filesError !== null && (
+            <Notice tone="danger">{filesError}</Notice>
           )}
           {showsVault ? (
             <FileTree

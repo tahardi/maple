@@ -1,5 +1,6 @@
 import { dirname } from 'node:path/posix';
 import type { Runner } from '@main/remote/runner';
+import { WorktreeLinkError } from './WorktreeLinkError';
 
 export const READ_LINK_SCRIPT = [
   'w=$(pwd -P)',
@@ -60,7 +61,7 @@ export async function worktreeGitDir(runner: Runner, worktree: string): Promise<
   const fields = result.stdout.split('\0');
   const checked = problem(fields);
   if ('error' in checked) {
-    throw new Error(`checking worktree link: ${fields[0] || worktree}: ${checked.error}`);
+    throw new WorktreeLinkError(`checking worktree link: ${fields[0] || worktree}: ${checked.error}`);
   }
   return checked;
 }

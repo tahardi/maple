@@ -192,6 +192,27 @@ describe('pollWorktree', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  test('calls onChange when the link is refused after a good poll and again when it is restored', async () => {
+    // given
+    const refused = result(['/home/dev/wts/x', 'other', '', '', '', ''].join('\0'));
+    const exec = queued(LINK, result('a'), refused, LINK, result('a'));
+    const onChange = vi.fn();
+
+    // when
+    pollWorktree(fakeRunner({ exec }), '/home/dev/wts/x', onChange);
+    await vi.advanceTimersByTimeAsync(2000);
+
+    // then
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    // when
+    await vi.advanceTimersByTimeAsync(2000);
+
+    // then
+    expect(exec).toHaveBeenCalledTimes(5);
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
   test('a poll tick asks the VM for nothing while the link is down', async () => {
     // given
     const exec = vi.fn(() => Promise.reject(new Error(LINK_DOWN)));
