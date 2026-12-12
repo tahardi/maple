@@ -18,6 +18,7 @@ type CardData = {
   filesError: string | null;
   repo: RepoInfo | null;
   pr: Fetched<PrInfo> | null;
+  open: PrInfo[];
   search: PrSearch | null;
   card: Card | null;
   cost: SessionCost | null;
@@ -40,6 +41,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
     filesError: null,
     repo: null,
     pr: null,
+    open: [],
     search: null,
     card: null,
     cost: null,
@@ -60,7 +62,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
   const load = useCallback(async (): Promise<void> => {
     const { maple } = window;
     const seq = ++latest.current;
-    const [changes, listed, repo, pr, search, sprint, cost] = await Promise.all([
+    const [changes, listed, repo, pr, open, search, sprint, cost] = await Promise.all([
       worktreePath === null ? null : maple.repo.changes(id).catch(() => null),
       worktreePath === null
         ? { files: [], filesError: null }
@@ -70,6 +72,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
           ),
       worktreePath === null ? null : maple.repo.info(id).catch(() => null),
       maple.pr.get(id).catch(() => null),
+      maple.pr.open(id).catch((): PrInfo[] => []),
       maple.pr.search(id).catch(() => null),
       maple.jira.sprint(projectKey).catch(() => null),
       maple.tabs.cost(id).catch(() => null),
@@ -83,6 +86,7 @@ export function useCardData(tab: TabState): CardDataWithReview {
         ...listed,
         repo,
         pr,
+        open,
         search,
         card,
         cost,

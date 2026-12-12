@@ -55,6 +55,7 @@ export function CardTab({ tab }: { tab: TabState }) {
     filesError,
     repo,
     pr,
+    open,
     review,
     reviewUpdated,
     reloadReview,
@@ -136,14 +137,15 @@ export function CardTab({ tab }: { tab: TabState }) {
       vault.notes.map((note) => note.path),
     ),
   ]);
-  const blocker = approveBlocker({ dot, pr: pr?.data ?? null, review: pinned, worktreeExists });
+  const blocker = approveBlocker({ dot, pr: pr?.data ?? null, open, review: pinned, worktreeExists });
   const approval = useApproveFlow(
     tab.id,
-    tab.worktreePath,
     pinned,
     unviewed,
     undecided(findings.data),
     blocker !== null,
+    prOpen ? (pr.data?.url ?? null) : null,
+    open,
   );
   const reloadPinnedReview = () => {
     approval.clearError();
@@ -349,6 +351,7 @@ export function CardTab({ tab }: { tab: TabState }) {
             approve={
               <>
                 <ApproveButton
+                  count={open.length}
                   blocker={blocker}
                   busy={approval.approving}
                   onClick={approval.approve}

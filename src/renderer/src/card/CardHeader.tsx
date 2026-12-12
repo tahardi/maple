@@ -6,7 +6,7 @@ import type { PrInfo } from '@shared/types/github/prInfo';
 import type { PrSearch } from '@shared/types/github/prSearch';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
 import { Badge } from '../shell/blocks/Badge';
-import { prLabel } from './prLabel';
+import { prLabel } from '@shared/github/prLabel';
 import styles from './CardHeader.module.css';
 
 type Props = {

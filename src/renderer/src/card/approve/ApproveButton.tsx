@@ -1,6 +1,7 @@
 import { Button } from '@renderer/shell/blocks/Button';
 
 type ApproveButtonProps = {
+  count: number;
   blocker: string | null;
   busy: boolean;
   onClick: () => void;
@@ -9,10 +10,10 @@ type ApproveButtonProps = {
 
 const STALE_REVIEW = new Set(['Review not loaded', 'PR has new commits']);
 
-export function ApproveButton({ blocker, busy, onClick, onReloadReview }: ApproveButtonProps) {
+export function ApproveButton({ count, blocker, busy, onClick, onReloadReview }: ApproveButtonProps) {
   return (
     <Button
-      label="Approve & merge"
+      label={count > 1 ? `Approve & merge ${String(count)} PRs` : 'Approve & merge'}
       variant="primary"
       onClick={onClick}
       disabled={blocker !== null}
