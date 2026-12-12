@@ -54,7 +54,19 @@ xena display
 
 Maple shows on the VM's virtual display, `:1`, unless `DISPLAY` is already set, and runs its sessions right there in the VM.
 
-The VM's config lives at `/home/dev/.config/maple/config.json`. Its project paths point under `/home/dev/Documents/code`, and it has no `remote` section, because Maple is already in the VM.
+The VM's config lives at `/home/dev/.config/maple/config.json`, and its project paths point under `/home/dev/Documents/code`. A fresh or rebuilt VM does not have this file. Create it once from the desktop, by copying your VM config without its `remote` section:
+
+```bash
+jq 'del(.remote)' ~/.config/maple-vm/config.json | ssh \
+    -i ~/.ssh/id_ed25519_sk \
+    -o UserKnownHostsFile=~/.config/xena/known_hosts \
+    dev@192.168.150.10 \
+    'mkdir -p ~/.config/maple && cat > ~/.config/maple/config.json'
+```
+
+Leave `remote` out: with it, Maple connects over SSH even when it already runs in the VM.
+
+Tab status (working, waiting, done) and Apply decisions do not work yet when Maple runs in the VM.
 
 The clipboard does not cross the viewer. You cannot try approving or merging in the VM, because its tokens cannot approve or merge; tests cover those flows with fakes.
 
