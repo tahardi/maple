@@ -60,7 +60,7 @@ The clipboard does not cross the viewer. You cannot try approving or merging in 
 
 ### On the desktop
 
-`make try` copies the VM config from `~/.config/maple-vm/config.json`, so the branch build runs on the desktop and its sessions run in the VM. Pass `try_config_src=<path>` to copy another config, such as `make try try_config_src=$HOME/.config/maple/config.json` for the desktop one. This path is temporary: XENA-228 will retire it.
+`make try` copies the VM config from `~/.config/maple-vm/config.json`, so the branch build runs on the desktop and its sessions run in the VM. Pass `try_config_src=<path>` to copy another config, such as `make try try_config_src=$HOME/.config/maple/config.json` for the desktop one. Branches belong in the VM: XENA-228 will retire this as a normal path and keep it only for emergencies.
 
 The SSH master socket lives in `$XDG_RUNTIME_DIR`, so its path stays inside the 108-byte Unix socket limit and the try build shares the connection a running VM Maple already holds, with no extra YubiKey touch, once that VM Maple is installed from a build with this socket path. An older installed VM Maple keeps its socket in its config dir, so the try build asks for one more touch and takes over the VM's vault socket; when the try build's connection closes, the installed Maple's sessions lose the vault until it restarts, so quit the installed VM Maple before `make try` until it is updated.
 
