@@ -31,7 +31,11 @@ export function worktreePlan(
   if (repo === null || posix.dirname(repo) !== codeDir || repo === worktreesDir) {
     return null;
   }
-  if (path === null || posix.dirname(path) !== worktreesDir) {
+  if (
+    path === null ||
+    posix.dirname(path) !== worktreesDir ||
+    !posix.basename(path).startsWith(`${posix.basename(repo)}-`)
+  ) {
     return null;
   }
   if (matchWorktrees([{ name: posix.basename(path), mtimeMs: 0 }], cardKey).length === 0) {

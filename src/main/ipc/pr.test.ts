@@ -131,6 +131,7 @@ function register(
       setSeen: () => Promise.resolve(),
       seen: () => Promise.resolve({}),
       startQueue: new EventEmitter() as StartQueue,
+      prepareWorktree: () => Promise.resolve(),
       prs: { latest: latestPr, search: searchPr, refresh: refreshPrs },
       jira: new Promise<never>(() => undefined),
       jiraCreds: new Promise<never>(() => undefined),

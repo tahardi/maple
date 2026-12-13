@@ -19,7 +19,11 @@ const card = (descriptionMd: string): Card => ({
 const workflow =
   '`git -C ~/code/maple worktree add ~/code/wts/maple-mpl-7-thing -b mpl-7-thing --no-track origin/main`';
 
-function setup(descriptionMd: string, codes: number[]) {
+function setup(
+  descriptionMd: string,
+  codes: number[],
+  over: Partial<{ getCard: () => Promise<Card>; worktreesDir: () => string }> = {},
+) {
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const exec = vi.fn<Runner['exec']>();
   for (const code of codes) {
@@ -32,6 +36,7 @@ function setup(descriptionMd: string, codes: number[]) {
     home: '/home/u',
     worktreesDir: () => '/home/u/code/wts',
     logger,
+    ...over,
   });
   return { prepare, runner: { exec }, logger };
 }
@@ -43,10 +48,57 @@ describe('prepareCardWorktree', () => {
     // when
     await prepare('MPL-7');
     // then
-    expect(runner.exec).toHaveBeenLastCalledWith(expect.arrayContaining(['worktree', 'add', '-b', 'mpl-7-thing']));
+    expect(runner.exec.mock.lastCall?.[0].slice(-7)).toEqual([
+      'worktree',
+      'add',
+      '-b',
+      'mpl-7-thing',
+      '--no-track',
+      '/home/u/code/wts/maple-mpl-7-thing',
+      'origin/main',
+    ]);
     expect(logger.info).toHaveBeenCalledWith('worktree', 'created', {
       cardKey: 'MPL-7',
       path: '/home/u/code/wts/maple-mpl-7-thing',
+    });
+  });
+
+  test('leaves an existing worktree alone', async () => {
+    // given
+    const { prepare, runner, logger } = setup(workflow, [0]);
+    // when
+    await prepare('MPL-7');
+    // then
+    expect(runner.exec).toHaveBeenCalledOnce();
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    {
+      name: 'Jira fails',
+      over: { getCard: () => Promise.reject(new Error('reading card MPL-7: down')) },
+      error: 'reading card MPL-7: down',
+    },
+    {
+      name: 'config is not loaded',
+      over: {
+        worktreesDir: () => {
+          throw new Error('creating worktree: config is not loaded');
+        },
+      },
+      error: 'creating worktree: config is not loaded',
+    },
+  ])('logs and resolves when $name', async ({ over, error }) => {
+    // given
+    const { prepare, runner, logger } = setup(workflow, [], over);
+    // when
+    await prepare('MPL-7');
+    // then
+    expect(runner.exec).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('worktree', 'failed', {
+      operation: 'prepareCardWorktree',
+      cardKey: 'MPL-7',
+      error,
     });
   });
 
@@ -68,7 +120,7 @@ describe('prepareCardWorktree', () => {
     expect(logger.warn).toHaveBeenCalledWith('worktree', 'failed', {
       operation: 'prepareCardWorktree',
       cardKey: 'MPL-7',
-      error: 'creating worktree fetch origin: boom',
+      error: 'creating worktree: running git fetch origin: boom',
     });
   });
 });

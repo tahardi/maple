@@ -107,6 +107,7 @@ function setup(
     setSeen,
     seen: () => Promise.resolve(seen),
     startQueue: new EventEmitter() as StartQueue,
+    prepareWorktree: () => Promise.resolve(),
     prs: {
       latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),
       search: () => Promise.resolve(null),

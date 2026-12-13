@@ -71,6 +71,7 @@ function setup(tabs: TabState[] = [tab]) {
       setSeen: () => Promise.resolve(),
       seen: () => Promise.resolve({}),
       startQueue: new EventEmitter() as StartQueue,
+      prepareWorktree: () => Promise.resolve(),
       prs: {
         latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),
         search: () => Promise.resolve(null),

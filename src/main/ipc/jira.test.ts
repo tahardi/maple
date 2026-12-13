@@ -58,6 +58,7 @@ const base = {
   seen: () => Promise.resolve({}),
   watchVault: () => undefined,
   startQueue: new EventEmitter() as StartQueue,
+  prepareWorktree: () => Promise.resolve(),
   prs: {
     latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),
     search: () => Promise.resolve(null),

@@ -53,13 +53,23 @@ describe('createCardWorktree', () => {
     expect(gitOut(path, 'branch', '--show-current')).toBe('feature');
   });
 
+  test('fails when the branch is checked out in another worktree', async () => {
+    // given
+    const path = join(root, 'wts', 'repo-mpl-1-again');
+    // when
+    const run = createCardWorktree(runner, { repo, path, branch: 'feature' });
+    // then
+    await expect(run).rejects.toThrow(/^creating worktree: running git worktree add /);
+    expect(existsSync(path)).toBe(false);
+  });
+
   test('fails with the git error when the repo is not a repo', async () => {
     // given
     const path = join(root, 'wts', 'repo-mpl-7-thing');
     // when
     const run = createCardWorktree(runner, { repo: join(root, 'missing'), path, branch: 'mpl-7-thing' });
     // then
-    await expect(run).rejects.toThrow(/^creating worktree /);
+    await expect(run).rejects.toThrow(/^creating worktree: running git fetch origin: /);
     expect(existsSync(path)).toBe(false);
   });
 });
