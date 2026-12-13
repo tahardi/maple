@@ -12,17 +12,16 @@ import { handle } from './handle';
 import { on } from './on';
 
 export function registerTabs(
-  { sessions, terminals, status, window, setActiveTab, startQueue, prepareWorktree, runner, home }: IpcDeps,
+  { sessions, terminals, status, window, setActiveTab, startQueue, runner, home }: IpcDeps,
   logger: Logger = appLogger,
   costOf: typeof sessionCost = sessionCost,
 ): void {
   const logged = <T>(operation: string, args: string[], run: () => T): T =>
     logFailure(logger, 'session', { operation, args }, run);
   handle('tabs', 'list', z.tuple([]), () => sessions.list());
-  handle('tabs', 'startCard', z.tuple([projectKeyArg, cardKeyArg]), async (projectKey, cardKey) => {
-    await prepareWorktree(cardKey);
-    return logged('tabs:startCard', [projectKey, cardKey], () => startQueue.add(projectKey, cardKey));
-  });
+  handle('tabs', 'startCard', z.tuple([projectKeyArg, cardKeyArg]), (projectKey, cardKey) =>
+    logged('tabs:startCard', [projectKey, cardKey], () => startQueue.add(projectKey, cardKey)),
+  );
   handle('tabs', 'openCard', z.tuple([projectKeyArg, cardKeyArg]), (projectKey, cardKey) =>
     logged('tabs:openCard', [projectKey, cardKey], () => sessions.openCard(projectKey, cardKey, null)),
   );

@@ -36,6 +36,8 @@ function queued(...keys: string[]): QueuedCard[] {
 
 type Setup = { queued?: QueuedCard[]; working?: number; load?: Partial<HostLoad>; limits?: Partial<StartLimits> };
 
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
 function setup(given: Setup = {}) {
   const tabs: TabState[] = [];
   let statuses = working(given.working ?? 0);
@@ -58,12 +60,14 @@ function setup(given: Setup = {}) {
     startGapSeconds: 15,
     ...given.limits,
   };
+  const prepare = vi.fn<(cardKey: string) => Promise<void>>(() => Promise.resolve());
   const queue = new StartQueue({
     sessions: sessions as unknown as SessionManager,
     status: engine as unknown as StatusEngine,
     limits: () => limits,
     load: () => load,
     queued: given.queued ?? [],
+    prepare,
     save,
     logger,
   });
@@ -71,7 +75,7 @@ function setup(given: Setup = {}) {
     statuses = working(count);
     engine.emit('status', status('w0', 'idle'), 'working');
   };
-  return { queue, sessions, engine, startCard, save, logger, load, limits, tabs, setWorking };
+  return { queue, sessions, engine, startCard, save, logger, load, limits, tabs, setWorking, prepare };
 }
 
 describe('StartQueue', () => {
@@ -83,11 +87,11 @@ describe('StartQueue', () => {
     vi.useRealTimers();
   });
 
-  test('add starts the card at once when there is room and nothing is queued', () => {
+  test('add starts the card at once when there is room and nothing is queued', async () => {
     // given
     const { queue, startCard } = setup();
     // when
-    const result = queue.add('DIG', 'DIG-45');
+    const result = await queue.add('DIG', 'DIG-45');
     // then
     expect(result).toEqual(tab('DIG', 'DIG-45'));
     expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45');
@@ -119,11 +123,11 @@ describe('StartQueue', () => {
       waitingFor: 'memory',
       limit: 8,
     },
-  ])('add queues the card when $name', ({ working: count, load, maxWorking, waitingFor, limit }) => {
+  ])('add queues the card when $name', async ({ working: count, load, maxWorking, waitingFor, limit }) => {
     // given
     const { queue, startCard } = setup({ working: count, load, limits: { maxWorking } });
     // when
-    const result = queue.add('DIG', 'DIG-45');
+    const result = await queue.add('DIG', 'DIG-45');
     // then
     expect(result).toBeNull();
     expect(startCard).not.toHaveBeenCalled();
@@ -137,28 +141,28 @@ describe('StartQueue', () => {
     });
   });
 
-  test('starts one card past startAtOnce when CPU and memory have room', () => {
+  test('starts one card past startAtOnce when CPU and memory have room', async () => {
     // given
     const { queue, startCard } = setup({ working: 4 });
     // when
-    const result = queue.add('DIG', 'DIG-45');
+    const result = await queue.add('DIG', 'DIG-45');
     // then
     expect(result).toEqual(tab('DIG', 'DIG-45'));
     expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45');
   });
 
-  test('waits the start gap between starts past startAtOnce', () => {
+  test('waits the start gap between starts past startAtOnce', async () => {
     // given
     const { queue, startCard } = setup({ working: 4 });
     queue.start();
-    queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-45');
     // when
-    const second = queue.add('DIG', 'DIG-46');
+    const second = await queue.add('DIG', 'DIG-46');
     // then
     expect(second).toBeNull();
     expect(queue.state()).toMatchObject({ cards: queued('DIG-46'), waitingFor: 'pace' });
     // when
-    vi.advanceTimersByTime(15_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     // then
     expect(startCard.mock.calls).toEqual([
       ['DIG', 'DIG-45'],
@@ -167,25 +171,28 @@ describe('StartQueue', () => {
     expect(queue.state().cards).toEqual([]);
   });
 
-  test('starts below startAtOnce without waiting for the start gap when nothing is queued', () => {
+  test('starts below startAtOnce without waiting for the start gap when nothing is queued', async () => {
     // given
     const { queue, startCard } = setup({ working: 0 });
     queue.start();
     // when
-    const results = ['DIG-45', 'DIG-46', 'DIG-47', 'DIG-48', 'DIG-49'].map((key) => queue.add('DIG', key));
+    const results = [];
+    for (const key of ['DIG-45', 'DIG-46', 'DIG-47', 'DIG-48', 'DIG-49']) {
+      results.push(await queue.add('DIG', key));
+    }
     // then
     expect(startCard).toHaveBeenCalledTimes(4);
     expect(results[4]).toBeNull();
     expect(queue.state()).toMatchObject({ cards: queued('DIG-49'), waitingFor: 'pace' });
   });
 
-  test('a queued card waits the start gap even below startAtOnce', () => {
+  test('a queued card waits the start gap even below startAtOnce', async () => {
     // given
     const { queue, startCard, setWorking } = setup({ working: 4 });
-    queue.add('DIG', 'DIG-44');
-    vi.advanceTimersByTime(1_000);
-    queue.add('DIG', 'DIG-45');
-    queue.add('DIG', 'DIG-46');
+    await queue.add('DIG', 'DIG-44');
+    await vi.advanceTimersByTimeAsync(1_000);
+    await queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-46');
     setWorking(2);
     startCard.mockClear();
     // when
@@ -194,26 +201,26 @@ describe('StartQueue', () => {
     expect(startCard).not.toHaveBeenCalled();
     expect(queue.state()).toMatchObject({ cards: queued('DIG-45', 'DIG-46'), waitingFor: 'pace' });
     // when
-    vi.advanceTimersByTime(14_000);
+    await vi.advanceTimersByTimeAsync(14_000);
     // then
     expect(startCard.mock.calls).toEqual([['DIG', 'DIG-45']]);
   });
 
-  test('cards waiting for room start one start gap apart once room opens', () => {
+  test('cards waiting for room start one start gap apart once room opens', async () => {
     // given
     const { queue, startCard, setWorking } = setup({ limits: { maxWorking: 1, startGapSeconds: 300 } });
     queue.start();
-    queue.add('DIG', 'DIG-45');
-    queue.add('DIG', 'DIG-46');
-    queue.add('DIG', 'DIG-47');
-    vi.advanceTimersByTime(10_000);
+    await queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-46');
+    await queue.add('DIG', 'DIG-47');
+    await vi.advanceTimersByTimeAsync(10_000);
     // when
     setWorking(0);
     // then
     expect(startCard).toHaveBeenCalledTimes(1);
     expect(queue.state()).toMatchObject({ cards: queued('DIG-46', 'DIG-47'), waitingFor: 'pace' });
     // when
-    vi.advanceTimersByTime(290_000);
+    await vi.advanceTimersByTimeAsync(290_000);
     // then
     expect(startCard.mock.calls).toEqual([
       ['DIG', 'DIG-45'],
@@ -221,52 +228,53 @@ describe('StartQueue', () => {
     ]);
     // when
     setWorking(0);
-    vi.advanceTimersByTime(299_999);
+    await vi.advanceTimersByTimeAsync(299_999);
     // then
     expect(startCard).toHaveBeenCalledTimes(2);
     // when
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
     // then
     expect(startCard).toHaveBeenCalledTimes(3);
   });
 
-  test('a saved queue starts its first card at once and then one per start gap', () => {
+  test('a saved queue starts its first card at once and then one per start gap', async () => {
     // given
     const { queue, startCard } = setup({
       queued: queued('DIG-41', 'DIG-42', 'DIG-43', 'DIG-44', 'DIG-45', 'DIG-46', 'DIG-47', 'DIG-48'),
     });
     // when
     queue.start();
+    await flush();
     // then
     expect(startCard).toHaveBeenCalledTimes(1);
     expect(queue.state().waitingFor).toBe('pace');
     // when
-    vi.advanceTimersByTime(14_999);
+    await vi.advanceTimersByTimeAsync(14_999);
     // then
     expect(startCard).toHaveBeenCalledTimes(1);
     // when
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
     // then
     expect(startCard).toHaveBeenCalledTimes(2);
     // when
-    vi.advanceTimersByTime(15_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     // then
     expect(startCard).toHaveBeenCalledTimes(3);
   });
 
-  test('starts the next card one start gap after an extra start made partway through a recheck period', () => {
+  test('starts the next card one start gap after an extra start made partway through a recheck period', async () => {
     // given
     const { queue, startCard } = setup({ working: 4 });
     queue.start();
-    vi.advanceTimersByTime(5_000);
-    queue.add('DIG', 'DIG-45');
-    queue.add('DIG', 'DIG-46');
+    await vi.advanceTimersByTimeAsync(5_000);
+    await queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-46');
     // when
-    vi.advanceTimersByTime(14_999);
+    await vi.advanceTimersByTimeAsync(14_999);
     // then
     expect(startCard).toHaveBeenCalledTimes(1);
     // when
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
     // then
     expect(startCard.mock.calls).toEqual([
       ['DIG', 'DIG-45'],
@@ -274,56 +282,56 @@ describe('StartQueue', () => {
     ]);
   });
 
-  test('a 90 second start gap waits 90 seconds and reports the gap', () => {
+  test('a 90 second start gap waits 90 seconds and reports the gap', async () => {
     // given
     const { queue, startCard } = setup({ working: 4, limits: { startGapSeconds: 90 } });
     queue.start();
-    queue.add('DIG', 'DIG-45');
-    queue.add('DIG', 'DIG-46');
+    await queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-46');
     // when
-    vi.advanceTimersByTime(89_999);
+    await vi.advanceTimersByTimeAsync(89_999);
     // then
     expect(startCard).toHaveBeenCalledTimes(1);
     expect(queue.state()).toMatchObject({ waitingFor: 'pace', gapSeconds: 90 });
     // when
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
     // then
     expect(startCard).toHaveBeenCalledTimes(2);
   });
 
-  test('a start gap that grows while a card waits holds the start until the new gap', () => {
+  test('a start gap that grows while a card waits holds the start until the new gap', async () => {
     // given
     const { queue, startCard, limits } = setup({ working: 4 });
     queue.start();
-    queue.add('DIG', 'DIG-45');
-    queue.add('DIG', 'DIG-46');
+    await queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-46');
     limits.startGapSeconds = 90;
     // when
-    vi.advanceTimersByTime(89_999);
+    await vi.advanceTimersByTimeAsync(89_999);
     // then
     expect(startCard).toHaveBeenCalledTimes(1);
     expect(queue.state()).toMatchObject({ waitingFor: 'pace', gapSeconds: 90 });
     // when
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
     // then
     expect(startCard).toHaveBeenCalledTimes(2);
   });
 
-  test('a start gap that shrinks while a card waits starts it on the next recheck', () => {
+  test('a start gap that shrinks while a card waits starts it on the next recheck', async () => {
     // given
     const { queue, startCard, limits } = setup({ working: 4, limits: { startGapSeconds: 90 } });
     queue.start();
-    queue.add('DIG', 'DIG-45');
-    queue.add('DIG', 'DIG-46');
+    await queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-46');
     limits.startGapSeconds = 15;
     // when
-    vi.advanceTimersByTime(RECHECK_MS);
+    await vi.advanceTimersByTimeAsync(RECHECK_MS);
     // then
     expect(startCard).toHaveBeenCalledTimes(2);
     expect(queue.state().cards).toEqual([]);
   });
 
-  test('a long start gap still rechecks CPU and memory every 15 seconds', () => {
+  test('a long start gap still rechecks CPU and memory every 15 seconds', async () => {
     // given
     const { queue, startCard, load } = setup({
       load: { loadAverage: 8 },
@@ -333,7 +341,7 @@ describe('StartQueue', () => {
     queue.start();
     load.loadAverage = 1;
     // when
-    vi.advanceTimersByTime(RECHECK_MS);
+    await vi.advanceTimersByTimeAsync(RECHECK_MS);
     // then
     expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45');
   });
@@ -341,65 +349,65 @@ describe('StartQueue', () => {
   test.each([
     { name: 'the load average is at 0.8 per core', load: { loadAverage: 6.4, cores: 8 }, waitingFor: 'cpu' },
     { name: 'free memory is under the floor', load: { freeBytes: 1 * GIB }, waitingFor: 'memory' },
-  ])('stops starting past startAtOnce when $name', ({ load, waitingFor }) => {
+  ])('stops starting past startAtOnce when $name', async ({ load, waitingFor }) => {
     // given
     const { queue, startCard } = setup({ working: 4, load });
     // when
-    const result = queue.add('DIG', 'DIG-45');
+    const result = await queue.add('DIG', 'DIG-45');
     // then
     expect(result).toBeNull();
     expect(startCard).not.toHaveBeenCalled();
     expect(queue.state()).toMatchObject({ cards: queued('DIG-45'), waitingFor });
   });
 
-  test('never starts past maxWorking', () => {
+  test('never starts past maxWorking', async () => {
     // given
     const { queue, startCard } = setup({ working: 6, limits: { maxWorking: 6 } });
     queue.start();
     // when
-    const result = queue.add('DIG', 'DIG-45');
-    vi.advanceTimersByTime(RECHECK_MS * 4);
+    const result = await queue.add('DIG', 'DIG-45');
+    await vi.advanceTimersByTimeAsync(RECHECK_MS * 4);
     // then
     expect(result).toBeNull();
     expect(startCard).not.toHaveBeenCalled();
     expect(queue.state()).toMatchObject({ working: 6, limit: 6, waitingFor: 'room' });
   });
 
-  test('add returns the open tab of a card that is already open even when there is no room', () => {
+  test('add returns the open tab of a card that is already open even when there is no room', async () => {
     // given
     const { queue, tabs, startCard } = setup({ working: 4, limits: { maxWorking: 4 } });
     tabs.push(tab('DIG', 'DIG-45'));
     // when
-    const result = queue.add('DIG', 'DIG-45');
+    const result = await queue.add('DIG', 'DIG-45');
     // then
     expect(result).toEqual(tab('DIG', 'DIG-45'));
     expect(startCard).not.toHaveBeenCalled();
     expect(queue.state().cards).toEqual([]);
   });
 
-  test('add queues a card only once', () => {
+  test('add queues a card only once', async () => {
     // given
     const { queue } = setup({ working: 4, limits: { maxWorking: 4 } });
-    queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-45');
     // when
-    queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-45');
     // then
     expect(queue.state().cards).toEqual(queued('DIG-45'));
   });
 
-  test('add saves the queue and emits changed with the new state', () => {
+  test('add saves the queue and emits changed with the new state', async () => {
     // given
     const { queue, save } = setup({ working: 4, limits: { maxWorking: 4 } });
     const changed = vi.fn();
     queue.on('changed', changed);
     // when
-    queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-45');
     // then
     expect(save).toHaveBeenCalledWith(queued('DIG-45'));
     expect(changed).toHaveBeenLastCalledWith(queue.state());
   });
 
-  test('starts queued cards in order once a working tab stops', () => {
+  test('starts queued cards in order once a working tab stops', async () => {
     // given
     const { queue, startCard, setWorking } = setup({
       working: 4,
@@ -409,50 +417,52 @@ describe('StartQueue', () => {
     queue.start();
     // when
     setWorking(3);
+    await flush();
     // then
     expect(startCard.mock.calls).toEqual([['DIG', 'DIG-45']]);
     expect(queue.state().cards).toEqual(queued('DIG-46'));
   });
 
-  test('starts a queued card when the timer finds the load has dropped', () => {
+  test('starts a queued card when the timer finds the load has dropped', async () => {
     // given
     const { queue, startCard, load } = setup({ load: { loadAverage: 8 }, queued: queued('DIG-45') });
     queue.start();
     load.loadAverage = 1;
     // when
-    vi.advanceTimersByTime(RECHECK_MS);
+    await vi.advanceTimersByTimeAsync(RECHECK_MS);
     // then
     expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45');
   });
 
-  test('starts a queued card when a tab closes', () => {
+  test('starts a queued card when a tab closes', async () => {
     // given
     const { queue, sessions, startCard, load } = setup({ load: { freeBytes: 0 }, queued: queued('DIG-45') });
     queue.start();
     load.freeBytes = 8 * GIB;
     // when
     sessions.emit('changed', []);
+    await flush();
     // then
     expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45');
   });
 
-  test('starts nothing before start is called', () => {
+  test('starts nothing before start is called', async () => {
     // given
     const { sessions, startCard, setWorking } = setup({ queued: queued('DIG-45') });
     // when
     setWorking(0);
     sessions.emit('changed', []);
-    vi.advanceTimersByTime(RECHECK_MS);
+    await vi.advanceTimersByTimeAsync(RECHECK_MS);
     // then
     expect(startCard).not.toHaveBeenCalled();
   });
 
-  test('starts the cards restored from state once started', () => {
+  test('starts the cards restored from state once started', async () => {
     // given
     const { queue, startCard, save } = setup({ queued: queued('DIG-45', 'DIG-46') });
     // when
     queue.start();
-    vi.advanceTimersByTime(15_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     // then
     expect(startCard.mock.calls).toEqual([
       ['DIG', 'DIG-45'],
@@ -462,7 +472,7 @@ describe('StartQueue', () => {
     expect(save).toHaveBeenLastCalledWith([]);
   });
 
-  test('a failed queued start drops the card, keeps starting KEY: reason as the failure, and starts the next', () => {
+  test('a failed queued start drops the card, keeps starting KEY: reason as the failure, and starts the next', async () => {
     // given
     const { queue, startCard, logger } = setup({ queued: queued('DIG-45', 'DIG-46') });
     startCard.mockImplementationOnce(() => {
@@ -470,11 +480,12 @@ describe('StartQueue', () => {
     });
     // when
     queue.start();
+    await flush();
     // then
     expect(startCard.mock.calls).toEqual([['DIG', 'DIG-45']]);
     expect(queue.state()).toMatchObject({ cards: queued('DIG-46'), waitingFor: 'pace' });
     // when
-    vi.advanceTimersByTime(15_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     // then
     expect(startCard.mock.calls).toEqual([
       ['DIG', 'DIG-45'],
@@ -488,27 +499,28 @@ describe('StartQueue', () => {
     });
   });
 
-  test('a new add clears the last failure', () => {
+  test('a new add clears the last failure', async () => {
     // given
     const { queue, startCard } = setup({ queued: queued('DIG-45') });
     startCard.mockImplementationOnce(() => {
       throw new Error('no worktree');
     });
     queue.start();
+    await flush();
     // when
-    queue.add('DIG', 'DIG-46');
+    await queue.add('DIG', 'DIG-46');
     // then
     expect(queue.state().failure).toBeNull();
   });
 
-  test('add starts waiting cards in order when there is room again', () => {
+  test('add starts waiting cards in order when there is room again', async () => {
     // given
     const { queue, startCard, load } = setup({ load: { freeBytes: 0 }, queued: queued('DIG-45') });
     queue.start();
     load.freeBytes = 8 * GIB;
     // when
-    queue.add('DIG', 'DIG-46');
-    vi.advanceTimersByTime(15_000);
+    await queue.add('DIG', 'DIG-46');
+    await vi.advanceTimersByTimeAsync(15_000);
     // then
     expect(startCard.mock.calls).toEqual([
       ['DIG', 'DIG-45'],
@@ -517,7 +529,7 @@ describe('StartQueue', () => {
     expect(queue.state().cards).toEqual([]);
   });
 
-  test('a start that emits status during a pass starts each card once up to the limit', () => {
+  test('a start that emits status during a pass starts each card once up to the limit', async () => {
     // given
     const { queue, engine, startCard, save } = setup({
       working: 2,
@@ -534,7 +546,7 @@ describe('StartQueue', () => {
     });
     // when
     queue.start();
-    vi.advanceTimersByTime(15_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     // then
     expect(startCard.mock.calls).toEqual([
       ['DIG', 'DIG-45'],
@@ -545,12 +557,38 @@ describe('StartQueue', () => {
     expect(changed).toHaveBeenCalledTimes(2);
   });
 
+  test('add queues the card at once and creates its worktree before starting it', async () => {
+    // given
+    const { queue, startCard, prepare } = setup();
+    // when
+    await queue.add('DIG', 'DIG-45');
+    // then
+    expect(prepare).toHaveBeenCalledWith('DIG-45');
+    expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(startCard.mock.invocationCallOrder[0]);
+  });
+
+  test('a start still creating its worktree counts as working', async () => {
+    // given
+    const { queue, startCard, prepare } = setup({ working: 7 });
+    let finish: () => void = () => undefined;
+    prepare.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    queue.start();
+    const first = queue.add('DIG', 'DIG-45');
+    // when
+    await queue.add('DIG', 'DIG-46');
+    // then
+    expect(queue.state()).toMatchObject({ working: 8, cards: queued('DIG-46'), waitingFor: 'room' });
+    finish();
+    await first;
+    expect(startCard).toHaveBeenCalledTimes(1);
+  });
+
   test('a failed save is logged at error', async () => {
     // given
     const { queue, save, logger } = setup({ working: 4, limits: { maxWorking: 4 } });
     save.mockRejectedValueOnce(new Error('disk full'));
     // when
-    queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-45');
     await vi.waitFor(() => {
       expect(logger.error).toHaveBeenCalled();
     });
@@ -572,11 +610,11 @@ describe('StartQueue', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  test('queueing a card and starting it from the queue are logged at info', () => {
+  test('queueing a card and starting it from the queue are logged at info', async () => {
     // given
     const { queue, logger, setWorking } = setup({ working: 4, limits: { maxWorking: 4 } });
     queue.start();
-    queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-45');
     // when
     setWorking(0);
     // then
@@ -639,7 +677,7 @@ describe('StartQueue', () => {
     expect(queue.state().cards).toEqual(queued(...want));
   });
 
-  test('stop ends the timer and stops listening', () => {
+  test('stop ends the timer and stops listening', async () => {
     // given
     const { queue, sessions, startCard, setWorking, load } = setup({
       working: 4,
@@ -652,19 +690,19 @@ describe('StartQueue', () => {
     setWorking(0);
     sessions.emit('changed', []);
     load.loadAverage = 0;
-    vi.advanceTimersByTime(RECHECK_MS);
+    await vi.advanceTimersByTimeAsync(RECHECK_MS);
     // then
     expect(startCard).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  test('stop clears a pending pace recheck', () => {
+  test('stop clears a pending pace recheck', async () => {
     // given
     const { queue, startCard } = setup({ working: 4 });
     const stop = queue.start();
-    vi.advanceTimersByTime(5_000);
-    queue.add('DIG', 'DIG-45');
-    queue.add('DIG', 'DIG-46');
+    await vi.advanceTimersByTimeAsync(5_000);
+    await queue.add('DIG', 'DIG-45');
+    await queue.add('DIG', 'DIG-46');
     // when
     stop();
     // then

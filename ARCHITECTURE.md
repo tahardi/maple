@@ -100,14 +100,14 @@ count only once a launch has been up for 10 seconds, so the error a failed ssh p
 
 **Worktrees.** For each card tab the worktree tracker watches `worktreesDir` for folders named after the card key. A
 card may have several worktrees; the tab keeps one selected.
-Start creates the card's worktree before the card is queued, because Claude Code makes the `.git/worktrees`
-folder of the repo a session starts in read-only to the session's sandboxed commands. `src/main/git/cardWorktree/`
-reads the `git -C <repo> worktree add <path> -b <branch> --no-track origin/main` command from the card's Workflow and
-runs it with git hooks off, but only when the repo sits directly in the folder that holds `worktreesDir`, the path
-sits directly in `worktreesDir`, is named for the repo and the card key, and the branch is a plain name. Sessions
-can't write those repos' git config, so a card can't point Maple at a repo that runs commands. A failure is logged,
-and the session starts anyway. The session then enters the worktree with Claude Code's worktree tool, which makes its
-git metadata writable.
+The start queue creates the card's worktree just before it starts the card's session, because Claude Code makes the
+`.git/worktrees` folder of the repo a session starts in read-only to the session's sandboxed commands.
+`src/main/git/cardWorktree/` reads the `git -C <repo> worktree add <path> -b <branch> --no-track origin/main` command
+from the card's Workflow and runs it with git hooks off, but only when the repo sits directly in the folder that holds
+`worktreesDir`, the path sits directly in `worktreesDir`, is named for the repo and the card key, and the branch is a
+plain name. The repo's own git config still applies, so a session that can change it could make the fetch run a command.
+A failure is logged, and the session starts anyway. The session then enters the worktree with Claude Code's worktree
+tool, which makes its git metadata writable.
 
 **Closing.** Closing a tab kills its tmux session and remembers the card's session id in `closedSessions`. Opening the
 same card later resumes that session.

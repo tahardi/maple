@@ -293,6 +293,19 @@ async function start(): Promise<Zoom> {
     }),
     load: () => vmLoad.current(),
     queued: state.queue,
+    prepare: prepareCardWorktree({
+      getCard: async (key) => (await jira).getCard(key),
+      runner,
+      home,
+      worktreesDir: () => {
+        const current = config();
+        if (!current) {
+          throw new Error('creating worktree: config is not loaded');
+        }
+        return current.worktreesDir;
+      },
+      logger: appLogger,
+    }),
     save: (queue) => store.patch({ queue }),
   });
   const recorder = new EventRecorder({
@@ -378,19 +391,6 @@ async function start(): Promise<Zoom> {
     terminals,
     status,
     startQueue,
-    prepareWorktree: prepareCardWorktree({
-      getCard: async (key) => (await jira).getCard(key),
-      runner,
-      home,
-      worktreesDir: () => {
-        const current = config();
-        if (!current) {
-          throw new Error('creating worktree: config is not loaded');
-        }
-        return current.worktreesDir;
-      },
-      logger: appLogger,
-    }),
     prs: prPoller,
     jira,
     jiraCreds: creds,
