@@ -1,9 +1,3 @@
-## Describe your changes
-
-## Related Jira cards
-
-[title](https://taylorantoniohardin.atlassian.net/browse/MPL-)
-
 ## Pre-Merge Checklist
 
 If any of these checks are missing, please provide an explanation.
