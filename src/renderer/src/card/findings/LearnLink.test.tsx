@@ -179,6 +179,44 @@ describe('LearnLink', () => {
     expect(screen.queryByRole('button', { name: LEARN })).not.toBeInTheDocument();
   });
 
+  test('a lesson saved for later still offers Learn now', async () => {
+    // given
+    const { fromFinding } = setup();
+    render(<LearnLink tabId="t1" finding={finding({ lesson: lessonOf('later') })} working={false} lessons={[]} />);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Learn now' }));
+    // then
+    expect(fromFinding).toHaveBeenCalledWith('t1', 'F1', 'now');
+  });
+
+  test.each([
+    { name: 'Claude is working', working: true, dot: 'idle' as const, reason: 'Claude is working' },
+    {
+      name: 'the Learning session is busy',
+      working: false,
+      dot: 'working' as const,
+      reason: 'The Learning session is busy',
+    },
+  ])('Learn now after Save for later is disabled when $name', ({ working, dot, reason }) => {
+    // given
+    setup('/vault', [tabOf('t1', 'card', 'MPL-20'), tabOf('learn-1', 'learning', null)]);
+    useMaple.setState({ statuses: { 'learn-1': statusOf('learn-1', dot) } });
+    // when
+    render(<LearnLink tabId="t1" finding={finding({ lesson: lessonOf('later') })} working={working} lessons={[]} />);
+    // then
+    expect(screen.getByRole('button', { name: 'Learn now' })).toBeDisabled();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+  });
+
+  test('a lesson already started offers no Learn now', () => {
+    // given
+    setup();
+    // when
+    render(<LearnLink tabId="t1" finding={finding({ lesson: lessonOf('now') })} working={false} lessons={[]} />);
+    // then
+    expect(screen.queryByRole('button', { name: 'Learn now' })).not.toBeInTheDocument();
+  });
+
   test('Save for later shows Saved for later with Open lesson', async () => {
     // given
     setup();

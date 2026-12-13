@@ -32,17 +32,13 @@ describe('FindingCard', () => {
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(want);
   });
 
-  test.each([
-    { name: 'both', given: finding(glance), want: 'Possible · Small fix' },
-    { name: 'only fix size', given: finding({ fixSize: 'large' }), want: 'Large fix' },
-    { name: 'only likelihood', given: finding({ likelihood: 'unlikely' }), want: 'Unlikely' },
-    { name: 'neither', given: finding(), want: null },
-  ])('shows likelihood and fix size in the meta line: $name', ({ given, want }) => {
+  test('shows only the severity badge above the headline', () => {
     // given
     // when
-    const { container } = show(given);
+    show(finding(glance));
     // then
-    expect(container.querySelector('[data-part="meta"]')?.textContent ?? null).toBe(want);
+    expect(screen.queryByText(/Possible/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Small fix/)).not.toBeInTheDocument();
   });
 
   test('shows the severity badge', () => {
@@ -53,7 +49,7 @@ describe('FindingCard', () => {
     expect(screen.getByText('medium', { selector: 'span' })).toHaveAttribute('data-tone', 'warning');
   });
 
-  test('shows the four sections open in order', () => {
+  test('shows the four sections open in order with the walkthrough after them', () => {
     // given
     // when
     const { container } = show(finding({ visual: { path } }));
@@ -70,13 +66,11 @@ describe('FindingCard', () => {
     }
     expect(screen.queryByText('Full write-up')).not.toBeInTheDocument();
     const story = container.querySelector('details');
-    const impact = screen.getByText('They could read the Jira token.');
-    const how = screen.getByText('Someone who names a branch can run commands.');
-    expect(impact.compareDocumentPosition(story as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(how.compareDocumentPosition(story as Node) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    const fix = screen.getByText('Pass arguments as an array.');
+    expect(fix.compareDocumentPosition(story as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  test('folds the attack story with its step count', () => {
+  test('folds the attack story under Walkthrough an example', () => {
     // given
     // when
     const { container } = show(finding({ visual: { path, fixStopsAfter: 2 } }));
@@ -84,7 +78,7 @@ describe('FindingCard', () => {
     const details = container.querySelector('details');
     expect(details).not.toHaveAttribute('open');
     const folded = within(details as HTMLElement);
-    expect(folded.getByText('Show how it would happen (3 steps)', { selector: 'summary' })).toBeInTheDocument();
+    expect(folded.getByText('Walkthrough an example', { selector: 'summary' })).toBeInTheDocument();
     expect(folded.getByText('Reads the token.')).toBeInTheDocument();
     expect(folded.getByText('The fix stops it here.')).toBeInTheDocument();
   });
@@ -95,7 +89,7 @@ describe('FindingCard', () => {
     const { container } = show(finding({ visual: { reach: { now: ['Run commands.'], afterFix: [] } } }));
     // then
     expect(container.querySelector('details')).toBeNull();
-    expect(screen.queryByText(/Show how it would happen/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Walkthrough an example')).not.toBeInTheDocument();
   });
 
   test('no longer shows chips, where, or what an attacker can do', () => {
@@ -118,7 +112,7 @@ describe('FindingCard', () => {
     // when
     show(finding(glance));
     // then
-    const agree = screen.getByRole('button', { name: 'Agree: Fix now' });
+    const agree = screen.getByRole('button', { name: 'Fix now ▾' });
     const learn = screen.getByRole('button', { name: 'Learn about this kind of problem' });
     expect(agree.compareDocumentPosition(learn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(agree.closest('[data-part="decide"]')).not.toContainElement(learn);

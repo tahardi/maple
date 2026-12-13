@@ -177,26 +177,24 @@ describe('FindingsView', () => {
   });
 
   test.each([
-    { name: 'a decided finding is not handed over', given: [finding({ decision: decided })], want: true },
-    {
-      name: 'only handed-over findings are decided',
-      given: [finding({ decision: decided, handedOver: true }), finding({ id: 'F2' })],
-      want: false,
-    },
-    {
-      name: 'one finding is handed over and another is newly decided',
-      given: [finding({ decision: decided, handedOver: true }), finding({ id: 'F2', decision: decided })],
-      want: true,
-    },
-    { name: 'only undecided findings', given: [finding()], want: false },
-    { name: 'the decided finding is marked applied', given: [finding({ decision: decided, applied })], want: false },
-  ])('shows Apply decisions: $want when $name', ({ given, want }) => {
+    { name: 'only undecided findings', given: [finding()] },
+    { name: 'every finding is applied', given: [finding({ decision: decided, applied })] },
+    { name: 'a decided finding', given: [finding({ decision: decided })] },
+  ])('always shows Apply decisions when $name', ({ given }) => {
     // given
     const file = findingsFile(given);
     // when
     render(<FindingsView tabId="t1" file={file} error={null} />);
     // then
-    expect(screen.queryByRole('button', { name: 'Apply decisions' }) !== null).toBe(want);
+    expect(screen.getByRole('button', { name: 'Apply decisions' })).toBeInTheDocument();
+  });
+
+  test('shows no Apply decisions without findings', () => {
+    // given
+    // when
+    render(<FindingsView tabId="t1" file={findingsFile([])} error={null} />);
+    // then
+    expect(screen.queryByRole('button', { name: 'Apply decisions' })).not.toBeInTheDocument();
   });
 
   test('shows the read error in a notice', () => {
@@ -234,25 +232,24 @@ describe('FindingsView', () => {
     // when
     render(<FindingsView tabId="t1" file={file} error={null} />);
     // then
-    const decide = screen.getByRole('button', { name: 'Decide ▾' });
+    const decide = screen.getByRole('button', { name: 'Choose ▾' });
     if (reason === null) {
       expect(decide).toBeEnabled();
     } else {
       expect(decide).toBeDisabled();
-      expect(screen.getByText(reason)).toBeInTheDocument();
+      expect(within(screen.getByRole('article')).getByText(reason)).toBeInTheDocument();
     }
   });
 
-  test('folds the attack story between What could happen and What makes it possible', () => {
+  test('folds the walkthrough after How to fix it', () => {
     // given
     const file = findingsFile([finding({ id: 'F1', visual })]);
     // when
     render(<FindingsView tabId="t1" file={file} error={null} />);
     // then
     const full = screen.getByRole('article');
-    const summary = within(full).getByText('Show how it would happen (2 steps)');
-    expect(follows(summary, within(full).getByRole('heading', { name: 'What could happen' }))).toBe(true);
-    expect(follows(within(full).getByRole('heading', { name: 'What makes it possible' }), summary)).toBe(true);
+    const summary = within(full).getByText('Walkthrough an example');
+    expect(follows(summary, within(full).getByRole('heading', { name: 'How to fix it' }))).toBe(true);
     expect(within(full).getByText('Opens a pull request.')).toBeInTheDocument();
     expect(within(full).queryByText('the branch name')).not.toBeInTheDocument();
     expect(within(full).queryByText('Run commands.')).not.toBeInTheDocument();
@@ -264,7 +261,7 @@ describe('FindingsView', () => {
     // when
     render(<FindingsView tabId="t1" file={file} error={null} />);
     // then
-    expect(screen.queryByText(/Show how it would happen/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Walkthrough an example')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: "What's wrong" })).toBeInTheDocument();
   });
 

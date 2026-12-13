@@ -99,6 +99,20 @@ export function LearnLink({ tabId, finding, working, lessons }: LearnLinkProps) 
             busyLabel="Opening…"
             onClick={() => void openNote(lesson.note)}
           />
+          {lesson.mode === 'later' && (
+            <>
+              <span aria-hidden="true">·</span>
+              <Button
+                label="Learn now"
+                variant="link"
+                disabled={nowReason !== null || pending !== null}
+                reason={nowReason}
+                busy={pending === 'now'}
+                busyLabel="Starting…"
+                onClick={() => void learn('now')}
+              />
+            </>
+          )}
         </div>
       )}
       {known && (

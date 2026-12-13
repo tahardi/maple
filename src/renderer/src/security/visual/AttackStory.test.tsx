@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { AttackStory } from './AttackStory';
+import css from './AttackStory.module.css?raw';
 
 const zoned = [
   { actor: 'a stranger', step: 'Names a branch with a shell command in it.', zone: 'desktop' },
@@ -57,7 +58,7 @@ describe('AttackStory', () => {
     expect(screen.queryByText('desktop')).not.toBeInTheDocument();
   });
 
-  test('marks where the fix stops it and strikes the later steps', () => {
+  test('marks where the fix stops it and greys the later steps', () => {
     // given
     // when
     render(<AttackStory steps={plain} fixStopsAfter={2} />);
@@ -66,6 +67,15 @@ describe('AttackStory', () => {
     expect(note?.previousElementSibling).toBe(step('Runs a shell command.'));
     expect(step('Reads the token.')).toHaveAttribute('data-stopped', 'true');
     expect(step('Runs a shell command.')).not.toHaveAttribute('data-stopped');
+  });
+
+  test('greys stopped steps without striking them through', () => {
+    // given
+    const source = css;
+    // when
+    const struck = source.includes('line-through');
+    // then
+    expect(struck).toBe(false);
   });
 
   test('shows no stop note without fixStopsAfter', () => {

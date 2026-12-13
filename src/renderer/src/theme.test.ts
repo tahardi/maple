@@ -68,6 +68,7 @@ const palette = [
   ['--font-lg', '14px'],
   ['--font-xl', '16px'],
   ['--font-reading', '15px'],
+  ['--font-subheading', '17px'],
   ['--font-heading', '20px'],
   ['--space-1', '4px'],
   ['--space-2', '8px'],

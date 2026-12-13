@@ -4,7 +4,6 @@ import type { FindingDecision } from '@shared/types/findings/findingDecision';
 import type { DecisionInput } from '@shared/types/findings/decisionInput';
 import type { Severity } from '@shared/types/findings/severity';
 import { errorText } from '@shared/errors/errorText';
-import { Badge } from '@renderer/shell/blocks/Badge';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import { useDismiss } from '@renderer/shell/menu/useDismiss';
@@ -14,8 +13,6 @@ import { DECISION_LABELS } from './decisionLabels';
 import styles from './FindingCard.module.css';
 
 type Kind = FindingDecision['kind'];
-
-type Trigger = 'agree' | 'menu' | 'change';
 
 const CHOICES: readonly { kind: Kind; note: string }[] = [
   { kind: 'fix-now', note: 'Claude fixes it in this pull request.' },
@@ -44,9 +41,9 @@ function lockReason(finding: Finding, working: boolean): string | null {
 }
 
 export function DecisionBox({ tabId, finding, working }: DecisionBoxProps) {
-  const [pending, setPending] = useState<Trigger | null>(null);
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [accepting, setAccepting] = useState<Trigger | null>(null);
+  const [accepting, setAccepting] = useState(false);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -56,13 +53,14 @@ export function DecisionBox({ tabId, finding, working }: DecisionBoxProps) {
   useDismiss(root, open, close);
   const onMenuKeyDown = useMenuKeys(menu, open);
   const locked = lockReason(finding, working);
-  const blocked = locked !== null || pending !== null;
   const recommend = finding.recommend ?? null;
+  const decision = finding.decision;
+  const chosen = decision?.kind ?? recommend?.decision ?? null;
   const fingerprint = finding.fingerprint ?? '';
 
-  const run = async (from: Trigger, call: () => Promise<void>): Promise<boolean> => {
+  const run = async (call: () => Promise<void>): Promise<boolean> => {
     setOpen(false);
-    setPending(from);
+    setPending(true);
     setError(null);
     try {
       await call();
@@ -71,135 +69,105 @@ export function DecisionBox({ tabId, finding, working }: DecisionBoxProps) {
       setError(errorText(err));
       return false;
     } finally {
-      setPending(null);
+      setPending(false);
     }
   };
 
-  const decide = (from: Trigger, decision: DecisionInput | null) =>
-    run(from, () => window.maple.findings.decide(tabId, finding.id, fingerprint, decision));
+  const decide = (input: DecisionInput) =>
+    run(() => window.maple.findings.decide(tabId, finding.id, fingerprint, input));
 
-  const choose = (from: Trigger, kind: Kind) => {
+  const choose = (kind: Kind) => {
+    setOpen(false);
+    if (kind === decision?.kind) {
+      return;
+    }
     if (kind === 'accept-risk') {
-      setOpen(false);
       setError(null);
-      setAccepting(from);
+      setAccepting(true);
     } else {
-      void decide(from, { kind, reason: null });
+      void decide({ kind, reason: null });
     }
   };
 
   const override = (severity: Severity) => {
     const next = finding.severityOverride === severity ? null : severity;
-    void run('menu', () => window.maple.findings.override(tabId, finding.id, fingerprint, next));
+    void run(() => window.maple.findings.override(tabId, finding.id, fingerprint, next));
   };
-
-  const decision = finding.decision;
-  const choices = CHOICES.filter((choice) => choice.kind !== recommend?.decision);
 
   return (
     <div className={styles.decisions}>
-      {decision !== null ? (
-        <>
-          <div className={styles.buttons}>
-            <span>Decided:</span>
-            <Badge>{DECISION_LABELS[decision.kind]}</Badge>
-            <Button
-              label="Change"
-              disabled={blocked}
-              busy={pending === 'change'}
-              busyLabel="Saving…"
-              onClick={() => void decide('change', null)}
-            />
-          </div>
-          {decision.reason != null && <p className={styles.reason}>{`Reason: ${decision.reason}`}</p>}
-        </>
-      ) : (
-        <>
-          {recommend !== null && (
-            <p className={styles.text}>
-              <strong>{`Claude suggests: ${DECISION_LABELS[recommend.decision].toLowerCase()}.`}</strong>{' '}
-              <span>{recommend.why}</span>
-            </p>
-          )}
-          <div className={styles.buttons}>
-            {recommend !== null && (
-              <Button
-                label={`Agree: ${DECISION_LABELS[recommend.decision]}`}
-                variant="primary"
-                disabled={blocked}
-                busy={pending === 'agree'}
-                busyLabel="Saving…"
+      {recommend !== null && (
+        <p className={styles.text}>
+          <strong>{`Claude suggests: ${DECISION_LABELS[recommend.decision].toLowerCase()}.`}</strong>{' '}
+          <span>{recommend.why}</span>
+        </p>
+      )}
+      <div ref={root} className={styles.menuAnchor}>
+        <Button
+          label={`${chosen === null ? 'Choose' : DECISION_LABELS[chosen]} ▾`}
+          variant="primary"
+          disabled={locked !== null}
+          busy={pending}
+          busyLabel="Saving…"
+          haspopup="menu"
+          expanded={open}
+          onClick={() => {
+            setOpen(!open);
+          }}
+        />
+        {open && (
+          <div ref={menu} role="menu" className={styles.menu} onKeyDown={onMenuKeyDown}>
+            {CHOICES.map(({ kind, note }) => (
+              <button
+                key={kind}
+                type="button"
+                role="menuitemradio"
+                aria-checked={chosen === kind}
                 onClick={() => {
-                  choose('agree', recommend.decision);
+                  choose(kind);
                 }}
-              />
-            )}
-            <div ref={root} className={styles.menuAnchor}>
-              <Button
-                label={recommend !== null ? 'Decide differently ▾' : 'Decide ▾'}
-                disabled={blocked}
-                busy={pending === 'menu'}
-                busyLabel="Saving…"
-                haspopup="menu"
-                expanded={open}
-                onClick={() => {
-                  setOpen(!open);
-                }}
-              />
-              {open && (
-                <div ref={menu} role="menu" className={styles.menu} onKeyDown={onMenuKeyDown}>
-                  {choices.map(({ kind, note }) => (
-                    <button
-                      key={kind}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        choose('menu', kind);
-                      }}
-                    >
-                      <span>{DECISION_LABELS[kind]}</span>
-                      <span className={styles.menuNote}>{note}</span>
-                    </button>
-                  ))}
-                  <hr className={styles.divider} />
-                  <div className={styles.severityRow}>
-                    <span className={styles.menuNote}>Severity</span>
-                    {SEVERITIES.map(({ value, label }) => (
-                      <button
-                        key={value}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={finding.severityOverride === value}
-                        onClick={() => {
-                          override(value);
-                        }}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              >
+                <span>{DECISION_LABELS[kind]}</span>
+                <span className={styles.menuNote}>{note}</span>
+              </button>
+            ))}
+            <hr className={styles.divider} />
+            <div className={styles.severityRow}>
+              <span className={styles.menuNote}>Severity</span>
+              {SEVERITIES.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={finding.severityOverride === value}
+                  onClick={() => {
+                    override(value);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
-        </>
-      )}
+        )}
+      </div>
+      {decision?.reason != null && <p className={styles.reason}>{`Reason: ${decision.reason}`}</p>}
       {locked !== null && <span className={styles.locked}>{locked}</span>}
-      {error !== null && accepting === null && <Notice tone="danger">{error}</Notice>}
-      {accepting !== null && (
+      {error !== null && !accepting && <Notice tone="danger">{error}</Notice>}
+      {accepting && (
         <AcceptRiskDialog
-          initialReason={recommend?.decision === 'accept-risk' ? recommend.why : ''}
-          busy={pending !== null}
+          initialReason={decision?.reason ?? (recommend?.decision === 'accept-risk' ? recommend.why : '')}
+          busy={pending}
           error={error}
           onConfirm={(reason) => {
-            void decide(accepting, { kind: 'accept-risk', reason }).then((saved) => {
+            void decide({ kind: 'accept-risk', reason }).then((saved) => {
               if (saved) {
-                setAccepting(null);
+                setAccepting(false);
               }
             });
           }}
           onClose={() => {
-            setAccepting(null);
+            setAccepting(false);
           }}
         />
       )}
