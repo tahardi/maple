@@ -44,6 +44,7 @@ try_config_dir := $(CURDIR)/.maple-try
 ifneq ($(in_vm),)
 try_config_src := $(HOME)/.config/maple/config.json
 vm_env := MAPLE_LOCAL_RUNNER=1 DISPLAY=$${DISPLAY:-:1}
+export ELECTRON_GET_USE_PROXY := 1
 else
 try_config_src := $(HOME)/.config/maple-vm/config.json
 vm_env :=

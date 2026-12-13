@@ -46,6 +46,8 @@ It uses your real Jira projects, so give every made-up test card the `test-card`
 
 ### In the VM
 
+The VM build does not install everything Maple needs yet. As root in the VM, install `make`, `g++`, and `python3`, and load `resources/apparmor/maple` with `@HOME@` set to `/home/dev`, so Electron's sandbox can start. A rebuilt VM needs both again. The first build also downloads Electron, so Xena asks on the desktop whether to allow `www.electronjs.org` and `artifacts.electronjs.org`.
+
 Run `make try` in a worktree in the VM, then open the viewer from the desktop:
 
 ```bash
@@ -58,9 +60,8 @@ The VM's config lives at `/home/dev/.config/maple/config.json`, and its project 
 
 ```bash
 config=$(jq 'del(.remote)' ~/.config/maple-vm/config.json) && printf '%s\n' "$config" | ssh \
-    -i ~/.ssh/id_ed25519_sk \
-    -o UserKnownHostsFile=~/.config/xena/known_hosts \
-    dev@192.168.150.10 \
+    -F ~/.config/xena/ssh_config \
+    xena-dev \
     'mkdir -p ~/.config/maple && set -C && cat > ~/.config/maple/config.json'
 ```
 
