@@ -1,0 +1,9 @@
+.block {
+  position: relative;
+}
+
+.block > button {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+}

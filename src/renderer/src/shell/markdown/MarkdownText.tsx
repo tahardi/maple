@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CodeBlock } from './CodeBlock';
+import { CopyBlock } from './CopyBlock';
 import styles from './MarkdownText.module.css';
 
 function Link({ href, children }: { href?: string; children?: ReactNode }) {
@@ -22,6 +23,7 @@ const COMPONENTS: Components = {
     }
     return <code className={className}>{children}</code>;
   },
+  pre: ({ children }) => <CopyBlock>{children}</CopyBlock>,
 };
 
 function limitLinks(linkHosts: readonly string[] | undefined): Components {

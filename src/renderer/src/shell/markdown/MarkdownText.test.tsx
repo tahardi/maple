@@ -114,4 +114,21 @@ describe('MarkdownText', () => {
     expect(highlightCode).not.toHaveBeenCalled();
     expect(screen.getByText('const a = 1')).toBeInTheDocument();
   });
+
+  test.each([
+    { name: 'with a language', text: '```bash\nmake try\n```' },
+    { name: 'without a language', text: '```\nmake try\n```' },
+  ])('puts a Copy button on a fenced block $name', ({ text }) => {
+    // given
+    render(<MarkdownText text={text} />);
+    // then
+    expect(screen.getAllByRole('button', { name: 'Copy code' })).toHaveLength(1);
+  });
+
+  test('puts no Copy button on inline code', () => {
+    // given
+    render(<MarkdownText text="run `make try`" />);
+    // then
+    expect(screen.queryByRole('button', { name: 'Copy code' })).not.toBeInTheDocument();
+  });
 });
