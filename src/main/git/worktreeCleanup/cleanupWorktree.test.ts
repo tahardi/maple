@@ -44,6 +44,33 @@ describe('cleanupWorktree', () => {
     expect(branches()).toBe('');
   });
 
+  test('removes a worktree that holds only ignored files', async () => {
+    // given
+    const head = gitOut(worktree, 'rev-parse', 'HEAD');
+    writeFileSync(join(worktree, 'ignored.log'), 'x\n');
+
+    // when
+    const got = await cleanupWorktree(runner, worktree, head);
+
+    // then
+    expect(got).toEqual({ kind: 'removed', branch: 'feature' });
+    expect(existsSync(worktree)).toBe(false);
+  });
+
+  test('stops at a failing git step and keeps the branch', async () => {
+    // given
+    const head = gitOut(worktree, 'rev-parse', 'HEAD');
+    gitIn(repo, 'worktree', 'lock', worktree);
+
+    // when
+    const got = cleanupWorktree(runner, worktree, head);
+
+    // then
+    await expect(got).rejects.toThrow('removing worktree: running git worktree remove');
+    expect(existsSync(worktree)).toBe(true);
+    expect(branches()).toContain('feature');
+  });
+
   test.each([
     {
       reason: 'uncommitted changes',

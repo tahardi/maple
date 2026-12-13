@@ -7,9 +7,11 @@ import { appLogger, type Logger } from '@main/app/log/log';
 import type { Runner } from '@main/remote/runner';
 import type { SessionManager } from '@main/sessions/SessionManager';
 import type { StatusEngine } from '@main/sessions/StatusEngine';
+import { withTimeout } from '@main/util/withTimeout';
 import { cleanupWorktree } from './cleanupWorktree';
 
 export const POLL_MS = 120_000;
+export const LOOKUP_TIMEOUT_MS = 30_000;
 
 export type WorktreeCleanupDeps = {
   sessions: SessionManager;
@@ -65,10 +67,7 @@ export class WorktreeCleanup {
 
   private async checkTab(tab: TabState): Promise<void> {
     for (const worktree of tabWorktrees(tab)) {
-      const data = await this.deps.pr(tab.id, worktree).then(
-        (found) => found.data,
-        () => null,
-      );
+      const data = await this.lookup(tab.id, worktree);
       if (data === null || (data.state !== 'MERGED' && data.state !== 'CLOSED')) {
         continue;
       }
@@ -77,6 +76,19 @@ export class WorktreeCleanup {
       }
       this.tried.set(worktree, data.headSha);
       await this.clean(worktree, data.headSha);
+    }
+  }
+
+  private async lookup(tabId: string, worktree: string): Promise<PrInfo | null> {
+    try {
+      const { data, error } = await withTimeout(this.deps.pr(tabId, worktree), LOOKUP_TIMEOUT_MS);
+      if (error !== null) {
+        throw new Error(error);
+      }
+      return data;
+    } catch (err) {
+      this.log.warn('worktree', `looking up PR for ${worktree}: ${errorText(err)}`);
+      return null;
     }
   }
 
