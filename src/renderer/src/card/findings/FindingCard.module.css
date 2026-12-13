@@ -109,25 +109,6 @@
   overflow-wrap: anywhere;
 }
 
-.link {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.link:hover:enabled {
-  text-decoration: underline;
-}
-
-.link:disabled {
-  color: var(--text-muted);
-  cursor: default;
-}
-
 .menuAnchor {
   position: relative;
   display: flex;

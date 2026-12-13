@@ -134,6 +134,8 @@ describe('visualSchema', () => {
     { value: 0, steps: 3, want: undefined },
     { value: 1.5, steps: 3, want: undefined },
     { value: 1, steps: 0, want: undefined },
+    { value: '2', steps: 3, want: undefined },
+    { value: true, steps: 3, want: undefined },
   ])('fixStopsAfter $value with $steps steps keeps $want', ({ value, steps, want }) => {
     // given
     const path = threeSteps.slice(0, steps);

@@ -108,6 +108,21 @@ body {
   border-color: var(--danger);
 }
 
+:where(button[data-variant='link']) {
+  padding: 0;
+  border: none;
+  color: var(--link);
+  text-align: left;
+}
+
+:where(button[data-variant='link']:hover:enabled) {
+  text-decoration: underline;
+}
+
+:where(button[data-variant='link']:disabled) {
+  border: none;
+}
+
 :where(button[data-variant='primary']:hover:enabled, button[aria-pressed='true']:hover:enabled) {
   filter: brightness(1.2);
 }

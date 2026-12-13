@@ -108,6 +108,54 @@ describe('LearnLink', () => {
     expect(within(menu).getByText('The Learning session is busy')).toBeInTheDocument();
   });
 
+  test('Escape closes the Learn menu', async () => {
+    // given
+    setup();
+    render(<LearnLink tabId="t1" finding={finding()} working={false} lessons={[]} />);
+    await openMenu();
+    // when
+    await userEvent.keyboard('{Escape}');
+    // then
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  test.each([
+    { name: 'the Learn link', lessons: [], given: finding(), label: LEARN },
+    { name: 'the known-class link', lessons: KNOWN, given: finding(), label: KNOWN_LINK },
+    { name: 'Open lesson', lessons: [], given: finding({ lesson: lessonOf('later') }), label: 'Open lesson' },
+  ])('$name is drawn as a link', ({ lessons, given, label }) => {
+    // given
+    setup();
+    // when
+    render(<LearnLink tabId="t1" finding={given} working={false} lessons={lessons} />);
+    // then
+    expect(screen.getByRole('button', { name: label })).toHaveAttribute('data-variant', 'link');
+  });
+
+  test('Open lesson shows Opening… while it waits', async () => {
+    // given
+    setup();
+    fakeMaple({ tabs: { openLearning: vi.fn(() => new Promise<TabState>(() => undefined)), setActive: vi.fn() } });
+    render(<LearnLink tabId="t1" finding={finding({ lesson: lessonOf('later') })} working={false} lessons={[]} />);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Open lesson' }));
+    // then
+    expect(screen.getByRole('button', { name: 'Opening…' })).toBeDisabled();
+  });
+
+  test('a failed Open lesson shows its error', async () => {
+    // given
+    setup();
+    fakeMaple({
+      tabs: { openLearning: vi.fn(() => Promise.reject(new Error('opening learning tab: no project'))) },
+    });
+    render(<LearnLink tabId="t1" finding={finding({ lesson: lessonOf('later') })} working={false} lessons={[]} />);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Open lesson' }));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('opening learning tab: no project');
+  });
+
   test('shows nothing without a vaultDir', () => {
     // given
     setup(null);

@@ -4,6 +4,7 @@ import type { FindingLesson } from '@shared/types/findings/findingLesson';
 import type { LessonSummary } from '@shared/types/learning/lessonSummary';
 import { errorText } from '@shared/errors/errorText';
 import { lessonClass } from '@shared/learning/lessonClass';
+import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import { useDismiss } from '@renderer/shell/menu/useDismiss';
 import { useMenuKeys } from '@renderer/shell/menu/useMenuKeys';
@@ -90,46 +91,42 @@ export function LearnLink({ tabId, finding, working, lessons }: LearnLinkProps) 
         <div className={styles.buttons}>
           <span className={styles.locked}>{lesson.mode === 'now' ? 'Lesson started' : 'Saved for later'}</span>
           <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            className={styles.link}
+          <Button
+            label="Open lesson"
+            variant="link"
             disabled={pending !== null}
-            aria-busy={pending === 'open' || undefined}
+            busy={pending === 'open'}
+            busyLabel="Opening…"
             onClick={() => void openNote(lesson.note)}
-          >
-            {pending === 'open' ? 'Opening…' : 'Open lesson'}
-          </button>
+          />
         </div>
       )}
       {known && (
         <div className={styles.buttons}>
-          <button
-            type="button"
-            className={styles.link}
+          <Button
+            label="Open the lesson on this kind of problem"
+            variant="link"
             disabled={nowReason !== null || pending !== null}
-            aria-busy={pending === 'now' || undefined}
+            reason={nowReason}
+            busy={pending === 'now'}
+            busyLabel="Opening…"
             onClick={() => void learn('now')}
-          >
-            {pending === 'now' ? 'Opening…' : 'Open the lesson on this kind of problem'}
-          </button>
-          {nowReason !== null && <span className={styles.locked}>{nowReason}</span>}
+          />
         </div>
       )}
       {lesson === null && !known && (
         <div ref={root} className={styles.menuAnchor}>
-          <button
-            type="button"
-            className={styles.link}
-            disabled={pending !== null}
-            aria-busy={pending !== null || undefined}
-            aria-haspopup="menu"
-            aria-expanded={open}
+          <Button
+            label="Learn about this kind of problem"
+            variant="link"
+            busy={pending !== null}
+            busyLabel="Saving…"
+            haspopup="menu"
+            expanded={open}
             onClick={() => {
               setOpen(!open);
             }}
-          >
-            {pending !== null ? 'Saving…' : 'Learn about this kind of problem'}
-          </button>
+          />
           {open && (
             <div ref={menu} role="menu" className={styles.menu} onKeyDown={onMenuKeyDown}>
               {choices.map(({ mode, label, note, reason }) => (

@@ -140,6 +140,8 @@ export function DecisionBox({ tabId, finding, working }: DecisionBoxProps) {
                 disabled={blocked}
                 busy={pending === 'menu'}
                 busyLabel="Saving…"
+                haspopup="menu"
+                expanded={open}
                 onClick={() => {
                   setOpen(!open);
                 }}

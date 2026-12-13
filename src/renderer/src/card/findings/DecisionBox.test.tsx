@@ -314,6 +314,43 @@ describe('DecisionBox', () => {
     expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
   });
 
+  test('the menu button says it opens a menu and whether it is open', async () => {
+    // given
+    fakeFindings();
+    render(<DecisionBox tabId="t1" finding={finding()} working={false} />);
+    const button = screen.getByRole('button', { name: 'Decide ▾' });
+    expect(button).toHaveAttribute('aria-haspopup', 'menu');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    // when
+    await userEvent.click(button);
+    // then
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('Change waiting on IPC shows Saving…', async () => {
+    // given
+    fakeMaple({ findings: { decide: vi.fn(() => new Promise<void>(() => undefined)) } });
+    const decision = { kind: 'fix-later' as const, reason: null, decidedAt };
+    render(<DecisionBox tabId="t1" finding={finding({ decision })} working={false} />);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }));
+    // then
+    expect(screen.getByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-busy', 'true');
+  });
+
+  test('a failed Change shows its error', async () => {
+    // given
+    fakeMaple({ findings: { decide: vi.fn(() => Promise.reject(new Error('deciding finding: Claude is working'))) } });
+    const decision = { kind: 'fix-later' as const, reason: null, decidedAt };
+    render(<DecisionBox tabId="t1" finding={finding({ decision })} working={false} />);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }));
+    // then
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('deciding finding: Claude is working');
+    });
+  });
+
   test('Escape closes the menu', async () => {
     // given
     fakeFindings();
