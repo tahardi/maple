@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import { CodeBlock } from './CodeBlock';
 import { CopyBlock } from './CopyBlock';
 import styles from './MarkdownText.module.css';
+import { sourceText } from './sourceText';
 
 function Link({ href, children }: { href?: string; children?: ReactNode }) {
   return (
@@ -14,17 +15,8 @@ function Link({ href, children }: { href?: string; children?: ReactNode }) {
   );
 }
 
-type SourceNode = { type: string; value?: string; children?: readonly SourceNode[] };
-
-function sourceText(node: SourceNode | undefined): string {
-  if (node === undefined) {
-    return '';
-  }
-  return node.value ?? (node.children ?? []).map(sourceText).join('');
-}
-
 function Pre({ node, children }: ExtraProps & { children?: ReactNode }) {
-  return <CopyBlock text={sourceText(node).replace(/\n$/, '')}>{children}</CopyBlock>;
+  return <CopyBlock text={sourceText(node)}>{children}</CopyBlock>;
 }
 
 const COMPONENTS: Components = {
