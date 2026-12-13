@@ -86,6 +86,7 @@ define launcher
     'Name=$(2)' \
     'Exec=$(login_shell) -ic "$(3) exec $(app_dir)/maple --ozone-platform=x11"' \
     'Icon=$(HOME)/.local/share/icons/maple.png' \
+    'StartupWMClass=maple' \
     'Terminal=false' \
     'Categories=Development;' \
     > $(apps_dir)/$(1).desktop
