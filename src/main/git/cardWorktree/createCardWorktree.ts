@@ -18,7 +18,12 @@ async function git(runner: Runner, repo: string, args: string[], okCodes = [0]):
 }
 
 export async function createCardWorktree(runner: Runner, { repo, path, branch }: WorktreePlan): Promise<boolean> {
-  const exists = await runner.exec(['test', '-e', path]);
+  let exists: ExecResult;
+  try {
+    exists = await runner.exec(['test', '-e', path]);
+  } catch (err) {
+    throw new Error(`creating worktree: checking ${path}: ${errorText(err)}`, { cause: err });
+  }
   if (exists.code === 0) {
     return false;
   }

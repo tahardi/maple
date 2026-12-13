@@ -1,8 +1,9 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { LocalRunner } from '@main/remote/localRunner';
+import { fakeRunner } from '@main/testing/fakeRunner';
 import { buildRepo, gitIn, gitOut } from '../testRepo';
 import { createCardWorktree } from './createCardWorktree';
 
@@ -61,6 +62,16 @@ describe('createCardWorktree', () => {
     // then
     await expect(run).rejects.toThrow(/^creating worktree: running git worktree add /);
     expect(existsSync(path)).toBe(false);
+  });
+
+  test('names the existence check when it fails', async () => {
+    // given
+    const exec = vi.fn(() => Promise.reject(new Error('running command: timing out after 30000ms')));
+    const path = join(root, 'wts', 'repo-mpl-7-thing');
+    // when
+    const run = createCardWorktree(fakeRunner({ exec }), { repo, path, branch: 'mpl-7-thing' });
+    // then
+    await expect(run).rejects.toThrow(`creating worktree: checking ${path}: running command: timing out after 30000ms`);
   });
 
   test('fails with the git error when the repo is not a repo', async () => {

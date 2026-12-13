@@ -37,7 +37,10 @@ describe('worktreePlan', () => {
     { name: 'a repo outside the code folder', text: line.replaceAll('~/code/maple', '/tmp/evil') },
     { name: 'a repo nested deeper', text: line.replaceAll('~/code/maple', '~/code/a/maple') },
     { name: 'a repo in the worktrees folder', text: line.replaceAll('~/code/maple', '~/code/wts/evil') },
-    { name: 'the worktrees folder as the repo', text: line.replace('-C ~/code/maple', '-C ~/code/wts') },
+    {
+      name: 'the worktrees folder as the repo',
+      text: line.replace('-C ~/code/maple', '-C ~/code/wts').replace('wts/maple-', 'wts/wts-'),
+    },
     { name: 'a path named for another repo', text: line.replace('-C ~/code/maple', '-C ~/code/dotclaude') },
     { name: 'a repo with dot segments', text: line.replaceAll('~/code/maple', '~/code/../maple') },
     {
