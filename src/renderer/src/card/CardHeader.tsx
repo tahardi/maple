@@ -23,8 +23,6 @@ type Props = {
   findingsLabel: string | null;
   findingsNeedYou: boolean;
   onOpenFindings: () => void;
-  commentCount: number;
-  onOpenComments: () => void;
 };
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact' });
@@ -59,8 +57,6 @@ export function CardHeader({
   findingsLabel,
   findingsNeedYou,
   onOpenFindings,
-  commentCount,
-  onOpenComments,
 }: Props) {
   const info = pr?.data ?? null;
   const fetchedNone = pr !== null && info === null && pr.error === null && pr.fetchedAt !== null;
@@ -87,9 +83,6 @@ export function CardHeader({
             ↗
           </a>
           {ci}
-          <button className={styles.comments} onClick={onOpenComments}>
-            {`Comments (${String(commentCount)})`}
-          </button>
         </>
       )}
       {findingsLabel !== null && (
