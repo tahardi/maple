@@ -201,6 +201,10 @@ user switches away while it is still `queued`.
 - **Auto-sync** (`src/main/sessions/AutoSync.ts`): every 120 s, and when the active tab changes, it checks the active
   tab only. If the card is In Review and an open PR conflicts with main, it queues a prompt asking Claude to merge
   main, once per PR head.
+- **Worktree cleanup** (`src/main/git/worktreeCleanup/WorktreeCleanup.ts`): at start, every 120 s, and when a tab's dot
+  turns `merged`, it removes each worktree of a merged card whose PR merged or closed, then its local branch. It skips
+  a worktree with uncommitted changes, commits not in the PR, or no branch checked out, logs why, and tries each
+  worktree once per PR head.
 - **Start queue recheck**: every 15 s, plus on every dot change and tab change, the start queue retries queued cards.
 - **VM load** (`src/main/sessions/VmLoad.ts`): every 15 s, one command over the runner reads the VM's load average,
   core count, and free memory for the start queue.
