@@ -43,6 +43,22 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Start DIG-41' })).toHaveTextContent(new RegExp(`^${text}$`));
   });
 
+  test('a menu button says it opens a menu and whether it is open', () => {
+    // when
+    render(<Button label="Decide ▾" onClick={vi.fn()} haspopup="menu" expanded={false} />);
+    // then
+    const button = screen.getByRole('button', { name: 'Decide ▾' });
+    expect(button).toHaveAttribute('aria-haspopup', 'menu');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('a link button carries the link variant', () => {
+    // when
+    render(<Button label="Open lesson" onClick={vi.fn()} variant="link" />);
+    // then
+    expect(screen.getByRole('button', { name: 'Open lesson' })).toHaveAttribute('data-variant', 'link');
+  });
+
   test('shows the reason beside the button as its description', () => {
     // when
     render(<Button label="Approve & merge" onClick={vi.fn()} disabled reason="Checks are failing" />);

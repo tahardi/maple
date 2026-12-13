@@ -89,10 +89,10 @@ describe('FindingsView', () => {
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Collapse' }));
     // then
-    expect(screen.getByRole('button', { name: /recommended/ })).toHaveTextContent('Recommended: Accept risk');
+    expect(screen.getByRole('button', { name: /recommended/ })).toHaveTextContent('Suggests: Accept risk');
     const done = screen.getByRole('button', { name: /addressed/ });
     expect(done).toHaveTextContent('Fix later');
-    expect(done).not.toHaveTextContent('Recommended');
+    expect(done).not.toHaveTextContent('Suggests');
     expect(done).toHaveAttribute('data-decided', 'true');
   });
 
@@ -177,26 +177,24 @@ describe('FindingsView', () => {
   });
 
   test.each([
-    { name: 'a decided finding is not handed over', given: [finding({ decision: decided })], want: true },
-    {
-      name: 'only handed-over findings are decided',
-      given: [finding({ decision: decided, handedOver: true }), finding({ id: 'F2' })],
-      want: false,
-    },
-    {
-      name: 'one finding is handed over and another is newly decided',
-      given: [finding({ decision: decided, handedOver: true }), finding({ id: 'F2', decision: decided })],
-      want: true,
-    },
-    { name: 'only undecided findings', given: [finding()], want: false },
-    { name: 'the decided finding is marked applied', given: [finding({ decision: decided, applied })], want: false },
-  ])('shows Apply decisions: $want when $name', ({ given, want }) => {
+    { name: 'only undecided findings', given: [finding()] },
+    { name: 'every finding is applied', given: [finding({ decision: decided, applied })] },
+    { name: 'a decided finding', given: [finding({ decision: decided })] },
+  ])('always shows Apply decisions when $name', ({ given }) => {
     // given
     const file = findingsFile(given);
     // when
     render(<FindingsView tabId="t1" file={file} error={null} />);
     // then
-    expect(screen.queryByRole('button', { name: 'Apply decisions' }) !== null).toBe(want);
+    expect(screen.getByRole('button', { name: 'Apply decisions' })).toBeInTheDocument();
+  });
+
+  test('shows no Apply decisions without findings', () => {
+    // given
+    // when
+    render(<FindingsView tabId="t1" file={findingsFile([])} error={null} />);
+    // then
+    expect(screen.queryByRole('button', { name: 'Apply decisions' })).not.toBeInTheDocument();
   });
 
   test('shows the read error in a notice', () => {
@@ -234,45 +232,27 @@ describe('FindingsView', () => {
     // when
     render(<FindingsView tabId="t1" file={file} error={null} />);
     // then
-    const fixNow = screen.getByRole('button', { name: 'Fix now' });
+    const decide = screen.getByRole('button', { name: 'Choose ▾' });
     if (reason === null) {
-      expect(fixNow).toBeEnabled();
+      expect(decide).toBeEnabled();
     } else {
-      expect(fixNow).toBeDisabled();
-      expect(screen.getByText(reason)).toBeInTheDocument();
+      expect(decide).toBeDisabled();
+      expect(within(screen.getByRole('article')).getByText(reason)).toBeInTheDocument();
     }
   });
 
-  test('draws the visual parts a finding has between its chips and sections', () => {
+  test('folds the walkthrough after How to fix it', () => {
     // given
     const file = findingsFile([finding({ id: 'F1', visual })]);
     // when
     render(<FindingsView tabId="t1" file={file} error={null} />);
     // then
     const full = screen.getByRole('article');
-    const chip = within(full).getByText('could leak credentials');
-    const headings = ['How the attack goes', 'What an attacker can do'].map((name) =>
-      within(full).getByRole('heading', { name }),
-    );
-    const sections = within(full).getByRole('heading', { name: 'What it is' });
-    for (const heading of headings) {
-      expect(follows(heading, chip)).toBe(true);
-      expect(follows(sections, heading)).toBe(true);
-    }
+    const summary = within(full).getByText('Walkthrough an example');
+    expect(follows(summary, within(full).getByRole('heading', { name: 'How to fix it' }))).toBe(true);
     expect(within(full).getByText('Opens a pull request.')).toBeInTheDocument();
-    expect(within(full).getByText('the branch name')).toBeInTheDocument();
-    expect(within(full).queryByRole('heading', { name: 'Where it crosses' })).not.toBeInTheDocument();
-    expect(within(full).getByText('Run commands.')).toBeInTheDocument();
-  });
-
-  test('draws only the visual parts a finding has', () => {
-    // given
-    const file = findingsFile([finding({ title: 'Partial', visual: { path: visual.path } })]);
-    // when
-    render(<FindingsView tabId="t1" file={file} error={null} />);
-    // then
-    expect(screen.getByRole('heading', { name: 'How the attack goes' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'What an attacker can do' })).not.toBeInTheDocument();
+    expect(within(full).queryByText('the branch name')).not.toBeInTheDocument();
+    expect(within(full).queryByText('Run commands.')).not.toBeInTheDocument();
   });
 
   test('shows plain text only for a finding without a visual', () => {
@@ -281,10 +261,8 @@ describe('FindingsView', () => {
     // when
     render(<FindingsView tabId="t1" file={file} error={null} />);
     // then
-    for (const name of ['How the attack goes', 'What an attacker can do']) {
-      expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument();
-    }
-    expect(screen.getByRole('heading', { name: 'What it is' })).toBeInTheDocument();
+    expect(screen.queryByText('Walkthrough an example')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: "What's wrong" })).toBeInTheDocument();
   });
 
   test('renders Markdown and HTML in visual text as plain text', () => {
@@ -304,18 +282,17 @@ describe('FindingsView', () => {
     // when
     const { container } = render(<FindingsView tabId="t1" file={file} error={null} />);
     // then
-    for (const text of [step, '**bold**', '[link](https://x.test)', '<i>file</i>', '<script>x</script>']) {
+    for (const text of [step, '[link](https://x.test)', '<b>out</b>']) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
     expect(container.querySelector('img')).toBeNull();
-    expect(screen.getByRole('region', { name: 'Less trusted · <b>out</b>' })).toBeInTheDocument();
     expect(container.querySelector('b')).toBeNull();
     expect(container.querySelector('i')).toBeNull();
     expect(container.querySelector('a')).toBeNull();
     expect(container.querySelector('script')).toBeNull();
   });
 
-  test('shows Open lesson once the vault gains a lesson for the class', async () => {
+  test('shows the lesson link once the vault gains a lesson for the class', async () => {
     // given
     const changed = { value: (): void => undefined };
     const list = vi.fn(() => Promise.resolve([lesson('command-injection')]));
@@ -341,11 +318,11 @@ describe('FindingsView', () => {
       changed.value();
     });
     // then
-    expect(await screen.findByRole('button', { name: 'Open lesson' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Learn now' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Open the lesson on this kind of problem' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Learn about this kind of problem' })).not.toBeInTheDocument();
   });
 
-  test('keeps Learn now and Learn later when listing the lessons fails', async () => {
+  test('keeps the Learn link when listing the lessons fails', async () => {
     // given
     const failure = Promise.reject(new Error('listing lessons: vault unreadable'));
     failure.catch(() => undefined);
@@ -359,8 +336,7 @@ describe('FindingsView', () => {
     await act(() => failure.catch(() => undefined));
     // then
     expect(list).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Learn now' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Learn later' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Learn about this kind of problem' })).toBeInTheDocument();
   });
 
   test('says the findings came from the VM', () => {

@@ -6,7 +6,9 @@ type ButtonProps = {
   ariaLabel?: string;
   onClick?: () => void;
   type?: 'button' | 'submit';
-  variant?: 'primary' | 'danger';
+  variant?: 'primary' | 'danger' | 'link';
+  haspopup?: 'menu';
+  expanded?: boolean;
   pressed?: boolean;
   disabled?: boolean;
   busy?: boolean;
@@ -23,6 +25,8 @@ export function Button(props: ButtonProps) {
     onClick,
     type = 'button',
     variant,
+    haspopup,
+    expanded,
     pressed,
     disabled,
     busy,
@@ -42,6 +46,8 @@ export function Button(props: ButtonProps) {
         aria-label={ariaLabel}
         aria-busy={busy === true ? true : undefined}
         aria-pressed={pressed}
+        aria-haspopup={haspopup}
+        aria-expanded={expanded}
         aria-describedby={note === null ? undefined : id}
         data-variant={variant}
       >
