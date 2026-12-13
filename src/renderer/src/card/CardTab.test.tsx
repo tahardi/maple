@@ -282,7 +282,7 @@ describe('CardTab', () => {
     fakeMaple({ jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) } });
     // when
     render(<CardTab tab={{ ...tab, worktreePath: null }} />);
-    await screen.findByText('MPL-20 File Tree');
+    await screen.findByText('File Tree');
     // then
     expect(screen.getAllByText('Waiting for worktree…')).toHaveLength(2);
     expect(screen.queryByText('Closed, worktree removed')).not.toBeInTheDocument();
@@ -307,7 +307,7 @@ describe('CardTab', () => {
       fakeMaple({ jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) } });
       // when
       render(<CardTab tab={{ ...tab, worktreePath: null }} />);
-      await screen.findByText('MPL-20 File Tree');
+      await screen.findByText('File Tree');
       // then
       expect(screen.getAllByText('Waiting for worktree…')).toHaveLength(2);
       expect(screen.queryByText('Merged, worktree removed')).not.toBeInTheDocument();
@@ -334,7 +334,7 @@ describe('CardTab', () => {
     });
     // when
     render(<CardTab tab={tab} />);
-    await screen.findByText('MPL-20 File Tree');
+    await screen.findByText('File Tree');
     // then
     expect(await screen.findByRole('button', { name: 'All files' })).toBeInTheDocument();
     expect(screen.queryByText('Merged, worktree removed')).not.toBeInTheDocument();
@@ -1381,7 +1381,7 @@ describe('CardTab', () => {
     fakeMaple({ jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) } });
     // when
     render(<CardTab tab={{ ...tab, worktreePath }} />);
-    await screen.findByText('MPL-20 File Tree');
+    await screen.findByText('File Tree');
     // then
     const slot = within(screen.getByTestId('claude-slot'));
     expect(slot.queryByText('Merged') !== null).toBe(shown);
@@ -1480,7 +1480,7 @@ describe('CardTab', () => {
     const changed = captureRepoChanged({ pr: { get, review } });
     render(<CardTab tab={tab} />);
     const banner = within(screen.getByRole('banner'));
-    expect(await banner.findByText('Reviewing aaaaaaa')).toBeInTheDocument();
+    expect(await banner.findByText('aaaaaaa')).toBeInTheDocument();
     // when
     act(() => {
       changed.value();
@@ -1757,7 +1757,7 @@ describe('CardTab', () => {
     // given
     fakeApprove([], undefined, 1);
     render(<CardTab tab={tab} />);
-    await screen.findByText('Reviewing aaaaaaa');
+    await screen.findByText('aaaaaaa');
     // when
     await clickApprove();
     // then
@@ -1789,7 +1789,7 @@ describe('CardTab', () => {
     const file = findingsFile([finding({ decision })]);
     window.maple.findings.get = vi.fn(() => Promise.resolve({ data: file, error: null, fetchedAt: null }));
     render(<CardTab tab={tab} />);
-    await screen.findByText('Reviewing aaaaaaa');
+    await screen.findByText('aaaaaaa');
     // when
     await clickApprove();
     // then
@@ -1816,9 +1816,6 @@ describe('CardTab', () => {
     // then
     expect(await screen.findByRole('checkbox', { name: 'Viewed src/b.ts' })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Viewed src/a.ts' })).not.toBeInTheDocument();
-    expect(screen.getByText('1 file')).toBeInTheDocument();
-    expect(screen.getByText('+9')).toBeInTheDocument();
-    expect(screen.getByText('−4')).toBeInTheDocument();
   });
 
   test('shows the reviewed commit in the header', async () => {
@@ -1828,7 +1825,7 @@ describe('CardTab', () => {
     render(<CardTab tab={tab} />);
     // then
     const banner = within(screen.getByRole('banner'));
-    expect(await banner.findByText('Reviewing aaaaaaa')).toBeInTheDocument();
+    expect(await banner.findByText('aaaaaaa')).toBeInTheDocument();
   });
 
   test('an open PR without a loaded review disables Approve', async () => {

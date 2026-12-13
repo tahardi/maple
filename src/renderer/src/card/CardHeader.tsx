@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { Card } from '@shared/types/jira/card';
-import type { ChangeSet } from '@shared/types/files/changeSet';
 import type { PrInfo } from '@shared/types/github/prInfo';
 import type { PrSearch } from '@shared/types/github/prSearch';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
@@ -18,7 +17,6 @@ type Props = {
   reviewedSha: string | null;
   reviewUpdated: boolean;
   branch: string | null;
-  changes: Pick<ChangeSet, 'files' | 'added' | 'removed'> | null;
   cost: SessionCost | null;
   onOpenCard: () => void;
   onOpenPr: () => void;
@@ -55,7 +53,6 @@ export function CardHeader({
   reviewedSha,
   reviewUpdated,
   branch,
-  changes,
   cost,
   onOpenCard,
   onOpenPr,
@@ -73,15 +70,14 @@ export function CardHeader({
       {card ? (
         <button
           className={styles.title}
-          title={`${cardKey} ${card.summary}\nClick to open the card description`}
+          title={`${card.summary}\nClick to open the card description`}
           onClick={onOpenCard}
         >
-          {`${cardKey} ${card.summary}`}
+          {card.summary}
         </button>
       ) : (
         <span className={styles.title}>{cardKey}</span>
       )}
-      {card && <Badge>{card.status}</Badge>}
       {info && (
         <>
           <button className={styles.pr} title="Open PR description" onClick={onOpenPr}>
@@ -110,7 +106,7 @@ export function CardHeader({
             (info.state === 'OPEN' && reviewUpdated ? (
               <Badge tone="warning">{`Updated to ${reviewedSha.slice(0, 7)}`}</Badge>
             ) : (
-              <span>{`Reviewing ${reviewedSha.slice(0, 7)}`}</span>
+              <span>{reviewedSha.slice(0, 7)}</span>
             ))}
         </>
       )}
@@ -122,13 +118,6 @@ export function CardHeader({
       {branch !== null && (
         <span className={styles.branch} title={branch}>
           {branch}
-        </span>
-      )}
-      {changes && (
-        <span className={styles.changes}>
-          {`${String(changes.files.length)} ${changes.files.length === 1 ? 'file' : 'files'}`}
-          <span className={styles.added}>{`+${String(changes.added)}`}</span>
-          <span className={styles.removed}>{`−${String(changes.removed)}`}</span>
         </span>
       )}
       {cost && (

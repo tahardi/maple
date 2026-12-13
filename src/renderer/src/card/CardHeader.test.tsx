@@ -1,5 +1,4 @@
 import type { Card } from '@shared/types/jira/card';
-import type { ChangeSet } from '@shared/types/files/changeSet';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { PrInfo } from '@shared/types/github/prInfo';
 import type { PrSearch } from '@shared/types/github/prSearch';
@@ -20,17 +19,6 @@ const card: Card = {
   epic: null,
   descriptionMd: '',
   url: 'https://example.atlassian.net/browse/MPL-20',
-};
-
-const changes: ChangeSet = {
-  base: 'abc123',
-  files: [
-    { path: 'a.ts', status: 'A', oldPath: null, stamp: '1:1' },
-    { path: 'b.ts', status: 'M', oldPath: null, stamp: '1:1' },
-    { path: 'c.ts', status: 'D', oldPath: null, stamp: null },
-  ],
-  added: 68,
-  removed: 29,
 };
 
 const pr: PrInfo = {
@@ -58,7 +46,6 @@ const base = {
   card: null,
   pr: null,
   branch: null,
-  changes: null,
   cost: null,
   onOpenCard: vi.fn(),
   search: null,
@@ -74,31 +61,19 @@ const base = {
 };
 
 describe('CardHeader', () => {
-  test('shows the card, status, PR link, branch, and change counts', () => {
+  test('shows the card title, PR link, and branch', () => {
     // given
-    const props = { ...base, card, pr: fetched(pr), branch: 'mpl-20-file-tree', changes };
+    const props = { ...base, card, pr: fetched(pr), branch: 'mpl-20-file-tree' };
     // when
     render(<CardHeader {...props} />);
     // then
-    expect(screen.getByText('MPL-20 File Tree and PR Summary')).toBeInTheDocument();
-    expect(screen.getByText('In Progress')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'File Tree and PR Summary' })).toBeInTheDocument();
+    expect(screen.queryByText('In Progress')).toBeNull();
     expect(screen.getByRole('button', { name: 'maple PR #33' })).toHaveAttribute('title', 'Open PR description');
     const link = screen.getByRole('link', { name: '↗' });
     expect(link).toHaveAttribute('href', pr.url);
     expect(link).toHaveAttribute('title', 'Open on GitHub');
     expect(screen.getByText('mpl-20-file-tree')).toBeInTheDocument();
-    expect(screen.getByText('3 files')).toBeInTheDocument();
-    expect(screen.getByText('+68')).toBeInTheDocument();
-    expect(screen.getByText('−29')).toBeInTheDocument();
-  });
-
-  test('shows the Jira status as a neutral badge', () => {
-    // given
-    const props = { ...base, card };
-    // when
-    render(<CardHeader {...props} />);
-    // then
-    expect(screen.getByText('In Progress')).toHaveAttribute('data-tone', 'neutral');
   });
 
   test.each([
@@ -114,19 +89,6 @@ describe('CardHeader', () => {
     expect(screen.getByRole('link', { name: '↗' })).toHaveAttribute('href', url);
   });
 
-  test.each([
-    { count: 1, want: '1 file' },
-    { count: 3, want: '3 files' },
-  ])('counts $count changed files as "$want"', ({ count, want }) => {
-    // given
-    const files = Array.from({ length: count }, (_, i) => ({ ...changes.files[0], path: `${String(i)}.ts` }));
-    const props = { ...base, changes: { ...changes, files } };
-    // when
-    render(<CardHeader {...props} />);
-    // then
-    expect(screen.getByText(want)).toBeInTheDocument();
-  });
-
   test('a long branch truncates and shows in full on hover', () => {
     // given
     const branch = 'mpl-20-a-very-long-branch-name-that-would-push-the-other-facts-off-screen';
@@ -138,27 +100,6 @@ describe('CardHeader', () => {
     const branchRule = /\.branch \{[^}]*\}/.exec(css)?.[0] ?? '';
     expect(branchRule).toContain('max-width');
     expect(branchRule).toContain('text-overflow: ellipsis');
-  });
-
-  test('colors the added and removed line counts', () => {
-    // given
-    const props = { ...base, changes };
-    // when
-    render(<CardHeader {...props} />);
-    // then
-    expect(screen.getByText('+68').className).toMatch(/added/);
-    expect(screen.getByText('−29').className).toMatch(/removed/);
-  });
-
-  test('shows zero added and removed line counts', () => {
-    // given
-    const empty = { ...changes, added: 0, removed: 0 };
-    const props = { ...base, changes: empty };
-    // when
-    render(<CardHeader {...props} />);
-    // then
-    expect(screen.getByText('+0')).toBeInTheDocument();
-    expect(screen.getByText('−0')).toBeInTheDocument();
   });
 
   test('the title stays bright and truncates as a button and as plain text', () => {
@@ -187,12 +128,23 @@ describe('CardHeader', () => {
     const onOpenCard = vi.fn();
     const props = { ...base, card, onOpenCard };
     render(<CardHeader {...props} />);
-    const title = screen.getByRole('button', { name: 'MPL-20 File Tree and PR Summary' });
+    const title = screen.getByRole('button', { name: 'File Tree and PR Summary' });
     // when
     await userEvent.click(title);
     // then
     expect(onOpenCard).toHaveBeenCalledOnce();
-    expect(title).toHaveAttribute('title', 'MPL-20 File Tree and PR Summary\nClick to open the card description');
+  });
+
+  test('the title tooltip names the card without its key', () => {
+    // given
+    const props = { ...base, card };
+    // when
+    render(<CardHeader {...props} />);
+    // then
+    expect(screen.getByRole('button', { name: 'File Tree and PR Summary' })).toHaveAttribute(
+      'title',
+      'File Tree and PR Summary\nClick to open the card description',
+    );
   });
 
   test('the card key is plain text before the card loads', () => {
@@ -349,9 +301,9 @@ describe('CardHeader', () => {
   });
 
   test.each<{ name: string; updated: boolean; state: PrInfo['state']; want: string; tone: string | null }>([
-    { name: 'the review did not reload', updated: false, state: 'OPEN', want: 'Reviewing ddddddd', tone: null },
+    { name: 'the review did not reload', updated: false, state: 'OPEN', want: 'ddddddd', tone: null },
     { name: 'the review reloaded itself', updated: true, state: 'OPEN', want: 'Updated to ddddddd', tone: 'warning' },
-    { name: 'a merged PR reloaded', updated: true, state: 'MERGED', want: 'Reviewing ddddddd', tone: null },
+    { name: 'a merged PR reloaded', updated: true, state: 'MERGED', want: 'ddddddd', tone: null },
   ])('shows $want after the CI badge and Comments button when $name', ({ updated, state, want, tone }) => {
     // given
     const props = {
@@ -377,7 +329,7 @@ describe('CardHeader', () => {
     // when
     render(<CardHeader {...props} />);
     // then
-    expect(screen.queryByText(/Reviewing|Updated to/)).toBeNull();
+    expect(screen.queryByText(/ddddddd|Updated to/)).toBeNull();
   });
 
   test('the findings button comes right after the comments button', () => {

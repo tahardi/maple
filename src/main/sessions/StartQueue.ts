@@ -22,6 +22,7 @@ export type StartQueueDeps = {
   limits: () => StartLimits;
   load: () => HostLoad;
   queued: QueuedCard[];
+  prepare: (cardKey: string) => Promise<void>;
   save: (cards: QueuedCard[]) => Promise<void>;
   logger?: Logger;
 };
@@ -33,6 +34,7 @@ export class StartQueue extends EventEmitter<{ changed: [state: QueueState] }> {
   private pumping = false;
   private sent = '';
   private lastStart: number | null = null;
+  private starting = 0;
   private paceTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly log: Logger;
 
@@ -42,7 +44,7 @@ export class StartQueue extends EventEmitter<{ changed: [state: QueueState] }> {
     this.log = deps.logger ?? appLogger;
   }
 
-  add(projectKey: string, cardKey: string): TabState | null {
+  async add(projectKey: string, cardKey: string): Promise<TabState | null> {
     const open = this.deps.sessions.list().find((t) => t.projectKey === projectKey && t.cardKey === cardKey);
     if (open) {
       return open;
@@ -128,13 +130,12 @@ export class StartQueue extends EventEmitter<{ changed: [state: QueueState] }> {
         const [next, ...rest] = this.cards;
         this.cards = rest;
         changed = true;
-        try {
-          this.log.info('session', 'queued start', { cardKey: next.cardKey });
-          this.startNow(next);
-        } catch (err) {
+        this.log.info('session', 'queued start', { cardKey: next.cardKey });
+        this.startNow(next).catch((err: unknown) => {
           this.failure = `starting ${next.cardKey}: ${errorText(err)}`;
           this.log.warn('session', 'queued start failed', { cardKey: next.cardKey, error: errorText(err) });
-        }
+          this.changed(false);
+        });
       }
     } finally {
       this.pumping = false;
@@ -160,13 +161,19 @@ export class StartQueue extends EventEmitter<{ changed: [state: QueueState] }> {
     );
   }
 
-  private startNow(card: QueuedCard): TabState {
+  private async startNow(card: QueuedCard): Promise<TabState> {
     this.lastStart = Date.now();
+    this.starting += 1;
+    try {
+      await this.deps.prepare(card.cardKey);
+    } finally {
+      this.starting -= 1;
+    }
     return this.deps.sessions.startCard(card.projectKey, card.cardKey);
   }
 
   private working(): number {
-    return this.deps.status.statuses().filter((s) => s.dot === 'working').length;
+    return this.deps.status.statuses().filter((s) => s.dot === 'working').length + this.starting;
   }
 
   private waitingFor(): WaitReason | null {

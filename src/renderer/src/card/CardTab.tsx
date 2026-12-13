@@ -195,7 +195,6 @@ export function CardTab({ tab }: { tab: TabState }) {
         reviewedSha={pinned?.headSha ?? null}
         reviewUpdated={reviewUpdated}
         branch={repo?.branch ?? null}
-        changes={pinned ?? changes}
         cost={cost}
         onOpenCard={() => {
           openFile(CARD_DESCRIPTION, null, true);

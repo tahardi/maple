@@ -1,0 +1,126 @@
+import { describe, expect, test, vi } from 'vitest';
+import type { Card } from '@shared/types/jira/card';
+import type { Runner } from '@main/remote/runner';
+import { fakeRunner } from '@main/testing/fakeRunner';
+import { prepareCardWorktree } from './prepareCardWorktree';
+
+const card = (descriptionMd: string): Card => ({
+  key: 'MPL-7',
+  summary: 'Thing',
+  status: 'To Do',
+  points: 1,
+  labels: [],
+  blockedBy: [],
+  epic: null,
+  descriptionMd,
+  url: 'https://example.atlassian.net/browse/MPL-7',
+});
+
+const workflow =
+  '`git -C ~/code/maple worktree add ~/code/wts/maple-mpl-7-thing -b mpl-7-thing --no-track origin/main`';
+
+function setup(
+  descriptionMd: string,
+  codes: number[],
+  over: Partial<{ getCard: () => Promise<Card>; worktreesDir: () => string }> = {},
+) {
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const exec = vi.fn<Runner['exec']>();
+  for (const code of codes) {
+    exec.mockResolvedValueOnce({ stdout: '', stderr: code === 0 ? '' : 'boom', code });
+  }
+  const runner = fakeRunner({ exec });
+  const prepare = prepareCardWorktree({
+    getCard: () => Promise.resolve(card(descriptionMd)),
+    runner,
+    home: '/home/u',
+    worktreesDir: () => '/home/u/code/wts',
+    logger,
+    ...over,
+  });
+  return { prepare, runner: { exec }, logger };
+}
+
+describe('prepareCardWorktree', () => {
+  test('creates the worktree the card names and logs it', async () => {
+    // given
+    const { prepare, runner, logger } = setup(workflow, [1, 0, 1, 0]);
+    // when
+    await prepare('MPL-7');
+    // then
+    expect(runner.exec.mock.lastCall?.[0].slice(-7)).toEqual([
+      'worktree',
+      'add',
+      '-b',
+      'mpl-7-thing',
+      '--no-track',
+      '/home/u/code/wts/maple-mpl-7-thing',
+      'origin/main',
+    ]);
+    expect(logger.info).toHaveBeenCalledWith('worktree', 'created', {
+      cardKey: 'MPL-7',
+      path: '/home/u/code/wts/maple-mpl-7-thing',
+    });
+  });
+
+  test('leaves an existing worktree alone', async () => {
+    // given
+    const { prepare, runner, logger } = setup(workflow, [0]);
+    // when
+    await prepare('MPL-7');
+    // then
+    expect(runner.exec).toHaveBeenCalledOnce();
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    {
+      name: 'Jira fails',
+      over: { getCard: () => Promise.reject(new Error('reading card MPL-7: down')) },
+      error: 'reading card MPL-7: down',
+    },
+    {
+      name: 'config is not loaded',
+      over: {
+        worktreesDir: () => {
+          throw new Error('creating worktree: config is not loaded');
+        },
+      },
+      error: 'creating worktree: config is not loaded',
+    },
+  ])('logs and resolves when $name', async ({ over, error }) => {
+    // given
+    const { prepare, runner, logger } = setup(workflow, [], over);
+    // when
+    await prepare('MPL-7');
+    // then
+    expect(runner.exec).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('worktree', 'failed', {
+      operation: 'prepareCardWorktree',
+      cardKey: 'MPL-7',
+      error,
+    });
+  });
+
+  test('does nothing when the card names no worktree', async () => {
+    // given
+    const { prepare, runner } = setup('No workflow.', []);
+    // when
+    await prepare('MPL-7');
+    // then
+    expect(runner.exec).not.toHaveBeenCalled();
+  });
+
+  test('logs a failure and resolves', async () => {
+    // given
+    const { prepare, logger } = setup(workflow, [1, 128]);
+    // when
+    await prepare('MPL-7');
+    // then
+    expect(logger.warn).toHaveBeenCalledWith('worktree', 'failed', {
+      operation: 'prepareCardWorktree',
+      cardKey: 'MPL-7',
+      error: 'creating worktree: running git fetch origin: boom',
+    });
+  });
+});
