@@ -319,11 +319,12 @@ describe('DecisionBox', () => {
     fakeFindings();
     render(<DecisionBox tabId="t1" finding={finding()} working={false} />);
     const button = screen.getByRole('button', { name: 'Decide ▾' });
-    expect(button).toHaveAttribute('aria-haspopup', 'menu');
-    expect(button).toHaveAttribute('aria-expanded', 'false');
+    const closed = button.getAttribute('aria-expanded');
     // when
     await userEvent.click(button);
     // then
+    expect(button).toHaveAttribute('aria-haspopup', 'menu');
+    expect(closed).toBe('false');
     expect(button).toHaveAttribute('aria-expanded', 'true');
   });
 

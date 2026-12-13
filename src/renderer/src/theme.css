@@ -116,11 +116,8 @@ body {
 }
 
 :where(button[data-variant='link']:hover:enabled) {
+  background: transparent;
   text-decoration: underline;
-}
-
-:where(button[data-variant='link']:disabled) {
-  border: none;
 }
 
 :where(button[data-variant='primary']:hover:enabled, button[aria-pressed='true']:hover:enabled) {
