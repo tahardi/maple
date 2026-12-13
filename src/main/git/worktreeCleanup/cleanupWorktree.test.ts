@@ -1,0 +1,111 @@
+import { chmodSync, cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { LocalRunner } from '@main/remote/localRunner';
+import { buildRepo, gitIn, gitOut } from '../testRepo';
+import { cleanupWorktree } from './cleanupWorktree';
+
+describe('cleanupWorktree', () => {
+  const runner = new LocalRunner();
+  let root: string;
+  let worktree: string;
+  let repo: string;
+  let extra: string[];
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'maple-cleanup-'));
+    worktree = buildRepo(root);
+    repo = join(root, 'repo');
+    extra = [];
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+    for (const dir of extra) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  const branches = () => gitOut(repo, 'branch', '--list', 'feature');
+  const record = () => join(repo, '.git', 'worktrees', 'maple-mpl-1-feature');
+
+  test('removes a clean worktree, prunes, and deletes its branch', async () => {
+    // given
+    const head = gitOut(worktree, 'rev-parse', 'HEAD');
+
+    // when
+    const got = await cleanupWorktree(runner, worktree, head);
+
+    // then
+    expect(got).toEqual({ kind: 'removed', branch: 'feature' });
+    expect(existsSync(worktree)).toBe(false);
+    expect(existsSync(record())).toBe(false);
+    expect(branches()).toBe('');
+  });
+
+  test.each([
+    {
+      reason: 'uncommitted changes',
+      arrange: (wt: string, head: string) => {
+        writeFileSync(join(wt, 'scratch.txt'), 'x\n');
+        return head;
+      },
+    },
+    {
+      reason: 'local commits not in the PR',
+      arrange: () => 'b'.repeat(40),
+    },
+    {
+      reason: 'no branch checked out',
+      arrange: (wt: string, head: string) => {
+        gitIn(wt, 'checkout', '--detach');
+        return head;
+      },
+    },
+  ])('skips a worktree with $reason', async ({ reason, arrange }) => {
+    // given
+    const prHead = arrange(worktree, gitOut(worktree, 'rev-parse', 'HEAD'));
+
+    // when
+    const got = await cleanupWorktree(runner, worktree, prHead);
+
+    // then
+    expect(got).toEqual({ kind: 'skipped', reason });
+    expect(existsSync(worktree)).toBe(true);
+    expect(branches()).toContain('feature');
+  });
+
+  test('refuses a worktree whose git link points outside its repo', async () => {
+    // given
+    const head = gitOut(worktree, 'rev-parse', 'HEAD');
+    const outside = mkdtempSync(join(tmpdir(), 'evil-'));
+    extra.push(outside);
+    cpSync(record(), outside, { recursive: true });
+    writeFileSync(join(worktree, '.git'), `gitdir: ${outside}\n`);
+
+    // when
+    const got = cleanupWorktree(runner, worktree, head);
+
+    // then
+    await expect(got).rejects.toThrow('checking worktree link');
+    expect(existsSync(worktree)).toBe(true);
+    expect(branches()).toContain('feature');
+  });
+
+  test('runs git with hooks off', async () => {
+    // given
+    const head = gitOut(worktree, 'rev-parse', 'HEAD');
+    const marker = join(root, 'hook-ran');
+    const hook = join(repo, '.git', 'hooks', 'reference-transaction');
+    writeFileSync(hook, `#!/bin/sh\ntouch '${marker}'\n`);
+    chmodSync(hook, 0o755);
+
+    // when
+    const got = await cleanupWorktree(runner, worktree, head);
+
+    // then
+    expect(got.kind).toBe('removed');
+    expect(existsSync(marker)).toBe(false);
+  });
+});

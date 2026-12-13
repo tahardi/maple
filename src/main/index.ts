@@ -57,6 +57,7 @@ import { StartQueue } from '@main/sessions/StartQueue';
 import { VmLoad } from '@main/sessions/VmLoad';
 import { StatusEngine } from '@main/sessions/StatusEngine';
 import { AutoSync } from '@main/sessions/AutoSync';
+import { WorktreeCleanup } from '@main/git/worktreeCleanup/WorktreeCleanup';
 import { endTmux, writeTmuxConf } from '@main/sessions/tmux';
 import { projectsDir, transcriptOffset } from '@main/sessions/transcripts/transcripts';
 import { windowTitle } from '@main/app/window/windowTitle';
@@ -332,6 +333,13 @@ async function start(): Promise<Zoom> {
     pr: (tabId, worktree) => prPoller.latest(tabId, worktree),
   });
   const stopAutoSync = autoSync.start();
+  const worktreeCleanup = new WorktreeCleanup({
+    sessions,
+    status,
+    pr: (tabId, worktree) => prPoller.latest(tabId, worktree),
+    runner,
+  });
+  const stopWorktreeCleanup = worktreeCleanup.start();
   const stopPrPoller = prPoller.start();
   status.on('status', (s, prev) => {
     prPoller.dotChanged(s.dot, prev);
@@ -343,6 +351,7 @@ async function start(): Promise<Zoom> {
     stopKeepAlive();
     stopXena();
     stopAutoSync();
+    stopWorktreeCleanup();
     stopPrPoller();
     sessions.killAll();
     terminals.closeAll();
