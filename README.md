@@ -27,12 +27,12 @@ make run     # start the app in development mode (needs a display, so not in the
 make try  # start a separate Maple on the VM config with its own tabs and sessions, safe to close next to your main one
 make test-live  # check Maple's assumptions against the real claude, Jira, and GitHub
 make install-apparmor  # install the AppArmor profile Maple needs, with sudo
-make install  # build Maple, copy it to ~/.local/share/maple/app, and add it to the desktop launcher
+make install  # build Maple, copy it to ~/.local/share/maple/app, and add the Maple (VM) and Maple (H) launchers
 ```
 
 Run `make install-apparmor` once before the first `make install`, and again whenever `resources/apparmor/maple` changes; `make install` tells you when it is missing or out of date. It needs sudo. The Claude sandbox and Electron's own sandbox need user namespaces, which Ubuntu allows only for programs with an AppArmor profile, so without it the installed Maple may not start. Claude sessions run in the VM, so the profile matters for them only when `MAPLE_LOCAL_RUNNER=1` runs them locally.
 
-The launcher starts Maple through your login shell, so Maple gets the PATH from your shell config each launch. Claude sessions run in the VM and get the VM's PATH.
+Maple (VM) runs Claude sessions in the VM with the config in `~/.config/maple-vm`. Maple (H) runs them on this machine with the config in `~/.config/maple`. Both start Maple through your login shell, so Maple gets the PATH from your shell config each launch. Sessions in the VM get the VM's PATH.
 
 Only one Maple runs per config dir: opening a second one, from the launcher or `make run`, focuses the open window. To test a card's branch next to your main Maple, run `make try` in its worktree. It copies the VM config from `~/.config/maple-vm/config.json` into `.maple-try/` in the worktree, so the branch build talks to the VM, and keeps that copy's tabs, sessions, and settings there, so closing it never touches your main Maple's sessions. Pass `try_config_src=<path>` to copy another config, such as `make try try_config_src=$HOME/.config/maple/config.json` for the desktop one. The SSH master socket lives in `$XDG_RUNTIME_DIR`, so its path stays inside the 108-byte Unix socket limit and the try build shares the connection a running VM Maple already holds, with no extra YubiKey touch, once that VM Maple is installed from a build with this socket path. An older installed VM Maple keeps its socket in its config dir, so the try build asks for one more touch and takes over the VM's vault socket; when the try build's connection closes, the installed Maple's sessions lose the vault until it restarts, so quit the installed VM Maple before `make try` until it is updated. Running branch builds on the desktop this way is temporary until XENA-87 moves them into the VM. Like `make run`, it needs a display, so it does not run in the sandbox.
 

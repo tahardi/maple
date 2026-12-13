@@ -77,6 +77,19 @@ test-e2e: node_modules/.package-lock.json
 app_dir := $(HOME)/.local/share/maple/app
 apparmor_profile := /etc/apparmor.d/maple
 login_shell := $(shell getent passwd $(USER) | cut -d: -f7)
+apps_dir := $(HOME)/.local/share/applications
+
+define launcher
+@printf '%s\n' \
+    '[Desktop Entry]' \
+    'Type=Application' \
+    'Name=$(2)' \
+    'Exec=$(login_shell) -ic "$(3) exec $(app_dir)/maple --ozone-platform=x11"' \
+    'Icon=$(HOME)/.local/share/icons/maple.png' \
+    'Terminal=false' \
+    'Categories=Development;' \
+    > $(apps_dir)/$(1).desktop
+endef
 
 .PHONY: package
 package: node_modules/.package-lock.json
@@ -94,16 +107,10 @@ install: package
 	    -m 644 \
 	    resources/maple.png \
 	    $(HOME)/.local/share/icons/maple.png
-	@mkdir -p $(HOME)/.local/share/applications
-	@printf '%s\n' \
-	    '[Desktop Entry]' \
-	    'Type=Application' \
-	    'Name=Maple' \
-	    'Exec=$(login_shell) -ic "exec $(app_dir)/maple --ozone-platform=x11"' \
-	    'Icon=$(HOME)/.local/share/icons/maple.png' \
-	    'Terminal=false' \
-	    'Categories=Development;' \
-	    > $(HOME)/.local/share/applications/maple.desktop
+	@mkdir -p $(apps_dir)
+	@rm -f $(apps_dir)/maple.desktop
+	$(call launcher,maple-vm,Maple (VM),MAPLE_CONFIG_DIR=$(HOME)/.config/maple-vm)
+	$(call launcher,maple-host,Maple (H),MAPLE_LOCAL_RUNNER=1)
 	@sed 's|@HOME@|$(HOME)|g' resources/apparmor/maple \
 	    | cmp -s - $(apparmor_profile) \
 	    || echo 'Run make install-apparmor: the AppArmor profile is missing or out of date.'
