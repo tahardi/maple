@@ -64,6 +64,11 @@
   overflow-wrap: anywhere;
 }
 
+.suggestion {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .story {
   max-width: 68ch;
 }

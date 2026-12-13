@@ -97,7 +97,7 @@ export function DecisionBox({ tabId, finding, working }: DecisionBoxProps) {
   return (
     <div className={styles.decisions}>
       {recommend !== null && (
-        <p className={styles.text}>
+        <p className={styles.suggestion}>
           <strong>{`Claude suggests: ${DECISION_LABELS[recommend.decision].toLowerCase()}.`}</strong>{' '}
           <span>{recommend.why}</span>
         </p>
