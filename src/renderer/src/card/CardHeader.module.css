@@ -80,19 +80,6 @@ button.title:hover {
   text-overflow: ellipsis;
 }
 
-.changes {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.added {
-  color: var(--success);
-}
-
-.removed {
-  color: var(--danger);
-}
-
 .cost {
   margin-left: auto;
 }
