@@ -1,0 +1,65 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { LocalRunner } from '@main/remote/localRunner';
+import { buildRepo, gitIn, gitOut } from '../testRepo';
+import { createCardWorktree } from './createCardWorktree';
+
+describe('createCardWorktree', () => {
+  const runner = new LocalRunner();
+  let root: string;
+  let repo: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'maple-git-'));
+    buildRepo(root);
+    repo = join(root, 'repo');
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test('creates the worktree on a new branch from origin/main', async () => {
+    // given
+    const path = join(root, 'wts', 'repo-mpl-7-thing');
+    // when
+    const created = await createCardWorktree(runner, { repo, path, branch: 'mpl-7-thing' });
+    // then
+    expect(created).toBe(true);
+    expect(gitOut(path, 'branch', '--show-current')).toBe('mpl-7-thing');
+    expect(gitOut(repo, 'for-each-ref', '--format=%(upstream)', 'refs/heads/mpl-7-thing')).toBe('');
+  });
+
+  test('checks out the branch when it already exists', async () => {
+    // given
+    const path = join(root, 'wts', 'repo-mpl-7-thing');
+    gitIn(repo, 'branch', '--no-track', 'mpl-7-thing', 'origin/main');
+    // when
+    const created = await createCardWorktree(runner, { repo, path, branch: 'mpl-7-thing' });
+    // then
+    expect(created).toBe(true);
+    expect(gitOut(path, 'branch', '--show-current')).toBe('mpl-7-thing');
+  });
+
+  test('leaves an existing worktree alone', async () => {
+    // given
+    const path = join(root, 'wts', 'maple-mpl-1-feature');
+    // when
+    const created = await createCardWorktree(runner, { repo, path, branch: 'mpl-1-other' });
+    // then
+    expect(created).toBe(false);
+    expect(gitOut(path, 'branch', '--show-current')).toBe('feature');
+  });
+
+  test('fails with the git error when the repo is not a repo', async () => {
+    // given
+    const path = join(root, 'wts', 'repo-mpl-7-thing');
+    // when
+    const run = createCardWorktree(runner, { repo: join(root, 'missing'), path, branch: 'mpl-7-thing' });
+    // then
+    await expect(run).rejects.toThrow(/^creating worktree /);
+    expect(existsSync(path)).toBe(false);
+  });
+});

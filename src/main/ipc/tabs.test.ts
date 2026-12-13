@@ -96,6 +96,7 @@ const runner = fakeRunner();
 function setup() {
   const sessions = fakeSessions();
   const startQueue = fakeQueue();
+  const prepareWorktree = vi.fn(() => Promise.resolve());
   const engine = Object.assign(new EventEmitter(), { statuses: vi.fn(() => [status]) });
   const terminals = { closeTab: vi.fn() };
   const setActiveTab = vi.fn();
@@ -118,6 +119,7 @@ function setup() {
       setSeen: () => Promise.resolve(),
       seen: () => Promise.resolve({}),
       startQueue: startQueue as unknown as StartQueue,
+      prepareWorktree,
       prs: {
         latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),
         search: () => Promise.resolve(null),
@@ -136,7 +138,7 @@ function setup() {
     logger,
     sessionCost,
   );
-  return { sessions, terminals, engine, setActiveTab, sendToWindow, startQueue };
+  return { sessions, terminals, engine, setActiveTab, sendToWindow, startQueue, prepareWorktree };
 }
 
 function invoke(channel: string, ...args: unknown[]): unknown {
@@ -195,33 +197,43 @@ describe('registerTabs', () => {
   test.each([
     { name: 'a tab', result: tab },
     { name: 'null', result: null },
-  ])('tabs:startCard adds the card to the start queue and returns its result: $name', ({ result }) => {
+  ])('tabs:startCard adds the card to the start queue and returns its result: $name', async ({ result }) => {
     // given
     const { sessions, startQueue } = setup();
     startQueue.add.mockReturnValue(result);
     // when
-    const got = invoke('tabs:startCard', 'DIG', 'DIG-44');
+    const got = await invoke('tabs:startCard', 'DIG', 'DIG-44');
     // then
     expect(startQueue.add).toHaveBeenCalledWith('DIG', 'DIG-44');
     expect(sessions.startCard).not.toHaveBeenCalled();
     expect(got).toEqual(result);
   });
 
-  test('tabs:startCard logs a failed start at warn and rethrows', () => {
+  test('tabs:startCard logs a failed start at warn and rethrows', async () => {
     // given
     const { startQueue } = setup();
     startQueue.add.mockImplementation(() => {
       throw new Error('finding project: NOPE');
     });
     // when
-    const run = () => invoke('tabs:startCard', 'NOPE', 'NOPE-1');
+    const run = invoke('tabs:startCard', 'NOPE', 'NOPE-1');
     // then
-    expect(run).toThrow('finding project: NOPE');
+    await expect(run).rejects.toThrow('finding project: NOPE');
     expect(logger.warn).toHaveBeenCalledWith('session', 'failed', {
       operation: 'tabs:startCard',
       args: ['NOPE', 'NOPE-1'],
       error: 'finding project: NOPE',
     });
+  });
+
+  test('tabs:startCard creates the card worktree before queueing the card', async () => {
+    // given
+    const { startQueue, prepareWorktree } = setup();
+    // when
+    await invoke('tabs:startCard', 'DIG', 'DIG-44');
+    // then
+    expect(prepareWorktree).toHaveBeenCalledWith('DIG-44');
+    expect(prepareWorktree.mock.invocationCallOrder[0]).toBeLessThan(startQueue.add.mock.invocationCallOrder[0]);
   });
 
   test('tabs:startQueue returns the queue state', () => {

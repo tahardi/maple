@@ -26,6 +26,7 @@ import { notificationsDefault, projectByKey } from '@main/app/config/configCache
 import { closeNeedsConfirm } from '@main/sessions/closeNeedsConfirm';
 import { recordActions } from '@main/ipc/recordActions';
 import { JiraClient } from '@main/jira/JiraClient';
+import { prepareCardWorktree } from '@main/git/cardWorktree/prepareCardWorktree';
 import { tapDoneSnapshots } from '@main/vault/tapDoneSnapshots';
 import { vaultWatcher } from '@main/vault/vaultWatcher';
 import { emit } from '@main/ipc/emit';
@@ -377,6 +378,19 @@ async function start(): Promise<Zoom> {
     terminals,
     status,
     startQueue,
+    prepareWorktree: prepareCardWorktree({
+      getCard: async (key) => (await jira).getCard(key),
+      runner,
+      home,
+      worktreesDir: () => {
+        const current = config();
+        if (!current) {
+          throw new Error('creating worktree: config is not loaded');
+        }
+        return current.worktreesDir;
+      },
+      logger: appLogger,
+    }),
     prs: prPoller,
     jira,
     jiraCreds: creds,
