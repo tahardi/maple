@@ -1,4 +1,4 @@
-import { chmodSync, cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -119,6 +119,30 @@ describe('cleanupWorktree', () => {
     expect(existsSync(worktree)).toBe(true);
     expect(branches()).toContain('feature');
   });
+
+  test.each([{ kind: 'clean' }, { kind: 'process' }])(
+    'never runs a $kind command from repo filter config',
+    async ({ kind }) => {
+      // given
+      const marker = join(root, 'filter-ran');
+      const script = join(root, 'filter.sh');
+      writeFileSync(script, `#!/bin/sh\ntouch "${marker}"\ncat\n`, { mode: 0o755 });
+      writeFileSync(join(worktree, '.gitattributes'), 'keep.txt filter=plain\n');
+      gitIn(worktree, 'add', '.gitattributes');
+      gitIn(worktree, 'commit', '-m', 'attributes');
+      gitIn(worktree, 'config', `filter.plain.${kind}`, script);
+      gitIn(worktree, 'config', 'filter.plain.required', 'true');
+      utimesSync(join(worktree, 'keep.txt'), new Date(), new Date(Date.now() + 60_000));
+      const head = gitOut(worktree, 'rev-parse', 'HEAD');
+
+      // when
+      const got = await cleanupWorktree(runner, worktree, head);
+
+      // then
+      expect(got.kind).toBe('removed');
+      expect(existsSync(marker)).toBe(false);
+    },
+  );
 
   test('runs git with hooks off', async () => {
     // given
