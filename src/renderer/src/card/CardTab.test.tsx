@@ -432,49 +432,16 @@ describe('CardTab', () => {
     expect(within(screen.getByRole('banner')).queryByText('mpl-20-file-tree')).toBeNull();
   });
 
-  test('the Comments button opens the PR conversation', async () => {
+  test('a card with a PR shows no Comments button', async () => {
     // given
     fakeRepo(true);
-    window.maple.pr.conversation = vi.fn(() =>
-      Promise.resolve([
-        {
-          url: 'https://github.com/tahardi/maple/pull/13#issuecomment-1',
-          author: 'tahardi',
-          at: '2026-10-25T10:00:00Z',
-          body: 'Looks good',
-        },
-      ]),
-    );
-    render(<CardTab tab={tab} />);
+    window.maple.pr.comments = vi.fn(() => Promise.resolve([lineComment]));
     // when
-    await userEvent.click(await within(screen.getByRole('banner')).findByRole('button', { name: 'Comments (1)' }));
-    // then
-    expect(screen.getByRole('tab', { name: 'Comments', selected: true })).toBeInTheDocument();
-    expect(screen.getByText('Looks good')).toBeInTheDocument();
-  });
-
-  test('posting from the Comments tab raises the header count', async () => {
-    // given
-    fakeRepo(true);
-    const entry = (n: number) => ({
-      url: `https://github.com/tahardi/maple/pull/13#issuecomment-${String(n)}`,
-      author: 'tahardi',
-      at: `2026-10-25T1${String(n)}:00:00Z`,
-      body: `note ${String(n)}`,
-    });
-    let posted = false;
-    window.maple.pr.conversation = vi.fn(() => Promise.resolve(posted ? [entry(1), entry(2)] : [entry(1)]));
-    window.maple.pr.commentOnPr = vi.fn(() => {
-      posted = true;
-      return Promise.resolve();
-    });
     render(<CardTab tab={tab} />);
-    await userEvent.click(await within(screen.getByRole('banner')).findByRole('button', { name: 'Comments (1)' }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Comment on the PR' }), 'note 2');
-    // when
-    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
     // then
-    expect(await within(screen.getByRole('banner')).findByRole('button', { name: 'Comments (2)' })).toBeInTheDocument();
+    const banner = within(screen.getByRole('banner'));
+    expect(await banner.findByRole('button', { name: 'maple PR #13' })).toBeInTheDocument();
+    expect(banner.queryByRole('button', { name: /^Comments/ })).not.toBeInTheDocument();
   });
 
   test('shows no branch in the header before the repo info loads', async () => {
@@ -564,26 +531,6 @@ describe('CardTab', () => {
     }
   });
 
-  test('counts top-level comments and line threads on the Comments button', async () => {
-    // given
-    fakeRepo(true);
-    window.maple.pr.conversation = vi.fn(() =>
-      Promise.resolve([
-        {
-          url: 'https://github.com/tahardi/maple/pull/13#issuecomment-1',
-          author: 'tahardi',
-          at: '2026-10-25T10:00:00Z',
-          body: 'Looks good',
-        },
-      ]),
-    );
-    window.maple.pr.comments = vi.fn(() => Promise.resolve([lineComment]));
-    // when
-    render(<CardTab tab={tab} />);
-    // then
-    expect(await within(screen.getByRole('banner')).findByRole('button', { name: 'Comments (2)' })).toBeInTheDocument();
-  });
-
   test('drops the line comments once the PR is no longer open', async () => {
     // given
     const get = vi
@@ -608,29 +555,15 @@ describe('CardTab', () => {
       },
     });
     render(<CardTab tab={tab} />);
-    const banner = within(screen.getByRole('banner'));
     expect(await screen.findByRole('img', { name: 'Has review comments' })).toBeInTheDocument();
-    await userEvent.click(await banner.findByRole('button', { name: 'Comments (1)' }));
     // when
     act(() => {
       changed();
     });
     // then
-    expect(await banner.findByRole('button', { name: 'Comments (0)' })).toBeInTheDocument();
-    expect(screen.getByText('No line comments')).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: 'Has review comments' })).not.toBeInTheDocument();
-  });
-
-  test('a line comment in the Comments tab opens its file at that line', async () => {
-    // given
-    fakeRepo(true);
-    window.maple.pr.comments = vi.fn(() => Promise.resolve([lineComment]));
-    render(<CardTab tab={tab} />);
-    await userEvent.click(await within(screen.getByRole('banner')).findByRole('button', { name: 'Comments (1)' }));
-    // when
-    await userEvent.click(await screen.findByRole('button', { name: /Line 1/ }));
-    // then
-    expect(await screen.findByRole('tab', { name: 'a.ts', selected: true })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('img', { name: 'Has review comments' })).not.toBeInTheDocument();
+    });
   });
 
   test('marks the files that have review comments in the tree', async () => {

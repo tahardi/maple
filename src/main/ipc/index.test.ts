@@ -101,6 +101,28 @@ describe('registerIpc', () => {
     expect(registered.sort()).toEqual(expected);
   });
 
+  test('registers no PR conversation channels', () => {
+    // given
+    const expected = [
+      'pr:approve',
+      'pr:comment',
+      'pr:comments',
+      'pr:diffLines',
+      'pr:get',
+      'pr:open',
+      'pr:readFile',
+      'pr:reply',
+      'pr:resolve',
+      'pr:review',
+      'pr:search',
+    ];
+    // when
+    registerIpc(deps);
+    // then
+    const registered = handle.mock.calls.map(([name]) => name).filter((name) => name.startsWith('pr:'));
+    expect(registered.sort()).toEqual(expected);
+  });
+
   test('registers exactly one listener per send channel', () => {
     // given
     const expected = channelsOf('send').sort();
@@ -149,9 +171,6 @@ describe('registerIpc', () => {
     { channel: 'pr:resolve', args: ['t1', 'PRRT_1'] },
     { channel: 'pr:resolve', args: ['t1', 'PRRT_1', 'yes'] },
     { channel: 'pr:comments', args: [1] },
-    { channel: 'pr:commentOnPr', args: ['t1', ''] },
-    { channel: 'pr:commentOnPr', args: ['t1', 'x'.repeat(65_537)] },
-    { channel: 'pr:conversation', args: [1] },
     { channel: 'pr:diffLines', args: [1] },
     { channel: 'app:setNotifications', args: ['yes'] },
   ])('$channel rejects invalid arguments $args', async ({ channel, args }) => {

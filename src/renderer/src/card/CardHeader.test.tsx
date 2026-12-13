@@ -56,8 +56,6 @@ const base = {
   findingsLabel: null,
   findingsNeedYou: false,
   onOpenFindings: vi.fn(),
-  commentCount: 0,
-  onOpenComments: vi.fn(),
 };
 
 describe('CardHeader', () => {
@@ -213,20 +211,10 @@ describe('CardHeader', () => {
     expect(onOpenPr).toHaveBeenCalledOnce();
   });
 
-  test('the Comments button shows the count and opens the comments', async () => {
-    // given
-    const onOpenComments = vi.fn();
-    render(<CardHeader {...base} pr={fetched(pr)} commentCount={3} onOpenComments={onOpenComments} />);
-    // when
-    await userEvent.click(screen.getByRole('button', { name: 'Comments (3)' }));
-    // then
-    expect(onOpenComments).toHaveBeenCalledOnce();
-  });
-
-  test('shows no Comments button without a PR', () => {
+  test('shows no Comments button', () => {
     // given
     // when
-    render(<CardHeader {...base} pr={fetched(null)} commentCount={3} />);
+    render(<CardHeader {...base} pr={fetched(pr)} />);
     // then
     expect(screen.queryByRole('button', { name: /^Comments/ })).not.toBeInTheDocument();
   });
@@ -304,7 +292,7 @@ describe('CardHeader', () => {
     { name: 'the review did not reload', updated: false, state: 'OPEN', want: 'ddddddd', tone: null },
     { name: 'the review reloaded itself', updated: true, state: 'OPEN', want: 'Updated to ddddddd', tone: 'warning' },
     { name: 'a merged PR reloaded', updated: true, state: 'MERGED', want: 'ddddddd', tone: null },
-  ])('shows $want after the CI badge and Comments button when $name', ({ updated, state, want, tone }) => {
+  ])('shows $want after the CI badge when $name', ({ updated, state, want, tone }) => {
     // given
     const props = {
       ...base,
@@ -318,9 +306,7 @@ describe('CardHeader', () => {
     // then
     const note = screen.getByText(want);
     expect(note.getAttribute('data-tone')).toBe(tone);
-    const comments = screen.getByRole('button', { name: 'Comments (0)' });
-    expect(screen.getByTestId('ci').nextElementSibling).toBe(comments);
-    expect(comments.nextElementSibling).toBe(note);
+    expect(screen.getByTestId('ci').nextElementSibling).toBe(note);
   });
 
   test('shows no reviewed commit without a loaded review', () => {
@@ -332,14 +318,14 @@ describe('CardHeader', () => {
     expect(screen.queryByText(/ddddddd|Updated to/)).toBeNull();
   });
 
-  test('the findings button comes right after the comments button', () => {
+  test('the findings button comes right after the CI badge', () => {
     // given
-    const props = { ...base, card, pr: fetched(pr), findingsLabel: 'Findings (2)', commentCount: 3 };
+    const ci = <span data-testid="ci">CI</span>;
+    const props = { ...base, card, pr: fetched(pr), ci, findingsLabel: 'Findings (2)' };
     // when
     render(<CardHeader {...props} />);
     // then
-    const labels = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(labels[labels.indexOf('Comments (3)') + 1]).toBe('Findings (2)');
+    expect(screen.getByTestId('ci').nextElementSibling).toBe(screen.getByRole('button', { name: 'Findings (2)' }));
   });
 
   test('the findings button shows without a PR', () => {
