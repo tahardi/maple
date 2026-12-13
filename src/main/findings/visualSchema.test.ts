@@ -120,4 +120,27 @@ describe('visualSchema', () => {
     // then
     expect(got).toEqual(want);
   });
+
+  const threeSteps = [
+    { actor: 'a', step: 'One.' },
+    { actor: 'b', step: 'Two.' },
+    { actor: 'c', step: 'Three.' },
+  ];
+
+  test.each([
+    { value: 1, steps: 3, want: 1 },
+    { value: 2, steps: 3, want: 2 },
+    { value: 3, steps: 3, want: undefined },
+    { value: 0, steps: 3, want: undefined },
+    { value: 1.5, steps: 3, want: undefined },
+    { value: 1, steps: 0, want: undefined },
+  ])('fixStopsAfter $value with $steps steps keeps $want', ({ value, steps, want }) => {
+    // given
+    const path = threeSteps.slice(0, steps);
+    const input = { ...(steps > 0 && { path }), reach, fixStopsAfter: value };
+    // when
+    const got = visualSchema.parse(input);
+    // then
+    expect(got).toEqual({ ...(steps > 0 && { path }), reach, ...(want !== undefined && { fixStopsAfter: want }) });
+  });
 });

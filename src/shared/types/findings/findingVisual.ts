@@ -3,4 +3,5 @@ export type AttackStep = { actor: string; step: string; zone?: string; crosses?:
 export type FindingVisual = {
   path?: AttackStep[];
   reach?: { now: string[]; afterFix: string[] };
+  fixStopsAfter?: number;
 };
