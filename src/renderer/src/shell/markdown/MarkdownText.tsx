@@ -1,6 +1,6 @@
 import { allowedLinkHost } from '@shared/learning/lessonLinks';
 import type { ReactNode } from 'react';
-import Markdown, { type Components } from 'react-markdown';
+import Markdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CodeBlock } from './CodeBlock';
 import { CopyBlock } from './CopyBlock';
@@ -14,6 +14,19 @@ function Link({ href, children }: { href?: string; children?: ReactNode }) {
   );
 }
 
+type SourceNode = { type: string; value?: string; children?: readonly SourceNode[] };
+
+function sourceText(node: SourceNode | undefined): string {
+  if (node === undefined) {
+    return '';
+  }
+  return node.value ?? (node.children ?? []).map(sourceText).join('');
+}
+
+function Pre({ node, children }: ExtraProps & { children?: ReactNode }) {
+  return <CopyBlock text={sourceText(node).replace(/\n$/, '')}>{children}</CopyBlock>;
+}
+
 const COMPONENTS: Components = {
   a: Link,
   code: ({ className, children }) => {
@@ -23,7 +36,7 @@ const COMPONENTS: Components = {
     }
     return <code className={className}>{children}</code>;
   },
-  pre: ({ children }) => <CopyBlock>{children}</CopyBlock>,
+  pre: Pre,
 };
 
 function limitLinks(linkHosts: readonly string[] | undefined): Components {

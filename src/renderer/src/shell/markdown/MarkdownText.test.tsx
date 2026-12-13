@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MarkdownText } from './MarkdownText';
 import { highlightCode } from './highlightCode';
 
@@ -123,6 +123,21 @@ describe('MarkdownText', () => {
     render(<MarkdownText text={text} />);
     // then
     expect(screen.getAllByRole('button', { name: 'Copy code' })).toHaveLength(1);
+  });
+
+  test.each([
+    { name: 'with a language', text: '```bash\nmake try\nmake pre-pr\n```' },
+    { name: 'without a language', text: '```\nmake try\nmake pre-pr\n```' },
+  ])('copies the source of a fenced block $name', async ({ text }) => {
+    // given
+    const writeText = vi.fn<(copied: string) => Promise<void>>(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<MarkdownText text={text} />);
+    await act(() => Promise.resolve());
+    // when
+    fireEvent.click(screen.getByRole('button', { name: 'Copy code' }));
+    // then
+    expect(writeText).toHaveBeenCalledWith('make try\nmake pre-pr');
   });
 
   test('puts no Copy button on inline code', () => {

@@ -6,8 +6,7 @@ type CopyState = 'idle' | 'copied' | 'failed';
 
 const LABELS: Record<CopyState, string> = { idle: 'Copy', copied: 'Copied', failed: 'Copy failed' };
 
-export function CopyBlock({ children }: { children?: ReactNode }) {
-  const ref = useRef<HTMLPreElement>(null);
+export function CopyBlock({ text, children }: { text: string; children?: ReactNode }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [state, setState] = useState<CopyState>('idle');
 
@@ -31,7 +30,7 @@ export function CopyBlock({ children }: { children?: ReactNode }) {
   }
 
   function copy() {
-    navigator.clipboard.writeText(ref.current?.textContent ?? '').then(
+    navigator.clipboard.writeText(text).then(
       () => {
         show('copied');
       },
@@ -43,7 +42,7 @@ export function CopyBlock({ children }: { children?: ReactNode }) {
 
   return (
     <div className={styles.block}>
-      <pre ref={ref}>{children}</pre>
+      <pre>{children}</pre>
       <Button label={LABELS[state]} ariaLabel="Copy code" onClick={copy} />
     </div>
   );
