@@ -34,7 +34,12 @@ export async function prepareReviewWorktree(
     await git(runner, creating, repo, ['worktree', 'add', '--track', '-b', branch, path, `origin/${branch}`]);
     return 'created';
   }
-  const current = await currentBranch(runner, path);
+  let current: string;
+  try {
+    current = await currentBranch(runner, path);
+  } catch (err) {
+    throw new Error(`${updating}: ${errorText(err)}`, { cause: err });
+  }
   if (current !== branch) {
     throw new Error(`${updating}: ${path} is on ${current}, not ${branch}`);
   }

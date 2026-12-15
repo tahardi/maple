@@ -39,13 +39,18 @@ describe('cleanupReview', () => {
     expect(logger.info).toHaveBeenCalledWith('worktree', `kept review worktree ${review}: uncommitted changes`);
   });
 
-  test('logs a failed cleanup at warn and does not throw', async () => {
+  test('logs a failed cleanup at warn, cleans the rest, and does not throw', async () => {
     // given
-    cleanup.mockRejectedValue(new Error('busy'));
+    const other = '/wts/halo-dig-44-review';
+    cleanup.mockRejectedValueOnce(new Error('busy'));
     // when
-    const done = cleanupReview(runner, 'DIG-44', [review], logger);
+    const done = cleanupReview(runner, 'DIG-44', [review, other], logger);
     // then
     await expect(done).resolves.toBeUndefined();
     expect(logger.warn).toHaveBeenCalledWith('worktree', `removing review worktree ${review}: busy`);
+    expect(logger.info).toHaveBeenCalledWith(
+      'worktree',
+      `removed review worktree ${other} and branch dig-44-offline-tiles`,
+    );
   });
 });

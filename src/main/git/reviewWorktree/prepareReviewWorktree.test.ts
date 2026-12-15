@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -79,6 +79,17 @@ describe('prepareReviewWorktree', () => {
     const run = prepareReviewWorktree(runner, { repo, path, branch });
     // then
     await expect(run).rejects.toThrow(`updating review worktree: ${path} is on other, not ${branch}`);
+  });
+
+  test('fails when the path is a plain folder and leaves it alone', async () => {
+    // given
+    pushCommit('first');
+    mkdirSync(path);
+    // when
+    const run = prepareReviewWorktree(runner, { repo, path, branch });
+    // then
+    await expect(run).rejects.toThrow(/^updating review worktree: checking worktree link: /);
+    expect(existsSync(path)).toBe(true);
   });
 
   test('fails when the review worktree cannot fast-forward', async () => {

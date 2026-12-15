@@ -89,6 +89,60 @@ describe('cleanupWorktree', () => {
     expect(branches()).toContain('feature');
   });
 
+  describe('with the upstream as the PR head', () => {
+    beforeEach(() => {
+      gitIn(worktree, 'commit', '--allow-empty', '-m', 'in the PR');
+      gitIn(worktree, 'push', '-u', 'origin', 'feature');
+    });
+
+    test.each([
+      { case: 'level with', arrange: () => undefined },
+      {
+        case: 'behind',
+        arrange: () => {
+          gitIn(worktree, 'reset', '--hard', 'HEAD~1');
+        },
+      },
+    ])('removes a worktree $case its upstream', async ({ arrange }) => {
+      // given
+      arrange();
+
+      // when
+      const got = await cleanupWorktree(runner, worktree, '@{upstream}');
+
+      // then
+      expect(got).toEqual({ kind: 'removed', branch: 'feature' });
+      expect(existsSync(worktree)).toBe(false);
+      expect(branches()).toBe('');
+    });
+
+    test.each([
+      {
+        case: 'ahead of its upstream',
+        arrange: () => {
+          gitIn(worktree, 'commit', '--allow-empty', '-m', 'local');
+        },
+      },
+      {
+        case: 'whose upstream is gone',
+        arrange: () => {
+          gitIn(repo, 'update-ref', '-d', 'refs/remotes/origin/feature');
+        },
+      },
+    ])('skips a worktree $case', async ({ arrange }) => {
+      // given
+      arrange();
+
+      // when
+      const got = await cleanupWorktree(runner, worktree, '@{upstream}');
+
+      // then
+      expect(got).toEqual({ kind: 'skipped', reason: 'local commits not in the PR' });
+      expect(existsSync(worktree)).toBe(true);
+      expect(branches()).toContain('feature');
+    });
+  });
+
   test('stops at a failing git step and keeps the branch', async () => {
     // given
     const head = gitOut(worktree, 'rev-parse', 'HEAD');
