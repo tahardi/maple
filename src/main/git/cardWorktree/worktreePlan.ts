@@ -4,7 +4,7 @@ import { matchWorktrees } from '@shared/worktree/worktree';
 export type WorktreePlan = { repo: string; path: string; branch: string };
 
 const COMMAND = /git -C (\S+) worktree add (\S+) -b (\S+) --no-track origin\/main/;
-const BRANCH = /^[a-z0-9][a-z0-9._/-]*$/;
+export const BRANCH = /^[a-z0-9][a-z0-9._/-]*$/;
 
 function expand(path: string, home: string): string | null {
   const full = path.startsWith('~/') ? posix.join(home, path.slice(2)) : path;

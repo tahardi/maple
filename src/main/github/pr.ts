@@ -39,7 +39,7 @@ async function ghOut(run: Runner, args: string[], doing: string): Promise<string
   return stdout;
 }
 
-function isCardBranch(branch: string, cardKey: string): boolean {
+export function isCardBranch(branch: string, cardKey: string): boolean {
   const key = cardKey.toLowerCase();
   const name = branch.toLowerCase();
   return name === key || name.startsWith(`${key}-`);
