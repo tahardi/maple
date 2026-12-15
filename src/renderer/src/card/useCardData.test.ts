@@ -495,6 +495,7 @@ describe('useCardData', () => {
       labels: [],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/BEAR-1',
     };

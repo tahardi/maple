@@ -6,6 +6,13 @@
       "self": "https://taylorantoniohardin.atlassian.net/rest/api/3/issue/10203",
       "key": "HALO-11",
       "fields": {
+        "assignee": {
+          "self": "https://taylorantoniohardin.atlassian.net/rest/api/3/user?accountId=5f1a2b3c4d5e6f0011223344",
+          "accountId": "5f1a2b3c4d5e6f0011223344",
+          "displayName": "Taylor Hardin",
+          "active": true,
+          "accountType": "atlassian"
+        },
         "customfield_10016": 3.0,
         "summary": "Repo Bootstrap",
         "description": {
@@ -3560,6 +3567,7 @@
       "self": "https://taylorantoniohardin.atlassian.net/rest/api/3/issue/10211",
       "key": "HALO-19",
       "fields": {
+        "assignee": null,
         "customfield_10016": 5.0,
         "summary": "Summary Extractor",
         "description": {
