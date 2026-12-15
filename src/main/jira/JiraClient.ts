@@ -287,9 +287,7 @@ export class JiraClient {
             color: colors.get(fields.parent.key) ?? null,
           }
         : null,
-      assignee: fields.assignee
-        ? { accountId: fields.assignee.accountId, name: fields.assignee.displayName }
-        : null,
+      assignee: fields.assignee ? { accountId: fields.assignee.accountId, name: fields.assignee.displayName } : null,
       descriptionMd: adfToMarkdown(fields.description),
       url: `${this.creds.site}/browse/${issue.key}`,
     };

@@ -9,6 +9,7 @@ const START = {
   onStart: vi.fn(),
   queued: [],
   status: null,
+  filter: null,
 };
 
 describe('Board', () => {
@@ -189,7 +190,7 @@ describe('Board', () => {
     // when
     const tile = screen.getByRole('button', { name: /^DIG-39/ });
     // then
-    expect(tile).toHaveTextContent(/^DIG-39Summary of DIG-39$/);
+    expect(tile).toHaveTextContent(/^DIG-39Summary of DIG-39Unassigned$/);
   });
 
   test('marks selected cards and selects a card on click', async () => {
@@ -237,6 +238,7 @@ describe('Board', () => {
         onStart={vi.fn()}
         queued={[]}
         status={null}
+        filter={null}
       />,
     );
     // then
@@ -260,6 +262,7 @@ describe('Board', () => {
         onStart={vi.fn()}
         queued={[]}
         status={null}
+        filter={null}
       />,
     );
     // then
@@ -309,5 +312,25 @@ describe('Board', () => {
     const header = screen.getByRole('banner');
     expect(within(header).getByText('2 queued')).toBeInTheDocument();
     expect(header.lastElementChild).toHaveTextContent('2 queued');
+  });
+
+  test('shows the assignee filter in the header', () => {
+    // given
+    // when
+    render(
+      <Board
+        projectKey="DIG"
+        sprint={SPRINT}
+        selected={new Set()}
+        onSelect={vi.fn()}
+        onToggle={vi.fn()}
+        {...START}
+        filter={<select aria-label="Filter by assignee" />}
+      />,
+    );
+    // then
+    expect(
+      within(screen.getByRole('banner')).getByRole('combobox', { name: 'Filter by assignee' }),
+    ).toBeInTheDocument();
   });
 });

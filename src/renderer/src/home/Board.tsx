@@ -16,6 +16,7 @@ type Props = {
   onStart: (key: string) => void;
   queued: readonly string[];
   status: ReactNode;
+  filter: ReactNode;
 };
 
 const COLUMNS: readonly JiraStatus[] = ['To Do', 'In Progress', 'In Review', 'Done'];
@@ -35,6 +36,7 @@ export function Board({
   onStart,
   queued,
   status,
+  filter,
 }: Props) {
   const done = sprint.cards.filter((c) => c.status === 'Done').length;
   const doneOpen = useDoneOpen(projectKey);
@@ -45,6 +47,7 @@ export function Board({
         <h2>{sprint.name}</h2>
         <span>{`${shortDate(sprint.startDate)} – ${shortDate(sprint.endDate)}`}</span>
         <span>{`${String(done)} of ${String(sprint.cards.length)} done`}</span>
+        <div className={styles.filter}>{filter}</div>
         <div className={styles.status}>{status}</div>
       </header>
       <div className={styles.columns} data-done-open={doneOpen.open ? 'true' : 'false'}>
