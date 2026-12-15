@@ -62,6 +62,8 @@ const myselfSchema = z.object({ accountId: z.string() });
 const searchSchema = z.object({ issues: z.array(issueSchema), nextPageToken: z.string().optional() });
 
 export class JiraClient {
+  private accountId: string | null = null;
+
   constructor(
     private readonly creds: JiraCreds,
     private readonly fetchFn: typeof fetch = fetch,
@@ -169,9 +171,13 @@ export class JiraClient {
     }
   }
 
-  private async myself(): Promise<string> {
+  async myself(): Promise<string> {
+    if (this.accountId !== null) {
+      return this.accountId;
+    }
     try {
-      return myselfSchema.parse(await this.get('/rest/api/3/myself')).accountId;
+      this.accountId = myselfSchema.parse(await this.get('/rest/api/3/myself')).accountId;
+      return this.accountId;
     } catch (err) {
       throw new Error(`reading current user: ${errorText(err)}`, { cause: err });
     }

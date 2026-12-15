@@ -129,7 +129,8 @@ card waits for `room` (`maxWorking` tabs already working), `cpu` (load per core 
 `startAtOnce` tabs are working or other cards are already queued). The load and memory readings are the VM's:
 `src/main/sessions/VmLoad.ts` reads them over the runner every 15 s and keeps the last good reading. Until the first
 reading lands, the VM counts as busy, so cards wait for `cpu` rather than start blind; a failed read logs a warning
-and keeps the last reading.
+and keeps the last reading. The queue skips a card assigned to someone other than Taylor and reports who has it; an
+unassigned card, or a Jira failure during the check, still lets the card start.
 
 **Startup checks.** `src/main/app/preflight.ts` checks each tool where it runs. On the desktop, where Maple's own Jira
 and GitHub calls run: `gh`, `gh auth status`, `ssh`, and the Jira credentials file. In the VM, over the runner:

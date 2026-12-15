@@ -227,6 +227,42 @@ describe('registerJira', () => {
     expect(assignableUsers).toHaveBeenCalledWith('HALO');
   });
 
+  test('me returns the account id of the creds user', async () => {
+    // given
+    registerJira(withJira(jiraFetch(() => 200)), logger);
+    const { accountId } = JSON.parse(fixture('myself.json')) as { accountId: string };
+    // when
+    const got = await handler('jira:me')({} as IpcMainInvokeEvent);
+    // then
+    expect(got).toBe(accountId);
+  });
+
+  test('me returns null and warns when Jira cannot read the current user', async () => {
+    // given
+    registerJira(withJira(vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 401 })))), logger);
+    // when
+    const got = await handler('jira:me')({} as IpcMainInvokeEvent);
+    // then
+    expect(got).toBeNull();
+    expect(logger.warn).toHaveBeenCalledWith('jira', 'failed', {
+      operation: 'myself',
+      error: 'reading current user: Jira returned 401',
+    });
+  });
+
+  test('me returns null when the creds are unreadable', async () => {
+    // given
+    registerJira(withoutCreds(), logger);
+    // when
+    const got = await handler('jira:me')({} as IpcMainInvokeEvent);
+    // then
+    expect(got).toBeNull();
+    expect(logger.warn).toHaveBeenCalledWith('jira', 'failed', {
+      operation: 'myself',
+      error: 'reading jira creds: JIRA_TOKEN is missing',
+    });
+  });
+
   test('keeps the last sprint when Jira fails', async () => {
     // given
     const statuses = [200, 500];

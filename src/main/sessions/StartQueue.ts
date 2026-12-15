@@ -23,6 +23,7 @@ export type StartQueueDeps = {
   load: () => HostLoad;
   queued: QueuedCard[];
   prepare: (cardKey: string) => Promise<void>;
+  otherAssignee: (cardKey: string) => Promise<string | null>;
   save: (cards: QueuedCard[]) => Promise<void>;
   logger?: Logger;
 };
@@ -165,6 +166,10 @@ export class StartQueue extends EventEmitter<{ changed: [state: QueueState] }> {
     this.lastStart = Date.now();
     this.starting += 1;
     try {
+      const other = await this.deps.otherAssignee(card.cardKey);
+      if (other !== null) {
+        throw new Error(`skipping a card assigned to ${other}`);
+      }
       await this.deps.prepare(card.cardKey);
     } finally {
       this.starting -= 1;

@@ -1,9 +1,9 @@
 {
-  "self": "https://example.atlassian.net/rest/api/3/user?accountId=712020:5f3c2a1b-8d4e-4b7a-9c61-2e0f4d8a7b39",
-  "accountId": "712020:5f3c2a1b-8d4e-4b7a-9c61-2e0f4d8a7b39",
+  "self": "https://example.atlassian.net/rest/api/3/user?accountId=6a7b8c9d0e1f002233445566",
+  "accountId": "6a7b8c9d0e1f002233445566",
   "accountType": "atlassian",
   "emailAddress": "me@example.com",
-  "displayName": "Taylor Hardin",
+  "displayName": "Alex Rivera",
   "active": true,
   "timeZone": "America/Los_Angeles",
   "locale": "en_US"
