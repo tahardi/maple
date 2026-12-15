@@ -1,4 +1,5 @@
 import type { ChannelKind } from './mapleApi';
+import type { Assignee } from '../types/jira/assignee';
 import type { BacklogGroup } from '../types/jira/backlogGroup';
 import type { Filed } from '../types/jira/filed';
 import type { Report } from '../types/jira/report';
@@ -8,6 +9,7 @@ import type { Fetched } from '../types/app/fetched';
 export type JiraApi = {
   sprint(projectKey: string): Promise<Fetched<Sprint>>;
   backlog(projectKey: string): Promise<Fetched<BacklogGroup[]>>;
+  people(projectKey: string): Promise<Fetched<Assignee[]>>;
   moveToSprint(sprintId: number, keys: readonly string[]): Promise<void>;
   report(report: Report): Promise<Filed>;
 };
@@ -15,6 +17,7 @@ export type JiraApi = {
 export const JIRA_CHANNELS = {
   sprint: 'invoke',
   backlog: 'invoke',
+  people: 'invoke',
   moveToSprint: 'invoke',
   report: 'invoke',
 } as const satisfies { [M in keyof JiraApi]: ChannelKind };

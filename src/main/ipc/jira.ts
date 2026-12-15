@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import type { Assignee } from '@shared/types/jira/assignee';
 import type { BacklogGroup } from '@shared/types/jira/backlogGroup';
 import type { Filed } from '@shared/types/jira/filed';
 import type { Report } from '@shared/types/jira/report';
@@ -16,7 +17,9 @@ import { cardKeyArg, projectKeyArg } from './args';
 import { handle } from './handle';
 import { errorText } from '@shared/errors/errorText';
 
-type Caches = { sprint: SprintCache<Sprint>; backlog: SprintCache<BacklogGroup[]> };
+type Caches = { sprint: SprintCache<Sprint>; backlog: SprintCache<BacklogGroup[]>; people: SprintCache<Assignee[]> };
+
+const PEOPLE_TTL_MS = 600_000;
 
 const reportArg = z.object({
   kind: z.enum(['bug', 'feature']),
@@ -30,6 +33,7 @@ export function registerJira(deps: IpcDeps, logger: Logger = appLogger): void {
       const caches: Caches = {
         sprint: new SprintCache((p: ProjectConfig) => client.activeSprint(p.jiraBoardId)),
         backlog: new SprintCache((p: ProjectConfig) => client.backlog(p.jiraKey, p.jiraBoardId)),
+        people: new SprintCache((p: ProjectConfig) => client.assignableUsers(p.jiraKey), PEOPLE_TTL_MS),
       };
       return { caches, client, error: null };
     },
@@ -64,6 +68,9 @@ export function registerJira(deps: IpcDeps, logger: Logger = appLogger): void {
   );
   handle('jira', 'backlog', z.tuple([projectKeyArg]), (projectKey) =>
     serve(projectKey, 'backlog', 'backlog', (c) => c.backlog),
+  );
+  handle('jira', 'people', z.tuple([projectKeyArg]), (projectKey) =>
+    serve(projectKey, 'project people', 'assignableUsers', (c) => c.people),
   );
   handle(
     'jira',

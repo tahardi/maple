@@ -194,6 +194,39 @@ describe('registerJira', () => {
     expect(got).toMatchObject({ data: [{ epic: { key: 'HALO-2', color: 'purple' } }, { epic: null }], error: null });
   });
 
+  test('returns the project people for a known project', async () => {
+    // given
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(fixture('assignable-users.json'))));
+    registerJira(withJira(fetchFn), logger);
+    // when
+    const got = await handler('jira:people')({} as IpcMainInvokeEvent, 'HALO');
+    // then
+    expect(got).toMatchObject({
+      data: [
+        { accountId: '5f1a2b3c4d5e6f0011223344', name: 'Avery Hardin' },
+        { accountId: '6a7b8c9d0e1f002233445566', name: 'Blake Moreno' },
+      ],
+      error: null,
+    });
+  });
+
+  test('reads the people from Jira once within ten minutes', async () => {
+    // given
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.UTC(2026, 11, 14));
+    const client = new JiraClient(creds, vi.fn<typeof fetch>(), logger);
+    const assignableUsers = vi.spyOn(client, 'assignableUsers').mockResolvedValue([]);
+    registerJira({ ...base, jira: Promise.resolve(client), jiraCreds: Promise.resolve(creds) }, logger);
+    await handler('jira:people')({} as IpcMainInvokeEvent, 'HALO');
+    vi.setSystemTime(Date.UTC(2026, 11, 14, 0, 9, 59));
+    // when
+    await handler('jira:people')({} as IpcMainInvokeEvent, 'HALO');
+    // then
+    vi.useRealTimers();
+    expect(assignableUsers).toHaveBeenCalledTimes(1);
+    expect(assignableUsers).toHaveBeenCalledWith('HALO');
+  });
+
   test('keeps the last sprint when Jira fails', async () => {
     // given
     const statuses = [200, 500];
