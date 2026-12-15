@@ -115,6 +115,36 @@ describe('prepareReviewWorktree', () => {
     expect(gitOut(path, 'diff')).toBe(changes);
   });
 
+  test('creates the review worktree from the branch when tags share its name', async () => {
+    // given
+    gitIn(author, 'tag', branch);
+    gitIn(author, 'tag', `origin/${branch}`);
+    gitIn(author, 'push', 'origin', '--tags');
+    gitIn(repo, 'fetch', 'origin', '--tags');
+    gitIn(author, 'commit', '--allow-empty', '-m', 'first');
+    gitIn(author, 'push', 'origin', `refs/heads/${branch}`);
+    // when
+    const result = await prepareReviewWorktree(runner, { repo, path, branch });
+    // then
+    expect(result).toBe('created');
+    expect(gitOut(path, 'rev-parse', 'HEAD')).toBe(gitOut(author, 'rev-parse', 'HEAD'));
+  });
+
+  test('updates the review worktree from the branch when a tag shares its name', async () => {
+    // given
+    pushCommit('first');
+    await prepareReviewWorktree(runner, { repo, path, branch });
+    gitIn(author, 'tag', branch);
+    gitIn(author, 'push', 'origin', `refs/tags/${branch}`);
+    gitIn(author, 'commit', '--allow-empty', '-m', 'second');
+    gitIn(author, 'push', 'origin', `refs/heads/${branch}`);
+    // when
+    const result = await prepareReviewWorktree(runner, { repo, path, branch });
+    // then
+    expect(result).toBe('updated');
+    expect(gitOut(path, 'rev-parse', 'HEAD')).toBe(gitOut(author, 'rev-parse', 'HEAD'));
+  });
+
   test('fails when the branch already exists without the worktree', async () => {
     // given
     pushCommit('first');

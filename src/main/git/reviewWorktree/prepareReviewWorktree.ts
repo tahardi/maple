@@ -49,15 +49,23 @@ export async function prepareReviewWorktree(
     throw new Error(`${CREATING}: checking ${path}: ${errorText(err)}`, { cause: err });
   }
   if (exists.code !== 0) {
-    await git(runner, CREATING, repo, ['fetch', 'origin', branch]);
-    await git(runner, CREATING, repo, ['worktree', 'add', '--track', '-b', branch, path, `origin/${branch}`]);
+    await git(runner, CREATING, repo, ['fetch', 'origin', `refs/heads/${branch}`]);
+    await git(runner, CREATING, repo, [
+      'worktree',
+      'add',
+      '--track',
+      '-b',
+      branch,
+      path,
+      `refs/remotes/origin/${branch}`,
+    ]);
     return 'created';
   }
   const current = await updatingStep(currentBranch(runner, path));
   if (current !== branch) {
     throw new Error(`${UPDATING}: ${path} is on ${current}, not ${branch}`);
   }
-  await git(runner, UPDATING, path, ['fetch', 'origin', branch]);
+  await git(runner, UPDATING, path, ['fetch', 'origin', `refs/heads/${branch}`]);
   const move = (await updatingStep(holdsNoWork(runner, path))) ? ['reset', '--keep'] : ['merge', '--ff-only'];
   await git(runner, UPDATING, path, [...move, '@{upstream}']);
   return 'updated';
