@@ -13,6 +13,13 @@ type PrepareDeps = {
   logger: Logger;
 };
 
+const MAX_ERROR = 500;
+
+function promptLine(error: string): string {
+  const line = error.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ');
+  return line.length > MAX_ERROR ? `…${line.slice(-MAX_ERROR)}` : line;
+}
+
 export function prepareCardWorktree(deps: PrepareDeps): (cardKey: string) => Promise<string[]> {
   return async (cardKey) => {
     const operation = 'prepareCardWorktree';
@@ -33,7 +40,7 @@ export function prepareCardWorktree(deps: PrepareDeps): (cardKey: string) => Pro
       } catch (err) {
         const error = errorText(err);
         deps.logger.warn('worktree', 'failed', { operation, cardKey, path: plan.path, error });
-        failures.push(`${plan.path}: ${error.replace(/\s+/g, ' ')}`);
+        failures.push(`${plan.path}: ${promptLine(error)}`);
       }
     }
     return failures;

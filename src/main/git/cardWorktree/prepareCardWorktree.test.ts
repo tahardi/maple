@@ -165,15 +165,48 @@ describe('prepareCardWorktree', () => {
     });
   });
 
-  test('returns an error with several lines as one line', async () => {
+  test('creates a missing worktree after one that exists', async () => {
     // given
-    const { prepare, runner } = setup(workflow, [1]);
-    runner.exec.mockResolvedValueOnce({ stdout: '', stderr: 'fatal: no origin\n\nfatal: no access\n', code: 128 });
+    const { prepare, runner, logger } = setup(twoRepos, [0, 1, 0, 1, 0]);
+    const path = '/home/u/code/wts/maple-mpl-7-thing';
     // when
     const failures = await prepare('MPL-7');
     // then
-    expect(failures).toEqual([
-      '/home/u/code/wts/maple-mpl-7-thing: creating worktree: running git fetch origin: fatal: no origin fatal: no access',
-    ]);
+    expect(failures).toEqual([]);
+    expect(runner.exec.mock.calls.filter(([cmd]) => cmd.includes('add')).map(([cmd]) => cmd.at(-2))).toEqual([path]);
+    expect(logger.info.mock.calls).toEqual([['worktree', 'created', { cardKey: 'MPL-7', path }]]);
+  });
+
+  test.each([
+    {
+      name: 'several lines',
+      stderr: 'fatal: no origin\n\nfatal: no access\n',
+      want: 'creating worktree: running git fetch origin: fatal: no origin fatal: no access',
+    },
+    {
+      name: 'control characters',
+      stderr: 'fatal:\u001b\u0007 no access',
+      want: 'creating worktree: running git fetch origin: fatal: no access',
+    },
+    {
+      name: 'a very long text',
+      stderr: `${'x'.repeat(20_000)}${'y'.repeat(500)}`,
+      want: `…${'y'.repeat(500)}`,
+    },
+  ])('returns an error with $name as one short line and logs it whole', async ({ stderr, want }) => {
+    // given
+    const { prepare, runner, logger } = setup(workflow, [1]);
+    const path = '/home/u/code/wts/maple-mpl-7-thing';
+    runner.exec.mockResolvedValueOnce({ stdout: '', stderr, code: 128 });
+    // when
+    const failures = await prepare('MPL-7');
+    // then
+    expect(failures).toEqual([`${path}: ${want}`]);
+    expect(logger.warn).toHaveBeenCalledWith('worktree', 'failed', {
+      operation: 'prepareCardWorktree',
+      cardKey: 'MPL-7',
+      path,
+      error: `creating worktree: running git fetch origin: ${stderr.trim()}`,
+    });
   });
 });
