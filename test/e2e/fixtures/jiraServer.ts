@@ -8,6 +8,7 @@ const routes: readonly { pattern: RegExp; file: string }[] = [
   { pattern: /^\/rest\/agile\/1\.0\/board\/\d+\/sprint\?state=active$/, file: 'board-sprint-active.json' },
   { pattern: /^\/rest\/api\/3\/search\/jql\?/, file: 'sprint-issues.json' },
   { pattern: /^\/rest\/api\/3\/issue\/[A-Z]+-\d+\?/, file: 'issue.json' },
+  { pattern: /^\/rest\/api\/3\/user\/assignable\/search\?/, file: 'assignable-users.json' },
 ];
 
 export type JiraServer = { url: string; requests: readonly string[]; close: () => Promise<void> };

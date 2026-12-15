@@ -89,6 +89,31 @@ describe('useAssigneeFilter', () => {
     expect(result.current.shown.map((c) => c.key)).toEqual(['DIG-1']);
   });
 
+  test('a saved person with no sprint cards reads back once the people load', async () => {
+    // given
+    const dana: Assignee = { accountId: 'd4', name: 'Dana' };
+    localStorage.setItem('maple.assignee.DIG', 'd4');
+    withPeople([avery, dana]);
+    // when
+    const { result } = renderHook(() => useAssigneeFilter('DIG', cards));
+    // then
+    await waitFor(() => {
+      expect(result.current.pick).toBe('d4');
+    });
+    expect(result.current.shown).toEqual([]);
+  });
+
+  test('reads a saved unassigned pick', () => {
+    // given
+    localStorage.setItem('maple.assignee.DIG', 'unassigned');
+    withPeople([]);
+    // when
+    const { result } = renderHook(() => useAssigneeFilter('DIG', cards));
+    // then
+    expect(result.current.pick).toBe('unassigned');
+    expect(result.current.shown.map((c) => c.key)).toEqual(['DIG-3']);
+  });
+
   test('a saved person not among the options reads as everyone', async () => {
     // given
     localStorage.setItem('maple.assignee.DIG', 'gone');

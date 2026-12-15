@@ -1758,4 +1758,16 @@ describe('HomeTab', () => {
     expect(screen.getByRole('button', { name: /^DIG-42/ })).toHaveAttribute('data-highlighted', 'true');
     expect(screen.getByRole('button', { name: 'Start 1 selected' })).toBeInTheDocument();
   });
+
+  test('a picked card that the filter hides drops out of the selection', async () => {
+    // given
+    fakeMaple({ jira: { sprint: () => Promise.resolve({ data: SHARED, error: null, fetchedAt: null }) } });
+    render(<HomeTab projectKey="DIG" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Select ready (2)' }));
+    expect(screen.getByRole('button', { name: 'Start 2 selected' })).toBeInTheDocument();
+    // when
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by assignee' }), 'Avery');
+    // then
+    expect(screen.getByRole('button', { name: 'Start 1 selected' })).toBeInTheDocument();
+  });
 });
