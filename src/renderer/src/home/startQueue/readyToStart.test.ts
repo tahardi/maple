@@ -29,11 +29,23 @@ describe('readyToStart', () => {
       want: [],
     },
     { name: 'a card with an open tab is not ready', c: card('DIG-1', 'To Do'), open: ['DIG-1'], want: [] },
+    {
+      name: 'a To Do card assigned to someone else is not ready',
+      c: card('DIG-1', 'To Do', { assignee: { accountId: 'p1', name: 'Pat Lee' } }),
+      open: [],
+      want: [],
+    },
+    {
+      name: 'a To Do card assigned to me is ready',
+      c: card('DIG-1', 'To Do', { assignee: { accountId: 'm1', name: 'Taylor' } }),
+      open: [],
+      want: ['DIG-1'],
+    },
   ])('$name', ({ c, open, want }) => {
     // given
     const cards = [card('DIG-0', 'To Do'), c];
     // when
-    const ready = readyToStart(cards, new Set(open));
+    const ready = readyToStart(cards, new Set(open), 'm1');
     // then
     expect(ready).toEqual(['DIG-0', ...want]);
   });

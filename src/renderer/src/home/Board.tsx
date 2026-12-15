@@ -1,5 +1,6 @@
 import type { JiraStatus } from '@shared/types/jira/jiraStatus';
 import type { Sprint } from '@shared/types/jira/sprint';
+import { othersCard } from '@shared/jira/othersCard';
 import type { ReactNode } from 'react';
 import styles from './Board.module.css';
 import { CardTile } from './CardTile';
@@ -8,6 +9,7 @@ import { useDoneOpen } from './useDoneOpen';
 type Props = {
   projectKey: string;
   sprint: Sprint;
+  me: string | null;
   selected: ReadonlySet<string>;
   onSelect: (key: string) => void;
   onToggle: (key: string) => void;
@@ -28,6 +30,7 @@ function shortDate(iso: string): string {
 export function Board({
   projectKey,
   sprint,
+  me,
   selected,
   onSelect,
   onToggle,
@@ -82,8 +85,8 @@ export function Board({
                     card={c}
                     selected={selected.has(c.key)}
                     onSelect={onSelect}
-                    onToggle={column === 'To Do' && !queued.includes(c.key) ? onToggle : null}
-                    onStart={column === 'To Do' && !openKeys.has(c.key) ? onStart : null}
+                    onToggle={column === 'To Do' && !queued.includes(c.key) && !othersCard(c, me) ? onToggle : null}
+                    onStart={column === 'To Do' && !openKeys.has(c.key) && !othersCard(c, me) ? onStart : null}
                     starting={starting.has(c.key)}
                     queued={queued}
                   />

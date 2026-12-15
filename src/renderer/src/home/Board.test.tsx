@@ -4,6 +4,7 @@ import { card, SPRINT } from '../testing/sprintFixture';
 import { Board } from './Board';
 
 const START = {
+  me: null,
   openKeys: new Set<string>(),
   starting: new Set<string>(),
   onStart: vi.fn(),
@@ -236,6 +237,7 @@ describe('Board', () => {
         openKeys={new Set(['DIG-42'])}
         starting={new Set()}
         onStart={vi.fn()}
+        me={null}
         queued={[]}
         status={null}
         filter={null}
@@ -244,6 +246,36 @@ describe('Board', () => {
     // then
     const starts = screen.getAllByRole('button', { name: /^Start / });
     expect(starts.map((b) => b.getAttribute('aria-label'))).toEqual(['Start DIG-41', 'Start DIG-43']);
+  });
+
+  test('a To Do tile assigned to someone else offers no Start and no checkbox', () => {
+    // given
+    const sprint = {
+      ...SPRINT,
+      cards: [
+        card('DIG-41', 'To Do', { assignee: { accountId: 'p1', name: 'Pat Lee' } }),
+        card('DIG-42', 'To Do', { assignee: { accountId: 'm1', name: 'Taylor' } }),
+        card('DIG-43', 'To Do'),
+      ],
+    };
+    // when
+    render(
+      <Board
+        projectKey="DIG"
+        sprint={sprint}
+        selected={new Set()}
+        onSelect={vi.fn()}
+        onToggle={vi.fn()}
+        {...START}
+        me="m1"
+      />,
+    );
+    // then
+    const labels = (role: string, name: RegExp) =>
+      screen.getAllByRole(role, { name }).map((el) => el.getAttribute('aria-label'));
+    expect(labels('button', /^Start /)).toEqual(['Start DIG-42', 'Start DIG-43']);
+    expect(labels('checkbox', /^Select /)).toEqual(['Select DIG-42', 'Select DIG-43']);
+    expect(screen.getByRole('button', { name: /^DIG-41/ })).toBeInTheDocument();
   });
 
   test('a starting tile reads Starting… and is disabled', () => {
@@ -260,6 +292,7 @@ describe('Board', () => {
         openKeys={new Set()}
         starting={new Set(['DIG-41'])}
         onStart={vi.fn()}
+        me={null}
         queued={[]}
         status={null}
         filter={null}

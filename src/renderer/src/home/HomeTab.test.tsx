@@ -1759,6 +1759,42 @@ describe('HomeTab', () => {
     expect(screen.getByRole('button', { name: 'Start 1 selected' })).toBeInTheDocument();
   });
 
+  test('Select ready skips cards assigned to someone else', async () => {
+    // given
+    fakeMaple({
+      jira: {
+        me: () => Promise.resolve('a1'),
+        sprint: () => Promise.resolve({ data: SHARED, error: null, fetchedAt: null }),
+      },
+    });
+    render(<HomeTab projectKey="DIG" />);
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Select ready (1)' }));
+    // then
+    expect(screen.getByRole('button', { name: /^DIG-41/ })).toHaveAttribute('data-highlighted', 'true');
+    expect(screen.getByRole('button', { name: /^DIG-42/ })).not.toHaveAttribute('data-highlighted');
+    expect(screen.getByRole('button', { name: 'Start 1 selected' })).toBeInTheDocument();
+  });
+
+  test('a batch drops cards assigned to someone else from the selection', async () => {
+    // given
+    const { onBatch, emit } = batchEvents();
+    fakeMaple({
+      jira: {
+        me: () => Promise.resolve('a1'),
+        sprint: () => Promise.resolve({ data: SHARED, error: null, fetchedAt: null }),
+      },
+      session: { onBatch },
+    });
+    render(<HomeTab projectKey="DIG" />);
+    await screen.findByRole('button', { name: 'Select ready (1)' });
+    // when
+    emit(['DIG-41', 'DIG-42']);
+    // then
+    expect(screen.getByRole('button', { name: 'Start 1 selected' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^DIG-42/ })).not.toHaveAttribute('data-highlighted');
+  });
+
   test('a picked card that the filter hides drops out of the selection', async () => {
     // given
     fakeMaple({ jira: { sprint: () => Promise.resolve({ data: SHARED, error: null, fetchedAt: null }) } });

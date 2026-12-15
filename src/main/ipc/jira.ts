@@ -72,6 +72,14 @@ export function registerJira(deps: IpcDeps, logger: Logger = appLogger): void {
   handle('jira', 'people', z.tuple([projectKeyArg]), (projectKey) =>
     serve(projectKey, 'project people', 'assignableUsers', (c) => c.people),
   );
+  handle('jira', 'me', z.tuple([]), async () => {
+    try {
+      return await (await deps.jira).myself();
+    } catch (err) {
+      logger.warn('jira', 'failed', { operation: 'myself', error: errorText(err) });
+      return null;
+    }
+  });
   handle(
     'jira',
     'moveToSprint',

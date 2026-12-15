@@ -24,9 +24,9 @@ function OpenMenu({ onDismiss }: { onDismiss: () => void }) {
   return <div ref={ref}>menu</div>;
 }
 
-function renderDetail(c: Card, t: TabState | null, busy = false) {
+function renderDetail(c: Card, t: TabState | null, busy = false, me: string | null = null) {
   const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
-  render(<CardDetail card={c} tab={t} busy={busy} {...handlers} />);
+  render(<CardDetail card={c} tab={t} busy={busy} me={me} {...handlers} />);
   return handlers;
 }
 
@@ -46,6 +46,28 @@ describe('CardDetail', () => {
     const actions = screen.getAllByRole('button').filter((b) => b.textContent !== '×');
     expect(actions.map((b) => b.textContent)).toEqual([button]);
     expect(handlers[handler]).toHaveBeenCalledOnce();
+  });
+
+  test('a To Do card assigned to someone else shows Start disabled with Assigned to NAME', () => {
+    // given
+    const others = card('DIG-41', 'To Do', { assignee: { accountId: 'p1', name: 'Pat Lee' } });
+    // when
+    renderDetail(others, null, false, 'm1');
+    // then
+    const button = screen.getByRole('button', { name: 'Start' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('Assigned to Pat Lee');
+    expect(screen.getByText('Assigned to Pat Lee')).toBeVisible();
+  });
+
+  test('a To Do card assigned to me shows Start', () => {
+    // given
+    const mine = card('DIG-41', 'To Do', { assignee: { accountId: 'm1', name: 'Taylor' } });
+    // when
+    renderDetail(mine, null, false, 'm1');
+    // then
+    expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled();
+    expect(screen.queryByText(/^Assigned to/)).not.toBeInTheDocument();
   });
 
   test('a Done card without a tab shows no action', () => {
@@ -129,6 +151,7 @@ describe('CardDetail', () => {
         card={card('DIG-41', status)}
         tab={hasTab ? tab : null}
         busy={false}
+        me={null}
         onStart={vi.fn()}
         onOpen={vi.fn()}
         onGoTo={vi.fn()}
@@ -151,6 +174,7 @@ describe('CardDetail', () => {
         card={card('DIG-41', 'To Do')}
         tab={null}
         busy={false}
+        me={null}
         onStart={vi.fn()}
         onOpen={vi.fn()}
         onGoTo={vi.fn()}
@@ -178,6 +202,7 @@ describe('CardDetail', () => {
         card={card('DIG-41', status)}
         tab={null}
         busy
+        me={null}
         onStart={vi.fn()}
         onOpen={vi.fn()}
         onGoTo={vi.fn()}
@@ -248,7 +273,14 @@ describe('CardDetail', () => {
     const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
     // when
     render(
-      <CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} {...handlers} onAddToSprint={onAddToSprint} />,
+      <CardDetail
+        card={card('DIG-41', 'To Do')}
+        tab={null}
+        busy={false}
+        me={null}
+        {...handlers}
+        onAddToSprint={onAddToSprint}
+      />,
     );
     // then
     const button = screen.getByRole('button', { name: 'Add to sprint' });
@@ -295,7 +327,9 @@ describe('CardDetail', () => {
   test('Escape after unmount does not call onClose', async () => {
     // given
     const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
-    const { unmount } = render(<CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} {...handlers} />);
+    const { unmount } = render(
+      <CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} me={null} {...handlers} />,
+    );
     unmount();
     // when
     await userEvent.keyboard('{Escape}');
@@ -308,7 +342,7 @@ describe('CardDetail', () => {
     const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
     render(
       <div hidden>
-        <CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} {...handlers} />
+        <CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} me={null} {...handlers} />
       </div>,
     );
     // when
@@ -322,7 +356,7 @@ describe('CardDetail', () => {
     const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
     render(
       <>
-        <CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} {...handlers} />
+        <CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} me={null} {...handlers} />
         <Dialog title="Keyboard shortcuts" onClose={vi.fn()}>
           <p>sheet</p>
         </Dialog>
@@ -340,7 +374,7 @@ describe('CardDetail', () => {
     const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
     render(
       <>
-        <CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} {...handlers} />
+        <CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} me={null} {...handlers} />
         <OpenMenu onDismiss={onDismiss} />
       </>,
     );
@@ -359,7 +393,14 @@ describe('CardDetail', () => {
     const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
     // when
     render(
-      <CardDetail card={card('DIG-41', 'To Do')} tab={hasTab ? tab : null} busy={false} queuePlace={2} {...handlers} />,
+      <CardDetail
+        card={card('DIG-41', 'To Do')}
+        tab={hasTab ? tab : null}
+        busy={false}
+        me={null}
+        queuePlace={2}
+        {...handlers}
+      />,
     );
     // then
     expect(screen.queryByText('Queued #2') !== null).toBe(badge);

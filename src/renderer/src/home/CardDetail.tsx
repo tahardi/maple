@@ -1,5 +1,6 @@
 import type { Card } from '@shared/types/jira/card';
 import type { TabState } from '@shared/types/tabs/tabState';
+import { othersCard } from '@shared/jira/othersCard';
 import { useEffect, useRef } from 'react';
 import { MarkdownText } from '@renderer/shell/markdown/MarkdownText';
 import { EpicLozenge } from './EpicLozenge';
@@ -10,6 +11,7 @@ import styles from './CardDetail.module.css';
 type Props = {
   card: Card;
   tab: TabState | null;
+  me: string | null;
   busy: boolean;
   onStart: () => void;
   onOpen: () => void;
@@ -19,14 +21,15 @@ type Props = {
   queuePlace?: number;
 };
 
-type Action = { label: string; busyLabel?: string; run: () => void };
+type Action = { label: string; busyLabel?: string; reason?: string; run: () => void };
 
 function action(card: Card, tab: TabState | null, props: Props): Action | null {
   if (tab) {
     return { label: 'Go to tab', run: props.onGoTo };
   }
   if (card.status === 'To Do') {
-    return { label: 'Start', busyLabel: 'Starting…', run: props.onStart };
+    const reason = card.assignee && othersCard(card, props.me) ? `Assigned to ${card.assignee.name}` : undefined;
+    return { label: 'Start', busyLabel: 'Starting…', reason, run: props.onStart };
   }
   if (card.status === 'In Progress' || card.status === 'In Review') {
     return { label: 'Open', busyLabel: 'Opening…', run: props.onOpen };
@@ -100,7 +103,15 @@ export function CardDetail(props: Props) {
           <Badge tone="info">{`Queued #${String(queuePlace)}`}</Badge>
         ) : (
           next && (
-            <Button label={next.label} variant="primary" onClick={next.run} busy={busy} busyLabel={next.busyLabel} />
+            <Button
+              label={next.label}
+              variant="primary"
+              onClick={next.run}
+              disabled={next.reason !== undefined}
+              reason={next.reason}
+              busy={busy}
+              busyLabel={next.busyLabel}
+            />
           )
         )}
         <a href={card.url} target="_blank" rel="noreferrer">

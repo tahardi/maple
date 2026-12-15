@@ -402,6 +402,18 @@ describe('JiraClient', () => {
     ]);
   });
 
+  test('myself reads the account id once', async () => {
+    // given
+    const fetchFn = moveFetch(() => 204);
+    const client = new JiraClient(creds, fetchFn);
+    const { accountId } = JSON.parse(fixture('myself.json')) as { accountId: string };
+    // when
+    const got = [await client.myself(), await client.myself()];
+    // then
+    expect(got).toEqual([accountId, accountId]);
+    expect(vi.mocked(fetchFn).mock.calls.map(([url]) => urlOf(url))).toEqual([`${creds.site}/rest/api/3/myself`]);
+  });
+
   test('moveToSprint rejects naming the card whose assignment fails', async () => {
     // given
     const fetchFn = moveFetch((path) => (path === '/rest/api/3/issue/HALO-21/assignee' ? 400 : 204));
