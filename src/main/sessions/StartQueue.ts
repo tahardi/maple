@@ -22,7 +22,7 @@ export type StartQueueDeps = {
   limits: () => StartLimits;
   load: () => HostLoad;
   queued: QueuedCard[];
-  prepare: (cardKey: string) => Promise<void>;
+  prepare: (cardKey: string) => Promise<string[]>;
   otherAssignee: (cardKey: string) => Promise<string | null>;
   save: (cards: QueuedCard[]) => Promise<void>;
   logger?: Logger;
@@ -165,16 +165,17 @@ export class StartQueue extends EventEmitter<{ changed: [state: QueueState] }> {
   private async startNow(card: QueuedCard): Promise<TabState> {
     this.lastStart = Date.now();
     this.starting += 1;
+    let failures: string[];
     try {
       const other = await this.deps.otherAssignee(card.cardKey);
       if (other !== null) {
         throw new Error(`skipping a card assigned to ${other}`);
       }
-      await this.deps.prepare(card.cardKey);
+      failures = await this.deps.prepare(card.cardKey);
     } finally {
       this.starting -= 1;
     }
-    return this.deps.sessions.startCard(card.projectKey, card.cardKey);
+    return this.deps.sessions.startCard(card.projectKey, card.cardKey, failures);
   }
 
   private working(): number {

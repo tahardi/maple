@@ -1,35 +1,34 @@
 import { describe, expect, test } from 'vitest';
-import { worktreePlan } from './worktreePlan';
+import { worktreePlans } from './worktreePlan';
 
 const home = '/home/u';
 const worktreesDir = '/home/u/code/wts';
 const line = 'git -C ~/code/maple worktree add ~/code/wts/maple-mpl-7-thing -b mpl-7-thing --no-track origin/main';
+const dotclaudeLine = line.replaceAll('maple', 'dotclaude');
+const maple = { repo: '/home/u/code/maple', path: '/home/u/code/wts/maple-mpl-7-thing', branch: 'mpl-7-thing' };
+const dotclaude = {
+  repo: '/home/u/code/dotclaude',
+  path: '/home/u/code/wts/dotclaude-mpl-7-thing',
+  branch: 'mpl-7-thing',
+};
 
-describe('worktreePlan', () => {
+describe('worktreePlans', () => {
   test('reads the repo, path, and branch from the Workflow command', () => {
     // given
     const description = `**Workflow:**\n\n1. \`${line}\`\n2. Work only inside that worktree.`;
     // when
-    const plan = worktreePlan(description, home, worktreesDir, 'MPL-7');
+    const plans = worktreePlans(description, home, worktreesDir, 'MPL-7');
     // then
-    expect(plan).toEqual({
-      repo: '/home/u/code/maple',
-      path: '/home/u/code/wts/maple-mpl-7-thing',
-      branch: 'mpl-7-thing',
-    });
+    expect(plans).toEqual([maple]);
   });
 
   test('reads absolute paths as they are', () => {
     // given
     const description = `\`${line.replaceAll('~/', '/home/u/')}\``;
     // when
-    const plan = worktreePlan(description, home, worktreesDir, 'MPL-7');
+    const plans = worktreePlans(description, home, worktreesDir, 'MPL-7');
     // then
-    expect(plan).toEqual({
-      repo: '/home/u/code/maple',
-      path: '/home/u/code/wts/maple-mpl-7-thing',
-      branch: 'mpl-7-thing',
-    });
+    expect(plans).toEqual([maple]);
   });
 
   test.each([
@@ -60,8 +59,36 @@ describe('worktreePlan', () => {
     // given
     const description = `\`${text}\``;
     // when
-    const plan = worktreePlan(description, home, worktreesDir, 'MPL-7');
+    const plans = worktreePlans(description, home, worktreesDir, 'MPL-7');
     // then
-    expect(plan).toBeNull();
+    expect(plans).toEqual([]);
+  });
+
+  test('reads every Workflow command in order', () => {
+    // given
+    const description = `1. \`${dotclaudeLine}\`\n2. \`${line}\``;
+    // when
+    const plans = worktreePlans(description, home, worktreesDir, 'MPL-7');
+    // then
+    expect(plans).toEqual([dotclaude, maple]);
+  });
+
+  test('skips an invalid command and keeps the valid ones', () => {
+    // given
+    const invalid = line.replace('~/code/wts/maple-mpl-7-thing', '/tmp/maple-mpl-7-thing');
+    const description = `\`${dotclaudeLine}\`\n\`${invalid}\`\n\`${line}\``;
+    // when
+    const plans = worktreePlans(description, home, worktreesDir, 'MPL-7');
+    // then
+    expect(plans).toEqual([dotclaude, maple]);
+  });
+
+  test('drops a repeat of the same path', () => {
+    // given
+    const description = `\`${line}\`\n\`${line}\``;
+    // when
+    const plans = worktreePlans(description, home, worktreesDir, 'MPL-7');
+    // then
+    expect(plans).toEqual([maple]);
   });
 });

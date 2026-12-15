@@ -42,7 +42,7 @@ function setup(given: Setup = {}) {
   const tabs: TabState[] = [];
   let statuses = working(given.working ?? 0);
   const engine = Object.assign(new EventEmitter(), { statuses: () => statuses });
-  const startCard = vi.fn((projectKey: string, cardKey: string) => {
+  const startCard = vi.fn<SessionManager['startCard']>((projectKey, cardKey) => {
     const opened = tab(projectKey, cardKey);
     tabs.push(opened);
     statuses = [...statuses, status(opened.id, 'working')];
@@ -60,7 +60,7 @@ function setup(given: Setup = {}) {
     startGapSeconds: 15,
     ...given.limits,
   };
-  const prepare = vi.fn<(cardKey: string) => Promise<void>>(() => Promise.resolve());
+  const prepare = vi.fn<(cardKey: string) => Promise<string[]>>(() => Promise.resolve([]));
   const otherAssignee = vi.fn<(cardKey: string) => Promise<string | null>>(() => Promise.resolve(null));
   const queue = new StartQueue({
     sessions: sessions as unknown as SessionManager,
@@ -96,7 +96,7 @@ describe('StartQueue', () => {
     const result = await queue.add('DIG', 'DIG-45');
     // then
     expect(result).toEqual(tab('DIG', 'DIG-45'));
-    expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45');
+    expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45', []);
     expect(queue.state().cards).toEqual([]);
   });
 
@@ -150,7 +150,7 @@ describe('StartQueue', () => {
     const result = await queue.add('DIG', 'DIG-45');
     // then
     expect(result).toEqual(tab('DIG', 'DIG-45'));
-    expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45');
+    expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45', []);
   });
 
   test('waits the start gap between starts past startAtOnce', async () => {
@@ -167,8 +167,8 @@ describe('StartQueue', () => {
     await vi.advanceTimersByTimeAsync(15_000);
     // then
     expect(startCard.mock.calls).toEqual([
-      ['DIG', 'DIG-45'],
-      ['DIG', 'DIG-46'],
+      ['DIG', 'DIG-45', []],
+      ['DIG', 'DIG-46', []],
     ]);
     expect(queue.state().cards).toEqual([]);
   });
@@ -205,7 +205,7 @@ describe('StartQueue', () => {
     // when
     await vi.advanceTimersByTimeAsync(14_000);
     // then
-    expect(startCard.mock.calls).toEqual([['DIG', 'DIG-45']]);
+    expect(startCard.mock.calls).toEqual([['DIG', 'DIG-45', []]]);
   });
 
   test('cards waiting for room start one start gap apart once room opens', async () => {
@@ -225,8 +225,8 @@ describe('StartQueue', () => {
     await vi.advanceTimersByTimeAsync(290_000);
     // then
     expect(startCard.mock.calls).toEqual([
-      ['DIG', 'DIG-45'],
-      ['DIG', 'DIG-46'],
+      ['DIG', 'DIG-45', []],
+      ['DIG', 'DIG-46', []],
     ]);
     // when
     setWorking(0);
@@ -279,8 +279,8 @@ describe('StartQueue', () => {
     await vi.advanceTimersByTimeAsync(1);
     // then
     expect(startCard.mock.calls).toEqual([
-      ['DIG', 'DIG-45'],
-      ['DIG', 'DIG-46'],
+      ['DIG', 'DIG-45', []],
+      ['DIG', 'DIG-46', []],
     ]);
   });
 
@@ -345,7 +345,7 @@ describe('StartQueue', () => {
     // when
     await vi.advanceTimersByTimeAsync(RECHECK_MS);
     // then
-    expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45');
+    expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45', []);
   });
 
   test.each([
@@ -421,7 +421,7 @@ describe('StartQueue', () => {
     setWorking(3);
     await flush();
     // then
-    expect(startCard.mock.calls).toEqual([['DIG', 'DIG-45']]);
+    expect(startCard.mock.calls).toEqual([['DIG', 'DIG-45', []]]);
     expect(queue.state().cards).toEqual(queued('DIG-46'));
   });
 
@@ -433,7 +433,7 @@ describe('StartQueue', () => {
     // when
     await vi.advanceTimersByTimeAsync(RECHECK_MS);
     // then
-    expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45');
+    expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45', []);
   });
 
   test('starts a queued card when a tab closes', async () => {
@@ -445,7 +445,7 @@ describe('StartQueue', () => {
     sessions.emit('changed', []);
     await flush();
     // then
-    expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45');
+    expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45', []);
   });
 
   test('starts nothing before start is called', async () => {
@@ -467,8 +467,8 @@ describe('StartQueue', () => {
     await vi.advanceTimersByTimeAsync(15_000);
     // then
     expect(startCard.mock.calls).toEqual([
-      ['DIG', 'DIG-45'],
-      ['DIG', 'DIG-46'],
+      ['DIG', 'DIG-45', []],
+      ['DIG', 'DIG-46', []],
     ]);
     expect(queue.state().cards).toEqual([]);
     expect(save).toHaveBeenLastCalledWith([]);
@@ -484,14 +484,14 @@ describe('StartQueue', () => {
     queue.start();
     await flush();
     // then
-    expect(startCard.mock.calls).toEqual([['DIG', 'DIG-45']]);
+    expect(startCard.mock.calls).toEqual([['DIG', 'DIG-45', []]]);
     expect(queue.state()).toMatchObject({ cards: queued('DIG-46'), waitingFor: 'pace' });
     // when
     await vi.advanceTimersByTimeAsync(15_000);
     // then
     expect(startCard.mock.calls).toEqual([
-      ['DIG', 'DIG-45'],
-      ['DIG', 'DIG-46'],
+      ['DIG', 'DIG-45', []],
+      ['DIG', 'DIG-46', []],
     ]);
     expect(queue.state().failure).toBe('starting DIG-45: no worktree');
     expect(queue.state().cards).toEqual([]);
@@ -523,7 +523,7 @@ describe('StartQueue', () => {
     queue.start();
     await vi.advanceTimersByTimeAsync(15_000);
     // then
-    expect(startCard.mock.calls).toEqual([['DIG', 'DIG-46']]);
+    expect(startCard.mock.calls).toEqual([['DIG', 'DIG-46', []]]);
     expect(queue.state().cards).toEqual([]);
     expect(queue.state().failure).toBe('starting DIG-45: skipping a card assigned to Pat Lee');
   });
@@ -552,8 +552,8 @@ describe('StartQueue', () => {
     await vi.advanceTimersByTimeAsync(15_000);
     // then
     expect(startCard.mock.calls).toEqual([
-      ['DIG', 'DIG-45'],
-      ['DIG', 'DIG-46'],
+      ['DIG', 'DIG-45', []],
+      ['DIG', 'DIG-46', []],
     ]);
     expect(queue.state().cards).toEqual([]);
   });
@@ -578,8 +578,8 @@ describe('StartQueue', () => {
     await vi.advanceTimersByTimeAsync(15_000);
     // then
     expect(startCard.mock.calls).toEqual([
-      ['DIG', 'DIG-45'],
-      ['DIG', 'DIG-46'],
+      ['DIG', 'DIG-45', []],
+      ['DIG', 'DIG-46', []],
     ]);
     expect(queue.state().cards).toEqual(queued('DIG-47'));
     expect(save).toHaveBeenCalledTimes(2);
@@ -596,18 +596,28 @@ describe('StartQueue', () => {
     expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(startCard.mock.invocationCallOrder[0]);
   });
 
+  test('starts the card with the worktree failures prepare returns', async () => {
+    // given
+    const { queue, startCard, prepare } = setup();
+    prepare.mockResolvedValueOnce(['/a: x']);
+    // when
+    await queue.add('DIG', 'DIG-45');
+    // then
+    expect(startCard).toHaveBeenCalledWith('DIG', 'DIG-45', ['/a: x']);
+  });
+
   test('a start still creating its worktree counts as working', async () => {
     // given
     const { queue, startCard, prepare } = setup({ working: 7 });
-    let finish: () => void = () => undefined;
-    prepare.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    let finish: (failures: string[]) => void = () => undefined;
+    prepare.mockImplementationOnce(() => new Promise<string[]>((resolve) => (finish = resolve)));
     queue.start();
     const first = queue.add('DIG', 'DIG-45');
     // when
     await queue.add('DIG', 'DIG-46');
     // then
     expect(queue.state()).toMatchObject({ working: 8, cards: queued('DIG-46'), waitingFor: 'room' });
-    finish();
+    finish([]);
     await first;
     expect(startCard).toHaveBeenCalledTimes(1);
   });
