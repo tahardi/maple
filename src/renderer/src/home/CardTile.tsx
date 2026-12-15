@@ -34,6 +34,7 @@ export function CardTile({ card, selected, onSelect, onToggle, onStart, starting
       <span className={styles.meta}>
         {card.epic && <EpicLozenge epic={card.epic} />}
         {card.points !== null && <span>{`${String(card.points)} pts`}</span>}
+        <span>{card.assignee?.name ?? 'Unassigned'}</span>
         {card.labels.map((label) => (
           <Badge key={label}>{label}</Badge>
         ))}

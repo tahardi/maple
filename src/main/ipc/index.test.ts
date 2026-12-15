@@ -135,6 +135,7 @@ describe('registerIpc', () => {
 
   test.each([
     { channel: 'jira:sprint', args: [7] },
+    { channel: 'jira:people', args: [7] },
     { channel: 'tabs:startCard', args: ['MPL', '../../myself?'] },
     { channel: 'tabs:startCard', args: ['mpl', 'MPL-1'] },
     { channel: 'tabs:openCard', args: ['MPL', '--help'] },

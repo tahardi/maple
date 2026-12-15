@@ -12,6 +12,7 @@ const card = (descriptionMd: string): Card => ({
   labels: [],
   blockedBy: [],
   epic: null,
+  assignee: null,
   descriptionMd,
   url: 'https://example.atlassian.net/browse/MPL-7',
 });

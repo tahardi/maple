@@ -4,6 +4,13 @@
   "self": "https://taylorantoniohardin.atlassian.net/rest/api/3/issue/10211",
   "key": "HALO-19",
   "fields": {
+    "assignee": {
+      "self": "https://taylorantoniohardin.atlassian.net/rest/api/3/user?accountId=6a7b8c9d0e1f002233445566",
+      "accountId": "6a7b8c9d0e1f002233445566",
+      "displayName": "Alex Rivera",
+      "active": true,
+      "accountType": "atlassian"
+    },
     "customfield_10016": 5.0,
     "summary": "Summary Extractor",
     "description": {

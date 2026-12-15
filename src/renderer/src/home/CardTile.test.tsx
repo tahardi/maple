@@ -229,4 +229,41 @@ describe('CardTile', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start DIG-44' })).not.toBeInTheDocument();
   });
+
+  test('shows the assignee name', () => {
+    // given
+    const assigned = card('DIG-44', 'To Do', { assignee: { accountId: 'a1', name: 'Avery Hardin' } });
+    // when
+    render(
+      <CardTile
+        card={assigned}
+        selected={false}
+        onSelect={vi.fn()}
+        onToggle={null}
+        onStart={null}
+        starting={false}
+        queued={[]}
+      />,
+    );
+    // then
+    expect(screen.getByText('Avery Hardin')).toBeInTheDocument();
+  });
+
+  test('shows Unassigned for a card with no assignee', () => {
+    // given
+    // when
+    render(
+      <CardTile
+        card={card('DIG-44', 'To Do')}
+        selected={false}
+        onSelect={vi.fn()}
+        onToggle={null}
+        onStart={null}
+        starting={false}
+        queued={[]}
+      />,
+    );
+    // then
+    expect(screen.getByText('Unassigned')).toBeInTheDocument();
+  });
 });

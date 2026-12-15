@@ -76,16 +76,25 @@ describe('JiraClient', () => {
     expect(got?.startDate).toBe('2026-10-12T13:00:00.000Z');
     expect(got?.endDate).toBe('2026-10-26T21:00:00.000Z');
     expect(
-      got?.cards.map(({ key, status, points, labels, blockedBy, url }) => ({
+      got?.cards.map(({ key, status, points, labels, blockedBy, url, assignee }) => ({
         key,
         status,
         points,
         labels,
         blockedBy,
         url,
+        assignee,
       })),
     ).toEqual([
-      { key: 'HALO-11', status: 'Done', points: 3, labels: [], blockedBy: [], url: `${creds.site}/browse/HALO-11` },
+      {
+        key: 'HALO-11',
+        status: 'Done',
+        points: 3,
+        labels: [],
+        blockedBy: [],
+        url: `${creds.site}/browse/HALO-11`,
+        assignee: { accountId: '5f1a2b3c4d5e6f0011223344', name: 'Taylor Hardin' },
+      },
       {
         key: 'HALO-19',
         status: 'To Do',
@@ -96,6 +105,7 @@ describe('JiraClient', () => {
           { key: 'HALO-18', status: 'In Review' },
         ],
         url: `${creds.site}/browse/HALO-19`,
+        assignee: null,
       },
       {
         key: 'HALO-13',
@@ -104,6 +114,7 @@ describe('JiraClient', () => {
         labels: ['needs-taylor', 'parallelizable'],
         blockedBy: [],
         url: `${creds.site}/browse/HALO-13`,
+        assignee: null,
       },
     ]);
     expect(got?.cards[0]?.summary).toBe('Repo Bootstrap');
@@ -327,6 +338,32 @@ describe('JiraClient', () => {
     expect(got.summary).toBe('Summary Extractor');
     expect(got.blockedBy.map((b) => b.key)).toEqual(['HALO-12', 'HALO-18']);
     expect(got.descriptionMd).toContain('**Plan:** Obsidian vault `Projects/Halo/Implementation Plan.md`');
+    expect(got.assignee).toEqual({ accountId: '6a7b8c9d0e1f002233445566', name: 'Alex Rivera' });
+  });
+
+  test('assignableUsers returns active people sorted by name', async () => {
+    // given
+    const fetchFn = fakeFetch({ '/rest/api/3/user/assignable/search': fixture('assignable-users.json') });
+    const client = new JiraClient(creds, fetchFn);
+    // when
+    const got = await client.assignableUsers('DIG');
+    // then
+    expect(got).toEqual([
+      { accountId: '5f1a2b3c4d5e6f0011223344', name: 'Avery Hardin' },
+      { accountId: '6a7b8c9d0e1f002233445566', name: 'Blake Moreno' },
+    ]);
+    const url = new URL(urlOf(vi.mocked(fetchFn).mock.calls[0]?.[0]));
+    expect(`${url.pathname}${url.search}`).toBe('/rest/api/3/user/assignable/search?project=DIG&maxResults=1000');
+  });
+
+  test('assignableUsers rejects naming the people fetch when Jira fails', async () => {
+    // given
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 500 })));
+    const client = new JiraClient(creds, fetchFn);
+    // when
+    const got = client.assignableUsers('DIG');
+    // then
+    await expect(got).rejects.toThrow(/^fetching project people: Jira returned 500/);
   });
 
   test('moveToSprint posts the keys to the sprint', async () => {

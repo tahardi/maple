@@ -229,6 +229,7 @@ describe('CardTab', () => {
       labels: [],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -252,6 +253,7 @@ describe('CardTab', () => {
       labels: ['wont-do'],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -275,6 +277,7 @@ describe('CardTab', () => {
       labels: ['wont-do'],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -300,6 +303,7 @@ describe('CardTab', () => {
         labels: [],
         blockedBy: [],
         epic: null,
+        assignee: null,
         descriptionMd: '',
         url: 'https://example.atlassian.net/browse/MPL-20',
       };
@@ -324,6 +328,7 @@ describe('CardTab', () => {
       labels: [],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -1307,6 +1312,7 @@ describe('CardTab', () => {
       labels: [],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -1331,6 +1337,7 @@ describe('CardTab', () => {
       labels: [],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -1355,6 +1362,7 @@ describe('CardTab', () => {
       labels: [],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };

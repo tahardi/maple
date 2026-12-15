@@ -10,6 +10,7 @@ export function card(key: string, status: Card['status'], extra: Partial<Card> =
     labels: ['parallelizable'],
     blockedBy: [],
     epic: null,
+    assignee: null,
     descriptionMd: `**Goal:** do ${key}`,
     url: `https://example.atlassian.net/browse/${key}`,
     ...extra,

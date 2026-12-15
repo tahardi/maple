@@ -43,6 +43,19 @@ describe('jira', () => {
     }
   });
 
+  test('fetches the MPL people who can be assigned', async () => {
+    // given
+    const client = new JiraClient(await creds());
+    // when
+    const people = await client.assignableUsers('MPL');
+    // then
+    expect(people.length).toBeGreaterThan(0);
+    for (const person of people) {
+      expect(person.accountId).not.toBe('');
+      expect(person.name).not.toBe('');
+    }
+  });
+
   test('reads points, labels, blockers, and description from a card', async () => {
     // given
     const client = new JiraClient(await creds());
