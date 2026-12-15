@@ -57,6 +57,38 @@ describe('cleanupWorktree', () => {
     expect(existsSync(worktree)).toBe(false);
   });
 
+  test('removes a worktree that is behind the PR head', async () => {
+    // given
+    const author = join(root, 'author');
+    gitIn(worktree, 'push', 'origin', 'feature');
+    gitIn(root, 'clone', '-b', 'feature', join(root, 'origin.git'), author);
+    gitIn(author, 'commit', '--allow-empty', '-m', 'after the review');
+    gitIn(author, 'push', 'origin', 'feature');
+    gitIn(repo, 'fetch', 'origin');
+
+    // when
+    const got = await cleanupWorktree(runner, worktree, gitOut(author, 'rev-parse', 'HEAD'));
+
+    // then
+    expect(got).toEqual({ kind: 'removed', branch: 'feature' });
+    expect(existsSync(worktree)).toBe(false);
+    expect(branches()).toBe('');
+  });
+
+  test('skips a worktree with a commit on top of the PR head', async () => {
+    // given
+    const head = gitOut(worktree, 'rev-parse', 'HEAD');
+    gitIn(worktree, 'commit', '--allow-empty', '-m', 'local');
+
+    // when
+    const got = await cleanupWorktree(runner, worktree, head);
+
+    // then
+    expect(got).toEqual({ kind: 'skipped', reason: 'local commits not in the PR' });
+    expect(existsSync(worktree)).toBe(true);
+    expect(branches()).toContain('feature');
+  });
+
   test('stops at a failing git step and keeps the branch', async () => {
     // given
     const head = gitOut(worktree, 'rev-parse', 'HEAD');

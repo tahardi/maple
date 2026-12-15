@@ -1,0 +1,108 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { LocalRunner } from '@main/remote/localRunner';
+import { fakeRunner } from '@main/testing/fakeRunner';
+import { buildRepo, gitIn, gitOut } from '../testRepo';
+import { prepareReviewWorktree } from './prepareReviewWorktree';
+
+describe('prepareReviewWorktree', () => {
+  const runner = new LocalRunner();
+  const branch = 'mpl-7-thing';
+  let root: string;
+  let repo: string;
+  let path: string;
+  let author: string;
+
+  const pushCommit = (message: string): string => {
+    gitIn(author, 'commit', '--allow-empty', '-m', message);
+    gitIn(author, 'push', 'origin', branch);
+    return gitOut(author, 'rev-parse', 'HEAD');
+  };
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'maple-review-'));
+    buildRepo(root);
+    repo = join(root, 'repo');
+    path = join(root, 'wts', 'repo-mpl-7-review');
+    author = join(root, 'author');
+    gitIn(root, 'clone', join(root, 'origin.git'), author);
+    gitIn(author, 'checkout', '-b', branch);
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test('checks out the PR branch tracking origin in a new review worktree', async () => {
+    // given
+    const head = pushCommit('first');
+    // when
+    const result = await prepareReviewWorktree(runner, { repo, path, branch });
+    // then
+    expect(result).toBe('created');
+    expect(gitOut(path, 'branch', '--show-current')).toBe(branch);
+    expect(gitOut(path, 'rev-parse', '--symbolic-full-name', '@{upstream}')).toBe(`refs/remotes/origin/${branch}`);
+    expect(gitOut(path, 'rev-parse', 'HEAD')).toBe(head);
+  });
+
+  test('fast-forwards an existing review worktree to the new PR head', async () => {
+    // given
+    pushCommit('first');
+    await prepareReviewWorktree(runner, { repo, path, branch });
+    const head = pushCommit('second');
+    // when
+    const result = await prepareReviewWorktree(runner, { repo, path, branch });
+    // then
+    expect(result).toBe('updated');
+    expect(gitOut(path, 'rev-parse', 'HEAD')).toBe(head);
+  });
+
+  test('fails when the branch already exists without the worktree', async () => {
+    // given
+    pushCommit('first');
+    gitIn(repo, 'branch', '--no-track', branch, 'origin/main');
+    // when
+    const run = prepareReviewWorktree(runner, { repo, path, branch });
+    // then
+    await expect(run).rejects.toThrow(/^creating review worktree: running git worktree add /);
+    expect(existsSync(path)).toBe(false);
+  });
+
+  test('fails when the existing worktree is on another branch', async () => {
+    // given
+    pushCommit('first');
+    await prepareReviewWorktree(runner, { repo, path, branch });
+    gitIn(path, 'checkout', '-b', 'other');
+    // when
+    const run = prepareReviewWorktree(runner, { repo, path, branch });
+    // then
+    await expect(run).rejects.toThrow(`updating review worktree: ${path} is on other, not ${branch}`);
+  });
+
+  test('fails when the review worktree cannot fast-forward', async () => {
+    // given
+    pushCommit('first');
+    await prepareReviewWorktree(runner, { repo, path, branch });
+    gitIn(path, 'commit', '--allow-empty', '-m', 'local');
+    const local = gitOut(path, 'rev-parse', 'HEAD');
+    pushCommit('second');
+    // when
+    const run = prepareReviewWorktree(runner, { repo, path, branch });
+    // then
+    await expect(run).rejects.toThrow(/^updating review worktree: running git merge /);
+    expect(gitOut(path, 'rev-parse', 'HEAD')).toBe(local);
+  });
+
+  test('names the existence check when it fails', async () => {
+    // given
+    const exec = vi.fn(() => Promise.reject(new Error('running command: timing out after 30000ms')));
+    // when
+    const run = prepareReviewWorktree(fakeRunner({ exec }), { repo, path, branch });
+    // then
+    await expect(run).rejects.toThrow(
+      `creating review worktree: checking ${path}: running command: timing out after 30000ms`,
+    );
+  });
+});
