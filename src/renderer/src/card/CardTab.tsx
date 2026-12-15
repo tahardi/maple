@@ -18,11 +18,6 @@ import { QuickOpen } from '@renderer/card/viewer/quickOpen/QuickOpen';
 import { PR_DESCRIPTION } from '@renderer/card/viewer/tabs/prDescription';
 import { CARD_DESCRIPTION } from '@renderer/card/viewer/tabs/cardDescription';
 import { FINDINGS } from '@renderer/card/viewer/tabs/findingsTab';
-import { COMMENTS_TAB } from '@renderer/card/viewer/tabs/commentsTab';
-import { usePrConversation } from '@renderer/card/conversation/usePrConversation';
-import { CommentsView } from '@renderer/card/conversation/CommentsView';
-import { threadsByFile } from '@renderer/card/conversation/threadsByFile';
-import { threadCount } from '@renderer/card/conversation/threadCount';
 import { useFindings } from '@renderer/card/findings/useFindings';
 import { findingsLabel } from '@renderer/card/findings/findingsLabel';
 import { undecided } from '@shared/findings/undecided';
@@ -69,7 +64,6 @@ export function CardTab({ tab }: { tab: TabState }) {
   const closeTab = useMaple((s) => s.closeTab);
   const active = useMaple((s) => s.activeTabId === tab.id);
   const findings = useFindings(tab.id);
-  const conversation = usePrConversation(tab.id, Boolean(pr?.data), pr?.fetchedAt ?? null);
   const body = useRef<HTMLDivElement>(null);
   const middle = useRef<HTMLDivElement>(null);
   const left = useColumnDrag(body, {
@@ -118,8 +112,6 @@ export function CardTab({ tab }: { tab: TabState }) {
   const prOpen = pr?.data?.state === 'OPEN';
   const shownComments = prOpen ? lineComments : NO_LINE_COMMENTS;
   const commented = useMemo(() => new Set(shownComments.map((c) => c.path)), [shownComments]);
-  const lineThreads = useMemo(() => threadsByFile(shownComments), [shownComments]);
-  const lineThreadCount = threadCount(lineThreads.open) + threadCount(lineThreads.resolved);
   const unviewed = changed.length - viewed.size;
   const worktreeExists = tab.worktreePath !== null;
   useQuickOpenKeys(active && worktreeExists ? setQuickOpen : null);
@@ -195,7 +187,6 @@ export function CardTab({ tab }: { tab: TabState }) {
         reviewedSha={pinned?.headSha ?? null}
         reviewUpdated={reviewUpdated}
         branch={repo?.branch ?? null}
-        changes={pinned ?? changes}
         cost={cost}
         onOpenCard={() => {
           openFile(CARD_DESCRIPTION, null, true);
@@ -207,10 +198,6 @@ export function CardTab({ tab }: { tab: TabState }) {
         findingsNeedYou={dot === 'ready' && undecided(findings.data) > 0}
         onOpenFindings={() => {
           openFile(FINDINGS, null, true);
-        }}
-        commentCount={conversation.comments.length + lineThreadCount}
-        onOpenComments={() => {
-          openFile(COMMENTS_TAB, null, true);
         }}
       />
       <div ref={body} className={styles.body}>
@@ -289,18 +276,6 @@ export function CardTab({ tab }: { tab: TabState }) {
                 review={pinned}
                 onReloadReview={reloadPinnedReview}
                 findings={findings}
-                commentsView={
-                  <CommentsView
-                    tabId={tab.id}
-                    comments={conversation.comments}
-                    canPost={prOpen}
-                    onPosted={conversation.reload}
-                    lineThreads={lineThreads}
-                    onOpenLine={(path, line) => {
-                      openFile(path, line);
-                    }}
-                  />
-                }
                 noteChanges
               />
             )}

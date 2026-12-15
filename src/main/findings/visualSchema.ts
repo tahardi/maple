@@ -28,11 +28,14 @@ export const visualSchema: z.ZodType<FindingVisual | undefined> = z
   .object({
     path: path.optional().catch(undefined),
     reach: reach.optional().catch(undefined),
+    fixStopsAfter: z.number().int().min(1).optional().catch(undefined),
   })
-  .transform(({ path, reach }) => {
+  .transform(({ path, reach, fixStopsAfter }) => {
+    const stops = path && fixStopsAfter !== undefined && fixStopsAfter < path.length ? fixStopsAfter : undefined;
     const visual: FindingVisual = {
       ...(path && { path }),
       ...(reach && { reach }),
+      ...(stops !== undefined && { fixStopsAfter: stops }),
     };
     return Object.keys(visual).length > 0 ? visual : undefined;
   })

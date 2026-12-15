@@ -54,8 +54,7 @@ button.title:hover {
   text-decoration: underline;
 }
 
-.findings,
-.comments {
+.findings {
   background: transparent;
   border: none;
   padding: 0;
@@ -64,8 +63,7 @@ button.title:hover {
   cursor: pointer;
 }
 
-.findings:hover,
-.comments:hover {
+.findings:hover {
   text-decoration: underline;
 }
 
@@ -78,19 +76,6 @@ button.title:hover {
   max-width: 30ch;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.changes {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.added {
-  color: var(--success);
-}
-
-.removed {
-  color: var(--danger);
 }
 
 .cost {

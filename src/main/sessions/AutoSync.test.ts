@@ -28,6 +28,7 @@ const card = (key: string, status: Card['status'] = 'In Review'): Card => ({
   labels: [],
   blockedBy: [],
   epic: null,
+  assignee: null,
   descriptionMd: '',
   url: `https://example.atlassian.net/browse/${key}`,
 });

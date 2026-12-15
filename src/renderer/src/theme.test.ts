@@ -33,6 +33,8 @@ const palette = [
   ['--text', '#d4d4d4'],
   ['--text-muted', '#9d9d9d'],
   ['--text-strong', '#ffffff'],
+  ['--text-reading', '#e8e8e8'],
+  ['--text-reading-muted', '#b4b4b4'],
   ['--link', '#4fa3e0'],
   ['--accent', '#0e639c'],
   ['--accent-strong', '#4fa3e0'],
@@ -65,10 +67,14 @@ const palette = [
   ['--font-md', '13px'],
   ['--font-lg', '14px'],
   ['--font-xl', '16px'],
+  ['--font-reading', '15px'],
+  ['--font-subheading', '17px'],
+  ['--font-heading', '20px'],
   ['--space-1', '4px'],
   ['--space-2', '8px'],
   ['--space-3', '12px'],
   ['--space-4', '16px'],
+  ['--space-6', '24px'],
   ['--radius-sm', '4px'],
   ['--radius-md', '6px'],
   ['--radius-full', '999px'],
@@ -77,7 +83,7 @@ const palette = [
 ];
 
 const contrastRows = [
-  ...['--text', '--text-muted', '--danger'].flatMap((fg) =>
+  ...['--text', '--text-muted', '--text-reading', '--text-reading-muted', '--danger'].flatMap((fg) =>
     ['--bg', '--bg-raised', '--surface'].map((bg) => [fg, bg, 4.5] as const),
   ),
   ['--danger', '--surface-hover', 4.5] as const,

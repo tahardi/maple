@@ -33,6 +33,20 @@ const READY = {
   ],
 };
 
+const avery = { accountId: 'a1', name: 'Avery' };
+const blake = { accountId: 'b2', name: 'Blake' };
+
+const SHARED = {
+  ...SPRINT,
+  cards: [
+    card('DIG-41', 'To Do', { assignee: avery }),
+    card('DIG-42', 'To Do', { assignee: blake }),
+    card('DIG-43', 'In Progress', { assignee: blake }),
+    card('DIG-40', 'Done', { assignee: avery }),
+    card('DIG-39', 'Done', { assignee: blake }),
+  ],
+};
+
 const BACKLOG = [{ epic: null, cards: [card('DIG-50', 'To Do'), card('DIG-51', 'In Progress')] }];
 
 const BLOCKED_BACKLOG = [
@@ -1714,5 +1728,46 @@ describe('HomeTab', () => {
     // then
     expect(screen.queryByRole('list', { name: 'Start queue' })).not.toBeInTheDocument();
     expect(screen.getByRole('complementary')).toBeInTheDocument();
+  });
+
+  test('picking a person hides the other cards and their counts', async () => {
+    // given
+    fakeMaple({ jira: { sprint: () => Promise.resolve({ data: SHARED, error: null, fetchedAt: null }) } });
+    render(<HomeTab projectKey="DIG" />);
+    const filter = await screen.findByRole('combobox', { name: 'Filter by assignee' });
+    // when
+    await userEvent.selectOptions(filter, 'Avery');
+    // then
+    expect(screen.getByRole('button', { name: /^DIG-41/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^DIG-42/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^DIG-43/ })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'In Progress' })).getByRole('heading')).toHaveTextContent(
+      'In Progress 0',
+    );
+    expect(screen.getByText('1 of 2 done')).toBeInTheDocument();
+  });
+
+  test('Select ready picks only cards the filter shows', async () => {
+    // given
+    localStorage.setItem('maple.assignee.DIG', 'b2');
+    fakeMaple({ jira: { sprint: () => Promise.resolve({ data: SHARED, error: null, fetchedAt: null }) } });
+    render(<HomeTab projectKey="DIG" />);
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Select ready (1)' }));
+    // then
+    expect(screen.getByRole('button', { name: /^DIG-42/ })).toHaveAttribute('data-highlighted', 'true');
+    expect(screen.getByRole('button', { name: 'Start 1 selected' })).toBeInTheDocument();
+  });
+
+  test('a picked card that the filter hides drops out of the selection', async () => {
+    // given
+    fakeMaple({ jira: { sprint: () => Promise.resolve({ data: SHARED, error: null, fetchedAt: null }) } });
+    render(<HomeTab projectKey="DIG" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Select ready (2)' }));
+    expect(screen.getByRole('button', { name: 'Start 2 selected' })).toBeInTheDocument();
+    // when
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by assignee' }), 'Avery');
+    // then
+    expect(screen.getByRole('button', { name: 'Start 1 selected' })).toBeInTheDocument();
   });
 });

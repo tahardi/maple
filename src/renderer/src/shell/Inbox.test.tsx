@@ -34,6 +34,7 @@ const card = (key: string, points: number | null): Card => ({
   labels: [],
   blockedBy: [],
   epic: null,
+  assignee: null,
   descriptionMd: '',
   url: `https://jira/${key}`,
 });

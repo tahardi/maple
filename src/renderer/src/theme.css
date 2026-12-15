@@ -11,6 +11,8 @@
   --text: #d4d4d4;
   --text-muted: #9d9d9d;
   --text-strong: #ffffff;
+  --text-reading: #e8e8e8;
+  --text-reading-muted: #b4b4b4;
   --link: #4fa3e0;
   --accent: #0e639c;
   --accent-strong: #4fa3e0;
@@ -44,10 +46,14 @@
   --font-md: 13px;
   --font-lg: 14px;
   --font-xl: 16px;
+  --font-reading: 15px;
+  --font-subheading: 17px;
+  --font-heading: 20px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-6: 24px;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-full: 999px;
@@ -101,6 +107,18 @@ body {
 :where(button[data-variant='danger']) {
   color: var(--danger);
   border-color: var(--danger);
+}
+
+:where(button[data-variant='link']) {
+  padding: 0;
+  border: none;
+  color: var(--link);
+  text-align: left;
+}
+
+:where(button[data-variant='link']:hover:enabled) {
+  background: transparent;
+  text-decoration: underline;
 }
 
 :where(button[data-variant='primary']:hover:enabled, button[aria-pressed='true']:hover:enabled) {

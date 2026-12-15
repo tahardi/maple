@@ -12,6 +12,7 @@ function card(status: JiraStatus): Card {
     labels: [],
     blockedBy: [],
     epic: null,
+    assignee: null,
     descriptionMd: '',
     url: 'https://example.atlassian.net/browse/MPL-1',
   };

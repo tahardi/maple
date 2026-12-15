@@ -1,0 +1,50 @@
+[
+  {
+    "self": "https://taylorantoniohardin.atlassian.net/rest/api/3/user?accountId=6a7b8c9d0e1f002233445566",
+    "accountId": "6a7b8c9d0e1f002233445566",
+    "accountType": "atlassian",
+    "avatarUrls": {
+      "48x48": "https://secure.gravatar.com/avatar/b2?d=identicon"
+    },
+    "displayName": "Blake Moreno",
+    "active": true,
+    "timeZone": "America/New_York",
+    "locale": "en_US"
+  },
+  {
+    "self": "https://taylorantoniohardin.atlassian.net/rest/api/3/user?accountId=557058:aa11bb22-cc33-dd44-ee55-ff6677889900",
+    "accountId": "557058:aa11bb22-cc33-dd44-ee55-ff6677889900",
+    "accountType": "app",
+    "avatarUrls": {
+      "48x48": "https://secure.gravatar.com/avatar/c3?d=identicon"
+    },
+    "displayName": "Automation for Jira",
+    "active": true,
+    "timeZone": "America/New_York",
+    "locale": "en_US"
+  },
+  {
+    "self": "https://taylorantoniohardin.atlassian.net/rest/api/3/user?accountId=5f1a2b3c4d5e6f0011223344",
+    "accountId": "5f1a2b3c4d5e6f0011223344",
+    "accountType": "atlassian",
+    "avatarUrls": {
+      "48x48": "https://secure.gravatar.com/avatar/a1?d=identicon"
+    },
+    "displayName": "Avery Hardin",
+    "active": true,
+    "timeZone": "America/New_York",
+    "locale": "en_US"
+  },
+  {
+    "self": "https://taylorantoniohardin.atlassian.net/rest/api/3/user?accountId=7c8d9e0f1a2b003344556677",
+    "accountId": "7c8d9e0f1a2b003344556677",
+    "accountType": "atlassian",
+    "avatarUrls": {
+      "48x48": "https://secure.gravatar.com/avatar/d4?d=identicon"
+    },
+    "displayName": "Casey Former",
+    "active": false,
+    "timeZone": "America/New_York",
+    "locale": "en_US"
+  }
+]

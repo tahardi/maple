@@ -26,6 +26,7 @@ import { notificationsDefault, projectByKey } from '@main/app/config/configCache
 import { closeNeedsConfirm } from '@main/sessions/closeNeedsConfirm';
 import { recordActions } from '@main/ipc/recordActions';
 import { JiraClient } from '@main/jira/JiraClient';
+import { prepareCardWorktree } from '@main/git/cardWorktree/prepareCardWorktree';
 import { tapDoneSnapshots } from '@main/vault/tapDoneSnapshots';
 import { vaultWatcher } from '@main/vault/vaultWatcher';
 import { emit } from '@main/ipc/emit';
@@ -56,6 +57,7 @@ import { StartQueue } from '@main/sessions/StartQueue';
 import { VmLoad } from '@main/sessions/VmLoad';
 import { StatusEngine } from '@main/sessions/StatusEngine';
 import { AutoSync } from '@main/sessions/AutoSync';
+import { WorktreeCleanup } from '@main/git/worktreeCleanup/WorktreeCleanup';
 import { endTmux, writeTmuxConf } from '@main/sessions/tmux';
 import { projectsDir, transcriptOffset } from '@main/sessions/transcripts/transcripts';
 import { windowTitle } from '@main/app/window/windowTitle';
@@ -292,6 +294,19 @@ async function start(): Promise<Zoom> {
     }),
     load: () => vmLoad.current(),
     queued: state.queue,
+    prepare: prepareCardWorktree({
+      getCard: async (key) => (await jira).getCard(key),
+      runner,
+      home,
+      worktreesDir: () => {
+        const current = config();
+        if (!current) {
+          throw new Error('creating worktree: config is not loaded');
+        }
+        return current.worktreesDir;
+      },
+      logger: appLogger,
+    }),
     save: (queue) => store.patch({ queue }),
   });
   const recorder = new EventRecorder({
@@ -318,6 +333,13 @@ async function start(): Promise<Zoom> {
     pr: (tabId, worktree) => prPoller.latest(tabId, worktree),
   });
   const stopAutoSync = autoSync.start();
+  const worktreeCleanup = new WorktreeCleanup({
+    sessions,
+    status,
+    pr: (tabId, worktree) => prPoller.latest(tabId, worktree),
+    runner,
+  });
+  const stopWorktreeCleanup = worktreeCleanup.start();
   const stopPrPoller = prPoller.start();
   status.on('status', (s, prev) => {
     prPoller.dotChanged(s.dot, prev);
@@ -329,6 +351,7 @@ async function start(): Promise<Zoom> {
     stopKeepAlive();
     stopXena();
     stopAutoSync();
+    stopWorktreeCleanup();
     stopPrPoller();
     sessions.killAll();
     terminals.closeAll();

@@ -229,6 +229,7 @@ describe('CardTab', () => {
       labels: [],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -252,6 +253,7 @@ describe('CardTab', () => {
       labels: ['wont-do'],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -275,6 +277,7 @@ describe('CardTab', () => {
       labels: ['wont-do'],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -282,7 +285,7 @@ describe('CardTab', () => {
     fakeMaple({ jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) } });
     // when
     render(<CardTab tab={{ ...tab, worktreePath: null }} />);
-    await screen.findByText('MPL-20 File Tree');
+    await screen.findByText('File Tree');
     // then
     expect(screen.getAllByText('Waiting for worktree…')).toHaveLength(2);
     expect(screen.queryByText('Closed, worktree removed')).not.toBeInTheDocument();
@@ -300,6 +303,7 @@ describe('CardTab', () => {
         labels: [],
         blockedBy: [],
         epic: null,
+        assignee: null,
         descriptionMd: '',
         url: 'https://example.atlassian.net/browse/MPL-20',
       };
@@ -307,7 +311,7 @@ describe('CardTab', () => {
       fakeMaple({ jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) } });
       // when
       render(<CardTab tab={{ ...tab, worktreePath: null }} />);
-      await screen.findByText('MPL-20 File Tree');
+      await screen.findByText('File Tree');
       // then
       expect(screen.getAllByText('Waiting for worktree…')).toHaveLength(2);
       expect(screen.queryByText('Merged, worktree removed')).not.toBeInTheDocument();
@@ -324,6 +328,7 @@ describe('CardTab', () => {
       labels: [],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -334,7 +339,7 @@ describe('CardTab', () => {
     });
     // when
     render(<CardTab tab={tab} />);
-    await screen.findByText('MPL-20 File Tree');
+    await screen.findByText('File Tree');
     // then
     expect(await screen.findByRole('button', { name: 'All files' })).toBeInTheDocument();
     expect(screen.queryByText('Merged, worktree removed')).not.toBeInTheDocument();
@@ -432,49 +437,16 @@ describe('CardTab', () => {
     expect(within(screen.getByRole('banner')).queryByText('mpl-20-file-tree')).toBeNull();
   });
 
-  test('the Comments button opens the PR conversation', async () => {
+  test('a card with a PR shows no Comments button', async () => {
     // given
     fakeRepo(true);
-    window.maple.pr.conversation = vi.fn(() =>
-      Promise.resolve([
-        {
-          url: 'https://github.com/tahardi/maple/pull/13#issuecomment-1',
-          author: 'tahardi',
-          at: '2026-10-25T10:00:00Z',
-          body: 'Looks good',
-        },
-      ]),
-    );
-    render(<CardTab tab={tab} />);
+    window.maple.pr.comments = vi.fn(() => Promise.resolve([lineComment]));
     // when
-    await userEvent.click(await within(screen.getByRole('banner')).findByRole('button', { name: 'Comments (1)' }));
-    // then
-    expect(screen.getByRole('tab', { name: 'Comments', selected: true })).toBeInTheDocument();
-    expect(screen.getByText('Looks good')).toBeInTheDocument();
-  });
-
-  test('posting from the Comments tab raises the header count', async () => {
-    // given
-    fakeRepo(true);
-    const entry = (n: number) => ({
-      url: `https://github.com/tahardi/maple/pull/13#issuecomment-${String(n)}`,
-      author: 'tahardi',
-      at: `2026-10-25T1${String(n)}:00:00Z`,
-      body: `note ${String(n)}`,
-    });
-    let posted = false;
-    window.maple.pr.conversation = vi.fn(() => Promise.resolve(posted ? [entry(1), entry(2)] : [entry(1)]));
-    window.maple.pr.commentOnPr = vi.fn(() => {
-      posted = true;
-      return Promise.resolve();
-    });
     render(<CardTab tab={tab} />);
-    await userEvent.click(await within(screen.getByRole('banner')).findByRole('button', { name: 'Comments (1)' }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Comment on the PR' }), 'note 2');
-    // when
-    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
     // then
-    expect(await within(screen.getByRole('banner')).findByRole('button', { name: 'Comments (2)' })).toBeInTheDocument();
+    const banner = within(screen.getByRole('banner'));
+    expect(await banner.findByRole('button', { name: 'maple PR #13' })).toBeInTheDocument();
+    expect(banner.queryByRole('button', { name: /^Comments/ })).not.toBeInTheDocument();
   });
 
   test('shows no branch in the header before the repo info loads', async () => {
@@ -564,26 +536,6 @@ describe('CardTab', () => {
     }
   });
 
-  test('counts top-level comments and line threads on the Comments button', async () => {
-    // given
-    fakeRepo(true);
-    window.maple.pr.conversation = vi.fn(() =>
-      Promise.resolve([
-        {
-          url: 'https://github.com/tahardi/maple/pull/13#issuecomment-1',
-          author: 'tahardi',
-          at: '2026-10-25T10:00:00Z',
-          body: 'Looks good',
-        },
-      ]),
-    );
-    window.maple.pr.comments = vi.fn(() => Promise.resolve([lineComment]));
-    // when
-    render(<CardTab tab={tab} />);
-    // then
-    expect(await within(screen.getByRole('banner')).findByRole('button', { name: 'Comments (2)' })).toBeInTheDocument();
-  });
-
   test('drops the line comments once the PR is no longer open', async () => {
     // given
     const get = vi
@@ -608,29 +560,15 @@ describe('CardTab', () => {
       },
     });
     render(<CardTab tab={tab} />);
-    const banner = within(screen.getByRole('banner'));
     expect(await screen.findByRole('img', { name: 'Has review comments' })).toBeInTheDocument();
-    await userEvent.click(await banner.findByRole('button', { name: 'Comments (1)' }));
     // when
     act(() => {
       changed();
     });
     // then
-    expect(await banner.findByRole('button', { name: 'Comments (0)' })).toBeInTheDocument();
-    expect(screen.getByText('No line comments')).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: 'Has review comments' })).not.toBeInTheDocument();
-  });
-
-  test('a line comment in the Comments tab opens its file at that line', async () => {
-    // given
-    fakeRepo(true);
-    window.maple.pr.comments = vi.fn(() => Promise.resolve([lineComment]));
-    render(<CardTab tab={tab} />);
-    await userEvent.click(await within(screen.getByRole('banner')).findByRole('button', { name: 'Comments (1)' }));
-    // when
-    await userEvent.click(await screen.findByRole('button', { name: /Line 1/ }));
-    // then
-    expect(await screen.findByRole('tab', { name: 'a.ts', selected: true })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('img', { name: 'Has review comments' })).not.toBeInTheDocument();
+    });
   });
 
   test('marks the files that have review comments in the tree', async () => {
@@ -1374,6 +1312,7 @@ describe('CardTab', () => {
       labels: [],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -1381,7 +1320,7 @@ describe('CardTab', () => {
     fakeMaple({ jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) } });
     // when
     render(<CardTab tab={{ ...tab, worktreePath }} />);
-    await screen.findByText('MPL-20 File Tree');
+    await screen.findByText('File Tree');
     // then
     const slot = within(screen.getByTestId('claude-slot'));
     expect(slot.queryByText('Merged') !== null).toBe(shown);
@@ -1398,6 +1337,7 @@ describe('CardTab', () => {
       labels: [],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -1422,6 +1362,7 @@ describe('CardTab', () => {
       labels: [],
       blockedBy: [],
       epic: null,
+      assignee: null,
       descriptionMd: '',
       url: 'https://example.atlassian.net/browse/MPL-20',
     };
@@ -1480,7 +1421,7 @@ describe('CardTab', () => {
     const changed = captureRepoChanged({ pr: { get, review } });
     render(<CardTab tab={tab} />);
     const banner = within(screen.getByRole('banner'));
-    expect(await banner.findByText('Reviewing aaaaaaa')).toBeInTheDocument();
+    expect(await banner.findByText('aaaaaaa')).toBeInTheDocument();
     // when
     act(() => {
       changed.value();
@@ -1757,7 +1698,7 @@ describe('CardTab', () => {
     // given
     fakeApprove([], undefined, 1);
     render(<CardTab tab={tab} />);
-    await screen.findByText('Reviewing aaaaaaa');
+    await screen.findByText('aaaaaaa');
     // when
     await clickApprove();
     // then
@@ -1789,7 +1730,7 @@ describe('CardTab', () => {
     const file = findingsFile([finding({ decision })]);
     window.maple.findings.get = vi.fn(() => Promise.resolve({ data: file, error: null, fetchedAt: null }));
     render(<CardTab tab={tab} />);
-    await screen.findByText('Reviewing aaaaaaa');
+    await screen.findByText('aaaaaaa');
     // when
     await clickApprove();
     // then
@@ -1816,9 +1757,6 @@ describe('CardTab', () => {
     // then
     expect(await screen.findByRole('checkbox', { name: 'Viewed src/b.ts' })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Viewed src/a.ts' })).not.toBeInTheDocument();
-    expect(screen.getByText('1 file')).toBeInTheDocument();
-    expect(screen.getByText('+9')).toBeInTheDocument();
-    expect(screen.getByText('−4')).toBeInTheDocument();
   });
 
   test('shows the reviewed commit in the header', async () => {
@@ -1828,7 +1766,7 @@ describe('CardTab', () => {
     render(<CardTab tab={tab} />);
     // then
     const banner = within(screen.getByRole('banner'));
-    expect(await banner.findByText('Reviewing aaaaaaa')).toBeInTheDocument();
+    expect(await banner.findByText('aaaaaaa')).toBeInTheDocument();
   });
 
   test('an open PR without a loaded review disables Approve', async () => {

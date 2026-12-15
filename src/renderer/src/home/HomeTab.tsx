@@ -12,6 +12,8 @@ import { PlannerPane } from './PlannerPane';
 import { readyToStart } from '@renderer/home/startQueue/readyToStart';
 import { StartQueue } from '@renderer/home/startQueue/StartQueue';
 import { useBacklog } from '@renderer/home/backlog/useBacklog';
+import { AssigneeFilter } from '@renderer/home/assignee/AssigneeFilter';
+import { useAssigneeFilter } from '@renderer/home/assignee/useAssigneeFilter';
 import { useSprint } from './useSprint';
 import { useStartQueue } from '@renderer/home/startQueue/useStartQueue';
 import { errorText } from '@shared/errors/errorText';
@@ -39,6 +41,7 @@ function addBody(card: Card, sprintName: string): string {
 export function HomeTab({ projectKey }: Props) {
   const { sprint, refresh: refreshSprint } = useSprint(projectKey);
   const { backlog, refresh: refreshBacklog } = useBacklog(projectKey);
+  const assignee = useAssigneeFilter(projectKey, sprint?.data?.cards ?? []);
   const tabs = useMaple((s) => s.tabs);
   const queue = useStartQueue();
   const activate = useMaple((s) => s.activate);
@@ -77,7 +80,7 @@ export function HomeTab({ projectKey }: Props) {
   const refineCount = [...(sprint?.data?.cards ?? []), ...backlogCards].filter(
     (c) => c.status !== 'Done' && c.labels.includes('needs-refinement'),
   ).length;
-  const toDo = sprint?.data?.cards.filter((c) => c.status === 'To Do') ?? [];
+  const toDo = assignee.shown.filter((c) => c.status === 'To Do');
   const queuedKeys = queue.cards.map((c) => c.cardKey);
   const titles = new Map([...(sprint?.data?.cards ?? []), ...backlogCards].map((c) => [c.key, c.summary]));
   const selected = toDo.map((c) => c.key).filter((key) => picked.includes(key) && !queuedKeys.includes(key));
@@ -237,7 +240,7 @@ export function HomeTab({ projectKey }: Props) {
         {sprint?.data ? (
           <Board
             projectKey={projectKey}
-            sprint={sprint.data}
+            sprint={{ ...sprint.data, cards: [...assignee.shown] }}
             selected={new Set(selected)}
             onSelect={select}
             onToggle={toggle}
@@ -248,6 +251,7 @@ export function HomeTab({ projectKey }: Props) {
             }}
             queued={queuedKeys}
             status={<StartQueue queue={queue} titles={titles} />}
+            filter={<AssigneeFilter pick={assignee.pick} options={assignee.options} onPick={assignee.setPick} />}
           />
         ) : (
           sprint?.error === null && <p className={styles.empty}>No active sprint</p>

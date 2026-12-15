@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Assignee } from '@shared/types/jira/assignee';
 import type { BacklogGroup } from '@shared/types/jira/backlogGroup';
 import type { Blocker, Card } from '@shared/types/jira/card';
 import type { Filed } from '@shared/types/jira/filed';
@@ -18,7 +19,7 @@ export type NewIssue = {
 
 export const JIRA_TIMEOUT_MS = 30_000;
 
-const FIELDS = 'summary,status,labels,issuelinks,customfield_10016,description,parent';
+const FIELDS = 'summary,status,labels,issuelinks,customfield_10016,description,parent,assignee';
 
 const statusSchema = z.object({ name: z.enum(['To Do', 'In Progress', 'In Review', 'Done']) });
 
@@ -31,6 +32,7 @@ const issueSchema = z.object({
     customfield_10016: z.number().nullish(),
     description: z.unknown(),
     parent: z.object({ key: z.string(), fields: z.object({ summary: z.string() }) }).optional(),
+    assignee: z.object({ accountId: z.string(), displayName: z.string() }).nullish(),
     issuelinks: z.array(
       z.object({
         type: z.object({ name: z.string() }),
@@ -50,6 +52,10 @@ const epicsSchema = z.object({
 });
 
 const createdSchema = z.object({ key: z.string() });
+
+const assignableSchema = z.array(
+  z.object({ accountId: z.string(), accountType: z.string(), displayName: z.string(), active: z.boolean() }),
+);
 
 const myselfSchema = z.object({ accountId: z.string() });
 
@@ -114,6 +120,19 @@ export class JiraClient {
       return this.toCard(issueSchema.parse(await this.get(`/rest/api/3/issue/${key}?fields=${FIELDS}`)), new Map());
     } catch (err) {
       throw new Error(`fetching card: ${errorText(err)}`, { cause: err });
+    }
+  }
+
+  async assignableUsers(projectKey: string): Promise<Assignee[]> {
+    try {
+      const query = new URLSearchParams({ project: projectKey, maxResults: '1000' });
+      const users = assignableSchema.parse(await this.get(`/rest/api/3/user/assignable/search?${query.toString()}`));
+      return users
+        .filter((user) => user.accountType === 'atlassian' && user.active)
+        .map((user) => ({ accountId: user.accountId, name: user.displayName }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    } catch (err) {
+      throw new Error(`fetching project people: ${errorText(err)}`, { cause: err });
     }
   }
 
@@ -268,6 +287,7 @@ export class JiraClient {
             color: colors.get(fields.parent.key) ?? null,
           }
         : null,
+      assignee: fields.assignee ? { accountId: fields.assignee.accountId, name: fields.assignee.displayName } : null,
       descriptionMd: adfToMarkdown(fields.description),
       url: `${this.creds.site}/browse/${issue.key}`,
     };

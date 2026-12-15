@@ -27,12 +27,12 @@ make run     # start the app in development mode (needs a display, so not in the
 make try  # start a separate Maple with its own tabs and sessions, safe to close next to your main one; see "Trying a branch"
 make test-live  # check Maple's assumptions against the real claude, Jira, and GitHub
 make install-apparmor  # install the AppArmor profile Maple needs, with sudo
-make install  # build Maple, copy it to ~/.local/share/maple/app, and add it to the desktop launcher
+make install  # build Maple, copy it to ~/.local/share/maple/app, and add the Maple (VM) and Maple (H) launchers
 ```
 
 Run `make install-apparmor` once before the first `make install`, and again whenever `resources/apparmor/maple` changes; `make install` tells you when it is missing or out of date. It needs sudo. The Claude sandbox and Electron's own sandbox need user namespaces, which Ubuntu allows only for programs with an AppArmor profile, so without it the installed Maple may not start. Claude sessions run in the VM, so the profile matters for them only when `MAPLE_LOCAL_RUNNER=1` runs them locally.
 
-The launcher starts Maple through your login shell, so Maple gets the PATH from your shell config each launch. Claude sessions run in the VM and get the VM's PATH.
+Maple (VM) runs Claude sessions in the VM with the config in `~/.config/maple-vm`. Maple (H) runs them on this machine with the config in `~/.config/maple`. Both start Maple through your login shell, so Maple gets the PATH from your shell config each launch. Sessions in the VM get the VM's PATH.
 
 Only one Maple runs per config dir: opening a second one, from the launcher or `make run`, focuses the open window.
 
