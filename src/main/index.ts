@@ -26,6 +26,7 @@ import { notificationsDefault, projectByKey } from '@main/app/config/configCache
 import { closeNeedsConfirm } from '@main/sessions/closeNeedsConfirm';
 import { recordActions } from '@main/ipc/recordActions';
 import { JiraClient } from '@main/jira/JiraClient';
+import { otherAssignee } from '@main/jira/otherAssignee';
 import { prepareCardWorktree } from '@main/git/cardWorktree/prepareCardWorktree';
 import { tapDoneSnapshots } from '@main/vault/tapDoneSnapshots';
 import { vaultWatcher } from '@main/vault/vaultWatcher';
@@ -305,6 +306,11 @@ async function start(): Promise<Zoom> {
         }
         return current.worktreesDir;
       },
+      logger: appLogger,
+    }),
+    otherAssignee: otherAssignee({
+      getCard: async (key) => (await jira).getCard(key),
+      me: async () => (await jira).myself(),
       logger: appLogger,
     }),
     save: (queue) => store.patch({ queue }),

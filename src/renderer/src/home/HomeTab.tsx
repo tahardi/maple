@@ -14,9 +14,11 @@ import { StartQueue } from '@renderer/home/startQueue/StartQueue';
 import { useBacklog } from '@renderer/home/backlog/useBacklog';
 import { AssigneeFilter } from '@renderer/home/assignee/AssigneeFilter';
 import { useAssigneeFilter } from '@renderer/home/assignee/useAssigneeFilter';
+import { useMe } from '@renderer/home/assignee/useMe';
 import { useSprint } from './useSprint';
 import { useStartQueue } from '@renderer/home/startQueue/useStartQueue';
 import { errorText } from '@shared/errors/errorText';
+import { othersCard } from '@shared/jira/othersCard';
 import { SplitHandle } from '@renderer/shell/split/SplitHandle';
 import { splitSize } from '@renderer/shell/split/splitSize';
 import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
@@ -42,6 +44,7 @@ export function HomeTab({ projectKey }: Props) {
   const { sprint, refresh: refreshSprint } = useSprint(projectKey);
   const { backlog, refresh: refreshBacklog } = useBacklog(projectKey);
   const assignee = useAssigneeFilter(projectKey, sprint?.data?.cards ?? []);
+  const me = useMe();
   const tabs = useMaple((s) => s.tabs);
   const queue = useStartQueue();
   const activate = useMaple((s) => s.activate);
@@ -83,12 +86,15 @@ export function HomeTab({ projectKey }: Props) {
   const toDo = assignee.shown.filter((c) => c.status === 'To Do');
   const queuedKeys = queue.cards.map((c) => c.cardKey);
   const titles = new Map([...(sprint?.data?.cards ?? []), ...backlogCards].map((c) => [c.key, c.summary]));
-  const selected = toDo.map((c) => c.key).filter((key) => picked.includes(key) && !queuedKeys.includes(key));
+  const selected = toDo
+    .filter((c) => !othersCard(c, me))
+    .map((c) => c.key)
+    .filter((key) => picked.includes(key) && !queuedKeys.includes(key));
   const openKeys = new Set([
     ...tabs.filter((t) => t.projectKey === projectKey).flatMap((t) => t.cardKey ?? []),
     ...queuedKeys,
   ]);
-  const ready = readyToStart(toDo, openKeys);
+  const ready = readyToStart(toDo, openKeys, me);
   const sprintCard = sprint?.data?.cards.find((c) => c.key === detailKey) ?? null;
   const backlogCard = sprintCard ? null : (backlogCards.find((c) => c.key === detailKey) ?? null);
   const card = sprintCard ?? backlogCard;
@@ -241,6 +247,7 @@ export function HomeTab({ projectKey }: Props) {
           <Board
             projectKey={projectKey}
             sprint={{ ...sprint.data, cards: [...assignee.shown] }}
+            me={me}
             selected={new Set(selected)}
             onSelect={select}
             onToggle={toggle}
@@ -271,6 +278,7 @@ export function HomeTab({ projectKey }: Props) {
           <CardDetail
             card={card}
             tab={tabFor(card.key)}
+            me={me}
             busy={busyKeys.has(card.key)}
             onStart={() => {
               void start([card.key]);

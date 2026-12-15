@@ -402,6 +402,36 @@ describe('JiraClient', () => {
     ]);
   });
 
+  test('myself reads the account id once', async () => {
+    // given
+    const fetchFn = moveFetch(() => 204);
+    const client = new JiraClient(creds, fetchFn);
+    const { accountId } = JSON.parse(fixture('myself.json')) as { accountId: string };
+    // when
+    const got = [await client.myself(), await client.myself()];
+    // then
+    expect(got).toEqual([accountId, accountId]);
+    expect(vi.mocked(fetchFn).mock.calls.map(([url]) => urlOf(url))).toEqual([`${creds.site}/rest/api/3/myself`]);
+  });
+
+  test('myself asks Jira again after a failure', async () => {
+    // given
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('', { status: 503 }))
+      .mockResolvedValueOnce(new Response(fixture('myself.json')));
+    const client = new JiraClient(creds, fetchFn);
+    const { accountId } = JSON.parse(fixture('myself.json')) as { accountId: string };
+    // when
+    const first = client.myself();
+    // then
+    await expect(first).rejects.toThrow('reading current user: Jira returned 503');
+    // when
+    const second = await client.myself();
+    // then
+    expect(second).toBe(accountId);
+  });
+
   test('moveToSprint rejects naming the card whose assignment fails', async () => {
     // given
     const fetchFn = moveFetch((path) => (path === '/rest/api/3/issue/HALO-21/assignee' ? 400 : 204));

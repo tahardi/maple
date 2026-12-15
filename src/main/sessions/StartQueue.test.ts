@@ -61,6 +61,7 @@ function setup(given: Setup = {}) {
     ...given.limits,
   };
   const prepare = vi.fn<(cardKey: string) => Promise<void>>(() => Promise.resolve());
+  const otherAssignee = vi.fn<(cardKey: string) => Promise<string | null>>(() => Promise.resolve(null));
   const queue = new StartQueue({
     sessions: sessions as unknown as SessionManager,
     status: engine as unknown as StatusEngine,
@@ -68,6 +69,7 @@ function setup(given: Setup = {}) {
     load: () => load,
     queued: given.queued ?? [],
     prepare,
+    otherAssignee,
     save,
     logger,
   });
@@ -75,7 +77,7 @@ function setup(given: Setup = {}) {
     statuses = working(count);
     engine.emit('status', status('w0', 'idle'), 'working');
   };
-  return { queue, sessions, engine, startCard, save, logger, load, limits, tabs, setWorking, prepare };
+  return { queue, sessions, engine, startCard, save, logger, load, limits, tabs, setWorking, prepare, otherAssignee };
 }
 
 describe('StartQueue', () => {
@@ -497,6 +499,33 @@ describe('StartQueue', () => {
       cardKey: 'DIG-45',
       error: 'no worktree',
     });
+  });
+
+  test('add rejects a card assigned to someone else and starts no session', async () => {
+    // given
+    const { queue, startCard, prepare, otherAssignee } = setup();
+    otherAssignee.mockResolvedValueOnce('Pat Lee');
+    // when
+    const got = queue.add('DIG', 'DIG-45');
+    // then
+    await expect(got).rejects.toThrow('skipping a card assigned to Pat Lee');
+    expect(otherAssignee).toHaveBeenCalledWith('DIG-45');
+    expect(startCard).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(queue.state().working).toBe(0);
+  });
+
+  test('a queued card assigned to someone else is dropped with starting KEY: skipping a card assigned to NAME and the next card starts', async () => {
+    // given
+    const { queue, startCard, otherAssignee } = setup({ queued: queued('DIG-45', 'DIG-46') });
+    otherAssignee.mockResolvedValueOnce('Pat Lee');
+    // when
+    queue.start();
+    await vi.advanceTimersByTimeAsync(15_000);
+    // then
+    expect(startCard.mock.calls).toEqual([['DIG', 'DIG-46']]);
+    expect(queue.state().cards).toEqual([]);
+    expect(queue.state().failure).toBe('starting DIG-45: skipping a card assigned to Pat Lee');
   });
 
   test('a new add clears the last failure', async () => {
