@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -18,6 +18,12 @@ describe('prepareReviewWorktree', () => {
   const pushCommit = (message: string): string => {
     gitIn(author, 'commit', '--allow-empty', '-m', message);
     gitIn(author, 'push', 'origin', branch);
+    return gitOut(author, 'rev-parse', 'HEAD');
+  };
+
+  const rewriteCommit = (message: string): string => {
+    gitIn(author, 'commit', '--amend', '--allow-empty', '-m', message);
+    gitIn(author, 'push', '--force', 'origin', branch);
     return gitOut(author, 'rev-parse', 'HEAD');
   };
 
@@ -57,6 +63,56 @@ describe('prepareReviewWorktree', () => {
     // then
     expect(result).toBe('updated');
     expect(gitOut(path, 'rev-parse', 'HEAD')).toBe(head);
+  });
+
+  test.each([
+    { case: 'since the last fetch', arrange: () => undefined },
+    {
+      case: 'and another card already fetched it',
+      arrange: () => {
+        gitIn(repo, 'fetch', 'origin');
+      },
+    },
+  ])('moves a clean review worktree when the PR was force-pushed $case', async ({ arrange }) => {
+    // given
+    pushCommit('first');
+    await prepareReviewWorktree(runner, { repo, path, branch });
+    const head = rewriteCommit('rewritten');
+    arrange();
+    // when
+    const result = await prepareReviewWorktree(runner, { repo, path, branch });
+    // then
+    expect(result).toBe('updated');
+    expect(gitOut(path, 'rev-parse', 'HEAD')).toBe(head);
+  });
+
+  test.each([
+    {
+      work: 'uncommitted changes',
+      arrange: () => {
+        writeFileSync(join(path, 'keep.txt'), 'mine\n');
+      },
+    },
+    {
+      work: 'a local commit',
+      arrange: () => {
+        gitIn(path, 'commit', '--allow-empty', '-m', 'local');
+      },
+    },
+  ])('keeps $work when the PR was force-pushed', async ({ arrange }) => {
+    // given
+    pushCommit('first');
+    await prepareReviewWorktree(runner, { repo, path, branch });
+    arrange();
+    const head = gitOut(path, 'rev-parse', 'HEAD');
+    const changes = gitOut(path, 'diff');
+    rewriteCommit('rewritten');
+    // when
+    const run = prepareReviewWorktree(runner, { repo, path, branch });
+    // then
+    await expect(run).rejects.toThrow(/^updating review worktree: running git merge /);
+    expect(gitOut(path, 'rev-parse', 'HEAD')).toBe(head);
+    expect(gitOut(path, 'diff')).toBe(changes);
   });
 
   test('fails when the branch already exists without the worktree', async () => {
