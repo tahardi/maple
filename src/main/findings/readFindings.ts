@@ -3,12 +3,9 @@ import type { FindingsFile } from '@shared/types/findings/findingsFile';
 import { readVmFile } from '@main/remote/readVmFile';
 import type { Runner } from '@main/remote/runner';
 import { findingsSchema } from './findingsSchema';
+import { versionOf } from './versionOf';
 
 const KEY = /^[A-Z][A-Z0-9]*-\d+$/;
-
-function versionOf(data: unknown): unknown {
-  return typeof data === 'object' && data !== null && 'version' in data ? data.version : null;
-}
 
 export async function readFindings(runner: Runner, dir: string, key: string): Promise<FindingsFile | null> {
   return (await readFindingsWithJson(runner, dir, key))?.file ?? null;

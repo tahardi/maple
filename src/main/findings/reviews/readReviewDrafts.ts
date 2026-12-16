@@ -1,14 +1,11 @@
 import { join } from 'node:path';
 import type { ReviewDrafts } from '@shared/types/reviews/reviewDrafts';
+import { versionOf } from '@main/findings/versionOf';
 import { readVmFile } from '@main/remote/readVmFile';
 import type { Runner } from '@main/remote/runner';
 import { reviewDraftsSchema } from './reviewDraftsSchema';
 
 const KEY = /^[A-Z][A-Z0-9]*-\d+$/;
-
-function versionOf(data: unknown): unknown {
-  return typeof data === 'object' && data !== null && 'version' in data ? data.version : null;
-}
 
 export async function readReviewDrafts(runner: Runner, dir: string, key: string): Promise<ReviewDrafts | null> {
   if (!KEY.test(key)) {

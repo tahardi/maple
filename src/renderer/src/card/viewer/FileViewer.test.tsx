@@ -557,4 +557,22 @@ describe('FileViewer', () => {
     const [zone] = monaco.zones.addZone.mock.calls[0];
     expect(zone.domNode).toHaveTextContent('Check the length first.');
   });
+
+  test('removes the drafts when their file turns bad', async () => {
+    // given
+    const { props, rerender } = renderViewer(same);
+    await screen.findByTestId('editor');
+    const data = reviewDrafts([draftComment()]);
+    rerender(<FileViewer {...props} reviewDrafts={{ data, error: null, fetchedAt: null }} />);
+    const [zone] = monaco.zones.addZone.mock.calls[0];
+    expect(zone.domNode).toHaveTextContent('Check the length first.');
+    // when
+    rerender(
+      <FileViewer {...props} reviewDrafts={{ data: null, error: 'reading review drafts: x', fetchedAt: null }} />,
+    );
+    // then
+    expect(screen.getByRole('alert')).toHaveTextContent('reading review drafts: x');
+    expect(monaco.zones.removeZone).toHaveBeenCalledWith('z1');
+    expect(zone.domNode).not.toHaveTextContent('Check the length first.');
+  });
 });

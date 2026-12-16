@@ -45,9 +45,17 @@ describe('readReviewDrafts', () => {
     expect(got).toBeNull();
   });
 
-  test('reads a valid drafts file', async () => {
+  test.each([
+    {
+      name: 'a review draft and a security draft',
+      content: file([draft(), draft({ id: 'c2', path: 'src/b.ts', kind: 'security', severity: 'high' })]),
+    },
+    { name: '50 comments', content: file(Array.from({ length: 50 }, (_, i) => draft({ id: `c${String(i)}` }))) },
+    { name: 'a 4000-character body', content: file([draft({ body: 'x'.repeat(4000) })]) },
+    { name: 'a 4000-character summary', content: file([], { summary: 'x'.repeat(4000) }) },
+    { name: 'an empty summary and no comments', content: file([], { summary: '' }) },
+  ])('reads a valid drafts file with $name', async ({ content }) => {
     // given
-    const content = file([draft(), draft({ id: 'c2', path: 'src/b.ts', kind: 'security', severity: 'high' })]);
     await save(content);
     // when
     const got = await readReviewDrafts(runner, dir, 'MPL-1');
@@ -56,24 +64,52 @@ describe('readReviewDrafts', () => {
   });
 
   test.each([
-    { name: '51 comments', content: file(Array.from({ length: 51 }, (_, i) => draft({ id: `c${String(i)}` }))) },
-    { name: 'a 4001-character body', content: file([draft({ body: 'x'.repeat(4001) })]) },
-    { name: 'a 4001-character summary', content: file([], { summary: 'x'.repeat(4001) }) },
-    { name: 'the path ../x', content: file([draft({ path: '../x' })]) },
-    { name: 'the path /etc/passwd', content: file([draft({ path: '/etc/passwd' })]) },
-    { name: 'line 0', content: file([draft({ line: 0 })]) },
-    { name: 'the kind style', content: file([draft({ kind: 'style' })]) },
-    { name: 'a security draft with null severity', content: file([draft({ kind: 'security' })]) },
-    { name: 'a review draft with severity low', content: file([draft({ severity: 'low' })]) },
-    { name: 'two comments with id c1', content: file([draft(), draft({ line: 4 })]) },
-    { name: 'the headSha abc', content: file([], { headSha: 'abc' }) },
-  ])('rejects $name', async ({ content }) => {
+    {
+      name: '51 comments',
+      content: file(Array.from({ length: 51 }, (_, i) => draft({ id: `c${String(i)}` }))),
+      want: 'comments: Too big',
+    },
+    {
+      name: 'a 4001-character body',
+      content: file([draft({ body: 'x'.repeat(4001) })]),
+      want: 'comments.0.body: Too big',
+    },
+    { name: 'a 4001-character summary', content: file([], { summary: 'x'.repeat(4001) }), want: 'summary: Too big' },
+    {
+      name: 'the path ../x',
+      content: file([draft({ path: '../x' })]),
+      want: 'comments.0.path: not a path inside the repo',
+    },
+    {
+      name: 'the path /etc/passwd',
+      content: file([draft({ path: '/etc/passwd' })]),
+      want: 'comments.0.path: not a path inside the repo',
+    },
+    { name: 'line 0', content: file([draft({ line: 0 })]), want: 'comments.0.line: Too small' },
+    { name: 'the kind style', content: file([draft({ kind: 'style' })]), want: 'comments.0.kind: Invalid' },
+    {
+      name: 'a security draft with null severity',
+      content: file([draft({ kind: 'security' })]),
+      want: 'comments.0.severity: Invalid',
+    },
+    {
+      name: 'a review draft with severity low',
+      content: file([draft({ severity: 'low' })]),
+      want: 'comments.0.severity: Invalid',
+    },
+    {
+      name: 'two comments with id c1',
+      content: file([draft(), draft({ line: 4 })]),
+      want: 'comments: id c1 is repeated',
+    },
+    { name: 'the headSha abc', content: file([], { headSha: 'abc' }), want: 'headSha: Invalid' },
+  ])('rejects $name', async ({ content, want }) => {
     // given
     await save(content);
     // when
     const read = readReviewDrafts(runner, dir, 'MPL-1');
     // then
-    await expect(read).rejects.toThrow(/^reading review drafts: MPL-1\.json: /);
+    await expect(read).rejects.toThrow(`reading review drafts: MPL-1.json: ${want}`);
   });
 
   test('rejects text that is not JSON without echoing it', async () => {

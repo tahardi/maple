@@ -211,10 +211,11 @@ user switches away while it is still `queued`.
 - **VM load** (`src/main/sessions/VmLoad.ts`): every 15 s, one command over the runner reads the VM's load average,
   core count, and free memory for the start queue.
 - **Worktree watcher** (`src/main/git/worktreeWatcher.ts`): file-system watches, debounced 300 ms, on `worktreesDir`
-  (to find a card's worktrees), on the shown worktree (to refresh its file changes), on the vault, and on the
-  findings dir. The vault watch (`src/main/vault/vaultWatcher.ts`) is shared by the `vault` and `learning` IPC areas
-  and sends `vault.onChanged`. A findings change sends `findings:changed`, and the card tab re-reads its file. It
-  watches the folder, not the file, because writers replace the file by renaming a temp file over it.
+  (to find a card's worktrees), on the shown worktree (to refresh its file changes), and on the vault. The vault watch (`src/main/vault/vaultWatcher.ts`) is shared by the `vault` and `learning` IPC areas
+  and sends `vault.onChanged`.
+- **Findings** (`src/main/findings/pollFindings.ts`): every 5 s, one command over the runner lists the findings dir and
+  another lists its `reviews` subfolder. A change in either sends `findings:changed`, and the card tab re-reads its
+  findings and its review drafts.
 - **Renderer refreshes**, each every 60 s: the sprint board (`src/renderer/src/home/useSprint.ts`), the backlog
   (`src/renderer/src/home/backlog/useBacklog.ts`), and the active card tab's card, PR, changes, and cost
   (`src/renderer/src/card/useCardData.ts`).

@@ -322,7 +322,8 @@ export function CodeView({
         )}
       {fileDrafts.length > 0 && headSha !== null && draftsHead !== null && draftsHead !== headSha && (
         <Notice tone="warning">
-          {`These drafts are for ${draftsHead.slice(0, 7)}; the PR is now at ${headSha.slice(0, 7)}, so they may sit on the wrong lines.`}
+          {`These drafts are for ${draftsHead.slice(0, 7)}; the PR is now at ${headSha.slice(0, 7)}, ` +
+            'so they may sit on the wrong lines.'}
         </Notice>
       )}
       {body()}
