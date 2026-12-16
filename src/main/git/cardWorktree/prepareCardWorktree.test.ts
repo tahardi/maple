@@ -20,6 +20,8 @@ const card = (descriptionMd: string): Card => ({
 const workflow =
   '`git -C ~/code/maple worktree add ~/code/wts/maple-mpl-7-thing -b mpl-7-thing --no-track origin/main`';
 
+const twoRepos = `${workflow.replaceAll('maple', 'dotclaude')}\n${workflow}`;
+
 function setup(
   descriptionMd: string,
   codes: number[],
@@ -93,8 +95,9 @@ describe('prepareCardWorktree', () => {
     // given
     const { prepare, runner, logger } = setup(workflow, [], over);
     // when
-    await prepare('MPL-7');
+    const failures = await prepare('MPL-7');
     // then
+    expect(failures).toEqual([]);
     expect(runner.exec).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith('worktree', 'failed', {
       operation: 'prepareCardWorktree',
@@ -107,21 +110,103 @@ describe('prepareCardWorktree', () => {
     // given
     const { prepare, runner } = setup('No workflow.', []);
     // when
-    await prepare('MPL-7');
+    const failures = await prepare('MPL-7');
     // then
+    expect(failures).toEqual([]);
     expect(runner.exec).not.toHaveBeenCalled();
   });
 
-  test('logs a failure and resolves', async () => {
+  test('logs a failure and returns it', async () => {
     // given
     const { prepare, logger } = setup(workflow, [1, 128]);
     // when
-    await prepare('MPL-7');
+    const failures = await prepare('MPL-7');
     // then
+    expect(failures).toEqual(['/home/u/code/wts/maple-mpl-7-thing: creating worktree: running git fetch origin: boom']);
     expect(logger.warn).toHaveBeenCalledWith('worktree', 'failed', {
       operation: 'prepareCardWorktree',
       cardKey: 'MPL-7',
+      path: '/home/u/code/wts/maple-mpl-7-thing',
       error: 'creating worktree: running git fetch origin: boom',
+    });
+  });
+
+  test('creates every worktree the card names', async () => {
+    // given
+    const { prepare, runner, logger } = setup(twoRepos, [1, 0, 1, 0, 1, 0, 1, 0]);
+    // when
+    const failures = await prepare('MPL-7');
+    // then
+    expect(failures).toEqual([]);
+    const added = runner.exec.mock.calls.filter(([cmd]) => cmd.includes('add')).map(([cmd]) => cmd.at(-2));
+    expect(added).toEqual(['/home/u/code/wts/dotclaude-mpl-7-thing', '/home/u/code/wts/maple-mpl-7-thing']);
+    expect(logger.info.mock.calls).toEqual(added.map((path) => ['worktree', 'created', { cardKey: 'MPL-7', path }]));
+  });
+
+  test('keeps going after one fails and returns the failure', async () => {
+    // given
+    const { prepare, runner, logger } = setup(twoRepos, [1, 128, 1, 0, 1, 0]);
+    const path = '/home/u/code/wts/dotclaude-mpl-7-thing';
+    const error = 'creating worktree: running git fetch origin: boom';
+    // when
+    const failures = await prepare('MPL-7');
+    // then
+    expect(failures).toEqual([`${path}: ${error}`]);
+    expect(runner.exec.mock.lastCall?.[0]).toContain('/home/u/code/wts/maple-mpl-7-thing');
+    expect(logger.warn).toHaveBeenCalledWith('worktree', 'failed', {
+      operation: 'prepareCardWorktree',
+      cardKey: 'MPL-7',
+      path,
+      error,
+    });
+    expect(logger.info).toHaveBeenCalledWith('worktree', 'created', {
+      cardKey: 'MPL-7',
+      path: '/home/u/code/wts/maple-mpl-7-thing',
+    });
+  });
+
+  test('creates a missing worktree after one that exists', async () => {
+    // given
+    const { prepare, runner, logger } = setup(twoRepos, [0, 1, 0, 1, 0]);
+    const path = '/home/u/code/wts/maple-mpl-7-thing';
+    // when
+    const failures = await prepare('MPL-7');
+    // then
+    expect(failures).toEqual([]);
+    expect(runner.exec.mock.calls.filter(([cmd]) => cmd.includes('add')).map(([cmd]) => cmd.at(-2))).toEqual([path]);
+    expect(logger.info.mock.calls).toEqual([['worktree', 'created', { cardKey: 'MPL-7', path }]]);
+  });
+
+  test.each([
+    {
+      name: 'several lines',
+      stderr: 'fatal: no origin\n\nfatal: no access\n',
+      want: 'creating worktree: running git fetch origin: fatal: no origin fatal: no access',
+    },
+    {
+      name: 'control characters',
+      stderr: 'fatal:\u001b\u0007 no access',
+      want: 'creating worktree: running git fetch origin: fatal: no access',
+    },
+    {
+      name: 'a very long text',
+      stderr: `${'x'.repeat(20_000)}${'y'.repeat(500)}`,
+      want: `…${'y'.repeat(500)}`,
+    },
+  ])('returns an error with $name as one short line and logs it whole', async ({ stderr, want }) => {
+    // given
+    const { prepare, runner, logger } = setup(workflow, [1]);
+    const path = '/home/u/code/wts/maple-mpl-7-thing';
+    runner.exec.mockResolvedValueOnce({ stdout: '', stderr, code: 128 });
+    // when
+    const failures = await prepare('MPL-7');
+    // then
+    expect(failures).toEqual([`${path}: ${want}`]);
+    expect(logger.warn).toHaveBeenCalledWith('worktree', 'failed', {
+      operation: 'prepareCardWorktree',
+      cardKey: 'MPL-7',
+      path,
+      error: `creating worktree: running git fetch origin: ${stderr.trim()}`,
     });
   });
 });

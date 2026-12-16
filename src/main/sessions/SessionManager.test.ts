@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { cardPrompt } from '@shared/prompts/cardPrompt';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { findWorktrees } from '@main/git/findWorktrees';
@@ -132,6 +133,15 @@ describe('SessionManager', () => {
     expect(spawnFn).toHaveBeenCalledTimes(1);
     expect(spawned(ptys[0])).toEqual(wrappedCard(tab.id, [...base, '--session-id', tab.sessionId, '/card DIG-44']));
     expect(ptys[0].options).toEqual({ cwd: '/tmp/dig-days', cols: 120, rows: 40, env: {} });
+  });
+
+  test('startCard adds the worktree failures to the card prompt', () => {
+    // given
+    const { manager, ptys } = setup();
+    // when
+    manager.startCard('DIG', 'DIG-44', ['/a: x']);
+    // then
+    expect(ptys[0].args.at(-1)).toBe(cardPrompt('DIG-44', ['/a: x']));
   });
 
   test('sessionOf finds the session of an open card, a closed card, and no card', () => {

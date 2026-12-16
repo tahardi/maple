@@ -220,14 +220,19 @@ boundaries:
       Session start over ssh -t with permissions skipped, the tab id, VM findings dir, and hooks events file path as
       tmux -e arguments, and the files the desktop writes into the VM for sessions to read: each card's findings file in
       ~/.local/state/maple/findings, and a copy of Taylor's decisions record, with his decisions, reasons, and severity
-      overrides, in ~/.local/state/maple/decisions
+      overrides, in ~/.local/state/maple/decisions. A card session's first prompt also carries the path and git error
+      of each card worktree Maple could not create
     checks: >-
       The ssh pty gets an empty environment, so ssh sends no variables; every argument is shell-quoted; no desktop
       token, socket, or settings file is passed; the hooks events file path is fixed by Maple and pinned again in the
       managed or desktop hooks settings; both files are written through the runner by one sh command that takes the text
       on stdin, writes a umask 077 mktemp file beside the target, and renames it over the target, and the card key is
-      checked against a pattern before either path is built. Gap: both files sit in the VM user's home, so every session
-      can read every card's findings and Taylor's decisions on them
+      checked against a pattern before either path is built; each git error in the first prompt is joined to one line
+      with control characters removed and cut to its last 500 characters. Gap: a git error can quote text a remote
+      server or a repo's git config chose, and the session reads it in its prompt. Gap: the worktree path is card text;
+      it is checked for its folder, repo name, and card key and cannot hold spaces or line breaks, but it can hold other
+      control characters and be any length. Gap: both files sit in the VM user's home, so every session can read every
+      card's findings and Taylor's decisions on them
   - id: sessions-to-hook-server
     between: [sessions, hook-server]
     crosses: One JSON line per hook event, appended to the hooks events file

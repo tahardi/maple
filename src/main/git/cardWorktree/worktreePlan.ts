@@ -3,7 +3,7 @@ import { matchWorktrees } from '@shared/worktree/worktree';
 
 export type WorktreePlan = { repo: string; path: string; branch: string };
 
-const COMMAND = /git -C (\S+) worktree add (\S+) -b (\S+) --no-track origin\/main/;
+const COMMAND = /git -C (\S+) worktree add (\S+) -b (\S+) --no-track origin\/main/g;
 export const BRANCH = /^[a-z0-9][a-z0-9._/-]*$/;
 
 function expand(path: string, home: string): string | null {
@@ -14,16 +14,7 @@ function expand(path: string, home: string): string | null {
   return posix.normalize(full);
 }
 
-export function worktreePlan(
-  descriptionMd: string,
-  home: string,
-  worktreesDir: string,
-  cardKey: string,
-): WorktreePlan | null {
-  const match = COMMAND.exec(descriptionMd);
-  if (match === null) {
-    return null;
-  }
+function toPlan(match: RegExpMatchArray, home: string, worktreesDir: string, cardKey: string): WorktreePlan | null {
   const repo = expand(match[1], home);
   const path = expand(match[2], home);
   const branch = match[3];
@@ -45,4 +36,20 @@ export function worktreePlan(
     return null;
   }
   return { repo, path, branch };
+}
+
+export function worktreePlans(
+  descriptionMd: string,
+  home: string,
+  worktreesDir: string,
+  cardKey: string,
+): WorktreePlan[] {
+  const plans: WorktreePlan[] = [];
+  for (const match of descriptionMd.matchAll(COMMAND)) {
+    const plan = toPlan(match, home, worktreesDir, cardKey);
+    if (plan !== null && !plans.some((p) => p.path === plan.path)) {
+      plans.push(plan);
+    }
+  }
+  return plans;
 }

@@ -66,9 +66,10 @@ export class SessionManager extends EventEmitter<Events> {
     this.processes.on('batch', (...args) => this.emit('batch', ...args));
   }
 
-  startCard(projectKey: string, cardKey: string): TabState {
+  startCard(projectKey: string, cardKey: string, failures: readonly string[] = []): TabState {
     return (
-      this.tabs.findCard(projectKey, cardKey) ?? this.open(projectKey, 'card', cardKey, null, cardPrompt(cardKey), null)
+      this.tabs.findCard(projectKey, cardKey) ??
+      this.open(projectKey, 'card', cardKey, null, cardPrompt(cardKey, failures), null)
     );
   }
 
