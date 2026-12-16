@@ -227,29 +227,27 @@ boundaries:
       tmux -e arguments, and the files the desktop writes into the VM for sessions to read: each card's findings file in
       ~/.local/state/maple/findings, a copy of Taylor's decisions record, with his decisions, reasons, and severity
       overrides, in ~/.local/state/maple/decisions, and a posted card's emptied review drafts file, which keeps the
-      reviewed commit, in ~/.local/state/maple/findings/reviews. A card session's first prompt also carries the path and git error
-      of each card worktree Maple could not create. Review checks out a collaborator's PR branch in a VM worktree,
-      and the review session reads that code
+      reviewed commit, in ~/.local/state/maple/findings/reviews. A card session's first prompt also carries the path
+      and git error of each card worktree Maple could not create. Review checks out a collaborator's PR branch in a VM
+      worktree, and the review session reads that code
     checks: >-
       The ssh pty gets an empty environment, so ssh sends no variables; every argument is shell-quoted; no desktop
       token, socket, or settings file is passed; the hooks events file path is fixed by Maple and pinned again in the
-      managed or desktop hooks settings; all three files are written through the runner by one sh command that takes the text
-      on stdin, writes a umask 077 mktemp file beside the target, and renames it over the target, and the card key is
-      checked against a pattern before any path is built; each git error in the first prompt is joined to one line
-      with control characters removed and cut to its last 500 characters. Gap: a git error can quote text a remote
-      server or a repo's git config chose, and the session reads it in its prompt. Gap: the worktree path is card text;
-      it is checked for its folder, repo name, and card key and cannot hold spaces or line breaks, but it can hold other
-      control characters and be any length. A review checkout takes only a branch of the project's own repos, never a
-      fork, with a plain name, and runs no git hooks; Maple never auto-syncs or merges from a review tab,
-      approves from one only when Taylor clicks Approve and confirms,
-      and shows none of config's action buttons there. A card tab that finds its card's review checkout becomes a
-      review tab, however it was opened.
-      Closing the tab removes the checkout, unless it holds work that is not on the PR, the removal fails, or Maple had
-      not found the checkout yet. Gap: only the /card skill's instructions stop a review session, which has the same
-      permissions as any other, from running the branch's code or pushing to it (MPL-536). Gap: Make try in a
-      review tab runs the branch's code in the VM once Taylor confirms a warning. Gap: all three files sit in the VM user's
-      home, so every session can read every
-      card's findings and Taylor's decisions on them
+      managed or desktop hooks settings; all three files are written through the runner by one sh command that takes
+      the text on stdin, writes a umask 077 mktemp file beside the target, and renames it over the target, and the
+      card key is checked against a pattern before any path is built; each git error in the first prompt is joined to
+      one line with control characters removed and cut to its last 500 characters. Gap: a git error can quote text a
+      remote server or a repo's git config chose, and the session reads it in its prompt. Gap: the worktree path is
+      card text; it is checked for its folder, repo name, and card key and cannot hold spaces or line breaks, but it
+      can hold other control characters and be any length. A review checkout takes only a branch of the project's own
+      repos, never a fork, with a plain name, and runs no git hooks; Maple never auto-syncs or merges from a review
+      tab, approves from one only when Taylor clicks Approve and confirms, and shows none of config's action buttons
+      there. A card tab that finds its card's review checkout becomes a review tab, however it was opened. Closing the
+      tab removes the checkout, unless it holds work that is not on the PR, the removal fails, or Maple had not found
+      the checkout yet. Gap: only the /card skill's instructions stop a review session, which has the same permissions
+      as any other, from running the branch's code or pushing to it (MPL-536). Gap: Make try in a review tab runs the
+      branch's code in the VM once Taylor confirms a warning. Gap: all three files sit in the VM user's home, so every
+      session can read every card's findings and Taylor's decisions on them
   - id: sessions-to-hook-server
     between: [sessions, hook-server]
     crosses: One JSON line per hook event, appended to the hooks events file
