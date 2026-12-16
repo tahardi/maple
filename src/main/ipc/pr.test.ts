@@ -68,7 +68,7 @@ vi.mock('@main/github/reviewDiff', async (importOriginal) => ({
 
 const event = {} as IpcMainInvokeEvent;
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-const events = { approved: vi.fn(), commented: vi.fn(), replied: vi.fn(), resolved: vi.fn() };
+const events = { approved: vi.fn(), commented: vi.fn(), replied: vi.fn(), resolved: vi.fn(), reviewed: vi.fn() };
 const eventTab = { projectKey: 'DIG', cardKey: 'DIG-44', worktreePath: '/wt', worktreePaths: ['/wt'] };
 const pr: PrInfo = {
   number: 33,
@@ -1222,6 +1222,7 @@ describe('registerPr', () => {
     expect(written).toEqual([{ ...reviewed, summary: '', comments: [] }]);
     expect(refreshPrs).toHaveBeenCalledOnce();
     expect(sendPrompt).not.toHaveBeenCalled();
+    expect(events.reviewed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(eventTab), pr, 'APPROVE', 1);
     expect(logger.info).toHaveBeenCalledWith('gh', 'reviewed', {
       tabId: 't1',
       repo: 'tahardi/maple',
@@ -1284,6 +1285,7 @@ describe('registerPr', () => {
       /^submitting review: posted, but clearing review drafts: DIG-44\.json: .*disk full$/,
     );
     expect(posts).toEqual([postDrafts]);
+    expect(events.reviewed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(eventTab), pr, 'APPROVE', 1);
     expect(refreshPrs).toHaveBeenCalledOnce();
   });
 
@@ -1295,6 +1297,7 @@ describe('registerPr', () => {
     // then
     await expect(result).rejects.toThrow('submitting review: posting: offline');
     expect(written).toEqual([]);
+    expect(events.reviewed).not.toHaveBeenCalled();
     expect(refreshPrs).toHaveBeenCalledOnce();
   });
 });

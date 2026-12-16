@@ -53,7 +53,8 @@ components:
     what: The Node process that runs git, gh, the Jira client, the pollers, and IPC handlers
     trusted_with: >-
       Taylor's gh login and Jira token, approving and merging PRs, posting reviews, starting sessions with their
-      settings, reading and writing findings and decisions, emptying review drafts, and the SSH connection to the Xena VM
+      settings, reading and writing findings and decisions, emptying review drafts, and the SSH connection
+      to the Xena VM
     limited_by: Nothing; it is the trusted base
   - id: hook-server
     what: >-

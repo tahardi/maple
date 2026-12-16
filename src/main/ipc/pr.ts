@@ -204,6 +204,7 @@ export function registerPr(deps: IpcDeps, logger: Logger = appLogger, events: Pr
         }
         try {
           await submitReview(run, pr.number, cardKey, event, drafts);
+          record(tabId, (t) => events.reviewed(t, pr, event, drafts.comments.length));
           logger.info('gh', 'reviewed', { tabId, repo: prRepo(pr.url), number: pr.number, event, headSha });
           await clearReviewDrafts(deps.runner, deps.findingsDir, drafts).catch((err: unknown) => {
             throw new Error(`submitting review: posted, but ${errorText(err)}`);

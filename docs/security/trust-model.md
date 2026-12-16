@@ -96,7 +96,8 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
   a terminal on Ctrl+Shift+V. Limited by the window sandbox, a strict CSP, the schema check on every IPC call, and file
   access only inside the worktree or the vault. The main process does not check which frame sent a call.
 - `main-process`: trusted with Taylor's gh login and Jira token, merging PRs, posting reviews, starting
-  sessions, findings and decisions, emptying review drafts, and the VM's SSH connection. Nothing limits it; it is the trusted base.
+  sessions, findings and decisions, emptying review drafts, and the VM's SSH connection. Nothing limits it; it is the
+  trusted base.
 - `hook-server`: trusted with passing session events to the main process. Limited by the events file path the managed or desktop hooks settings pin, dropped oversized lines, validation of every line with each text field length-capped and the session id held to the UUID pattern, events for tabs that are not open dropped before logging, junk lines counted once a minute without their text, and events that carry no commands. There is no rate limit yet (XENA-187).
 - `sessions`: trusted with a best-effort try at the card's task and the credentials Xena installs in the VM, and not with an honest report on its own work. Limited by the VM: they run as the VM's dev user with no desktop variable or token, receive their tab id, the VM findings dir, and the hooks events file path as tmux arguments, and get hooks and sandbox from the VM's managed settings. They also read the card's findings file and the copy of Taylor's decisions record that Maple writes into the VM user's home, so what the desktop pushes there is theirs to read and to overwrite. Under the local-runner switch they run outside the VM, with none of these limits.
 - `shell-terminals`: trusted with whatever Taylor types, as the VM's dev user. Limited by the VM and an empty

@@ -41,10 +41,10 @@ function drafts(comments: DraftComment[], summary = 'Summary'): ReviewDrafts {
   return { version: 1, card: 'MPL-526', headSha: head, summary, comments };
 }
 
-function runner(view: Reply = pin(), posted: Reply = ok()) {
+function runner(view: Reply = pin(), posted: Reply = ok(), listed: Reply = ok(files)) {
   return vi.fn<Runner>((_cmd, args) => {
     const key = args.join(' ');
-    return Promise.resolve(key === viewPin ? view : key === listFiles ? ok(files) : posted);
+    return Promise.resolve(key === viewPin ? view : key === listFiles ? listed : posted);
   });
 }
 
@@ -186,6 +186,28 @@ describe('submitReview', () => {
     // then
     await expect(result).rejects.toThrow('submitting review: reading PR head: offline');
     expect(posts(run)).toEqual([]);
+  });
+
+  test('rejects and posts nothing when the PR files cannot be listed', async () => {
+    // given
+    const run = runner(pin(), ok(), { code: 1, stdout: '', stderr: 'offline' });
+    // when
+    const result = submitReview(run, 33, 'MPL-526', 'APPROVE', drafts([draft()]));
+    // then
+    await expect(result).rejects.toThrow('submitting review: listing PR files: offline');
+    expect(posts(run)).toEqual([]);
+  });
+
+  test('keeps a draft on its line when its file is on the second page', async () => {
+    // given
+    const pages = (JSON.parse(files) as { filename: string }[][]).flat();
+    const second = pages.filter((f) => f.filename === 'README.md');
+    const first = pages.filter((f) => f.filename !== 'README.md');
+    const run = runner(pin(), ok(), ok(JSON.stringify([first, second])));
+    // when
+    await submitReview(run, 33, 'MPL-526', 'APPROVE', drafts([draft()]));
+    // then
+    expect(posts(run)[0]).toEqual(expect.arrayContaining(['body=Summary', 'comments[][path]=README.md']));
   });
 
   test('never merges', async () => {

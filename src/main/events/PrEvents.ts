@@ -4,6 +4,7 @@ import { eventSchemas } from '@shared/types/events/eventSchemas';
 import type { EventRecord } from '@shared/types/events/eventRecord';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { PrInfo } from '@shared/types/github/prInfo';
+import type { ReviewEvent } from '@shared/types/reviews/reviewEvent';
 import type { Card } from '@shared/types/jira/card';
 import type { JiraStatus } from '@shared/types/jira/jiraStatus';
 import type { HookEvent } from '@shared/types/tabs/hookEvent';
@@ -135,6 +136,12 @@ export class PrEvents {
   async resolved(tab: TabState, threadId: string, resolved: boolean): Promise<void> {
     if ((await this.stateFor(tab)) !== null) {
       await this.append('review.resolve', tab, { threadId, resolved });
+    }
+  }
+
+  async reviewed(tab: TabState, pr: PrInfo, event: ReviewEvent, comments: number): Promise<void> {
+    if ((await this.stateFor(tab)) !== null) {
+      await this.append('review.submitted', tab, { repo: prRepo(pr.url), pr: pr.number, event, comments });
     }
   }
 

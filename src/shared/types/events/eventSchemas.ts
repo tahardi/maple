@@ -37,6 +37,12 @@ export const eventSchemas = {
     length: z.number().int(),
   }),
   'review.resolve': z.object({ threadId: z.string(), resolved: z.boolean() }),
+  'review.submitted': z.object({
+    repo: z.string(),
+    pr: z.number().int(),
+    event: z.enum(['APPROVE', 'REQUEST_CHANGES']),
+    comments: z.number().int(),
+  }),
 
   'ui.action': z.object({
     channel: z.string(),
