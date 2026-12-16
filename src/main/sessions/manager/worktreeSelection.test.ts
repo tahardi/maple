@@ -27,6 +27,29 @@ describe('withWorktrees', () => {
     // then
     expect(got).toEqual(tab(want, after));
   });
+
+  test.each([
+    { name: 'its own review checkout', paths: ['/wts/dig-days-dig-44-review'], want: true },
+    { name: 'a review checkout among others', paths: ['/wts/dig-days-dig-44', '/wts/x-dig-44-review'], want: true },
+    { name: 'a plain worktree', paths: ['/wts/dig-days-dig-44'], want: undefined },
+    { name: 'a worktree only named like a review', paths: ['/wts/dig-days-dig-44-add-review'], want: undefined },
+  ])('withWorktrees gives review $want to a card tab that finds $name', ({ paths, want }) => {
+    // given
+    const current = tab(null, []);
+    // when
+    const got = withWorktrees(current, paths);
+    // then
+    expect(got.review).toBe(want);
+  });
+
+  test('withWorktrees keeps a review tab a review when its checkout is gone', () => {
+    // given
+    const current = { ...tab('/wts/x-dig-44-review', ['/wts/x-dig-44-review']), review: true };
+    // when
+    const got = withWorktrees(current, []);
+    // then
+    expect(got.review).toBe(true);
+  });
 });
 
 describe('withSelectedWorktree', () => {

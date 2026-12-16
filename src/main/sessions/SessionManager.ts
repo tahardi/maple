@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { cardPrompt } from '@shared/prompts/cardPrompt';
+import { reviewPrompt } from '@shared/prompts/reviewPrompt';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { KeptTab } from '@shared/types/tabs/keptTab';
 import type { TabState } from '@shared/types/tabs/tabState';
@@ -80,6 +81,19 @@ export class SessionManager extends EventEmitter<Events> {
     );
   }
 
+  reviewCard(projectKey: string, cardKey: string): TabState {
+    return (
+      this.tabs.findCard(projectKey, cardKey) ??
+      this.open(projectKey, 'card', cardKey, null, reviewPrompt(cardKey), null, true)
+    );
+  }
+
+  openReview(projectKey: string, cardKey: string, resumeId: string, tabId: string): TabState {
+    return (
+      this.tabs.findCard(projectKey, cardKey) ?? this.open(projectKey, 'card', cardKey, resumeId, null, tabId, true)
+    );
+  }
+
   openPlanner(projectKey: string, resumeId: string | null, tabId: string | null = null): TabState {
     return this.tabs.findKind(projectKey, 'planner') ?? this.open(projectKey, 'planner', null, resumeId, null, tabId);
   }
@@ -119,7 +133,8 @@ export class SessionManager extends EventEmitter<Events> {
     await this.processes.kill(tabId);
     const tab = { ...this.tabs.require(tabId), sessionId: this.deps.uuid() };
     this.tabs.update(tab);
-    const prompt = tab.cardKey === null ? null : cardPrompt(tab.cardKey);
+    const promptFor = tab.review === true ? reviewPrompt : cardPrompt;
+    const prompt = tab.cardKey === null ? null : promptFor(tab.cardKey);
     this.processes.launch(tab, { resume: false, prompt });
     this.changed();
   }
@@ -211,6 +226,7 @@ export class SessionManager extends EventEmitter<Events> {
     resumeId: string | null,
     prompt: string | null,
     tabId: string | null,
+    review = false,
   ): TabState {
     const tab: TabState = {
       id: tabId ?? this.deps.uuid(),
@@ -220,6 +236,7 @@ export class SessionManager extends EventEmitter<Events> {
       sessionId: resumeId ?? this.deps.uuid(),
       worktreePath: null,
       worktreePaths: [],
+      ...(review ? { review } : {}),
     };
     this.tabs.add(tab);
     try {

@@ -10,6 +10,7 @@ export type TabsApi = {
   list(): Promise<TabState[]>;
   startCard(projectKey: string, cardKey: string): Promise<TabState | null>;
   openCard(projectKey: string, cardKey: string): Promise<TabState>;
+  reviewCard(projectKey: string, cardKey: string): Promise<TabState>;
   openPlanner(projectKey: string): Promise<TabState>;
   openVault(projectKey: string): Promise<TabState>;
   openLearning(projectKey: string): Promise<TabState>;
@@ -33,6 +34,7 @@ export const TABS_CHANNELS = {
   list: 'invoke',
   startCard: 'invoke',
   openCard: 'invoke',
+  reviewCard: 'invoke',
   openPlanner: 'invoke',
   openVault: 'invoke',
   openLearning: 'invoke',

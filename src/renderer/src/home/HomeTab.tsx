@@ -286,6 +286,9 @@ export function HomeTab({ projectKey }: Props) {
             onOpen={() => {
               run(card.key, window.maple.tabs.openCard(projectKey, card.key));
             }}
+            onReview={() => {
+              run(card.key, window.maple.tabs.reviewCard(projectKey, card.key));
+            }}
             onGoTo={() => {
               const tab = tabFor(card.key);
               if (tab) {

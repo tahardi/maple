@@ -153,6 +153,9 @@ export function registerPr(deps: IpcDeps, logger: Logger = appLogger, events: Pr
       if (tab === null || cardKey === null) {
         throw new Error('approving PRs: tab has no card worktree');
       }
+      if (tab.review === true) {
+        throw new Error('approving PRs: a review tab never merges');
+      }
       const project = await deps.project(tab.projectKey);
       if (project === null) {
         throw new Error(`approving PRs: unknown project ${tab.projectKey}`);

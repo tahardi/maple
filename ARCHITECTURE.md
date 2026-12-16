@@ -86,7 +86,10 @@ claude --dangerously-skip-permissions --session-id <new uuid> | --resume <id>  [
 ```
 
 A new card gets `--session-id` with a fresh uuid and the card prompt. Reopening a card whose session was closed passes
-`--resume <id>` with no prompt; if the transcript is gone, Claude exits at once and Maple starts the tab fresh with the same id. The tmux
+`--resume <id>` with no prompt; if the transcript is gone, Claude exits at once and Maple starts the tab fresh with the
+same id.
+Review on someone else's In Review card first checks out their PR branch in its own worktree, then opens a card tab
+marked as a review whose prompt is `/card KEY review`, and that tab is never auto-synced or merged from. The tmux
 session's environment carries `MAPLE_TAB_ID` and, for card and learning tabs, `MAPLE_FINDINGS_DIR` at
 `~/.local/state/maple/findings` in the VM. No desktop variable or token crosses into the session; Claude in the VM
 uses the Jira bot token Xena installs.
@@ -111,7 +114,8 @@ under `/card KEY` in its first message. A failure to read the card is only logge
 with Claude Code's worktree tool, which makes its git metadata writable.
 
 **Closing.** Closing a tab kills its tmux session and remembers the card's session id in `closedSessions`. Opening the
-same card later resumes that session.
+same card later resumes that session. Closing a review tab also removes its worktree and local branch in the background,
+unless they hold work that is not on the PR.
 
 **Quitting** stops the pollers and the start queue, detaches from the tmux sessions by closing the local ssh ptys
 (the sessions keep running in the VM and reattach at the next launch), closes the shell terminals, and waits up to
@@ -307,6 +311,10 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 - **PR poller**: the one place PR data comes from; see Pollers.
 - **Project**: one entry in `config.json`, tied to a Jira project key, a `plannerDir`, and GitHub repos.
 - **`ready`** (Ready for review): the card is In Review with at least one open PR, and no open PR has failed checks.
+- **Review tab**: a card tab on a checkout of someone else's PR branch, opened with Review. Its session runs
+  `/card KEY review`, and Maple never auto-syncs or merges from it. It shows no action buttons from config, and Make
+  try asks first, because it runs the other person's code. A card tab that finds its card's review checkout becomes
+  one too.
 - **Session**: one Claude conversation. Its session id survives closing the tab, so reopening the card resumes it.
 - **Snapshot**: a copy of a vault note taken before a card session first changes it, so Maple can show the diff.
 - **Start queue**: cards waiting to start until the working, load, memory, and pace limits allow.

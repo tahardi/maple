@@ -8,4 +8,5 @@ export type TabState = {
   sessionId: string;
   worktreePath: string | null;
   worktreePaths: string[];
+  review?: boolean;
 };

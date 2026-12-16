@@ -39,6 +39,7 @@ const stateSchema = z.object({
       sessionId: z.string(),
       worktreePath: z.string().nullable(),
       worktreePaths: z.array(z.string()).default([]),
+      review: z.boolean().optional(),
     }),
   ),
   closedSessions: z.record(z.string(), z.string()).default({}),

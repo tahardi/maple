@@ -8,6 +8,7 @@ import type { ActionRecorder } from '@main/ipc/recordActions';
 const RECORDED_CHANNELS: ReadonlySet<string> = new Set([
   'tabs:startCard',
   'tabs:openCard',
+  'tabs:reviewCard',
   'tabs:openVault',
   'tabs:openLearning',
   'tabs:close',
@@ -82,7 +83,7 @@ export function uiActionRecorder(
       const keys: readonly unknown[] = Array.isArray(args[1]) ? args[1] : [];
       return keys.flatMap((k) => asString(k) ?? []).map((key) => [cardRefs(key), plain]);
     }
-    if (channel === 'tabs:startCard' || channel === 'tabs:openCard') {
+    if (channel === 'tabs:startCard' || channel === 'tabs:openCard' || channel === 'tabs:reviewCard') {
       return [[{ ...NO_REFS, project: first, card: asString(args[1]) }, plain]];
     }
     if (channel === 'tabs:close' && first !== null && deps.closeNeedsConfirm(first, args[1] === true)) {

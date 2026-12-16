@@ -99,6 +99,7 @@ export function CardTab({ tab }: { tab: TabState }) {
   const [quickOpen, setQuickOpen] = useState<QuickOpenMode | null>(null);
   const [terminal, setTerminal] = useState<'closed' | 'shown' | 'hidden'>('closed');
   const [tryRuns, setTryRuns] = useState(0);
+  const [confirmingTry, setConfirmingTry] = useState(false);
   const [viewOverride, setViewOverride] = useState<TreeView | null>(null);
   const [vaultChangedOnly, setVaultChangedOnly] = useState(true);
   const cardKey = tab.cardKey ?? '';
@@ -144,7 +145,7 @@ export function CardTab({ tab }: { tab: TabState }) {
     reloadReview();
   };
   const actions =
-    config === null
+    config === null || tab.review === true
       ? []
       : cardActions({
           config,
@@ -156,6 +157,11 @@ export function CardTab({ tab }: { tab: TabState }) {
           },
         });
 
+  const runTry = () => {
+    setConfirmingTry(false);
+    setTerminal('shown');
+    setTryRuns((n) => n + 1);
+  };
   const toggleTerminal = () => {
     setTerminal((t) => (t === 'shown' ? 'hidden' : 'shown'));
   };
@@ -181,6 +187,7 @@ export function CardTab({ tab }: { tab: TabState }) {
       <CardHeader
         cardKey={cardKey}
         card={card}
+        review={tab.review === true}
         pr={pr}
         search={hintsNoPr ? search : null}
         ci={pr?.data && <CiBadge pr={pr.data} reviewError={review?.error ?? null} />}
@@ -285,8 +292,11 @@ export function CardTab({ tab }: { tab: TabState }) {
               <button
                 aria-label="Run make try"
                 onClick={() => {
-                  setTerminal('shown');
-                  setTryRuns((n) => n + 1);
+                  if (tab.review === true) {
+                    setConfirmingTry(true);
+                  } else {
+                    runTry();
+                  }
                 }}
               >
                 Make try
@@ -324,16 +334,18 @@ export function CardTab({ tab }: { tab: TabState }) {
             tabId={tab.id}
             actions={actions}
             approve={
-              <>
-                <ApproveButton
-                  count={open.length}
-                  blocker={blocker}
-                  busy={approval.approving}
-                  onClick={approval.approve}
-                  onReloadReview={reloadPinnedReview}
-                />
-                {approval.error !== null && <Notice tone="danger">{approval.error}</Notice>}
-              </>
+              tab.review === true ? null : (
+                <>
+                  <ApproveButton
+                    count={open.length}
+                    blocker={blocker}
+                    busy={approval.approving}
+                    onClick={approval.approve}
+                    onReloadReview={reloadPinnedReview}
+                  />
+                  {approval.error !== null && <Notice tone="danger">{approval.error}</Notice>}
+                </>
+              )
             }
           />
         </div>
@@ -346,6 +358,21 @@ export function CardTab({ tab }: { tab: TabState }) {
           danger={approval.dialog.danger}
           onConfirm={approval.confirm}
           onCancel={approval.cancel}
+        />
+      )}
+      {confirmingTry && (
+        <ConfirmDialog
+          title="Run the collaborator's code?"
+          body={
+            "Make try runs the collaborator's code from their PR branch on the machine your sessions use. " +
+            'It can read the GitHub and Jira tokens there, so look through the changes first.'
+          }
+          confirmLabel="Run their code"
+          danger
+          onConfirm={runTry}
+          onCancel={() => {
+            setConfirmingTry(false);
+          }}
         />
       )}
       {quickOpen !== null && (
