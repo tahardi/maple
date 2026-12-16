@@ -1215,7 +1215,7 @@ describe('registerPr', () => {
     // given
     const { submit, posts, written, sendPrompt } = reviewer();
     // when
-    await submit('t1', 'APPROVE', head);
+    await submit('t1', 'APPROVE', reviewed);
     // then
     expect(ghRunner).toHaveBeenCalledWith('tahardi/maple');
     expect(posts).toEqual([postDrafts]);
@@ -1236,7 +1236,7 @@ describe('registerPr', () => {
     // given
     const { submit, posts } = reviewer({ review: false });
     // when
-    const result = submit('t1', 'APPROVE', head);
+    const result = submit('t1', 'APPROVE', reviewed);
     // then
     await expect(result).rejects.toThrow('submitting review: not a review tab');
     expect(posts).toEqual([]);
@@ -1246,7 +1246,7 @@ describe('registerPr', () => {
     // given
     const { submit, posts } = reviewer({ dot: 'working' });
     // when
-    const result = submit('t1', 'APPROVE', head);
+    const result = submit('t1', 'APPROVE', reviewed);
     // then
     await expect(result).rejects.toThrow('submitting review: Claude is working');
     expect(posts).toEqual([]);
@@ -1259,17 +1259,21 @@ describe('registerPr', () => {
     // given
     const { submit, posts } = reviewer({ drafts });
     // when
-    const result = submit('t1', 'APPROVE', head);
+    const result = submit('t1', 'APPROVE', reviewed);
     // then
     await expect(result).rejects.toThrow('submitting review: no review drafts for DIG-44');
     expect(posts).toEqual([]);
   });
 
-  test('pr:submitReview refuses when the drafts changed since they were shown', async () => {
+  test.each([
+    { name: 'commit', drafts: { ...reviewed, headSha: 'b'.repeat(40) } },
+    { name: 'summary', drafts: { ...reviewed, summary: 'Ship it.' } },
+    { name: 'comments', drafts: { ...reviewed, comments: [{ ...reviewed.comments[0], body: 'Keep this.' }] } },
+  ])('pr:submitReview refuses when the $name changed since the drafts were shown', async ({ drafts }) => {
     // given
-    const { submit, posts } = reviewer({ drafts: { ...reviewed, headSha: 'b'.repeat(40) } });
+    const { submit, posts } = reviewer({ drafts });
     // when
-    const result = submit('t1', 'APPROVE', head);
+    const result = submit('t1', 'APPROVE', reviewed);
     // then
     await expect(result).rejects.toThrow('submitting review: the drafts changed; look again');
     expect(posts).toEqual([]);
@@ -1279,7 +1283,7 @@ describe('registerPr', () => {
     // given
     const { submit, posts } = reviewer({ clearFails: true });
     // when
-    const result = submit('t1', 'APPROVE', head);
+    const result = submit('t1', 'APPROVE', reviewed);
     // then
     await expect(result).rejects.toThrow(
       /^submitting review: posted, but clearing review drafts: DIG-44\.json: .*disk full$/,
@@ -1293,7 +1297,7 @@ describe('registerPr', () => {
     // given
     const { submit, written } = reviewer({ postFails: true });
     // when
-    const result = submit('t1', 'APPROVE', head);
+    const result = submit('t1', 'APPROVE', reviewed);
     // then
     await expect(result).rejects.toThrow('submitting review: posting: offline');
     expect(written).toEqual([]);

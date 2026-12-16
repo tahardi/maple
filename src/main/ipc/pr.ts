@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { cardPrompt } from '@shared/prompts/cardPrompt';
 import { prRepo } from '@shared/github/prRepo';
@@ -19,6 +20,7 @@ import { approveAndMerge, diffLines } from '@main/github/pr';
 import { submitReview } from '@main/github/submitReview';
 import { clearReviewDrafts } from '@main/findings/reviews/clearReviewDrafts';
 import { readReviewDrafts } from '@main/findings/reviews/readReviewDrafts';
+import { reviewDraftsSchema } from '@main/findings/reviews/reviewDraftsSchema';
 import { mergeAll } from '@main/github/mergeAll';
 import { worktreePrs } from '@main/github/worktreePrs';
 import type { PrPoller } from '@main/github/PrPoller';
@@ -183,8 +185,8 @@ export function registerPr(deps: IpcDeps, logger: Logger = appLogger, events: Pr
   handle(
     'pr',
     'submitReview',
-    z.tuple([tabIdArg, z.enum(['APPROVE', 'REQUEST_CHANGES']), shaArg]),
-    (tabId, event, headSha): Promise<void> =>
+    z.tuple([tabIdArg, z.enum(['APPROVE', 'REQUEST_CHANGES']), reviewDraftsSchema]),
+    (tabId, event, shown): Promise<void> =>
       logFailure(logger, 'gh', { operation: 'pr:submitReview', tabId, event }, async () => {
         const tab = deps.sessions.get(tabId);
         const cardKey = tab?.cardKey ?? null;
@@ -199,12 +201,13 @@ export function registerPr(deps: IpcDeps, logger: Logger = appLogger, events: Pr
         if (!hasReviewDrafts(drafts)) {
           throw new Error(`submitting review: no review drafts for ${cardKey}`);
         }
-        if (drafts.headSha !== headSha) {
+        if (!isDeepStrictEqual(drafts, shown)) {
           throw new Error('submitting review: the drafts changed; look again');
         }
         try {
           await submitReview(run, pr.number, cardKey, event, drafts);
           record(tabId, (t) => events.reviewed(t, pr, event, drafts.comments.length));
+          const { headSha } = drafts;
           logger.info('gh', 'reviewed', { tabId, repo: prRepo(pr.url), number: pr.number, event, headSha });
           await clearReviewDrafts(deps.runner, deps.findingsDir, drafts).catch((err: unknown) => {
             throw new Error(`submitting review: posted, but ${errorText(err)}`);

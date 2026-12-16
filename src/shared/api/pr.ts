@@ -7,6 +7,7 @@ import type { PrInfo } from '../types/github/prInfo';
 import type { PrSearch } from '../types/github/prSearch';
 import type { Review } from '../types/github/review';
 import type { ReviewComment } from '../types/github/reviewComment';
+import type { ReviewDrafts } from '../types/reviews/reviewDrafts';
 import type { ReviewEvent } from '../types/reviews/reviewEvent';
 
 export type PrApi = {
@@ -14,7 +15,7 @@ export type PrApi = {
   search(tabId: string): Promise<PrSearch | null>;
   open(tabId: string): Promise<PrInfo[]>;
   approve(tabId: string, heads: readonly PrHead[]): Promise<void>;
-  submitReview(tabId: string, event: ReviewEvent, headSha: string): Promise<void>;
+  submitReview(tabId: string, event: ReviewEvent, shown: ReviewDrafts): Promise<void>;
   review(tabId: string): Promise<Fetched<Review>>;
   readFile(tabId: string, path: string, oldPath: string | null, baseSha: string, headSha: string): Promise<FilePair>;
   comment(

@@ -42,12 +42,12 @@ export function SubmitReviewButtons({ tabId, pr, drafts, dot }: SubmitReviewButt
     setPending(null);
   }
 
-  const submit = (event: ReviewEvent, headSha: string) => {
+  const submit = (event: ReviewEvent, confirmed: ReviewDrafts) => {
     setPending(null);
     setError(null);
     setPosting(event);
     window.maple.pr
-      .submitReview(tabId, event, headSha)
+      .submitReview(tabId, event, confirmed)
       .catch((err: unknown) => {
         setError(errorText(err));
       })
@@ -92,7 +92,7 @@ export function SubmitReviewButtons({ tabId, pr, drafts, dot }: SubmitReviewButt
           body={confirmBody(data)}
           confirmLabel={asking.label}
           onConfirm={() => {
-            submit(asking.event, data.headSha);
+            submit(asking.event, data);
           }}
           onCancel={() => {
             setPending(null);

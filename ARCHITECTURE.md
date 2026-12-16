@@ -322,13 +322,12 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
   line in the card's file viewer, labelled Draft, and a security one also shows its severity. Changes are made by
   chatting with the session. Approve and Request changes in a review tab's header post them as one GitHub review by
   Taylor: each draft on its line, or in the review's text under the summary when GitHub's diff does not hold that line.
-  Maple refuses when the PR has moved past the reviewed commit, never merges, and empties the drafts afterwards. Until
-  then nothing has reached GitHub.
+  Maple refuses when the PR has moved past the reviewed commit or the drafts changed since they were shown, never
+  merges, and empties the drafts afterwards. Until then nothing has reached GitHub.
 - **Review tab**: a card tab on a checkout of someone else's PR branch, opened with Review. Its session runs
-  `/card KEY review`, and Maple never auto-syncs or merges from it. Its header has Approve
-  and Request changes, which post the review drafts. It shows no action buttons from config, and Make
-  try asks first, because it runs the other person's code. A card tab that finds its card's review checkout becomes
-  one too.
+  `/card KEY review`, and Maple never auto-syncs or merges from it. Its header has Approve and
+  Request changes, which post the review drafts. It shows no action buttons from config, and Make try asks first,
+  because it runs the other person's code. A card tab that finds its card's review checkout becomes one too.
 - **Session**: one Claude conversation. Its session id survives closing the tab, so reopening the card resumes it.
 - **Snapshot**: a copy of a vault note taken before a card session first changes it, so Maple can show the diff.
 - **Start queue**: cards waiting to start until the working, load, memory, and pace limits allow.

@@ -63,7 +63,7 @@ describe('SubmitReviewButtons', () => {
   test.each([
     { button: 'Approve', event: 'APPROVE' },
     { button: 'Request changes', event: 'REQUEST_CHANGES' },
-  ])('confirming $button posts the review at the drafts head', async ({ button, event }) => {
+  ])('confirming $button posts the drafts it showed', async ({ button, event }) => {
     // given
     const submitReview = vi.fn(() => Promise.resolve());
     fakeMaple({ pr: { submitReview } });
@@ -72,7 +72,7 @@ describe('SubmitReviewButtons', () => {
     // when
     await confirm(button);
     // then
-    expect(submitReview).toHaveBeenCalledExactlyOnceWith('t1', event, head);
+    expect(submitReview).toHaveBeenCalledExactlyOnceWith('t1', event, two.data);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
