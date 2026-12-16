@@ -24,7 +24,7 @@ make test-e2e  # build the app and run the Playwright smoke test (needs a displa
 make test-all  # run test-unit, test-live, and test-e2e
 make clean  # delete node_modules and build and test output
 make run     # start the app in development mode (needs a display, so not in the sandbox)
-make try  # start a separate Maple on the VM config with its own tabs and sessions, safe to close next to your main one
+make try  # start a separate Maple with its own tabs and sessions, safe to close next to your main one; see "Trying a branch"
 make test-live  # check Maple's assumptions against the real claude, Jira, and GitHub
 make install-apparmor  # install the AppArmor profile Maple needs, with sudo
 make install  # build Maple, copy it to ~/.local/share/maple/app, and add the Maple (VM) and Maple (H) launchers
@@ -34,9 +34,48 @@ Run `make install-apparmor` once before the first `make install`, and again when
 
 Maple (VM) runs Claude sessions in the VM with the config in `~/.config/maple-vm`. Maple (H) runs them on this machine with the config in `~/.config/maple`. Both start Maple through your login shell, so Maple gets the PATH from your shell config each launch. Sessions in the VM get the VM's PATH.
 
-Only one Maple runs per config dir: opening a second one, from the launcher or `make run`, focuses the open window. To test a card's branch next to your main Maple, run `make try` in its worktree. It copies the VM config from `~/.config/maple-vm/config.json` into `.maple-try/` in the worktree, so the branch build talks to the VM, and keeps that copy's tabs, sessions, and settings there, so closing it never touches your main Maple's sessions. Pass `try_config_src=<path>` to copy another config, such as `make try try_config_src=$HOME/.config/maple/config.json` for the desktop one. The SSH master socket lives in `$XDG_RUNTIME_DIR`, so its path stays inside the 108-byte Unix socket limit and the try build shares the connection a running VM Maple already holds, with no extra YubiKey touch, once that VM Maple is installed from a build with this socket path. An older installed VM Maple keeps its socket in its config dir, so the try build asks for one more touch and takes over the VM's vault socket; when the try build's connection closes, the installed Maple's sessions lose the vault until it restarts, so quit the installed VM Maple before `make try` until it is updated. Running branch builds on the desktop this way is temporary until XENA-87 moves them into the VM. Like `make run`, it needs a display, so it does not run in the sandbox.
+Only one Maple runs per config dir: opening a second one, from the launcher or `make run`, focuses the open window.
+
+## Trying a branch
+
+To test a card's branch, run `make try` in its worktree. It copies this machine's Maple config into `.maple-try/` in the worktree and keeps that copy's tabs, sessions, and settings there, so closing it never touches your main Maple's sessions. Like `make run`, it needs a display, so it does not run in the Claude sandbox.
 
 It uses your real Jira projects, so give every made-up test card the `test-card` label and a `[TEST]` summary prefix.
+
+`make try` and `make run` check for `/etc/xena/vm`, a file only the Xena VM has, to tell which of the two machines they are on.
+
+### In the VM
+
+The VM build does not install everything Maple needs yet. As root in the VM, install `make`, `g++`, and `python3`, and load `resources/apparmor/maple` with `@HOME@` set to `/home/dev`, so Electron's sandbox can start. A rebuilt VM needs both again. The first build also downloads Electron, so Xena asks on the desktop whether to allow `www.electronjs.org` and `artifacts.electronjs.org`.
+
+Run `make try` in a worktree in the VM, then open the viewer from the desktop:
+
+```bash
+xena display
+```
+
+Maple shows on the VM's virtual display, `:1`, unless `DISPLAY` is already set, and runs its sessions right there in the VM.
+
+The VM's config lives at `/home/dev/.config/maple/config.json`, and its project paths point under `/home/dev/Documents/code`. A fresh or rebuilt VM does not have this file. Create it once from the desktop, by copying your VM config without its `remote` section:
+
+```bash
+config=$(jq 'del(.remote)' ~/.config/maple-vm/config.json) && printf '%s\n' "$config" | ssh \
+    -F ~/.config/xena/ssh_config \
+    xena-dev \
+    'mkdir -p ~/.config/maple && set -C && cat > ~/.config/maple/config.json'
+```
+
+The command refuses to replace a config already in the VM. Leave `remote` out: with it, Maple connects over SSH even when it already runs in the VM.
+
+Some parts do not work yet when Maple runs in the VM: tab status (working, waiting, done) and the start queue's limits that count working tabs, Apply decisions, and the Learning tab and vault notes, because the VM has no vault folder.
+
+The clipboard does not cross the viewer. You cannot try approving or merging in the VM, because its tokens cannot approve or merge; tests cover those flows with fakes.
+
+### On the desktop
+
+`make try` copies the VM config from `~/.config/maple-vm/config.json`, so the branch build runs on the desktop and its sessions run in the VM. Pass `try_config_src=<path>` to copy another config, such as `make try try_config_src=$HOME/.config/maple/config.json` for the desktop one. Branches belong in the VM: XENA-228 will retire this as a normal path and keep it only for emergencies.
+
+The SSH master socket lives in `$XDG_RUNTIME_DIR`, so its path stays inside the 108-byte Unix socket limit and the try build shares the connection a running VM Maple already holds, with no extra YubiKey touch, once that VM Maple is installed from a build with this socket path. An older installed VM Maple keeps its socket in its config dir, so the try build asks for one more touch and takes over the VM's vault socket; when the try build's connection closes, the installed Maple's sessions lose the vault until it restarts, so quit the installed VM Maple before `make try` until it is updated.
 
 ## Tests
 
