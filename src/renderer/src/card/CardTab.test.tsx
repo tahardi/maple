@@ -1886,6 +1886,27 @@ describe('CardTab', () => {
     expect(vi.mocked(TerminalPane).mock.lastCall?.[0]).toMatchObject({ tryRuns: 2 });
   });
 
+  test.each([
+    { answer: 'Run their code', runs: 1 },
+    { answer: 'Cancel', runs: 0 },
+  ])('make try in a review tab asks first, and $answer leaves $runs runs', async ({ answer, runs }) => {
+    // given
+    vi.mocked(TerminalPane).mockClear();
+    fakeMaple({ repo: { info: () => Promise.resolve({ name: 'maple', branch: 'mpl-1-x', hasTry: true }) } });
+    render(<CardTab tab={{ ...tab, review: true }} />);
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Run make try' }));
+    // then
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent("runs the collaborator's code");
+    expect(TerminalPane).not.toHaveBeenCalled();
+    // when
+    await userEvent.click(within(dialog).getByRole('button', { name: answer }));
+    // then
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(vi.mocked(TerminalPane).mock.lastCall?.[0].tryRuns ?? 0).toBe(runs);
+  });
+
   test('a tab that stops being active stops toggling on Ctrl+backtick', async () => {
     // given
     fakeMaple();
