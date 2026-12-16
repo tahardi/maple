@@ -1,4 +1,5 @@
 import { posix } from 'node:path';
+import type { Logger } from '@main/app/log/log';
 import type { WorktreePlan } from '@main/git/cardWorktree/worktreePlan';
 import type { SessionManager } from '@main/sessions/SessionManager';
 import { errorText } from '@shared/errors/errorText';
@@ -8,11 +9,12 @@ import type { TabState } from '@shared/types/tabs/tabState';
 import type { CardPr } from './cardPr';
 
 export type StartReviewDeps = {
-  sessions: Pick<SessionManager, 'list' | 'reviewCard' | 'sendPrompt'>;
+  sessions: Pick<SessionManager, 'list' | 'reviewCard' | 'sendPrompt' | 'isAlive' | 'startFresh'>;
   project: (projectKey: string) => Promise<ProjectConfig | null>;
   worktreesDir: () => string;
   findPr: (repos: readonly string[], cardKey: string) => Promise<CardPr>;
   prepare: (plan: WorktreePlan) => Promise<'created' | 'updated'>;
+  logger: Logger;
 };
 
 export function startReview(deps: StartReviewDeps): (projectKey: string, cardKey: string) => Promise<TabState> {
@@ -28,11 +30,9 @@ export function startReview(deps: StartReviewDeps): (projectKey: string, cardKey
     const { repo, branch } = await deps.findPr([project.repo, ...project.otherRepos], cardKey);
     const name = repo.slice(repo.indexOf('/') + 1);
     const worktreesDir = deps.worktreesDir();
-    await deps.prepare({
-      repo: posix.join(posix.dirname(worktreesDir), name),
-      path: posix.join(worktreesDir, `${name}-${cardKey.toLowerCase()}-review`),
-      branch,
-    });
+    const path = posix.join(worktreesDir, `${name}-${cardKey.toLowerCase()}-review`);
+    const result = await deps.prepare({ repo: posix.join(posix.dirname(worktreesDir), name), path, branch });
+    deps.logger.info('worktree', result, { cardKey, path });
   }
 
   return async (projectKey, cardKey) => {
@@ -45,6 +45,10 @@ export function startReview(deps: StartReviewDeps): (projectKey: string, cardKey
       const open = openTab(projectKey, cardKey);
       if (open?.review !== true) {
         return sessions.reviewCard(projectKey, cardKey);
+      }
+      if (!sessions.isAlive(open.id)) {
+        await sessions.startFresh(open.id);
+        return openTab(projectKey, cardKey) ?? open;
       }
       sessions.sendPrompt(open.id, reviewPrompt(cardKey));
       return open;

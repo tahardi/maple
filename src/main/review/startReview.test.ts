@@ -25,7 +25,7 @@ const cardTab: TabState = {
 };
 const reviewTab: TabState = { ...cardTab, review: true };
 
-function setup(open: readonly TabState[] = []) {
+function setup(open: readonly TabState[] = [], alive = true) {
   const order: string[] = [];
   const sessions = {
     list: vi.fn(() => [...open]),
@@ -36,6 +36,11 @@ function setup(open: readonly TabState[] = []) {
     sendPrompt: vi.fn(() => {
       order.push('prompt');
     }),
+    isAlive: vi.fn(() => alive),
+    startFresh: vi.fn(() => {
+      order.push('fresh');
+      return Promise.resolve();
+    }),
   };
   const findPr = vi.fn<(repos: readonly string[], cardKey: string) => Promise<CardPr>>(() =>
     Promise.resolve({ repo: 'o/dig-days', number: 7, branch: 'dig-44-tiles' }),
@@ -45,14 +50,16 @@ function setup(open: readonly TabState[] = []) {
     order.push('prepared');
     return 'created';
   });
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const start = startReview({
     sessions,
     project: (key) => Promise.resolve(key === 'DIG' ? project : null),
     worktreesDir: () => '/code/wts',
     findPr,
     prepare,
+    logger,
   });
-  return { start, sessions, findPr, prepare, order };
+  return { start, sessions, findPr, prepare, order, logger };
 }
 
 describe('startReview', () => {
@@ -83,6 +90,44 @@ describe('startReview', () => {
     expect(sessions.sendPrompt).toHaveBeenCalledWith('t1', '/card DIG-44 review');
     expect(sessions.reviewCard).not.toHaveBeenCalled();
     expect(order).toEqual(['prepared', 'prompt']);
+  });
+
+  test('a second Review starts the review fresh when its session has exited', async () => {
+    // given
+    const { start, sessions, order } = setup([reviewTab], false);
+    // when
+    const got = await start('DIG', 'DIG-44');
+    // then
+    expect(got).toEqual(reviewTab);
+    expect(sessions.startFresh).toHaveBeenCalledWith('t1');
+    expect(order).toEqual(['prepared', 'fresh']);
+  });
+
+  test('checks out the repo the PR is in when it is not the project repo', async () => {
+    // given
+    const { start, findPr, prepare } = setup();
+    findPr.mockResolvedValue({ repo: 'o/dig-tools', number: 3, branch: 'dig-44-tools' });
+    // when
+    await start('DIG', 'DIG-44');
+    // then
+    expect(prepare).toHaveBeenCalledWith({
+      repo: '/code/dig-tools',
+      path: '/code/wts/dig-tools-dig-44-review',
+      branch: 'dig-44-tools',
+    });
+  });
+
+  test.each(['created', 'updated'] as const)('logs that the review checkout was %s', async (result) => {
+    // given
+    const { start, prepare, logger } = setup();
+    prepare.mockResolvedValue(result);
+    // when
+    await start('DIG', 'DIG-44');
+    // then
+    expect(logger.info).toHaveBeenCalledWith('worktree', result, {
+      cardKey: 'DIG-44',
+      path: '/code/wts/dig-days-dig-44-review',
+    });
   });
 
   test('returns an open plain card tab without touching GitHub or git', async () => {

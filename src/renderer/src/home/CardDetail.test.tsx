@@ -18,6 +18,8 @@ const tab: TabState = {
   worktreePaths: [],
 };
 
+const reviewTab: TabState = { ...tab, review: true };
+
 const pat = { accountId: 'p1', name: 'Pat Lee' };
 
 function OpenMenu({ onDismiss }: { onDismiss: () => void }) {
@@ -85,7 +87,7 @@ describe('CardDetail', () => {
   test('an In Review card assigned to someone else with its review tab open shows Review', async () => {
     // given
     const others = card('DIG-41', 'In Review', { assignee: pat });
-    const handlers = renderDetail(others, { ...tab, review: true }, false, 'm1');
+    const handlers = renderDetail(others, reviewTab, false, 'm1');
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Review' }));
     // then
@@ -100,6 +102,19 @@ describe('CardDetail', () => {
     renderDetail(others, tab, false, 'm1');
     // then
     expect(screen.getByRole('button', { name: 'Go to tab' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument();
+  });
+
+  test.each([
+    { name: 'In Progress with no tab', status: 'In Progress' as const, open: null, button: 'Open' },
+    { name: 'Done with its review tab open', status: 'Done' as const, open: reviewTab, button: 'Go to tab' },
+  ])("someone else's card $name shows $button, not Review", ({ status, open, button }) => {
+    // given
+    const others = card('DIG-41', status, { assignee: pat });
+    // when
+    renderDetail(others, open, false, 'm1');
+    // then
+    expect(screen.getByRole('button', { name: button })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument();
   });
 
@@ -238,16 +253,23 @@ describe('CardDetail', () => {
     { label: 'Start', busyLabel: 'Starting…', status: 'To Do' as const, addToSprint: false },
     { label: 'Open', busyLabel: 'Opening…', status: 'In Progress' as const, addToSprint: false },
     { label: 'Add to sprint', busyLabel: 'Moving…', status: 'To Do' as const, addToSprint: true },
-  ])('$label reads $busyLabel while busy', ({ busyLabel, status, addToSprint }) => {
+    {
+      label: 'Review',
+      busyLabel: 'Checking out…',
+      status: 'In Review' as const,
+      addToSprint: false,
+      assignee: pat,
+    },
+  ])('$label reads $busyLabel while busy', ({ busyLabel, status, addToSprint, assignee = null }) => {
     // given
     const onAddToSprint = addToSprint ? vi.fn() : undefined;
     // when
     render(
       <CardDetail
-        card={card('DIG-41', status)}
+        card={card('DIG-41', status, { assignee })}
         tab={null}
         busy
-        me={null}
+        me="m1"
         onStart={vi.fn()}
         onOpen={vi.fn()}
         onReview={vi.fn()}

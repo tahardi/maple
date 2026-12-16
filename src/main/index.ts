@@ -416,6 +416,7 @@ async function start(): Promise<Zoom> {
       worktreesDir,
       findPr: (repos, cardKey) => findCardPr(defaultRunner, repos, cardKey),
       prepare: (plan) => prepareReviewWorktree(runner, plan),
+      logger: appLogger,
     }),
     prs: prPoller,
     jira,
