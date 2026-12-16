@@ -1,6 +1,7 @@
 import type { ReviewComment } from '@shared/types/github/reviewComment';
 import { z } from 'zod';
 import type { Runner } from '@main/app/preflight';
+import { apiReason } from './apiReason';
 
 const reviewCommentsSchema = z.array(
   z.array(
@@ -51,26 +52,6 @@ const THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $en
 const resolveMutation = (field: string) => `mutation($id: ID!) {
   ${field}(input: { threadId: $id }) { thread { id } }
 }`;
-
-const apiErrorSchema = z.object({
-  message: z.string().optional(),
-  errors: z.array(z.union([z.string(), z.object({ message: z.string() })])).optional(),
-});
-
-function apiReason(stdout: string, stderr: string): string {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stdout);
-  } catch {
-    return stderr;
-  }
-  const body = apiErrorSchema.safeParse(parsed);
-  if (!body.success) {
-    return stderr;
-  }
-  const reasons = (body.data.errors ?? []).map((e) => (typeof e === 'string' ? e : e.message));
-  return reasons.length > 0 ? reasons.join('; ') : (body.data.message ?? stderr);
-}
 
 export async function commentOnLine(
   run: Runner,

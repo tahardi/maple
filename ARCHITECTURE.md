@@ -246,9 +246,10 @@ user switches away while it is still `queued`.
   in the card's Findings tab. Taylor's decisions and severity overrides are written back to the same file by
   `src/main/findings/saveFindings.ts`, which writes a temp file and renames it over the old one.
 - `findings/reviews/<KEY>.json`: the comments a session drafted while reviewing someone else's PR, such as
-  `findings/reviews/MPL-525.json`. Maple reads it with `src/main/findings/reviews/readReviewDrafts.ts` and never writes
-  it; a missing file means no drafts, and a file that is newer, invalid, or over a limit is refused whole, with the
-  error shown in the card's file viewer.
+  `findings/reviews/MPL-525.json`. Maple reads it with `src/main/findings/reviews/readReviewDrafts.ts`; a missing
+  file means no drafts, and a file that is newer, invalid, or over a limit is refused whole, with the error shown in
+  the card's file viewer. After it posts the drafts, Maple empties the summary and comments with
+  `src/main/findings/reviews/clearReviewDrafts.ts` and keeps the commit, which the session's next review starts from.
 - `decisions/<KEY>.json`: Maple's own record of Taylor's decisions and severity overrides, kept outside the findings
   folder that sessions can write (`src/main/findings/decisions/`). Maple shows a decision or override only when this
   record holds it for the same finding id and identity and the same fingerprint: a sha256 of the canonical JSON of the
@@ -318,12 +319,15 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 - **Project**: one entry in `config.json`, tied to a Jira project key, a `plannerDir`, and GitHub repos.
 - **`ready`** (Ready for review): the card is In Review with at least one open PR, and no open PR has failed checks.
 - **Review drafts**: the comments a session wrote while reviewing someone else's PR. Each shows as plain text under its
-  line in the card's file viewer, labelled Draft, and a security one also shows its severity. Maple only shows them;
-  changes are made by chatting with the session, and nothing has reached GitHub.
+  line in the card's file viewer, labelled Draft, and a security one also shows its severity. Changes are made by
+  chatting with the session. Approve and Request changes in a review tab's header post them as one GitHub review by
+  Taylor: each draft on its line, or in the review's text under the summary when GitHub's diff does not hold that line.
+  Maple refuses when the PR has moved past the reviewed commit or the drafts changed since they were shown, never
+  merges, and empties the drafts afterwards. Until then nothing has reached GitHub.
 - **Review tab**: a card tab on a checkout of someone else's PR branch, opened with Review. Its session runs
-  `/card KEY review`, and Maple never auto-syncs or merges from it. It shows no action buttons from config, and Make
-  try asks first, because it runs the other person's code. A card tab that finds its card's review checkout becomes
-  one too.
+  `/card KEY review`, and Maple never auto-syncs or merges from it. Its header has Approve and
+  Request changes, which post the review drafts. It shows no action buttons from config, and Make try asks first,
+  because it runs the other person's code. A card tab that finds its card's review checkout becomes one too.
 - **Session**: one Claude conversation. Its session id survives closing the tab, so reopening the card resumes it.
 - **Snapshot**: a copy of a vault note taken before a card session first changes it, so Maple can show the diff.
 - **Start queue**: cards waiting to start until the working, load, memory, and pace limits allow.

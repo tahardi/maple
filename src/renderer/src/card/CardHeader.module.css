@@ -81,3 +81,19 @@ button.title:hover {
 .cost {
   margin-left: auto;
 }
+
+.submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  white-space: normal;
+}
+
+.cost + .submit {
+  margin-left: 0;
+}

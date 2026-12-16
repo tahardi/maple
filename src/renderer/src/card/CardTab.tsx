@@ -27,6 +27,7 @@ import { useCardData } from './useCardData';
 import { useApproveFlow } from './approve/useApproveFlow';
 import { approveBlocker } from './approve/approveBlocker';
 import { ApproveButton } from './approve/ApproveButton';
+import { SubmitReviewButtons } from './submitReview/SubmitReviewButtons';
 import { useWorktreeState } from './useWorktreeState';
 import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
 import { SplitHandle } from '@renderer/shell/split/SplitHandle';
@@ -212,6 +213,11 @@ export function CardTab({ tab }: { tab: TabState }) {
         onOpenFindings={() => {
           openFile(FINDINGS, null, true);
         }}
+        submit={
+          tab.review === true ? (
+            <SubmitReviewButtons tabId={tab.id} pr={pr?.data ?? null} drafts={reviewDrafts} dot={dot} />
+          ) : undefined
+        }
       />
       <div ref={body} className={styles.body}>
         <div className={styles.left} style={{ width: left.size }} data-testid="tree-slot">

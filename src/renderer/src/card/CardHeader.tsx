@@ -24,6 +24,7 @@ type Props = {
   findingsLabel: string | null;
   findingsNeedYou: boolean;
   onOpenFindings: () => void;
+  submit?: ReactNode;
 };
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact' });
@@ -59,6 +60,7 @@ export function CardHeader({
   findingsLabel,
   findingsNeedYou,
   onOpenFindings,
+  submit,
 }: Props) {
   const info = pr?.data ?? null;
   const fetchedNone = pr !== null && info === null && pr.error === null && pr.fetchedAt !== null;
@@ -121,6 +123,7 @@ export function CardHeader({
           {costLabel(cost)}
         </span>
       )}
+      {submit !== undefined && <div className={styles.submit}>{submit}</div>}
     </header>
   );
 }

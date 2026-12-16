@@ -213,6 +213,17 @@ describe('CardHeader', () => {
     expect(onOpenPr).toHaveBeenCalledOnce();
   });
 
+  test('shows the submit buttons it is given', () => {
+    // given
+    const submit = <button>Request changes</button>;
+    // when
+    render(<CardHeader {...base} cost={cost} submit={submit} />);
+    // then
+    expect(screen.getByRole('banner').lastElementChild).toContainElement(
+      screen.getByRole('button', { name: 'Request changes' }),
+    );
+  });
+
   test('shows no Comments button', () => {
     // given
     // when

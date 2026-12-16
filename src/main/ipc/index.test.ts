@@ -33,6 +33,8 @@ function channelsOf(kind: ChannelKind): string[] {
   );
 }
 
+const shownDrafts = { version: 1, card: 'MPL-1', headSha: 'a'.repeat(40), summary: 'Looks close.', comments: [] };
+
 describe('registerIpc', () => {
   const sessions = new SessionManager({
     config: vi.fn(),
@@ -116,6 +118,7 @@ describe('registerIpc', () => {
       'pr:resolve',
       'pr:review',
       'pr:search',
+      'pr:submitReview',
     ];
     // when
     registerIpc(deps);
@@ -158,6 +161,8 @@ describe('registerIpc', () => {
     { channel: 'repo:readFile', args: ['t1', 5] },
     { channel: 'pr:get', args: [1] },
     { channel: 'pr:approve', args: ['t1', 'extra'] },
+    { channel: 'pr:submitReview', args: ['t1', 'COMMENT', shownDrafts] },
+    { channel: 'pr:submitReview', args: ['t1', 'APPROVE', { ...shownDrafts, headSha: 'xyz' }] },
     { channel: 'pr:comment', args: ['t1', 'a.ts', null, 0, 'x'] },
     { channel: 'pr:comment', args: ['t1', 'a.ts', null, 1.5, 'x'] },
     { channel: 'pr:comment', args: ['t1', '', null, 1, 'x'] },

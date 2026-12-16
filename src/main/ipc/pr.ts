@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { cardPrompt } from '@shared/prompts/cardPrompt';
 import { prRepo } from '@shared/github/prRepo';
@@ -11,10 +12,15 @@ import type { PrInfo } from '@shared/types/github/prInfo';
 import type { PrSearch } from '@shared/types/github/prSearch';
 import type { Review } from '@shared/types/github/review';
 import type { ReviewComment } from '@shared/types/github/reviewComment';
+import { hasReviewDrafts } from '@shared/reviews/hasReviewDrafts';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { commentOnLine, replyToComment, resolveThread, reviewComments } from '@main/github/comments';
 import { ghRunner } from '@main/github/ghRunner';
 import { approveAndMerge, diffLines } from '@main/github/pr';
+import { submitReview } from '@main/github/submitReview';
+import { clearReviewDrafts } from '@main/findings/reviews/clearReviewDrafts';
+import { readReviewDrafts } from '@main/findings/reviews/readReviewDrafts';
+import { reviewDraftsSchema } from '@main/findings/reviews/reviewDraftsSchema';
 import { mergeAll } from '@main/github/mergeAll';
 import { worktreePrs } from '@main/github/worktreePrs';
 import type { PrPoller } from '@main/github/PrPoller';
@@ -175,6 +181,41 @@ export function registerPr(deps: IpcDeps, logger: Logger = appLogger, events: Pr
       }
       deps.sessions.sendPrompt(tabId, cardPrompt(cardKey));
     }),
+  );
+  handle(
+    'pr',
+    'submitReview',
+    z.tuple([tabIdArg, z.enum(['APPROVE', 'REQUEST_CHANGES']), reviewDraftsSchema]),
+    (tabId, event, shown): Promise<void> =>
+      logFailure(logger, 'gh', { operation: 'pr:submitReview', tabId, event }, async () => {
+        const tab = deps.sessions.get(tabId);
+        const cardKey = tab?.cardKey ?? null;
+        if (tab?.review !== true || cardKey === null) {
+          throw new Error('submitting review: not a review tab');
+        }
+        if (deps.status.statuses().some((s) => s.tabId === tabId && s.dot === 'working')) {
+          throw new Error('submitting review: Claude is working');
+        }
+        const { run, pr } = await openPrFor(tabId, 'submitting review');
+        const drafts = await readReviewDrafts(deps.runner, deps.findingsDir, cardKey);
+        if (!hasReviewDrafts(drafts)) {
+          throw new Error(`submitting review: no review drafts for ${cardKey}`);
+        }
+        if (!isDeepStrictEqual(drafts, shown)) {
+          throw new Error('submitting review: the drafts changed; look again');
+        }
+        try {
+          await submitReview(run, pr.number, cardKey, event, drafts);
+          record(tabId, (t) => events.reviewed(t, pr, event, drafts.comments.length));
+          const { headSha } = drafts;
+          logger.info('gh', 'reviewed', { tabId, repo: prRepo(pr.url), number: pr.number, event, headSha });
+          await clearReviewDrafts(deps.runner, deps.findingsDir, drafts).catch((err: unknown) => {
+            throw new Error(`submitting review: posted, but ${errorText(err)}`);
+          });
+        } finally {
+          deps.prs.refresh();
+        }
+      }),
   );
   handle(
     'pr',

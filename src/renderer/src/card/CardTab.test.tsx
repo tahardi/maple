@@ -2276,4 +2276,32 @@ describe('CardTab', () => {
     expect(within(screen.getByRole('banner')).getByText('Review')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve & merge' })).not.toBeInTheDocument();
   });
+
+  test('a review tab shows Approve and Request changes', async () => {
+    // given
+    const data = reviewDrafts([draftComment()]);
+    fakeMaple({
+      pr: { get: () => Promise.resolve({ data: pr, error: null, fetchedAt: null }) },
+      findings: { drafts: () => Promise.resolve({ data, error: null, fetchedAt: null }) },
+    });
+    // when
+    render(<CardTab tab={{ ...tab, review: true }} />);
+    // then
+    const header = within(screen.getByRole('banner'));
+    await waitFor(() => {
+      expect(header.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    });
+    expect(header.getByRole('button', { name: 'Request changes' })).toBeEnabled();
+  });
+
+  test('a card tab shows no review buttons', async () => {
+    // given
+    fakeMaple({ pr: { get: () => Promise.resolve({ data: pr, error: null, fetchedAt: null }) } });
+    // when
+    render(<CardTab tab={tab} />);
+    // then
+    expect(await screen.findByRole('button', { name: 'maple PR #13' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Request changes' })).not.toBeInTheDocument();
+  });
 });

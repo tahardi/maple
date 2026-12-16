@@ -332,11 +332,13 @@ describe('PrEvents', () => {
     await events.commented(tab, pr33, 4);
     await events.replied(tab, pr33, 101, 6);
     await events.resolved(tab, 'PRRT_101', true);
+    await events.reviewed(tab, pr33, 'REQUEST_CHANGES', 2);
     // then
     expect(fake.append.mock.calls).toEqual([
       ['review.comment', refs, { repo, pr: 33, length: 4 }],
       ['review.reply', refs, { repo, pr: 33, commentId: 101, length: 6 }],
       ['review.resolve', refs, { threadId: 'PRRT_101', resolved: true }],
+      ['review.submitted', refs, { repo, pr: 33, event: 'REQUEST_CHANGES', comments: 2 }],
     ]);
   });
 
@@ -675,7 +677,7 @@ describe('PrEvents', () => {
     // when
     const parsed = sent.map(({ type, data }) => eventSchemas[type as keyof typeof eventSchemas].parse(data));
     // then
-    expect(types.size).toBe(8);
+    expect(types.size).toBe(9);
     expect(parsed).toEqual(sent.map(({ data }) => data));
   });
 });
