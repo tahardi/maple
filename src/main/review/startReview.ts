@@ -6,6 +6,7 @@ import { errorText } from '@shared/errors/errorText';
 import { reviewPrompt } from '@shared/prompts/reviewPrompt';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import type { TabState } from '@shared/types/tabs/tabState';
+import { reviewSuffix } from '@shared/worktree/reviewSuffix';
 import type { CardPr } from './cardPr';
 
 export type StartReviewDeps = {
@@ -30,7 +31,7 @@ export function startReview(deps: StartReviewDeps): (projectKey: string, cardKey
     const { repo, branch } = await deps.findPr([project.repo, ...project.otherRepos], cardKey);
     const name = repo.slice(repo.indexOf('/') + 1);
     const worktreesDir = deps.worktreesDir();
-    const path = posix.join(worktreesDir, `${name}-${cardKey.toLowerCase()}-review`);
+    const path = posix.join(worktreesDir, `${name}${reviewSuffix(cardKey)}`);
     const result = await deps.prepare({ repo: posix.join(posix.dirname(worktreesDir), name), path, branch });
     deps.logger.info('worktree', result, { cardKey, path });
   }
