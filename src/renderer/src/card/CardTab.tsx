@@ -145,7 +145,7 @@ export function CardTab({ tab }: { tab: TabState }) {
     reloadReview();
   };
   const actions =
-    config === null
+    config === null || tab.review === true
       ? []
       : cardActions({
           config,

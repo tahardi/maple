@@ -2224,6 +2224,22 @@ describe('CardTab', () => {
     expect(screen.getByRole('heading', { name: 'Branch name reaches a shell' })).toBeInTheDocument();
   });
 
+  test('a review tab shows none of the configured action buttons', async () => {
+    // given
+    fakeMaple({ pr: { get: () => Promise.resolve({ data: pr, error: null, fetchedAt: null }) } });
+    useMaple.setState({
+      config: {
+        ...FAKE_CONFIG,
+        data: FAKE_CONFIG.data && { ...FAKE_CONFIG.data, actions: [{ label: 'Sync', prompt: 'Sync {key}' }] },
+      },
+    });
+    // when
+    render(<CardTab tab={{ ...tab, review: true }} />);
+    // then
+    expect(await screen.findByRole('button', { name: 'maple PR #13' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('claude-slot')).queryAllByRole('button')).toEqual([]);
+  });
+
   test('a review tab shows no Approve & merge', async () => {
     // given
     fakeMaple({

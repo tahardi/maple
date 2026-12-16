@@ -238,12 +238,13 @@ boundaries:
       server or a repo's git config chose, and the session reads it in its prompt. Gap: the worktree path is card text;
       it is checked for its folder, repo name, and card key and cannot hold spaces or line breaks, but it can hold other
       control characters and be any length. A review checkout takes only a branch of the project's own repos, never a
-      fork, with a plain name, and runs no git hooks; Maple never auto-syncs, approves, or merges from a review tab.
+      fork, with a plain name, and runs no git hooks; Maple never auto-syncs, approves, or merges from a review tab,
+      and shows none of config's action buttons there.
       Closing the tab removes the checkout, unless it holds work that is not on the PR, the removal fails, or Maple had
       not found the checkout yet. Gap: only the /card skill's instructions stop a review session, which has the same
-      permissions as any other, from running the branch's code or pushing to it (MPL-536). Gap: the action buttons from
-      config, such as Merge main, still show in a review tab and send their prompt to that session. Gap: Make try in a review tab runs the branch's code in the VM once
-      Taylor confirms a warning. Gap: both files sit in the VM user's home, so every session can read every
+      permissions as any other, from running the branch's code or pushing to it (MPL-536). Gap: Make try in a
+      review tab runs the branch's code in the VM once Taylor confirms a warning. Gap: both files sit in the VM user's
+      home, so every session can read every
       card's findings and Taylor's decisions on them
   - id: sessions-to-hook-server
     between: [sessions, hook-server]
