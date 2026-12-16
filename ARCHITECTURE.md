@@ -211,8 +211,9 @@ user switches away while it is still `queued`.
 - **VM load** (`src/main/sessions/VmLoad.ts`): every 15 s, one command over the runner reads the VM's load average,
   core count, and free memory for the start queue.
 - **Worktree watcher** (`src/main/git/worktreeWatcher.ts`): file-system watches, debounced 300 ms, on `worktreesDir`
-  (to find a card's worktrees), on the shown worktree (to refresh its file changes), and on the vault. The vault watch (`src/main/vault/vaultWatcher.ts`) is shared by the `vault` and `learning` IPC areas
-  and sends `vault.onChanged`.
+  (to find a card's worktrees), on the shown worktree (to refresh its file changes), and on the vault.
+  The vault watch (`src/main/vault/vaultWatcher.ts`) is shared by the `vault` and `learning` IPC areas and sends
+  `vault.onChanged`.
 - **Findings** (`src/main/findings/pollFindings.ts`): every 5 s, one command over the runner lists the findings dir and
   another lists its `reviews` subfolder. A change in either sends `findings:changed`, and the card tab re-reads its
   findings and its review drafts.
