@@ -27,8 +27,9 @@ const reviewTab: TabState = { ...cardTab, review: true };
 
 function setup(open: readonly TabState[] = [], alive = true) {
   const order: string[] = [];
+  let tabs = [...open];
   const sessions = {
-    list: vi.fn(() => [...open]),
+    list: vi.fn(() => tabs),
     reviewCard: vi.fn(() => {
       order.push('review');
       return reviewTab;
@@ -39,6 +40,7 @@ function setup(open: readonly TabState[] = [], alive = true) {
     isAlive: vi.fn(() => alive),
     startFresh: vi.fn(() => {
       order.push('fresh');
+      tabs = tabs.map((tab) => ({ ...tab, sessionId: 's-fresh' }));
       return Promise.resolve();
     }),
   };
@@ -98,7 +100,7 @@ describe('startReview', () => {
     // when
     const got = await start('DIG', 'DIG-44');
     // then
-    expect(got).toEqual(reviewTab);
+    expect(got).toEqual({ ...reviewTab, sessionId: 's-fresh' });
     expect(sessions.startFresh).toHaveBeenCalledWith('t1');
     expect(order).toEqual(['prepared', 'fresh']);
   });
