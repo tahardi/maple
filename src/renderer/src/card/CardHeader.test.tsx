@@ -45,6 +45,7 @@ const fetched = (data: PrInfo | null, error: string | null = null): Fetched<PrIn
 const base = {
   cardKey: 'MPL-20',
   card: null,
+  review: false,
   pr: null,
   branch: null,
   cost: null,
@@ -350,4 +351,22 @@ describe('CardHeader', () => {
       expect(button.classList.contains(styles.needsYou)).toBe(needYou);
     },
   );
+
+  test('shows a Review badge on a review tab', () => {
+    // given
+    const props = { ...base, card, review: true };
+    // when
+    render(<CardHeader {...props} />);
+    // then
+    expect(screen.getByText('Review')).toHaveAttribute('data-tone', 'info');
+  });
+
+  test('shows no Review badge on a plain card tab', () => {
+    // given
+    const props = { ...base, card };
+    // when
+    render(<CardHeader {...props} />);
+    // then
+    expect(screen.queryByText('Review')).not.toBeInTheDocument();
+  });
 });

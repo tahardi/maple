@@ -70,6 +70,7 @@ describe('registerIpc', () => {
     setSeen: () => Promise.resolve(),
     seen: () => Promise.resolve({}),
     startQueue: new EventEmitter() as StartQueue,
+    startReview: () => Promise.reject(new Error('opening review: not faked')),
     prs: {
       latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),
       search: () => Promise.resolve(null),
@@ -140,6 +141,7 @@ describe('registerIpc', () => {
     { channel: 'tabs:startCard', args: ['MPL', '../../myself?'] },
     { channel: 'tabs:startCard', args: ['mpl', 'MPL-1'] },
     { channel: 'tabs:openCard', args: ['MPL', '--help'] },
+    { channel: 'tabs:reviewCard', args: ['MPL', '--help'] },
     { channel: 'tabs:openPlanner', args: [{}] },
     { channel: 'tabs:openVault', args: [{}] },
     { channel: 'tabs:openVault', args: ['dig'] },

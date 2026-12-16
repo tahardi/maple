@@ -12,6 +12,7 @@ import type { SessionManager } from '@main/sessions/SessionManager';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import type { StatusEngine } from '@main/sessions/StatusEngine';
 import type { Terminals } from '@main/sessions/Terminals';
+import { cleanupReview } from '@main/git/reviewWorktree/cleanupReview';
 import { registerTabs } from './tabs';
 import { fakeRunner } from '@main/testing/fakeRunner';
 import type { Runner } from '@main/remote/runner';
@@ -24,6 +25,7 @@ const { handle, on } = vi.hoisted(() => ({
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle, on } }));
+vi.mock('@main/git/reviewWorktree/cleanupReview', () => ({ cleanupReview: vi.fn(() => Promise.resolve()) }));
 
 const tab: TabState = {
   id: 't1',
@@ -47,7 +49,7 @@ function fakeSessions() {
     resume: vi.fn(),
     startFresh: vi.fn(() => Promise.resolve()),
     selectWorktree: vi.fn(),
-    get: vi.fn((tabId: string) => (tabId === 't1' ? tab : null)),
+    get: vi.fn((tabId: string): TabState | null => (tabId === 't1' ? tab : null)),
   });
 }
 
@@ -98,6 +100,7 @@ function setup() {
   const startQueue = fakeQueue();
   const engine = Object.assign(new EventEmitter(), { statuses: vi.fn(() => [status]) });
   const terminals = { closeTab: vi.fn() };
+  const startReview = vi.fn<(projectKey: string, cardKey: string) => Promise<TabState>>(() => Promise.resolve(tab));
   const setActiveTab = vi.fn();
   const sendToWindow = vi.fn();
   const win = { isDestroyed: () => false, webContents: { send: sendToWindow } } as unknown as BrowserWindow;
@@ -130,13 +133,14 @@ function setup() {
       decisionsDir: '/tmp/maple/decisions',
       runner,
       home: '/home/dev',
+      startReview,
       warnings: () => [],
       xenaStatus: () => null,
     },
     logger,
     sessionCost,
   );
-  return { sessions, terminals, engine, setActiveTab, sendToWindow, startQueue };
+  return { sessions, terminals, engine, setActiveTab, sendToWindow, startQueue, startReview };
 }
 
 function invoke(channel: string, ...args: unknown[]): unknown {
@@ -494,5 +498,56 @@ describe('registerTabs', () => {
       args: [...args],
       error: 'finding tab: gone',
     });
+  });
+
+  test('tabs:reviewCard opens the review through startReview', async () => {
+    // given
+    const { startReview } = setup();
+    // when
+    const got = await invoke('tabs:reviewCard', 'DIG', 'DIG-44');
+    // then
+    expect(startReview).toHaveBeenCalledWith('DIG', 'DIG-44');
+    expect(got).toEqual(tab);
+  });
+
+  test('tabs:close on a review tab removes its review worktree after closing', async () => {
+    // given
+    const { sessions } = setup();
+    const worktreePaths = ['/wts/dig-days-dig-44-review'];
+    let open: TabState | null = { ...tab, review: true, worktreePaths };
+    sessions.get.mockImplementation(() => open);
+    sessions.close.mockImplementation(() => {
+      open = null;
+      return Promise.resolve();
+    });
+    // when
+    await invoke('tabs:close', 't1', true);
+    // then
+    expect(cleanupReview).toHaveBeenCalledExactlyOnceWith(runner, 'DIG-44', worktreePaths, logger);
+    expect(sessions.close.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(cleanupReview).mock.invocationCallOrder[0],
+    );
+  });
+
+  test('tabs:close on a review tab that still needs a confirm removes no worktree', async () => {
+    // given
+    const { sessions, engine } = setup();
+    sessions.get.mockReturnValue({ ...tab, review: true });
+    engine.statuses.mockReturnValue([{ ...status, dot: 'working' }]);
+    // when
+    const got = await invoke('tabs:close', 't1', false);
+    // then
+    expect(got).toEqual({ closed: false, needsConfirm: true });
+    expect(cleanupReview).not.toHaveBeenCalled();
+  });
+
+  test('tabs:close on a plain card tab removes no worktree', async () => {
+    // given
+    const { sessions } = setup();
+    // when
+    await invoke('tabs:close', 't1', true);
+    // then
+    expect(sessions.close).toHaveBeenCalledWith('t1');
+    expect(cleanupReview).not.toHaveBeenCalled();
   });
 });

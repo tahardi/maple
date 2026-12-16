@@ -11,6 +11,7 @@ import styles from './CardHeader.module.css';
 type Props = {
   cardKey: string;
   card: Card | null;
+  review: boolean;
   pr: Fetched<PrInfo> | null;
   search: PrSearch | null;
   ci: ReactNode;
@@ -45,6 +46,7 @@ function costBreakdown(cost: SessionCost): string {
 export function CardHeader({
   cardKey,
   card,
+  review,
   pr,
   search,
   ci,
@@ -74,6 +76,7 @@ export function CardHeader({
       ) : (
         <span className={styles.title}>{cardKey}</span>
       )}
+      {review && <Badge tone="info">Review</Badge>}
       {info && (
         <>
           <button className={styles.pr} title="Open PR description" onClick={onOpenPr}>

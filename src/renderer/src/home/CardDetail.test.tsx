@@ -18,6 +18,8 @@ const tab: TabState = {
   worktreePaths: [],
 };
 
+const pat = { accountId: 'p1', name: 'Pat Lee' };
+
 function OpenMenu({ onDismiss }: { onDismiss: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, true, onDismiss);
@@ -25,7 +27,7 @@ function OpenMenu({ onDismiss }: { onDismiss: () => void }) {
 }
 
 function renderDetail(c: Card, t: TabState | null, busy = false, me: string | null = null) {
-  const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
+  const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onReview: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
   render(<CardDetail card={c} tab={t} busy={busy} me={me} {...handlers} />);
   return handlers;
 }
@@ -68,6 +70,47 @@ describe('CardDetail', () => {
     // then
     expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled();
     expect(screen.queryByText(/^Assigned to/)).not.toBeInTheDocument();
+  });
+
+  test('an In Review card assigned to someone else shows Review', async () => {
+    // given
+    const handlers = renderDetail(card('DIG-41', 'In Review', { assignee: pat }), null, false, 'm1');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Review' }));
+    // then
+    expect(handlers.onReview).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Open' })).not.toBeInTheDocument();
+  });
+
+  test('an In Review card assigned to someone else with its review tab open shows Review', async () => {
+    // given
+    const others = card('DIG-41', 'In Review', { assignee: pat });
+    const handlers = renderDetail(others, { ...tab, review: true }, false, 'm1');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Review' }));
+    // then
+    expect(handlers.onReview).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Go to tab' })).not.toBeInTheDocument();
+  });
+
+  test('an In Review card assigned to someone else with a plain tab open shows Go to tab', () => {
+    // given
+    const others = card('DIG-41', 'In Review', { assignee: pat });
+    // when
+    renderDetail(others, tab, false, 'm1');
+    // then
+    expect(screen.getByRole('button', { name: 'Go to tab' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument();
+  });
+
+  test('an In Review card assigned to me shows Open', () => {
+    // given
+    const mine = card('DIG-41', 'In Review', { assignee: { accountId: 'm1', name: 'Taylor' } });
+    // when
+    renderDetail(mine, null, false, 'm1');
+    // then
+    expect(screen.getByRole('button', { name: 'Open' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument();
   });
 
   test('a Done card without a tab shows no action', () => {
@@ -154,6 +197,7 @@ describe('CardDetail', () => {
         me={null}
         onStart={vi.fn()}
         onOpen={vi.fn()}
+        onReview={vi.fn()}
         onGoTo={vi.fn()}
         onClose={vi.fn()}
         onAddToSprint={onAddToSprint}
@@ -177,6 +221,7 @@ describe('CardDetail', () => {
         me={null}
         onStart={vi.fn()}
         onOpen={vi.fn()}
+        onReview={vi.fn()}
         onGoTo={vi.fn()}
         onClose={vi.fn()}
         onAddToSprint={null}
@@ -205,6 +250,7 @@ describe('CardDetail', () => {
         me={null}
         onStart={vi.fn()}
         onOpen={vi.fn()}
+        onReview={vi.fn()}
         onGoTo={vi.fn()}
         onClose={vi.fn()}
         onAddToSprint={onAddToSprint}
@@ -270,7 +316,7 @@ describe('CardDetail', () => {
     { state: 'disabled', onAddToSprint: null, disabled: true },
   ])('Add to sprint is primary when $state', ({ onAddToSprint, disabled }) => {
     // given
-    const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
+    const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onReview: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
     // when
     render(
       <CardDetail
@@ -326,7 +372,7 @@ describe('CardDetail', () => {
 
   test('Escape after unmount does not call onClose', async () => {
     // given
-    const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
+    const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onReview: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
     const { unmount } = render(
       <CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} me={null} {...handlers} />,
     );
@@ -339,7 +385,7 @@ describe('CardDetail', () => {
 
   test('Escape on a hidden page does not call onClose', async () => {
     // given
-    const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
+    const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onReview: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
     render(
       <div hidden>
         <CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} me={null} {...handlers} />
@@ -353,7 +399,7 @@ describe('CardDetail', () => {
 
   test('Escape while a dialog is open does not call onClose', async () => {
     // given
-    const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
+    const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onReview: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
     render(
       <>
         <CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} me={null} {...handlers} />
@@ -371,7 +417,7 @@ describe('CardDetail', () => {
   test('Escape that closes an open menu does not call onClose', async () => {
     // given
     const onDismiss = vi.fn();
-    const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
+    const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onReview: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
     render(
       <>
         <CardDetail card={card('DIG-41', 'To Do')} tab={null} busy={false} me={null} {...handlers} />
@@ -390,7 +436,7 @@ describe('CardDetail', () => {
     { name: 'a queued card with a tab keeps Go to tab', hasTab: true, badge: false, button: 'Go to tab' },
   ])('$name', ({ hasTab, badge, button }) => {
     // given
-    const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
+    const handlers = { onStart: vi.fn(), onOpen: vi.fn(), onReview: vi.fn(), onGoTo: vi.fn(), onClose: vi.fn() };
     // when
     render(
       <CardDetail

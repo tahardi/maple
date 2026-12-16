@@ -58,6 +58,7 @@ const base = {
   seen: () => Promise.resolve({}),
   watchVault: () => undefined,
   startQueue: new EventEmitter() as StartQueue,
+  startReview: () => Promise.reject(new Error('opening review: not faked')),
   prs: {
     latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),
     search: () => Promise.resolve(null),

@@ -43,6 +43,7 @@ describe('uiActionRecorder', () => {
   test.each<{ channel: string; args: readonly unknown[]; refs: EventRefs }>([
     { channel: 'tabs:startCard', args: ['MPL', 'MPL-7'], refs: cardRefs },
     { channel: 'tabs:openCard', args: ['MPL', 'MPL-7'], refs: cardRefs },
+    { channel: 'tabs:reviewCard', args: ['MPL', 'MPL-7'], refs: cardRefs },
     { channel: 'tabs:openVault', args: ['MPL'], refs: projectRefs },
     { channel: 'tabs:openLearning', args: ['MPL'], refs: projectRefs },
     { channel: 'learning:teach', args: ['MPL', 'Learning/Security/xss.md'], refs: projectRefs },

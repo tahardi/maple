@@ -181,6 +181,7 @@ export function CardTab({ tab }: { tab: TabState }) {
       <CardHeader
         cardKey={cardKey}
         card={card}
+        review={tab.review === true}
         pr={pr}
         search={hintsNoPr ? search : null}
         ci={pr?.data && <CiBadge pr={pr.data} reviewError={review?.error ?? null} />}
@@ -324,16 +325,18 @@ export function CardTab({ tab }: { tab: TabState }) {
             tabId={tab.id}
             actions={actions}
             approve={
-              <>
-                <ApproveButton
-                  count={open.length}
-                  blocker={blocker}
-                  busy={approval.approving}
-                  onClick={approval.approve}
-                  onReloadReview={reloadPinnedReview}
-                />
-                {approval.error !== null && <Notice tone="danger">{approval.error}</Notice>}
-              </>
+              tab.review === true ? null : (
+                <>
+                  <ApproveButton
+                    count={open.length}
+                    blocker={blocker}
+                    busy={approval.approving}
+                    onClick={approval.approve}
+                    onReloadReview={reloadPinnedReview}
+                  />
+                  {approval.error !== null && <Notice tone="danger">{approval.error}</Notice>}
+                </>
+              )
             }
           />
         </div>

@@ -28,6 +28,9 @@ import { recordActions } from '@main/ipc/recordActions';
 import { JiraClient } from '@main/jira/JiraClient';
 import { otherAssignee } from '@main/jira/otherAssignee';
 import { prepareCardWorktree } from '@main/git/cardWorktree/prepareCardWorktree';
+import { prepareReviewWorktree } from '@main/git/reviewWorktree/prepareReviewWorktree';
+import { findCardPr } from '@main/review/findCardPr';
+import { startReview } from '@main/review/startReview';
 import { tapDoneSnapshots } from '@main/vault/tapDoneSnapshots';
 import { vaultWatcher } from '@main/vault/vaultWatcher';
 import { emit } from '@main/ipc/emit';
@@ -283,6 +286,13 @@ async function start(): Promise<Zoom> {
     ),
     waitLimitMs: () => (config()?.backgroundWaitMinutes ?? DEFAULT_WAIT_MINUTES) * 60_000,
   });
+  const worktreesDir = (): string => {
+    const current = config();
+    if (!current) {
+      throw new Error('creating worktree: config is not loaded');
+    }
+    return current.worktreesDir;
+  };
   const startQueue = new StartQueue({
     sessions,
     status,
@@ -299,13 +309,7 @@ async function start(): Promise<Zoom> {
       getCard: async (key) => (await jira).getCard(key),
       runner,
       home,
-      worktreesDir: () => {
-        const current = config();
-        if (!current) {
-          throw new Error('creating worktree: config is not loaded');
-        }
-        return current.worktreesDir;
-      },
+      worktreesDir,
       logger: appLogger,
     }),
     otherAssignee: otherAssignee({
@@ -406,6 +410,13 @@ async function start(): Promise<Zoom> {
     terminals,
     status,
     startQueue,
+    startReview: startReview({
+      sessions,
+      project: projectByKey,
+      worktreesDir,
+      findPr: (repos, cardKey) => findCardPr(defaultRunner, repos, cardKey),
+      prepare: (plan) => prepareReviewWorktree(runner, plan),
+    }),
     prs: prPoller,
     jira,
     jiraCreds: creds,

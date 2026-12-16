@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { TabState } from '@shared/types/tabs/tabState';
 import { loadState, saveState, type SavedState } from './state';
 
 const calls = vi.hoisted((): string[] => []);
@@ -389,5 +390,26 @@ describe('state', () => {
     // then
     expect(result).toEqual({ state: emptyState, warning: keptWarning(dir), readOnly: false });
     expect((await stat(join(dir, 'state.json.corrupt'))).isDirectory()).toBe(true);
+  });
+
+  test('keeps a review tab', async () => {
+    // given
+    const tabs: TabState[] = [
+      {
+        id: 't9',
+        projectKey: 'DIG',
+        kind: 'card',
+        cardKey: 'DIG-44',
+        sessionId: 's9',
+        worktreePath: null,
+        worktreePaths: [],
+        review: true,
+      },
+    ];
+    await saveState({ ...savedState, tabs, seen: {} }, dir);
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state.tabs).toEqual(tabs);
   });
 });

@@ -572,4 +572,18 @@ describe('AutoSync', () => {
     expect(status.statuses()[0]?.dot).toBe('waiting');
     expect(sessions.sendPrompt).toHaveBeenCalledWith('t1', syncPrompt('DIG-44', ['/wts/dig-44']));
   });
+
+  test('a review tab is never synced', async () => {
+    // given
+    const { sessions, pr, syncOf, activate, stop } = setup({
+      tabs: [{ ...cardTab('t1', 'DIG-44', '/wts/dig-44'), review: true }],
+    });
+    await stop('t1');
+    // when
+    await activate('t1');
+    // then
+    expect(pr).not.toHaveBeenCalled();
+    expect(sessions.sendPrompt).not.toHaveBeenCalled();
+    expect(syncOf('t1')).toBeNull();
+  });
 });

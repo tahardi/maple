@@ -2202,4 +2202,17 @@ describe('CardTab', () => {
     expect(screen.getByRole('tab', { name: 'Findings', selected: true })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Branch name reaches a shell' })).toBeInTheDocument();
   });
+
+  test('a review tab shows no Approve & merge', async () => {
+    // given
+    fakeMaple({
+      pr: { get: () => Promise.resolve({ data: pr, error: null, fetchedAt: null }), review: reviewOf([]) },
+    });
+    // when
+    render(<CardTab tab={{ ...tab, review: true }} />);
+    // then
+    expect(await screen.findByRole('button', { name: 'maple PR #13' })).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByText('Review')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve & merge' })).not.toBeInTheDocument();
+  });
 });
