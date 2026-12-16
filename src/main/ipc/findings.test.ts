@@ -24,23 +24,13 @@ import type { Runner } from '@main/remote/runner';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
-const { handle, poll } = vi.hoisted(() => {
-  const state = { changed: (): void => undefined, dir: '' };
-  return {
-    handle: vi.fn<(channel: string, handler: Handler) => void>(),
-    poll: {
-      state,
-      pollFindings: vi.fn((_runner: unknown, dir: string, cb: () => void) => {
-        state.dir = dir;
-        state.changed = cb;
-        return vi.fn();
-      }),
-    },
-  };
-});
+const { handle, pollFindings } = vi.hoisted(() => ({
+  handle: vi.fn<(channel: string, handler: Handler) => void>(),
+  pollFindings: vi.fn<(runner: unknown, dir: string, cb: () => void) => () => void>(() => vi.fn()),
+}));
 
 vi.mock('electron', () => ({ ipcMain: { handle } }));
-vi.mock('@main/findings/pollFindings', () => ({ pollFindings: poll.pollFindings }));
+vi.mock('@main/findings/pollFindings', () => ({ pollFindings }));
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
@@ -131,6 +121,14 @@ function register(
   };
 }
 
+function firePoll(dir: string): void {
+  const call = pollFindings.mock.calls.find(([, polled]) => polled === dir);
+  if (!call) {
+    throw new Error(`finding poll: ${dir} is not polled`);
+  }
+  call[2]();
+}
+
 const applied = { at: '2026-11-17T12:30:00.000Z', commit: 'abc1234', cardKey: null };
 
 async function markApplied(dir: string, id: string, mark: Finding['applied']): Promise<void> {
@@ -147,6 +145,14 @@ const file = {
   updatedAt: '2026-11-12T12:00:00.000Z',
   resume: null,
   findings: [],
+};
+
+const drafts = {
+  version: 1,
+  card: 'MPL-1',
+  headSha: 'a'.repeat(40),
+  summary: 'Looks close.',
+  comments: [{ id: 'c1', path: 'src/a.ts', line: 3, body: 'Check it.', kind: 'review', severity: null }],
 };
 
 describe('registerFindings', () => {
@@ -200,7 +206,7 @@ describe('registerFindings', () => {
 
   test('a findings poll that cannot start logs a warning and still reads', async () => {
     // given
-    poll.pollFindings.mockImplementationOnce(() => {
+    pollFindings.mockImplementationOnce(() => {
       throw new Error('ENOENT: no such file or directory');
     });
     await writeFile(join(dir, 'MPL-1.json'), JSON.stringify(file));
@@ -220,10 +226,57 @@ describe('registerFindings', () => {
     // given
     register(dir, decisions);
     // when
-    poll.state.changed();
+    firePoll(dir);
     // then
-    expect(poll.state.dir).toBe(dir);
     expect(sendToWindow).toHaveBeenCalledWith('findings:changed');
+  });
+
+  test('refreshes the tab when the review drafts poll fires', () => {
+    // given
+    const runner = new LocalRunner();
+    register(dir, decisions, [], runner);
+    // when
+    firePoll(join(dir, 'reviews'));
+    // then
+    expect(pollFindings).toHaveBeenCalledWith(runner, join(dir, 'reviews'), expect.any(Function));
+    expect(sendToWindow).toHaveBeenCalledWith('findings:changed');
+  });
+
+  test('findings:drafts reads the tab card review drafts', async () => {
+    // given
+    await mkdir(join(dir, 'reviews'));
+    await writeFile(join(dir, 'reviews', 'MPL-1.json'), JSON.stringify(drafts));
+    const invoke = register(dir, decisions);
+    // when
+    const got = await invoke('findings:drafts', 'card');
+    // then
+    expect(got).toEqual({ data: drafts, error: null, fetchedAt: expect.any(String) as string });
+  });
+
+  test('findings:drafts returns the error text for a bad drafts file', async () => {
+    // given
+    await mkdir(join(dir, 'reviews'));
+    await writeFile(join(dir, 'reviews', 'MPL-1.json'), JSON.stringify({ ...drafts, version: 2 }));
+    const invoke = register(dir, decisions);
+    // when
+    const got = await invoke('findings:drafts', 'card');
+    // then
+    const error = 'reading review drafts: MPL-1.json is from a newer Maple';
+    expect(got).toEqual({ data: null, error, fetchedAt: null });
+    expect(logger.warn).toHaveBeenCalledWith('findings', 'failed', {
+      operation: 'findings:drafts',
+      tabId: 'card',
+      error,
+    });
+  });
+
+  test('findings:drafts returns no data for a planner tab', async () => {
+    // given
+    const invoke = register(dir, decisions);
+    // when
+    const got = await invoke('findings:drafts', 'planner');
+    // then
+    expect(got).toEqual({ data: null, error: null, fetchedAt: null });
   });
 
   test('ignores a decision a session wrote into the findings file', async () => {

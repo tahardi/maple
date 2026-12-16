@@ -4,6 +4,7 @@ import type { Draft } from '@shared/types/files/draft';
 import type { FilePair } from '@shared/types/files/filePair';
 import type { Review } from '@shared/types/github/review';
 import type { ReviewComment } from '@shared/types/github/reviewComment';
+import type { DraftComment } from '@shared/types/reviews/draftComment';
 import type { editor, IRange } from 'monaco-editor/editor/editor.api';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -11,6 +12,7 @@ import { CommentThread } from '@renderer/card/comments/CommentThread';
 import { toThreads } from '@renderer/card/comments/commentThreads';
 import { LineComment } from '@renderer/card/comments/LineComment';
 import { useLineZones } from '@renderer/card/comments/useLineZones';
+import { ReviewDraftNote } from '@renderer/card/reviewDrafts/ReviewDraftNote';
 import { DraftNotices } from '@renderer/card/viewer/draft/DraftNotices';
 import { isSaveKey } from '@renderer/card/viewer/draft/isSaveKey';
 import { useDraftSave } from '@renderer/card/viewer/draft/useDraftSave';
@@ -51,6 +53,8 @@ export function CodeView({
   review,
   comments,
   diff,
+  reviewDrafts,
+  draftsHead,
   onCommentsChanged,
   onPin,
   onReloadReview,
@@ -63,6 +67,8 @@ export function CodeView({
   review: Review | null;
   comments: readonly ReviewComment[];
   diff: ({ headSha: string } & DiffLines) | null;
+  reviewDrafts: readonly DraftComment[];
+  draftsHead: string | null;
   onCommentsChanged: () => void;
   onPin?: (path: string) => void;
   onReloadReview?: () => void;
@@ -156,6 +162,10 @@ export function CodeView({
   const zones = useLineZones(plain, threads);
 
   const textPath = text?.path ?? null;
+
+  const fileDrafts = useMemo(() => reviewDrafts.filter((d) => d.path === textPath), [reviewDrafts, textPath]);
+
+  const draftZones = useLineZones(plain, fileDrafts);
 
   const formItems = useMemo(
     () =>
@@ -310,10 +320,16 @@ export function CodeView({
           </div>,
           toolbar,
         )}
+      {fileDrafts.length > 0 && headSha !== null && draftsHead !== null && draftsHead !== headSha && (
+        <Notice tone="warning">
+          {`These drafts are for ${draftsHead.slice(0, 7)}; the PR is now at ${headSha.slice(0, 7)}, so they may sit on the wrong lines.`}
+        </Notice>
+      )}
       {body()}
       {zones.map(({ item, node }) =>
         createPortal(<CommentThread tabId={tabId} thread={item} onPosted={onCommentsChanged} />, node, item.id),
       )}
+      {draftZones.map(({ item, node }) => createPortal(<ReviewDraftNote comment={item} />, node, item.id))}
       {commenting !== null &&
         headSha !== null &&
         forms.map(({ node }) =>

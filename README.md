@@ -115,7 +115,7 @@ Maple runs Claude sessions with permissions skipped and holds a Jira token, so i
 
 - The renderer is sandboxed and isolated, has a strict Content-Security-Policy, and may not navigate away from the app. Links open in the browser, and only `http` and `https` links.
 - The renderer gets clipboard access only. Every other permission, such as notifications, camera, or location, is denied.
-- Untrusted text renders as text. A lint rule rejects `innerHTML` and `dangerouslySetInnerHTML`. Security findings always show as plain text, never as Markdown.
+- Untrusted text renders as text. A lint rule rejects `innerHTML` and `dangerouslySetInnerHTML`. Security findings and review drafts always show as plain text, never as Markdown.
 - Card sessions write findings to `~/.local/state/maple/findings` in the VM, which the VM's managed settings allow.
 - The main process checks every IPC argument, reads files only inside a tab's worktree, and never returns the Jira token.
 - `git` and `gh` run with argument arrays, never through a shell. Commands for the VM, `claude` included, are shell-quoted argument by argument before ssh sends them.

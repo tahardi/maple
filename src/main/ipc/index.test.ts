@@ -174,6 +174,7 @@ describe('registerIpc', () => {
     { channel: 'pr:resolve', args: ['t1', 'PRRT_1', 'yes'] },
     { channel: 'pr:comments', args: [1] },
     { channel: 'pr:diffLines', args: [1] },
+    { channel: 'findings:drafts', args: [1] },
     { channel: 'app:setNotifications', args: ['yes'] },
   ])('$channel rejects invalid arguments $args', async ({ channel, args }) => {
     // given
