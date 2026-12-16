@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { monaco } from '@renderer/testing/fakeMonaco';
+import { draftComment, reviewDrafts } from '@renderer/testing/reviewDraftsFixture';
 import { FileViewer } from './FileViewer';
 import css from './FileViewer.module.css?raw';
 import { PR_DESCRIPTION } from '@renderer/card/viewer/tabs/prDescription';
@@ -530,5 +531,48 @@ describe('FileViewer', () => {
     const matched = property.test(label);
     // then
     expect(matched).toBe(present);
+  });
+
+  test('shows a drafts file error above the file', async () => {
+    // given
+    const { props, rerender } = renderViewer(same);
+    const editor = await screen.findByTestId('editor');
+    const error = 'reading review drafts: MPL-20.json: not valid JSON';
+    // when
+    rerender(<FileViewer {...props} reviewDrafts={{ data: null, error, fetchedAt: null }} />);
+    // then
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(error);
+    expect(alert.compareDocumentPosition(editor)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  test('passes the review drafts to the open file', async () => {
+    // given
+    const { props, rerender } = renderViewer(same);
+    await screen.findByTestId('editor');
+    const data = reviewDrafts([draftComment()]);
+    // when
+    rerender(<FileViewer {...props} reviewDrafts={{ data, error: null, fetchedAt: null }} />);
+    // then
+    const [zone] = monaco.zones.addZone.mock.calls[0];
+    expect(zone.domNode).toHaveTextContent('Check the length first.');
+  });
+
+  test('removes the drafts when their file turns bad', async () => {
+    // given
+    const { props, rerender } = renderViewer(same);
+    await screen.findByTestId('editor');
+    const data = reviewDrafts([draftComment()]);
+    rerender(<FileViewer {...props} reviewDrafts={{ data, error: null, fetchedAt: null }} />);
+    const [zone] = monaco.zones.addZone.mock.calls[0];
+    expect(zone.domNode).toHaveTextContent('Check the length first.');
+    // when
+    rerender(
+      <FileViewer {...props} reviewDrafts={{ data: null, error: 'reading review drafts: x', fetchedAt: null }} />,
+    );
+    // then
+    expect(screen.getByRole('alert')).toHaveTextContent('reading review drafts: x');
+    expect(monaco.zones.removeZone).toHaveBeenCalledWith('z1');
+    expect(zone.domNode).not.toHaveTextContent('Check the length first.');
   });
 });

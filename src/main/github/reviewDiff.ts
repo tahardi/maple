@@ -69,7 +69,7 @@ export async function reviewFiles(run: CommandRunner, num: number): Promise<Revi
   };
 }
 
-function isRepoPath(path: string): boolean {
+export function isRepoPath(path: string): boolean {
   return path.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
 }
 

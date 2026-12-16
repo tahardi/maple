@@ -215,10 +215,12 @@ user switches away while it is still `queued`.
 - **VM load** (`src/main/sessions/VmLoad.ts`): every 15 s, one command over the runner reads the VM's load average,
   core count, and free memory for the start queue.
 - **Worktree watcher** (`src/main/git/worktreeWatcher.ts`): file-system watches, debounced 300 ms, on `worktreesDir`
-  (to find a card's worktrees), on the shown worktree (to refresh its file changes), on the vault, and on the
-  findings dir. The vault watch (`src/main/vault/vaultWatcher.ts`) is shared by the `vault` and `learning` IPC areas
-  and sends `vault.onChanged`. A findings change sends `findings:changed`, and the card tab re-reads its file. It
-  watches the folder, not the file, because writers replace the file by renaming a temp file over it.
+  (to find a card's worktrees), on the shown worktree (to refresh its file changes), and on the vault.
+  The vault watch (`src/main/vault/vaultWatcher.ts`) is shared by the `vault` and `learning` IPC areas and sends
+  `vault.onChanged`.
+- **Findings** (`src/main/findings/pollFindings.ts`): every 5 s, one command over the runner lists the findings dir and
+  another lists its `reviews` subfolder. A change in either sends `findings:changed`, and the card tab re-reads its
+  findings and its review drafts.
 - **Renderer refreshes**, each every 60 s: the sprint board (`src/renderer/src/home/useSprint.ts`), the backlog
   (`src/renderer/src/home/backlog/useBacklog.ts`), and the active card tab's card, PR, changes, and cost
   (`src/renderer/src/card/useCardData.ts`).
@@ -243,6 +245,10 @@ user switches away while it is still `queued`.
   `src/main/findings/readFindings.ts`; a missing file means no findings, and a newer or invalid file shows an error
   in the card's Findings tab. Taylor's decisions and severity overrides are written back to the same file by
   `src/main/findings/saveFindings.ts`, which writes a temp file and renames it over the old one.
+- `findings/reviews/<KEY>.json`: the comments a session drafted while reviewing someone else's PR, such as
+  `findings/reviews/MPL-525.json`. Maple reads it with `src/main/findings/reviews/readReviewDrafts.ts` and never writes
+  it; a missing file means no drafts, and a file that is newer, invalid, or over a limit is refused whole, with the
+  error shown in the card's file viewer.
 - `decisions/<KEY>.json`: Maple's own record of Taylor's decisions and severity overrides, kept outside the findings
   folder that sessions can write (`src/main/findings/decisions/`). Maple shows a decision or override only when this
   record holds it for the same finding id and identity and the same fingerprint: a sha256 of the canonical JSON of the
@@ -311,6 +317,9 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 - **PR poller**: the one place PR data comes from; see Pollers.
 - **Project**: one entry in `config.json`, tied to a Jira project key, a `plannerDir`, and GitHub repos.
 - **`ready`** (Ready for review): the card is In Review with at least one open PR, and no open PR has failed checks.
+- **Review drafts**: the comments a session wrote while reviewing someone else's PR. Each shows as plain text under its
+  line in the card's file viewer, labelled Draft, and a security one also shows its severity. Maple only shows them;
+  changes are made by chatting with the session, and nothing has reached GitHub.
 - **Review tab**: a card tab on a checkout of someone else's PR branch, opened with Review. Its session runs
   `/card KEY review`, and Maple never auto-syncs or merges from it. It shows no action buttons from config, and Make
   try asks first, because it runs the other person's code. A card tab that finds its card's review checkout becomes

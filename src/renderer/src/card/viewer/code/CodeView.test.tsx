@@ -3,12 +3,14 @@ import type { DiffLines } from '@shared/types/files/diffLines';
 import type { FilePair } from '@shared/types/files/filePair';
 import type { Review } from '@shared/types/github/review';
 import type { ReviewComment } from '@shared/types/github/reviewComment';
+import type { DraftComment } from '@shared/types/reviews/draftComment';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useFileComments } from '@renderer/card/comments/useFileComments';
 import { useMaple } from '@renderer/store';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { monaco } from '@renderer/testing/fakeMonaco';
+import { draftComment } from '@renderer/testing/reviewDraftsFixture';
 import css from '../FileViewer.module.css?raw';
 import { CodeView } from './CodeView';
 
@@ -18,6 +20,8 @@ vi.mock('@monaco-editor/react', () => import('@renderer/testing/fakeMonaco'));
 
 let slot: HTMLDivElement;
 
+const NO_DRAFTS: readonly DraftComment[] = [];
+
 function Harness({
   tabId,
   path,
@@ -25,6 +29,8 @@ function Harness({
   canComment,
   prFetchedAt,
   review = null,
+  reviewDrafts = NO_DRAFTS,
+  draftsHead = null,
   onPin,
   onReloadReview,
 }: {
@@ -34,6 +40,8 @@ function Harness({
   canComment: boolean;
   prFetchedAt: string | null;
   review?: Review | null;
+  reviewDrafts?: readonly DraftComment[];
+  draftsHead?: string | null;
   onPin?: (path: string) => void;
   onReloadReview?: () => void;
 }) {
@@ -47,6 +55,8 @@ function Harness({
       review={review}
       comments={comments}
       diff={diff}
+      reviewDrafts={reviewDrafts}
+      draftsHead={draftsHead}
       onCommentsChanged={refresh}
       onPin={onPin}
       onReloadReview={onReloadReview}
@@ -1910,5 +1920,57 @@ describe('CodeView', () => {
     // then
     expect(await screen.findByTestId('editor')).not.toHaveAttribute('data-wrap');
     expect(screen.queryByRole('button', { name: 'Wrap' })).not.toBeInTheDocument();
+  });
+
+  test('shows each review draft for the file in a zone under its line', async () => {
+    // given
+    const { props, rerender } = renderViewer(changed);
+    const drafts = [draftComment(), draftComment({ id: 'c2', line: 7, body: 'Close the file.' })];
+    await screen.findByTestId('editor');
+    // when
+    rerender(<Harness {...props} reviewDrafts={drafts} />);
+    // then
+    expect(monaco.zones.addZone).toHaveBeenCalledTimes(2);
+    const [[first], [second]] = monaco.zones.addZone.mock.calls;
+    expect(first.afterLineNumber).toBe(3);
+    within(first.domNode).getByText('Check the length first.');
+    expect(second.afterLineNumber).toBe(7);
+    within(second.domNode).getByText('Close the file.');
+  });
+
+  test('shows no drafts from other files', async () => {
+    // given
+    const { props, rerender } = renderViewer(changed);
+    await screen.findByTestId('editor');
+    // when
+    rerender(<Harness {...props} reviewDrafts={[draftComment({ path: 'src/b.ts' })]} draftsHead={'b'.repeat(40)} />);
+    // then
+    expect(monaco.zones.addZone).not.toHaveBeenCalled();
+  });
+
+  const STALE = 'These drafts are for bbbbbbb; the PR is now at aaaaaaa, so they may sit on the wrong lines.';
+
+  test('warns when the drafts were written for an older PR head', async () => {
+    // given
+    const { props, rerender } = renderViewer(changed, undefined, true);
+    await screen.findByTestId('editor');
+    // when
+    rerender(<Harness {...props} reviewDrafts={[draftComment()]} draftsHead={'b'.repeat(40)} />);
+    // then
+    expect(screen.getByText(STALE)).toBeInTheDocument();
+  });
+
+  test.each([
+    { name: 'the drafts match the PR head', canComment: true, path: 'src/a.ts', head: 'a' },
+    { name: 'no review is loaded', canComment: false, path: 'src/a.ts', head: 'b' },
+    { name: 'the drafts are for other files', canComment: true, path: 'src/b.ts', head: 'b' },
+  ])('does not warn when $name', async ({ canComment, path, head }) => {
+    // given
+    const { props, rerender } = renderViewer(changed, undefined, canComment);
+    await screen.findByTestId('editor');
+    // when
+    rerender(<Harness {...props} reviewDrafts={[draftComment({ path })]} draftsHead={head.repeat(40)} />);
+    // then
+    expect(screen.queryByText(/^These drafts are for/)).not.toBeInTheDocument();
   });
 });

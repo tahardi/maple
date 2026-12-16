@@ -15,6 +15,7 @@ import { useMaple } from '../store';
 import { FAKE_CONFIG, fakeMaple } from '../testing/fakeMaple';
 import { card, SPRINT } from '../testing/sprintFixture';
 import { finding, findingsFile } from '../testing/findingsFixture';
+import { draftComment, reviewDrafts } from '../testing/reviewDraftsFixture';
 import { CardTab } from './CardTab';
 import headerStyles from './CardHeader.module.css';
 import { TerminalPane } from '@renderer/card/terminal/TerminalPane';
@@ -594,6 +595,29 @@ describe('CardTab', () => {
     // then
     const mark = await screen.findByRole('img', { name: 'Has review comments' });
     expect(mark.closest('li')).toHaveTextContent(/^a\.ts/);
+  });
+
+  test('marks files with review drafts in the tree', async () => {
+    // given
+    fakeRepo(false);
+    const data = reviewDrafts([draftComment()]);
+    window.maple.findings.drafts = vi.fn(() => Promise.resolve({ data, error: null, fetchedAt: null }));
+    // when
+    render(<CardTab tab={tab} />);
+    // then
+    const mark = await screen.findByRole('img', { name: 'Has review comments' });
+    expect(mark.closest('li')).toHaveTextContent(/^a\.ts/);
+  });
+
+  test('shows a drafts file error in the viewer', async () => {
+    // given
+    fakeRepo(false);
+    const error = 'reading review drafts: MPL-20.json: not valid JSON';
+    window.maple.findings.drafts = vi.fn(() => Promise.resolve({ data: null, error, fetchedAt: null }));
+    // when
+    render(<CardTab tab={tab} />);
+    // then
+    expect(await within(screen.getByTestId('viewer-slot')).findByText(error)).toBeInTheDocument();
   });
 
   test('opens tree selections as file tabs and closes them', async () => {

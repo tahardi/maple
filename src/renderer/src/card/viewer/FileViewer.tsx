@@ -3,6 +3,8 @@ import type { Draft } from '@shared/types/files/draft';
 import type { FindingsFile } from '@shared/types/findings/findingsFile';
 import type { Review } from '@shared/types/github/review';
 import type { ReviewComment } from '@shared/types/github/reviewComment';
+import type { DraftComment } from '@shared/types/reviews/draftComment';
+import type { ReviewDrafts } from '@shared/types/reviews/reviewDrafts';
 import { useState } from 'react';
 import { useFileComments } from '@renderer/card/comments/useFileComments';
 import { FindingsView } from '@renderer/card/findings/FindingsView';
@@ -14,6 +16,7 @@ import { CARD_DESCRIPTION } from '@renderer/card/viewer/tabs/cardDescription';
 import { FileTabMenu } from '@renderer/card/viewer/tabs/FileTabMenu';
 import { FINDINGS } from '@renderer/card/viewer/tabs/findingsTab';
 import { PR_DESCRIPTION } from '@renderer/card/viewer/tabs/prDescription';
+import { Notice } from '@renderer/shell/blocks/Notice';
 import { useMaple } from '@renderer/store';
 import { DescriptionView } from './DescriptionView';
 import styles from './FileViewer.module.css';
@@ -36,10 +39,13 @@ type Props = {
   onPin?: (path: string) => void;
   onReloadReview?: () => void;
   findings?: Fetched<FindingsFile> | null;
+  reviewDrafts?: Fetched<ReviewDrafts> | null;
   editFile?: string | null;
 };
 
 const NO_DRAFTS: Record<string, Draft> = {};
+
+const NO_REVIEW_DRAFTS: readonly DraftComment[] = [];
 
 const NAMED_TABS = [PR_DESCRIPTION, CARD_DESCRIPTION, FINDINGS];
 
@@ -61,6 +67,7 @@ export function FileViewer({
   onPin,
   onReloadReview,
   findings = null,
+  reviewDrafts = null,
   editFile = null,
 }: Props) {
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
@@ -111,6 +118,8 @@ export function FileViewer({
         review={review}
         comments={comments}
         diff={diff}
+        reviewDrafts={reviewDrafts?.data?.comments ?? NO_REVIEW_DRAFTS}
+        draftsHead={reviewDrafts?.data?.headSha ?? null}
         onCommentsChanged={refresh}
         onPin={onPin}
         onReloadReview={onReloadReview}
@@ -158,7 +167,10 @@ export function FileViewer({
         </div>
         <div ref={setToolbar} />
       </div>
-      <div className={styles.body}>{view()}</div>
+      <div className={styles.body}>
+        {typeof reviewDrafts?.error === 'string' && <Notice tone="danger">{reviewDrafts.error}</Notice>}
+        {view()}
+      </div>
       {menu !== null && (
         <FileTabMenu
           x={menu.x}

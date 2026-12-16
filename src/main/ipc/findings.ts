@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { Finding } from '@shared/types/findings/finding';
 import type { FindingsFile } from '@shared/types/findings/findingsFile';
+import type { ReviewDrafts } from '@shared/types/reviews/reviewDrafts';
 import { applyDecision, applyOverride } from '@shared/findings/applyDecision';
 import { awaitingHandover } from '@shared/findings/awaitingHandover';
 import { applyDecisionsPrompt } from '@shared/prompts/applyDecisionsPrompt';
@@ -19,6 +20,7 @@ import type { StoredDecision } from '@main/findings/decisions/storedDecision';
 import { recordsOf } from '@main/findings/decisions/recordsOf';
 import { trustDecisions } from '@main/findings/decisions/trustDecisions';
 import { pollFindings } from '@main/findings/pollFindings';
+import { readReviewDrafts } from '@main/findings/reviews/readReviewDrafts';
 import type { IpcDeps } from './index';
 import { tabIdArg } from './args';
 import { emit } from './emit';
@@ -95,12 +97,14 @@ export function registerFindings(
     }
   };
 
-  try {
-    pollFindings(runner, findingsDir, () => {
-      emit(window(), 'findings', 'onChanged');
-    });
-  } catch (err) {
-    logger.warn('findings', 'failed', { operation: 'pollFindings', args: [findingsDir], error: errorText(err) });
+  for (const dir of [findingsDir, join(findingsDir, 'reviews')]) {
+    try {
+      pollFindings(runner, dir, () => {
+        emit(window(), 'findings', 'onChanged');
+      });
+    } catch (err) {
+      logger.warn('findings', 'failed', { operation: 'pollFindings', args: [dir], error: errorText(err) });
+    }
   }
 
   handle('findings', 'get', z.tuple([tabIdArg]), async (tabId): Promise<Fetched<FindingsFile>> => {
@@ -131,6 +135,21 @@ export function registerFindings(
     } catch (err) {
       const error = errorText(err);
       logger.warn('findings', 'failed', { operation: 'findings:get', tabId, error });
+      return { data: null, error, fetchedAt: null };
+    }
+  });
+
+  handle('findings', 'drafts', z.tuple([tabIdArg]), async (tabId): Promise<Fetched<ReviewDrafts>> => {
+    const key = sessions.get(tabId)?.cardKey ?? null;
+    if (key === null) {
+      return { data: null, error: null, fetchedAt: null };
+    }
+    try {
+      const data = await readReviewDrafts(runner, findingsDir, key);
+      return { data, error: null, fetchedAt: new Date().toISOString() };
+    } catch (err) {
+      const error = errorText(err);
+      logger.warn('findings', 'failed', { operation: 'findings:drafts', tabId, error });
       return { data: null, error, fetchedAt: null };
     }
   });
