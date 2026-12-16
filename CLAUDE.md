@@ -16,6 +16,7 @@ Personal agentic IDE for running Jira cards with Claude. Electron main process, 
 - Error messages are present tense and start with an "-ing" verb, like `reading config: x` - they read as a trail.
 - Turn a caught error into text with `errorText` from `src/shared/errors/` - one helper, so messages read the same everywhere.
 - Pin dependencies exactly with `npm install --save-exact --ignore-scripts`, then `npm run postinstall` when a native module changed - builds stay reproducible and third-party install scripts never run.
+- Set up a worktree's dependencies with `make` (any target installs them), never `npm ci` or `npm install` by hand - the Makefile skips third-party install scripts and runs Maple's checked `postinstall`.
 - Jira status names are exactly `To Do`, `In Progress`, `In Review`, `Done` - other spellings break transitions.
 
 ## TypeScript
