@@ -3,11 +3,15 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import type { PrInfo } from '@shared/types/github/prInfo';
+import type { ReviewDrafts } from '@shared/types/reviews/reviewDrafts';
+import type { Dot } from '@shared/types/tabs/dot';
 import type { Runner as CommandRunner } from '@main/app/preflight';
 import type { PrEvents } from '@main/events/PrEvents';
+import type { Runner } from '@main/remote/runner';
 import type { SessionManager } from '@main/sessions/SessionManager';
 import type { StatusEngine } from '@main/sessions/StatusEngine';
 import type { Terminals } from '@main/sessions/Terminals';
+import type { IpcDeps } from './index';
 import { registerPr } from './pr';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { fakeRunner } from '@main/testing/fakeRunner';
@@ -56,7 +60,11 @@ vi.mock('@main/github/comments', () => ({
   reviewComments,
 }));
 vi.mock('@main/github/ghRunner', () => ({ ghRunner }));
-vi.mock('@main/github/reviewDiff', () => ({ reviewFiles, reviewFilePair }));
+vi.mock('@main/github/reviewDiff', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@main/github/reviewDiff')>()),
+  reviewFiles,
+  reviewFilePair,
+}));
 
 const event = {} as IpcMainInvokeEvent;
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -105,6 +113,7 @@ function register(
   channel: string,
   worktree: string | null | (() => string | null),
   sessions: SessionManager = tabSessions(),
+  over: Partial<IpcDeps> = {},
 ): (...args: unknown[]) => Promise<unknown> {
   registerPr(
     {
@@ -134,6 +143,7 @@ function register(
       runner: fakeRunner(),
       home: '/home/dev',
       startReview: () => Promise.reject(new Error('opening review: not faked')),
+      ...over,
     },
     logger,
     events as unknown as PrEvents,
@@ -185,6 +195,49 @@ const digReview = `api --method POST repos/{owner}/{repo}/pulls/2/reviews -f eve
 const digMerge = `pr merge 2 --squash --match-head-commit ${digHead}`;
 const heads = (found: PrInfo, headSha: string) => ({ url: found.url, headSha });
 const noTab = { get: () => null, sendPrompt: vi.fn() } as unknown as SessionManager;
+
+const reviewed: ReviewDrafts = {
+  version: 1,
+  card: 'DIG-44',
+  headSha: head,
+  summary: 'Looks close.',
+  comments: [{ id: 'c1', path: 'src/c.py', line: 3, body: 'Drop this.', kind: 'review', severity: null }],
+};
+const postDrafts = [
+  `api --method POST repos/{owner}/{repo}/pulls/33/reviews -f event=APPROVE -f commit_id=${head}`,
+  '-f body=Looks close.\n\nsrc/c.py:3: Drop this.',
+].join(' ');
+
+function reviewer(
+  opts: { review?: boolean; dot?: Dot; drafts?: ReviewDrafts | null; clearFails?: boolean; postFails?: boolean } = {},
+) {
+  const { review = true, dot = 'ready', drafts = reviewed, clearFails = false, postFails = false } = opts;
+  const posts: string[] = [];
+  const written: unknown[] = [];
+  gh.mockImplementation((_cmd, args) => {
+    const key = args.join(' ');
+    if (key.startsWith('pr view')) {
+      return Promise.resolve(pinned(head));
+    }
+    if (key.endsWith('/files')) {
+      return Promise.resolve(ok('[[]]'));
+    }
+    posts.push(key);
+    return Promise.resolve(postFails ? { code: 1, stdout: '', stderr: 'offline' } : ok());
+  });
+  const exec = vi.fn<Runner['exec']>((_cmd, opts) => {
+    if (opts?.input === undefined) {
+      return Promise.resolve(drafts === null ? { ...ok(), code: 3 } : ok(JSON.stringify(drafts)));
+    }
+    written.push(JSON.parse(opts.input));
+    return Promise.resolve(clearFails ? { code: 1, stdout: '', stderr: 'disk full' } : ok());
+  });
+  const sendPrompt = vi.fn();
+  const sessions = { get: () => ({ ...eventTab, kind: 'card', review }), sendPrompt } as unknown as SessionManager;
+  const status = { statuses: () => [{ tabId: 't1', dot }] } as unknown as StatusEngine;
+  const submit = register('pr:submitReview', '/wt', sessions, { status, runner: fakeRunner({ exec }) });
+  return { submit, posts, written, sendPrompt };
+}
 
 describe('registerPr', () => {
   beforeEach(() => {
@@ -1156,5 +1209,92 @@ describe('registerPr', () => {
     await expect(result).rejects.toThrow('approving PRs: a review tab never merges');
     expect(gh).not.toHaveBeenCalled();
     expect(sendPrompt).not.toHaveBeenCalled();
+  });
+
+  test('pr:submitReview posts the drafts at the PR and clears them', async () => {
+    // given
+    const { submit, posts, written, sendPrompt } = reviewer();
+    // when
+    await submit('t1', 'APPROVE', head);
+    // then
+    expect(ghRunner).toHaveBeenCalledWith('tahardi/maple');
+    expect(posts).toEqual([postDrafts]);
+    expect(written).toEqual([{ ...reviewed, summary: '', comments: [] }]);
+    expect(refreshPrs).toHaveBeenCalledOnce();
+    expect(sendPrompt).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith('gh', 'reviewed', {
+      tabId: 't1',
+      repo: 'tahardi/maple',
+      number: 33,
+      event: 'APPROVE',
+      headSha: head,
+    });
+  });
+
+  test('pr:submitReview refuses a tab that is not a review tab', async () => {
+    // given
+    const { submit, posts } = reviewer({ review: false });
+    // when
+    const result = submit('t1', 'APPROVE', head);
+    // then
+    await expect(result).rejects.toThrow('submitting review: not a review tab');
+    expect(posts).toEqual([]);
+  });
+
+  test('pr:submitReview refuses while Claude is working', async () => {
+    // given
+    const { submit, posts } = reviewer({ dot: 'working' });
+    // when
+    const result = submit('t1', 'APPROVE', head);
+    // then
+    await expect(result).rejects.toThrow('submitting review: Claude is working');
+    expect(posts).toEqual([]);
+  });
+
+  test.each([
+    { name: 'no drafts', drafts: null },
+    { name: 'only drafts that were already posted', drafts: { ...reviewed, summary: '', comments: [] } },
+  ])('pr:submitReview refuses when the card has $name', async ({ drafts }) => {
+    // given
+    const { submit, posts } = reviewer({ drafts });
+    // when
+    const result = submit('t1', 'APPROVE', head);
+    // then
+    await expect(result).rejects.toThrow('submitting review: no review drafts for DIG-44');
+    expect(posts).toEqual([]);
+  });
+
+  test('pr:submitReview refuses when the drafts changed since they were shown', async () => {
+    // given
+    const { submit, posts } = reviewer({ drafts: { ...reviewed, headSha: 'b'.repeat(40) } });
+    // when
+    const result = submit('t1', 'APPROVE', head);
+    // then
+    await expect(result).rejects.toThrow('submitting review: the drafts changed; look again');
+    expect(posts).toEqual([]);
+  });
+
+  test('pr:submitReview says the review posted when clearing the drafts fails', async () => {
+    // given
+    const { submit, posts } = reviewer({ clearFails: true });
+    // when
+    const result = submit('t1', 'APPROVE', head);
+    // then
+    await expect(result).rejects.toThrow(
+      /^submitting review: posted, but clearing review drafts: DIG-44\.json: .*disk full$/,
+    );
+    expect(posts).toEqual([postDrafts]);
+    expect(refreshPrs).toHaveBeenCalledOnce();
+  });
+
+  test('pr:submitReview keeps the drafts when the post fails', async () => {
+    // given
+    const { submit, written } = reviewer({ postFails: true });
+    // when
+    const result = submit('t1', 'APPROVE', head);
+    // then
+    await expect(result).rejects.toThrow('submitting review: posting: offline');
+    expect(written).toEqual([]);
+    expect(refreshPrs).toHaveBeenCalledOnce();
   });
 });

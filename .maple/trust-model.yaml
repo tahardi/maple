@@ -52,8 +52,8 @@ components:
   - id: main-process
     what: The Node process that runs git, gh, the Jira client, the pollers, and IPC handlers
     trusted_with: >-
-      Taylor's gh login and Jira token, approving and merging PRs, starting sessions with their settings, reading and
-      writing findings and decisions, and the SSH connection to the Xena VM
+      Taylor's gh login and Jira token, approving and merging PRs, posting reviews, starting sessions with their
+      settings, reading and writing findings and decisions, emptying review drafts, and the SSH connection to the Xena VM
     limited_by: Nothing; it is the trusted base
   - id: hook-server
     what: >-
@@ -208,8 +208,8 @@ boundaries:
   - id: renderer-to-main
     between: [renderer, main-process]
     crosses: >-
-      IPC calls from the window, including keystrokes into sessions and shells, file reads and writes, and
-      approve-and-merge
+      IPC calls from the window, including keystrokes into sessions and shells, file reads and writes,
+      approve-and-merge, and posting a review
     checks: >-
       Zod schema check on every argument; renderer sandboxed, context-isolated, strict CSP, no navigation; file access
       only inside the tab's worktree or the vault with symlinks resolved. Gap: the sender frame is not checked
@@ -238,7 +238,8 @@ boundaries:
       server or a repo's git config chose, and the session reads it in its prompt. Gap: the worktree path is card text;
       it is checked for its folder, repo name, and card key and cannot hold spaces or line breaks, but it can hold other
       control characters and be any length. A review checkout takes only a branch of the project's own repos, never a
-      fork, with a plain name, and runs no git hooks; Maple never auto-syncs, approves, or merges from a review tab,
+      fork, with a plain name, and runs no git hooks; Maple never auto-syncs or merges from a review tab,
+      approves from one only when Taylor clicks Approve and confirms,
       and shows none of config's action buttons there. A card tab that finds its card's review checkout becomes a
       review tab, however it was opened.
       Closing the tab removes the checkout, unless it holds work that is not on the PR, the removal fails, or Maple had
@@ -269,7 +270,11 @@ boundaries:
       command that opens the file once and refuses it
       unless it is a regular file, not a symlink, and under 2 MB, then schema-checked and shown as plain text; review
       drafts files are read the same way, refused whole when over a limit, with a path outside the repo, or naming
-      another card, and shown as plain text, read-only; Taylor's
+      another card, and shown as plain text; when Taylor clicks Approve or Request changes in a review tab and
+      confirms, the main process reads the file again and posts it to GitHub as one review by Taylor, only when the
+      drafts and the PR head are still at the commit the window showed, and then empties the file's summary and
+      comments. Gap: the confirm shows the summary and the number of comments, and only the commit is compared, so
+      text a session changes after Taylor read it, without a new commit, is posted as Taylor; Taylor's
       decisions record is written and read by the desktop only, so a session cannot change what Maple shows or acts on;
       a copy, including Taylor's reasons, is pushed into the VM for sessions to read; decisions and severity overrides a
       session writes into a findings file are replaced from the desktop record on every read. Gap: the VM copy sits in
@@ -291,7 +296,7 @@ boundaries:
     crosses: Jira REST calls and gh calls acting as Taylor
     checks: >-
       Timeouts on every call, argument arrays, card keys checked by pattern, fork PRs ignored, merges pinned to the
-      head commit and base branch, token never logged, logs scrubbed
+      head commit and base branch, reviews pinned to the head commit, token never logged, logs scrubbed
   - id: vm-to-desktop
     between: [xena-vm, main-process, renderer, vault-gateway, baseline-report]
     crosses: >-

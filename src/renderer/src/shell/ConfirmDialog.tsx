@@ -13,7 +13,7 @@ type ConfirmDialogProps = {
 export function ConfirmDialog({ title, body, confirmLabel, danger, onConfirm, onCancel }: ConfirmDialogProps) {
   return (
     <Dialog title={title} onClose={onCancel}>
-      <p>{body}</p>
+      <p className={styles.body}>{body}</p>
       <div className={styles.buttons}>
         <button onClick={onCancel} data-autofocus>
           Cancel

@@ -7,12 +7,14 @@ import type { PrInfo } from '../types/github/prInfo';
 import type { PrSearch } from '../types/github/prSearch';
 import type { Review } from '../types/github/review';
 import type { ReviewComment } from '../types/github/reviewComment';
+import type { ReviewEvent } from '../types/reviews/reviewEvent';
 
 export type PrApi = {
   get(tabId: string): Promise<Fetched<PrInfo>>;
   search(tabId: string): Promise<PrSearch | null>;
   open(tabId: string): Promise<PrInfo[]>;
   approve(tabId: string, heads: readonly PrHead[]): Promise<void>;
+  submitReview(tabId: string, event: ReviewEvent, headSha: string): Promise<void>;
   review(tabId: string): Promise<Fetched<Review>>;
   readFile(tabId: string, path: string, oldPath: string | null, baseSha: string, headSha: string): Promise<FilePair>;
   comment(
@@ -34,6 +36,7 @@ export const PR_CHANNELS = {
   search: 'invoke',
   open: 'invoke',
   approve: 'invoke',
+  submitReview: 'invoke',
   review: 'invoke',
   readFile: 'invoke',
   comment: 'invoke',

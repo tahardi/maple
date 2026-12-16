@@ -116,6 +116,7 @@ describe('registerIpc', () => {
       'pr:resolve',
       'pr:review',
       'pr:search',
+      'pr:submitReview',
     ];
     // when
     registerIpc(deps);
@@ -158,6 +159,8 @@ describe('registerIpc', () => {
     { channel: 'repo:readFile', args: ['t1', 5] },
     { channel: 'pr:get', args: [1] },
     { channel: 'pr:approve', args: ['t1', 'extra'] },
+    { channel: 'pr:submitReview', args: ['t1', 'COMMENT', 'a'.repeat(40)] },
+    { channel: 'pr:submitReview', args: ['t1', 'APPROVE', 'xyz'] },
     { channel: 'pr:comment', args: ['t1', 'a.ts', null, 0, 'x'] },
     { channel: 'pr:comment', args: ['t1', 'a.ts', null, 1.5, 'x'] },
     { channel: 'pr:comment', args: ['t1', '', null, 1, 'x'] },
