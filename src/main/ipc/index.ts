@@ -3,6 +3,7 @@ import type { BrowserWindow } from 'electron';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import type { Dot } from '@shared/types/tabs/dot';
+import type { TabState } from '@shared/types/tabs/tabState';
 import type { XenaStatus } from '@shared/types/app/xenaStatus';
 import type { PrPoller } from '@main/github/PrPoller';
 import type { SessionManager } from '@main/sessions/SessionManager';
@@ -43,6 +44,7 @@ export type IpcDeps = {
   setSeen: (seen: Record<string, Dot>) => Promise<void>;
   seen: () => Promise<Record<string, Dot>>;
   startQueue: StartQueue;
+  startReview: (projectKey: string, cardKey: string) => Promise<TabState>;
   prs: Pick<PrPoller, 'latest' | 'search' | 'refresh'>;
   jira: Promise<JiraClient>;
   jiraCreds: Promise<JiraCreds>;

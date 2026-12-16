@@ -1,6 +1,7 @@
 import { appLogger, type Logger } from '@main/app/log/log';
 import type { Runner } from '@main/remote/runner';
 import { errorText } from '@shared/errors/errorText';
+import { reviewSuffix } from '@shared/worktree/reviewSuffix';
 import { cleanupWorktree } from '../worktreeCleanup/cleanupWorktree';
 
 export async function cleanupReview(
@@ -9,7 +10,7 @@ export async function cleanupReview(
   worktrees: readonly string[],
   logger: Logger = appLogger,
 ): Promise<void> {
-  const suffix = `-${cardKey.toLowerCase()}-review`;
+  const suffix = reviewSuffix(cardKey);
   for (const path of worktrees.filter((worktree) => worktree.endsWith(suffix))) {
     try {
       const result = await cleanupWorktree(runner, path, '@{upstream}');

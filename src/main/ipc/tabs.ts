@@ -6,13 +6,14 @@ import { projectsDir } from '@main/sessions/transcripts/transcripts';
 import { setActiveSession } from '@main/vault/activeSession';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
+import { cleanupReview } from '@main/git/reviewWorktree/cleanupReview';
 import { closeNeedsConfirm } from '@main/sessions/closeNeedsConfirm';
 import { cardKeyArg, projectKeyArg, tabIdArg } from './args';
 import { handle } from './handle';
 import { on } from './on';
 
 export function registerTabs(
-  { sessions, terminals, status, window, setActiveTab, startQueue, runner, home }: IpcDeps,
+  { sessions, terminals, status, window, setActiveTab, startQueue, startReview, runner, home }: IpcDeps,
   logger: Logger = appLogger,
   costOf: typeof sessionCost = sessionCost,
 ): void {
@@ -24,6 +25,9 @@ export function registerTabs(
   );
   handle('tabs', 'openCard', z.tuple([projectKeyArg, cardKeyArg]), (projectKey, cardKey) =>
     logged('tabs:openCard', [projectKey, cardKey], () => sessions.openCard(projectKey, cardKey, null)),
+  );
+  handle('tabs', 'reviewCard', z.tuple([projectKeyArg, cardKeyArg]), (projectKey, cardKey) =>
+    logged('tabs:reviewCard', [projectKey, cardKey], () => startReview(projectKey, cardKey)),
   );
   handle('tabs', 'openPlanner', z.tuple([projectKeyArg]), (projectKey) =>
     logged('tabs:openPlanner', [projectKey], () => sessions.openPlanner(projectKey, null)),
@@ -38,8 +42,12 @@ export function registerTabs(
     if (closeNeedsConfirm(status.statuses(), tabId, force)) {
       return { closed: false, needsConfirm: true };
     }
+    const tab = sessions.get(tabId);
     await sessions.close(tabId);
     terminals.closeTab(tabId);
+    if (tab?.review === true && tab.cardKey !== null) {
+      void cleanupReview(runner, tab.cardKey, tab.worktreePaths, logger);
+    }
     return { closed: true, needsConfirm: false };
   });
   handle('tabs', 'resume', z.tuple([tabIdArg]), (tabId) => {

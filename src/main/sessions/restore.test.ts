@@ -41,6 +41,9 @@ function fakeSessions(projects: string[]) {
     openCard: vi.fn((projectKey: string, cardKey: string, id: string | null, tabId: string | null = null) =>
       open(projectKey, 'card', cardKey, id, tabId),
     ),
+    openReview: vi.fn((projectKey: string, cardKey: string, id: string, tabId: string) =>
+      open(projectKey, 'card', cardKey, id, tabId),
+    ),
     openPlanner: vi.fn((projectKey: string, id: string | null, tabId: string | null = null) =>
       open(projectKey, 'planner', null, id, tabId),
     ),
@@ -362,5 +365,16 @@ describe('restoreTabs', () => {
       cardKey: 'DIG-44',
       error: 'listing worktrees: denied',
     });
+  });
+
+  test('reopens a review tab as a review with its saved session id and no prompt', async () => {
+    // given
+    const { sessions, manager } = fakeSessions(['DIG']);
+    const state = saved([{ ...savedTab('card', 'DIG', 'DIG-44', 's1'), review: true }]);
+    // when
+    await restoreTabs(state, manager, () => Promise.resolve([]));
+    // then
+    expect(sessions.openReview.mock.calls).toEqual([['DIG', 'DIG-44', 's1', 'old-s1']]);
+    expect(sessions.openCard).not.toHaveBeenCalled();
   });
 });

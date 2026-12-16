@@ -15,6 +15,7 @@ type Props = {
   busy: boolean;
   onStart: () => void;
   onOpen: () => void;
+  onReview: () => void;
   onGoTo: () => void;
   onClose: () => void;
   onAddToSprint?: (() => void) | null;
@@ -24,6 +25,10 @@ type Props = {
 type Action = { label: string; busyLabel?: string; reason?: string; run: () => void };
 
 function action(card: Card, tab: TabState | null, props: Props): Action | null {
+  const reviewable = tab === null || tab.review === true;
+  if (card.status === 'In Review' && othersCard(card, props.me) && reviewable) {
+    return { label: 'Review', busyLabel: 'Checking out…', run: props.onReview };
+  }
   if (tab) {
     return { label: 'Go to tab', run: props.onGoTo };
   }

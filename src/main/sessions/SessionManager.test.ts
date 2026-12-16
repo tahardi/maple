@@ -1274,4 +1274,52 @@ describe('SessionManager', () => {
     expect(ptys[0].args).toContain('MAPLE_TAB_ID=tab-9');
     expect(endTmux).not.toHaveBeenCalled();
   });
+
+  test('reviewCard spawns claude with a new session and the review prompt', () => {
+    // given
+    const { manager, ptys } = setup({ 'DIG-44': 'closed-session' });
+    // when
+    const tab = manager.reviewCard('DIG', 'DIG-44');
+    // then
+    expect(tab.review).toBe(true);
+    expect(spawned(ptys[0])).toEqual(
+      wrappedCard(tab.id, [...base, '--session-id', tab.sessionId, '/card DIG-44 review']),
+    );
+  });
+
+  test('reviewCard twice returns the same tab and spawns once', () => {
+    // given
+    const { manager, spawnFn } = setup();
+    const first = manager.reviewCard('DIG', 'DIG-44');
+    // when
+    const second = manager.reviewCard('DIG', 'DIG-44');
+    // then
+    expect(second.id).toBe(first.id);
+    expect(spawnFn).toHaveBeenCalledTimes(1);
+  });
+
+  test('openReview resumes the saved session with no prompt and keeps the tab a review', () => {
+    // given
+    const { manager, ptys } = setup();
+    // when
+    const tab = manager.openReview('DIG', 'DIG-44', 's-1', 'tab-9');
+    // then
+    expect(tab).toMatchObject({ id: 'tab-9', kind: 'card', sessionId: 's-1', review: true });
+    expect(spawned(ptys[0])).toEqual(wrappedCard('tab-9', [...base, '--resume', 's-1']));
+  });
+
+  test('startFresh on a review tab spawns a new session with the review prompt', async () => {
+    // given
+    const { manager, ptys } = setup();
+    const tab = manager.reviewCard('DIG', 'DIG-44');
+    // when
+    await manager.startFresh(tab.id);
+    // then
+    const now = manager.get(tab.id);
+    expect(now?.review).toBe(true);
+    expect(now?.sessionId).not.toBe(tab.sessionId);
+    expect(spawned(ptys[1])).toEqual(
+      wrappedCard(tab.id, [...base, '--session-id', now?.sessionId ?? '', '/card DIG-44 review']),
+    );
+  });
 });

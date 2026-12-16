@@ -14,6 +14,9 @@ function reopen(tab: TabState, sessions: SessionManager): TabState {
   if (tab.cardKey === null) {
     return sessions.openPlanner(tab.projectKey, tab.sessionId, tab.id);
   }
+  if (tab.review === true) {
+    return sessions.openReview(tab.projectKey, tab.cardKey, tab.sessionId, tab.id);
+  }
   return sessions.openCard(tab.projectKey, tab.cardKey, tab.sessionId, tab.id);
 }
 

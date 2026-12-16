@@ -88,6 +88,7 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       list: vi.fn(() => Promise.resolve([])),
       startCard: vi.fn(() => Promise.reject(new Error('starting card: not faked'))),
       openCard: vi.fn(() => Promise.reject(new Error('opening card: not faked'))),
+      reviewCard: vi.fn(() => Promise.reject(new Error('opening review: not faked'))),
       openPlanner: vi.fn((projectKey: string) =>
         Promise.resolve({
           id: `planner-${projectKey}`,

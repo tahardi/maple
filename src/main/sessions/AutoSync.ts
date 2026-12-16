@@ -81,7 +81,7 @@ export class AutoSync {
   private async checkTab(tab: TabState): Promise<void> {
     const { cardKey } = tab;
     const alive = this.deps.status.statuses().find((s) => s.tabId === tab.id)?.sessionAlive === true;
-    if (tab.kind !== 'card' || cardKey === null || !alive) {
+    if (tab.kind !== 'card' || tab.review === true || cardKey === null || !alive) {
       return;
     }
     const card = await this.attempt('getCard', { card: cardKey }, () => this.deps.getCard(cardKey));

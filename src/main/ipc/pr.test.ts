@@ -133,6 +133,7 @@ function register(
       decisionsDir: '/tmp/maple/decisions',
       runner: fakeRunner(),
       home: '/home/dev',
+      startReview: () => Promise.reject(new Error('opening review: not faked')),
     },
     logger,
     events as unknown as PrEvents,
@@ -1139,5 +1140,21 @@ describe('registerPr', () => {
       tabId: 't1',
       error: 'listing review comments: offline',
     });
+  });
+
+  test('pr:approve refuses a review tab and merges nothing', async () => {
+    // given
+    const sendPrompt = vi.fn();
+    const sessions = {
+      get: () => ({ ...eventTab, kind: 'card', review: true }),
+      sendPrompt,
+    } as unknown as SessionManager;
+    const approve = register('pr:approve', '/wt', sessions);
+    // when
+    const result = approve('t1', [heads(pr, head)]);
+    // then
+    await expect(result).rejects.toThrow('approving PRs: a review tab never merges');
+    expect(gh).not.toHaveBeenCalled();
+    expect(sendPrompt).not.toHaveBeenCalled();
   });
 });

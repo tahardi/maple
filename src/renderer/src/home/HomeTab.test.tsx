@@ -92,6 +92,22 @@ function batchEvents() {
   };
 }
 
+function renderReviewable(reviewCard: Window['maple']['tabs']['reviewCard']) {
+  const activate = vi.fn();
+  const sprint = { ...SPRINT, cards: [card('DIG-60', 'In Review', { assignee: blake })] };
+  fakeMaple({
+    tabs: { reviewCard },
+    jira: {
+      me: () => Promise.resolve('a1'),
+      people: () => Promise.resolve({ data: [avery, blake], error: null, fetchedAt: null }),
+      sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }),
+    },
+  });
+  useMaple.setState({ activate });
+  render(<HomeTab projectKey="DIG" />);
+  return { activate, reviewCard };
+}
+
 describe('HomeTab', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -1805,5 +1821,34 @@ describe('HomeTab', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by assignee' }), 'Avery');
     // then
     expect(screen.getByRole('button', { name: 'Start 1 selected' })).toBeInTheDocument();
+  });
+
+  test('Review opens the review and activates its tab', async () => {
+    // given
+    const { activate, reviewCard } = renderReviewable(
+      vi.fn(() => Promise.resolve({ ...tab('t8', 'DIG-60'), review: true })),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: /^DIG-60/ }));
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    // then
+    expect(reviewCard).toHaveBeenCalledWith('DIG', 'DIG-60');
+    await waitFor(() => {
+      expect(activate).toHaveBeenCalledWith('t8');
+    });
+  });
+
+  test('a failed Review shows the error under the planner', async () => {
+    // given
+    const { activate } = renderReviewable(
+      vi.fn(() => Promise.reject(new Error('opening review: finding PR: no open PR for DIG-60'))),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: /^DIG-60/ }));
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    // then
+    const alert = await within(screen.getByTestId('planner')).findByRole('alert');
+    expect(alert).toHaveTextContent('opening review: finding PR: no open PR for DIG-60');
+    expect(activate).not.toHaveBeenCalled();
   });
 });
