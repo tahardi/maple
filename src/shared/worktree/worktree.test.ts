@@ -33,6 +33,7 @@ describe('matchWorktrees', () => {
       key: 'XENA-62',
       expected: ['halo-xena-62-config', 'xena-xena-62-vm-net'],
     },
+    { entries: [{ name: 'dig-days-dig-44-review', mtimeMs: 1 }], key: 'DIG-44', expected: ['dig-days-dig-44-review'] },
     { entries: [], key: 'DIG-9', expected: [] },
     { entries: [{ name: 'dig-days-dig-40', mtimeMs: 1 }], key: 'DIG-4', expected: [] },
     { entries: [{ name: 'halo-halo-4-config', mtimeMs: 1 }], key: 'DIG-4', expected: [] },

@@ -3,7 +3,7 @@ import type { ExecResult, Runner } from '@main/remote/runner';
 import { errorText } from '@shared/errors/errorText';
 import { NO_FSMONITOR, NO_HOOKS, NO_LAZY_FETCH, runGit } from '../gitRunner';
 import { noFiltersEnv } from '../noFiltersEnv';
-import { currentBranch, headSha } from '../repoIdentity';
+import { currentBranch } from '../repoIdentity';
 import { worktreeGitDir } from '../worktreeGitDir';
 import type { CleanupResult } from './cleanupResult';
 
@@ -29,7 +29,8 @@ export async function cleanupWorktree(runner: Runner, worktree: string, prHeadSh
   if (status.stdout.trim() !== '') {
     return { kind: 'skipped', reason: 'uncommitted changes' };
   }
-  if ((await headSha(runner, worktree)) !== prHeadSha) {
+  const inPr = await runGit(runner, worktree, ['merge-base', '--is-ancestor', 'HEAD', prHeadSha], [0, 1, 128]);
+  if (inPr.code !== 0) {
     return { kind: 'skipped', reason: 'local commits not in the PR' };
   }
   const branch = await currentBranch(runner, worktree);
