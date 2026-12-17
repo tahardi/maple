@@ -21,6 +21,7 @@ export type LogScope =
   | 'vault'
   | 'learning'
   | 'findings'
+  | 'reviews'
   | 'events'
   | 'remote'
   | 'app';

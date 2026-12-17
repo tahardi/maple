@@ -21,6 +21,7 @@ import { registerLearning } from './learning';
 import { registerPr } from './pr';
 import { registerPreflight } from './preflight';
 import { registerRepo } from './repo';
+import { registerReviews } from './reviews';
 import { registerSession } from './session';
 import { registerTabs } from './tabs';
 import { registerTerminal } from './terminal';
@@ -50,6 +51,7 @@ export type IpcDeps = {
   jiraCreds: Promise<JiraCreds>;
   watchVault: (dir: string) => void;
   findingsDir: string;
+  reviewsDir: string;
   decisionsDir: string;
   runner: Runner;
   home: string;
@@ -67,6 +69,7 @@ const registrars: readonly ((deps: IpcDeps) => void)[] = [
   registerLearning,
   registerPr,
   registerFindings,
+  registerReviews,
   registerApp,
 ];
 

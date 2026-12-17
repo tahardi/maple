@@ -601,7 +601,7 @@ describe('CardTab', () => {
     // given
     fakeRepo(false);
     const data = reviewDrafts([draftComment()]);
-    window.maple.findings.drafts = vi.fn(() => Promise.resolve({ data, error: null, fetchedAt: null }));
+    window.maple.reviews.drafts = vi.fn(() => Promise.resolve({ data, error: null, fetchedAt: null }));
     // when
     render(<CardTab tab={tab} />);
     // then
@@ -613,7 +613,7 @@ describe('CardTab', () => {
     // given
     fakeRepo(false);
     const error = 'reading review drafts: MPL-20.json: not valid JSON';
-    window.maple.findings.drafts = vi.fn(() => Promise.resolve({ data: null, error, fetchedAt: null }));
+    window.maple.reviews.drafts = vi.fn(() => Promise.resolve({ data: null, error, fetchedAt: null }));
     // when
     render(<CardTab tab={tab} />);
     // then
@@ -2282,7 +2282,7 @@ describe('CardTab', () => {
     const data = reviewDrafts([draftComment()]);
     fakeMaple({
       pr: { get: () => Promise.resolve({ data: pr, error: null, fetchedAt: null }) },
-      findings: { drafts: () => Promise.resolve({ data, error: null, fetchedAt: null }) },
+      reviews: { drafts: () => Promise.resolve({ data, error: null, fetchedAt: null }) },
     });
     // when
     render(<CardTab tab={{ ...tab, review: true }} />);

@@ -113,6 +113,7 @@ describe('SessionManager with a real claude', () => {
         file: join(dir, 'hooksFile.json'),
         events: join(dir, 'hooks.jsonl'),
         findingsDir: join(dir, 'findings'),
+        reviewsDir: join(dir, 'reviews'),
       },
       logger: silent,
     });

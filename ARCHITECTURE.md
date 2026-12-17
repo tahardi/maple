@@ -54,8 +54,8 @@ flowchart LR
 
 ## IPC Surface
 
-`window.maple` has twelve areas: `config`, `preflight`, `jira`, `tabs`, `session`, `terminal`, `repo`, `vault`,
-`learning`, `pr`, `findings`, and `app`. `src/shared/api/mapleApi.ts` declares them as the `MapleApi` type and the
+`window.maple` has thirteen areas: `config`, `preflight`, `jira`, `tabs`, `session`, `terminal`, `repo`, `vault`,
+`learning`, `pr`, `findings`, `reviews`, and `app`. `src/shared/api/mapleApi.ts` declares them as the `MapleApi` type and the
 `IPC_CHANNELS` table. Each area has one API file in `src/shared/api/` (for example `src/shared/api/session.ts`) and
 one handler file in `src/main/ipc/` (for example `src/main/ipc/session.ts`).
 
@@ -91,7 +91,8 @@ same id.
 Review on someone else's In Review card first checks out their PR branch in its own worktree, then opens a card tab
 marked as a review whose prompt is `/card KEY review`, and that tab is never auto-synced or merged from. The tmux
 session's environment carries `MAPLE_TAB_ID` and, for card and learning tabs, `MAPLE_FINDINGS_DIR` at
-`~/.local/state/maple/findings` in the VM. No desktop variable or token crosses into the session; Claude in the VM
+`~/.local/state/maple/findings` in the VM. Card tabs, review tabs included, also get `MAPLE_REVIEWS_DIR` at
+`~/.local/state/maple/reviews` in the VM, the folder their review drafts go in. No desktop variable or token crosses into the session; Claude in the VM
 uses the Jira bot token Xena installs.
 
 **Reattaching.** An ssh pty that exits with 255 means the link dropped, not Claude. Maple waits five seconds and
@@ -99,7 +100,7 @@ reattaches to the same tmux session, up to three times in a row before it report
 VM link". Each try first reconnects; while the link is still down the try counts and no ssh starts. Output resets the
 count only once a launch has been up for 10 seconds, so the error a failed ssh prints does not.
 
-**Hooks.** Every session gets `MAPLE_HOOKS_FILE`, the events file its hooks append to: `~/.xena/hooks.jsonl` in the VM, or `hooks.jsonl` in the config dir under the local-runner switch with no remote block. Each hook is one `jq` command that reads Claude's stdin and appends one event line keyed on `MAPLE_TAB_ID`. Both the VM's managed settings and Maple's desktop hooks file also set `MAPLE_HOOKS_FILE` in their `env`, which outranks a repo's own settings, so a repo cannot point the hooks at another file. In the VM, Xena installs those commands as managed settings, which also turn the Bash sandbox on, and sessions get no `--settings`. On the desktop, Maple writes the same commands to its hooks file in the config dir and starts each session with `--settings <hooks file>`. The hooks file also forces the Bash sandbox and lets sessions write to Maple's findings folder, which `MAPLE_FINDINGS_DIR` names for card and learning tabs. Maple creates and empties the events file when it prepares the runner, then follows it with `src/main/sessions/hooks/hookEvents.ts`, which drops lines over 64 KB (the runner stops buffering a line once it passes that size), validates the rest, and hands each event to the status engine, the event recorder, and PR events. A Stop for a tab whose card lookup is still running, with no new prompt since it started, is dropped with one warning a minute, so a flood of forged events costs one Jira and GitHub lookup rather than one per line. A Stop that follows a new prompt during a lookup is held, and runs one more lookup when the first ends. Anything in the VM can write the file, so the worst a bad line can do is change status dots.
+**Hooks.** Every session gets `MAPLE_HOOKS_FILE`, the events file its hooks append to: `~/.xena/hooks.jsonl` in the VM, or `hooks.jsonl` in the config dir under the local-runner switch with no remote block. Each hook is one `jq` command that reads Claude's stdin and appends one event line keyed on `MAPLE_TAB_ID`. Both the VM's managed settings and Maple's desktop hooks file also set `MAPLE_HOOKS_FILE` in their `env`, which outranks a repo's own settings, so a repo cannot point the hooks at another file. In the VM, Xena installs those commands as managed settings, which also turn the Bash sandbox on, and sessions get no `--settings`. On the desktop, Maple writes the same commands to its hooks file in the config dir and starts each session with `--settings <hooks file>`. The hooks file also forces the Bash sandbox and lets sessions write to Maple's findings folder, which `MAPLE_FINDINGS_DIR` names for card and learning tabs, and to its review drafts folder, which `MAPLE_REVIEWS_DIR` names for card tabs. Maple creates and empties the events file when it prepares the runner, then follows it with `src/main/sessions/hooks/hookEvents.ts`, which drops lines over 64 KB (the runner stops buffering a line once it passes that size), validates the rest, and hands each event to the status engine, the event recorder, and PR events. A Stop for a tab whose card lookup is still running, with no new prompt since it started, is dropped with one warning a minute, so a flood of forged events costs one Jira and GitHub lookup rather than one per line. A Stop that follows a new prompt during a lookup is held, and runs one more lookup when the first ends. Anything in the VM can write the file, so the worst a bad line can do is change status dots.
 
 **Worktrees.** For each card tab the worktree tracker watches `worktreesDir` for folders named after the card key. A
 card may have several worktrees; the tab keeps one selected.
@@ -218,9 +219,10 @@ user switches away while it is still `queued`.
   (to find a card's worktrees), on the shown worktree (to refresh its file changes), and on the vault.
   The vault watch (`src/main/vault/vaultWatcher.ts`) is shared by the `vault` and `learning` IPC areas and sends
   `vault.onChanged`.
-- **Findings** (`src/main/findings/pollFindings.ts`): every 5 s, one command over the runner lists the findings dir and
-  another lists its `reviews` subfolder. A change in either sends `findings:changed`, and the card tab re-reads its
-  findings and its review drafts.
+- **Findings** (`src/main/findings/pollFindings.ts`): every 5 s, one command over the runner lists the findings dir. A
+  change sends `findings:changed`, and the card tab re-reads its findings.
+- **Review drafts** (`src/main/review/drafts/pollReviewDrafts.ts`): every 5 s, one command over the runner lists the
+  review drafts dir. A change sends `reviews:changed`, and the card tab re-reads its review drafts.
 - **Renderer refreshes**, each every 60 s: the sprint board (`src/renderer/src/home/useSprint.ts`), the backlog
   (`src/renderer/src/home/backlog/useBacklog.ts`), and the active card tab's card, PR, changes, and cost
   (`src/renderer/src/card/useCardData.ts`).
@@ -245,11 +247,12 @@ user switches away while it is still `queued`.
   `src/main/findings/readFindings.ts`; a missing file means no findings, and a newer or invalid file shows an error
   in the card's Findings tab. Taylor's decisions and severity overrides are written back to the same file by
   `src/main/findings/saveFindings.ts`, which writes a temp file and renames it over the old one.
-- `findings/reviews/<KEY>.json`: the comments a session drafted while reviewing someone else's PR, such as
-  `findings/reviews/MPL-525.json`. Maple reads it with `src/main/findings/reviews/readReviewDrafts.ts`; a missing
+- `reviews/<KEY>.json`: the comments a session drafted while reviewing someone else's PR, such as
+  `reviews/MPL-525.json`; in the VM the folder is `~/.local/state/maple/reviews`. Maple creates the folder at launch
+  and reads each file with `src/main/review/drafts/readReviewDrafts.ts`; a missing
   file means no drafts, and a file that is newer, invalid, or over a limit is refused whole, with the error shown in
   the card's file viewer. After it posts the drafts, Maple empties the summary and comments with
-  `src/main/findings/reviews/clearReviewDrafts.ts` and keeps the commit, which the session's next review starts from.
+  `src/main/review/drafts/clearReviewDrafts.ts` and keeps the commit, which the session's next review starts from.
 - `decisions/<KEY>.json`: Maple's own record of Taylor's decisions and severity overrides, kept outside the findings
   folder that sessions can write (`src/main/findings/decisions/`). Maple shows a decision or override only when this
   record holds it for the same finding id and identity and the same fingerprint: a sha256 of the canonical JSON of the

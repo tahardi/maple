@@ -15,7 +15,7 @@ function setup(results: Fetched<ReviewDrafts>[]) {
     changed.value = cb;
     return vi.fn();
   });
-  fakeMaple({ findings: { drafts, onChanged } });
+  fakeMaple({ reviews: { drafts, onChanged } });
   return { changed, drafts };
 }
 
@@ -39,7 +39,7 @@ describe('useReviewDrafts', () => {
     expect(drafts).toHaveBeenCalledWith('t1');
   });
 
-  test('reloads when the findings change', async () => {
+  test('reloads when the review drafts change', async () => {
     // given
     const { changed } = setup([first, second]);
     const { result } = renderHook(() => useReviewDrafts('t1'));
@@ -60,7 +60,7 @@ describe('useReviewDrafts', () => {
     // given
     const { drafts } = setup([]);
     drafts.mockRejectedValue(
-      new Error("Error invoking remote method 'findings:drafts': Error: reading review drafts: boom"),
+      new Error("Error invoking remote method 'reviews:drafts': Error: reading review drafts: boom"),
     );
     // when
     const { result } = renderHook(() => useReviewDrafts('t1'));

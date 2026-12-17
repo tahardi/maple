@@ -14,7 +14,12 @@ export function hookCommand(event: HookEvent['event']): string {
   return `/usr/bin/jq -c --arg tabId "$MAPLE_TAB_ID" --arg event ${event} '${EVENT_FILTER}' >> ${target}`;
 }
 
-export function writeHooksFile(file: string, findingsDir: string, eventsFile: string, worktreesDir: string): void {
+export function writeHooksFile(
+  file: string,
+  writeDirs: readonly string[],
+  eventsFile: string,
+  worktreesDir: string,
+): void {
   const wts = resolve(worktreesDir);
   const hook = (event: HookEvent['event']) => [{ type: 'command', command: hookCommand(event) }];
   const content = {
@@ -37,7 +42,7 @@ export function writeHooksFile(file: string, findingsDir: string, eventsFile: st
       enabled: true,
       failIfUnavailable: true,
       allowUnsandboxedCommands: false,
-      filesystem: { allowWrite: [findingsDir], denyWrite: worktreeClaudePaths(wts) },
+      filesystem: { allowWrite: [...writeDirs], denyWrite: worktreeClaudePaths(wts) },
     },
   };
   try {

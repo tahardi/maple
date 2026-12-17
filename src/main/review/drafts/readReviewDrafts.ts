@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { ReviewDrafts } from '@shared/types/reviews/reviewDrafts';
-import { versionOf } from '@main/findings/versionOf';
+import { versionOf } from './versionOf';
 import { readVmFile } from '@main/remote/readVmFile';
 import type { Runner } from '@main/remote/runner';
 import { reviewDraftsSchema } from './reviewDraftsSchema';
@@ -12,7 +12,7 @@ export async function readReviewDrafts(runner: Runner, dir: string, key: string)
     throw new Error(`reading review drafts: bad card key ${key}`);
   }
   const name = `${key}.json`;
-  const text = await readVmFile(runner, join(dir, 'reviews', name), 'reading review drafts');
+  const text = await readVmFile(runner, join(dir, name), 'reading review drafts');
   if (text === null) {
     return null;
   }

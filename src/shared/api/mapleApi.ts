@@ -6,6 +6,7 @@ import { LEARNING_CHANNELS, type LearningApi } from './learning';
 import { PR_CHANNELS, type PrApi } from './pr';
 import { PREFLIGHT_CHANNELS, type PreflightApi } from './preflight';
 import { REPO_CHANNELS, type RepoApi } from './repo';
+import { REVIEWS_CHANNELS, type ReviewsApi } from './reviews';
 import { SESSION_CHANNELS, type SessionApi } from './session';
 import { TABS_CHANNELS, type TabsApi } from './tabs';
 import { TERMINAL_CHANNELS, type TerminalApi } from './terminal';
@@ -23,6 +24,7 @@ export const IPC_AREAS = [
   'learning',
   'pr',
   'findings',
+  'reviews',
   'app',
 ] as const;
 export type IpcArea = (typeof IPC_AREAS)[number];
@@ -40,6 +42,7 @@ export interface MapleApi {
   learning: LearningApi;
   pr: PrApi;
   findings: FindingsApi;
+  reviews: ReviewsApi;
   app: AppApi;
 }
 
@@ -57,6 +60,7 @@ export const IPC_CHANNELS = {
   learning: LEARNING_CHANNELS,
   pr: PR_CHANNELS,
   findings: FINDINGS_CHANNELS,
+  reviews: REVIEWS_CHANNELS,
   app: APP_CHANNELS,
 } as const satisfies { [A in IpcArea]: { [M in keyof MapleApi[A]]: ChannelKind } };
 

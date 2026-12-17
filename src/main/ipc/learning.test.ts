@@ -122,6 +122,7 @@ function register(vaultDir: string | null, world: World = {}) {
     prs: { latest, search: () => Promise.resolve(null), refresh: vi.fn() },
     worktreeFor: () => (world.noWorktree === true ? null : '/wts/mpl-1'),
     findingsDir: world.findingsDir ?? '/nowhere',
+    reviewsDir: '/tmp/maple/reviews',
     runner: new LocalRunner(),
   };
   registerLearning(deps as unknown as IpcDeps, logger, () => Promise.resolve(vaultDir));

@@ -12,11 +12,7 @@ export async function clearReviewDrafts(runner: Runner, dir: string, drafts: Rev
   }
   const name = `${drafts.card}.json`;
   try {
-    await writeAtomic(
-      runner,
-      join(dir, 'reviews', name),
-      JSON.stringify({ ...drafts, summary: '', comments: [] }, null, 2),
-    );
+    await writeAtomic(runner, join(dir, name), JSON.stringify({ ...drafts, summary: '', comments: [] }, null, 2));
   } catch (err) {
     throw new Error(`clearing review drafts: ${name}: ${errorText(err)}`);
   }

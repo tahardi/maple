@@ -65,6 +65,7 @@ const base = {
     refresh: () => undefined,
   },
   findingsDir: '/tmp/maple/findings',
+  reviewsDir: '/tmp/maple/reviews',
   decisionsDir: '/tmp/maple/decisions',
   runner: fakeRunner(),
   home: '/home/dev',
