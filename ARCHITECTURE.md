@@ -55,9 +55,9 @@ flowchart LR
 ## IPC Surface
 
 `window.maple` has thirteen areas: `config`, `preflight`, `jira`, `tabs`, `session`, `terminal`, `repo`, `vault`,
-`learning`, `pr`, `findings`, `reviews`, and `app`. `src/shared/api/mapleApi.ts` declares them as the `MapleApi` type and the
-`IPC_CHANNELS` table. Each area has one API file in `src/shared/api/` (for example `src/shared/api/session.ts`) and
-one handler file in `src/main/ipc/` (for example `src/main/ipc/session.ts`).
+`learning`, `pr`, `findings`, `reviews`, and `app`. `src/shared/api/mapleApi.ts` declares them as the `MapleApi` type
+and the `IPC_CHANNELS` table. Each area has one API file in `src/shared/api/` (for example `src/shared/api/session.ts`)
+and one handler file in `src/main/ipc/` (for example `src/main/ipc/session.ts`).
 
 Every method is one of three channel kinds:
 
@@ -92,8 +92,8 @@ Review on someone else's In Review card first checks out their PR branch in its 
 marked as a review whose prompt is `/card KEY review`, and that tab is never auto-synced or merged from. The tmux
 session's environment carries `MAPLE_TAB_ID` and, for card and learning tabs, `MAPLE_FINDINGS_DIR` at
 `~/.local/state/maple/findings` in the VM. Card tabs, review tabs included, also get `MAPLE_REVIEWS_DIR` at
-`~/.local/state/maple/reviews` in the VM, the folder their review drafts go in. No desktop variable or token crosses into the session; Claude in the VM
-uses the Jira bot token Xena installs.
+`~/.local/state/maple/reviews` in the VM, the folder their review drafts go in. No desktop variable or token crosses
+into the session; Claude in the VM uses the Jira bot token Xena installs.
 
 **Reattaching.** An ssh pty that exits with 255 means the link dropped, not Claude. Maple waits five seconds and
 reattaches to the same tmux session, up to three times in a row before it reports the exit and the tab shows "Lost the

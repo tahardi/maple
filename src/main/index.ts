@@ -137,7 +137,7 @@ async function start(): Promise<Zoom> {
     try {
       const made = await runner.exec(['mkdir', '-p', vmFindingsDir(home), vmDecisionsDir(home), vmReviewsDir(home)]);
       if (made.code !== 0) {
-        throw new Error(`creating findings dir: ${made.stderr.trim()}`);
+        throw new Error(`creating state dirs: ${made.stderr.trim()}`);
       }
 
       const reset = await runner.exec(['sh', '-c', 'mkdir -p "$(dirname "$1")" && : > "$1"', 'sh', eventsFile]);
