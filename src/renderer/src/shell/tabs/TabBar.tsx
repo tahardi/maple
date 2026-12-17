@@ -27,7 +27,6 @@ export function TabBar() {
   const [pinnedError, setPinnedError] = useState<string | null>(null);
   const cardTabs = tabs.filter((t) => t.projectKey === projectKey && t.kind === 'card');
   const vaultTab = tabs.find((t) => t.projectKey === projectKey && t.kind === 'vault');
-  const learningTab = tabs.find((t) => t.projectKey === projectKey && t.kind === 'learning');
   const dotOf = (id: string) => (Object.hasOwn(statuses, id) ? statuses[id].dot : undefined);
   const syncOf = (id: string) => (Object.hasOwn(statuses, id) ? statuses[id].sync : null);
   const openPinned = (existing: TabState | undefined, open: (projectKey: string) => Promise<TabState>) => {
@@ -72,17 +71,6 @@ export function TabBar() {
             selected: vaultTab !== undefined && vaultTab.id === activeTabId,
             onClick: () => {
               openPinned(vaultTab, (key) => window.maple.tabs.openVault(key));
-            },
-          },
-          {
-            key: 'learning',
-            id: null,
-            label: 'Learning',
-            dot: undefined,
-            sync: null,
-            selected: learningTab !== undefined && learningTab.id === activeTabId,
-            onClick: () => {
-              openPinned(learningTab, (key) => window.maple.tabs.openLearning(key));
             },
           },
         ]),

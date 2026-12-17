@@ -88,7 +88,7 @@ describe('readFindings', () => {
   test.each([
     { name: 'a valid version 1 file', content: file([finding()]), want: file([finding()]) },
     {
-      name: 'a file with a decided, overridden finding',
+      name: 'a file with a decided, overridden finding, which drops its old lesson',
       content: file([
         finding({
           decision: { kind: 'accept-risk', reason: 'local only', decidedAt: '2026-11-12T12:00:00.000Z' },
@@ -100,7 +100,6 @@ describe('readFindings', () => {
         finding({
           decision: { kind: 'accept-risk', reason: 'local only', decidedAt: '2026-11-12T12:00:00.000Z' },
           severityOverride: 'low',
-          lesson: { note: 'Learning/Security/command-injection.md', mode: 'later', at: '2026-11-12T12:00:00.000Z' },
         }),
       ]),
     },

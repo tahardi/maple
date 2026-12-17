@@ -50,9 +50,6 @@ function fakeSessions(projects: string[]) {
     openVault: vi.fn((projectKey: string, id: string | null, tabId: string | null = null) =>
       open(projectKey, 'vault', null, id, tabId),
     ),
-    openLearning: vi.fn((projectKey: string, id: string | null, tabId: string | null = null) =>
-      open(projectKey, 'learning', null, id, tabId),
-    ),
     get: vi.fn((tabId: string): TabState | null => opened.find((t) => t.id === tabId) ?? null),
     setWorktrees: vi.fn((tabId: string, paths: string[]) => {
       const tab = opened.find((t) => t.id === tabId);
@@ -124,35 +121,21 @@ describe('restoreTabs', () => {
     expect(sessions.openVault.mock.calls).toEqual([['DIG', 's4', 'old-s4']]);
   });
 
-  test('reopens a learning tab', async () => {
+  test('keeps a vault tab when the vault is not configured', async () => {
     // given
+    const reason = 'opening vault: no vaultDir in config';
     const { sessions, manager } = fakeSessions(['DIG']);
-    const state = saved([savedTab('learning', 'DIG', null, 's6')]);
-    // when
-    const result = await restoreTabs(state, manager, () => Promise.resolve([]));
-    // then
-    expect(result).toEqual({ restored: 1 });
-    expect(sessions.openLearning.mock.calls).toEqual([['DIG', 's6', 'old-s6']]);
-    expect(sessions.openPlanner).not.toHaveBeenCalled();
-  });
-
-  test.each([
-    { kind: 'vault', method: 'openVault', reason: 'opening vault: no vaultDir in config' },
-    { kind: 'learning', method: 'openLearning', reason: 'opening learning: no vaultDir in config' },
-  ] as const)('keeps a $kind tab when the vault is not configured', async ({ kind, method, reason }) => {
-    // given
-    const { sessions, manager } = fakeSessions(['DIG']);
-    sessions[method].mockImplementation(() => {
+    sessions.openVault.mockImplementation(() => {
       throw new Error(reason);
     });
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-    const tab = savedTab(kind, 'DIG', null, 's4');
+    const tab = savedTab('vault', 'DIG', null, 's4');
     // when
     const result = await restoreTabs(saved([tab]), manager, () => Promise.resolve([]), logger);
     // then
     expect(result).toEqual({ restored: 0 });
     expect(sessions.keep.mock.calls).toEqual([[tab, reason]]);
-    expect(logger.warn).toHaveBeenCalledWith('restore', 'kept', { tab: `DIG ${kind}`, reason });
+    expect(logger.warn).toHaveBeenCalledWith('restore', 'kept', { tab: 'DIG vault', reason });
   });
 
   test('holds saves until every tab is reopened', async () => {

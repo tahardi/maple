@@ -75,10 +75,6 @@ describe('findingFingerprint', () => {
     { field: 'attacker', change: { attacker: 'anyone who can open a PR' } },
     { field: 'likelihood', change: { likelihood: 'likely' } },
     { field: 'fixSize', change: { fixSize: 'large' } },
-    {
-      field: 'lesson',
-      change: { lesson: { note: 'Quote branch names.', mode: 'now', at: '2026-11-16T12:00:00.000Z' } },
-    },
   ])('ignores $field', ({ change }) => {
     // given
     const before = findingFingerprint(finding());

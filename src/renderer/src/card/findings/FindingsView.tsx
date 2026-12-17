@@ -5,7 +5,6 @@ import type { Severity } from '@shared/types/findings/severity';
 import { Badge } from '@renderer/shell/blocks/Badge';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import { useMaple } from '@renderer/store';
-import { useLessons } from '@renderer/learning/useLessons';
 import { ApplyDecisionsButton } from './ApplyDecisionsButton';
 import { FindingCard } from './FindingCard';
 import { FindingRow } from './FindingRow';
@@ -26,7 +25,6 @@ type FindingsViewProps = { tabId: string; file: FindingsFile | null; error: stri
 export function FindingsView({ tabId, file, error }: FindingsViewProps) {
   const working = useMaple((s) => tabId in s.statuses && s.statuses[tabId].dot === 'working');
   const fromVm = useMaple((s) => (s.config?.data?.remote ?? null) !== null);
-  const { lessons } = useLessons();
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const findings = [...(file?.findings ?? [])].sort((a, b) => ORDER[a.severity] - ORDER[b.severity]);
   const isOpen = (finding: Finding): boolean => toggled[openKey(finding)] ?? !addressed(finding);
@@ -59,7 +57,6 @@ export function FindingsView({ tabId, file, error }: FindingsViewProps) {
                   tabId={tabId}
                   finding={finding}
                   working={working}
-                  lessons={lessons}
                   onCollapse={() => {
                     setOpen(finding, false);
                   }}

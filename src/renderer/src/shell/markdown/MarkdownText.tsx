@@ -1,4 +1,3 @@
-import { allowedLinkHost } from '@shared/learning/lessonLinks';
 import type { ReactNode } from 'react';
 import Markdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -31,36 +30,10 @@ const COMPONENTS: Components = {
   pre: Pre,
 };
 
-function limitLinks(linkHosts: readonly string[] | undefined): Components {
-  if (linkHosts === undefined) {
-    return COMPONENTS;
-  }
-
-  return {
-    ...COMPONENTS,
-    a: ({ href = '', children }) => {
-      if (allowedLinkHost(href, linkHosts)) {
-        return <Link href={href}>{children}</Link>;
-      }
-
-      if (children === href) {
-        return href;
-      }
-
-      return (
-        <>
-          {children}
-          {` (${href})`}
-        </>
-      );
-    },
-  };
-}
-
-export function MarkdownText({ text, linkHosts }: { text: string; linkHosts?: readonly string[] }) {
+export function MarkdownText({ text }: { text: string }) {
   return (
     <div className={styles.markdown}>
-      <Markdown remarkPlugins={[remarkGfm]} components={limitLinks(linkHosts)}>
+      <Markdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
         {text}
       </Markdown>
     </div>
