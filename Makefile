@@ -75,7 +75,8 @@ try: node_modules/.package-lock.json
 
 beta_dir := $(HOME)/Documents/code/wts/maple-beta
 beta_branch := beta
-beta_config_dir := $(HOME)/.config/maple-vm
+beta_config_dir := $(HOME)/.config/maple
+beta_env := MAPLE_LOCAL_RUNNER=1
 
 .PHONY: build
 build: node_modules/.package-lock.json
@@ -92,6 +93,7 @@ beta-build:
 .PHONY: beta
 beta: beta-build
 	@MAPLE_CONFIG_DIR=$(beta_config_dir) \
+	    $(beta_env) \
 	    $(beta_dir)/node_modules/electron/dist/electron \
 	    $(beta_dir) \
 	    --ozone-platform=x11 \

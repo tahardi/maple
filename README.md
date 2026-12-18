@@ -25,7 +25,7 @@ make test-all  # run test-unit, test-live, and test-e2e
 make clean  # delete node_modules and build and test output
 make run     # start the app in development mode (needs a display, so not in the sandbox)
 make try  # start a separate Maple with its own tabs and sessions, safe to close next to your main one; see "Trying a branch"
-make beta  # fetch, build, and open the beta branch with your everyday config; quit Maple first; see "Beta"
+make beta  # fetch, build, and open the beta branch the way Maple (H) runs; quit Maple (H) first; see "Beta"
 make test-live  # check Maple's assumptions against the real claude, Jira, and GitHub
 make install-apparmor  # install the AppArmor profile Maple needs, with sudo
 make install  # build Maple, copy it to ~/.local/share/maple/app, and add the Maple (VM) and Maple (H) launchers
@@ -80,9 +80,9 @@ The SSH master socket lives in `$XDG_RUNTIME_DIR`, so its path stays inside the 
 
 ## Beta
 
-`make beta` fetches `origin/beta` into `~/Documents/code/wts/maple-beta`, builds it, and opens it with your everyday VM config in `~/.config/maple-vm`, so it shows your usual tabs and sessions. Quit Maple first: beta and the installed Maple share that config dir, and only one Maple runs per config dir.
+`make beta` fetches `origin/beta` into `~/Documents/code/wts/maple-beta`, builds it, and opens it the way the Maple (H) launcher does: with the config in `~/.config/maple` and its sessions on this machine, so it shows your usual tabs and sessions. Quit Maple (H) first: beta and the installed Maple share that config dir, and only one Maple runs per config dir.
 
-The installed Maple is untouched, and the Maple (VM) launcher still opens it. Beta runs the beta worktree's own Electron on its build, with no packaging step, and About shows the beta commit. Dependencies reinstall only when `package-lock.json` changed, so later runs start sooner.
+The installed Maple is untouched, and the Maple (H) launcher still opens it. Beta runs the beta worktree's own Electron on its build, with no packaging step, and About shows the beta commit. Dependencies reinstall only when `package-lock.json` changed, so later runs start sooner.
 
 Beta runs unreviewed code on the desktop, outside the VM. Beta's commits come from Claude sessions that never went through a card or review, and `make beta` runs beta's own Makefile, npm scripts, and Maple with your desktop's files, Jira and GitHub credentials, and SSH agent. That stays true until beta moves into the VM. Nobody commits in `~/Documents/code/wts/maple-beta`: each run resets it to `origin/beta` and drops any edits there.
 
@@ -96,6 +96,8 @@ make beta \
     beta_dir=<path> \
     beta_config_dir=<path>
 ```
+
+To open beta the way Maple (VM) does, pass `beta_config_dir=$HOME/.config/maple-vm beta_env=`.
 
 ## Tests
 
