@@ -109,8 +109,7 @@ test-live: node_modules/.package-lock.json
 	@npm run test:live
 
 .PHONY: test-e2e
-test-e2e: node_modules/.package-lock.json
-	@npm run build
+test-e2e: build
 	@npx playwright test
 
 app_dir := $(HOME)/.local/share/maple/app
@@ -132,8 +131,7 @@ define launcher
 endef
 
 .PHONY: package
-package: node_modules/.package-lock.json
-	@npm run build
+package: build
 	@npx electron-builder --linux dir
 
 .PHONY: install

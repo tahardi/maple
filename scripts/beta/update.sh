@@ -13,7 +13,12 @@ fail() {
 timeout 60 git -C "$repo" fetch --quiet origin "$branch" || fail "fetching origin/$branch"
 
 if [ ! -e "$dir" ]; then
-    git -C "$repo" worktree add --quiet --detach "$dir" "origin/$branch" || fail "creating beta worktree at $dir"
+    timeout 60 git -C "$repo" worktree prune || fail "pruning worktrees of $repo"
+    timeout 60 git -C "$repo" worktree add --quiet --detach "$dir" "origin/$branch" \
+        || fail "creating beta worktree at $dir"
 fi
 
-git -C "$dir" reset --quiet --hard "origin/$branch" || fail "moving beta worktree to origin/$branch"
+top=$(timeout 60 git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || top=
+[ -n "$top" ] && [ "$top" = "$(cd "$dir" && pwd -P)" ] || fail "checking beta worktree at $dir"
+
+timeout 60 git -C "$dir" reset --quiet --hard "origin/$branch" || fail "moving beta worktree to origin/$branch"

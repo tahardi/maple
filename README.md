@@ -84,7 +84,7 @@ The SSH master socket lives in `$XDG_RUNTIME_DIR`, so its path stays inside the 
 
 The installed Maple is untouched, and the Maple (VM) launcher still opens it. Beta runs the beta worktree's own Electron on its build, with no packaging step, and About shows the beta commit. Dependencies reinstall only when `package-lock.json` changed, so later runs start sooner.
 
-Beta runs unreviewed code on the desktop. Nobody commits in `~/Documents/code/wts/maple-beta`: each run resets it to `origin/beta` and drops any edits there.
+Beta runs unreviewed code on the desktop, outside the VM. Beta's commits come from Claude sessions that never went through a card or review, and `make beta` runs beta's own Makefile, npm scripts, and Maple with your desktop's files, Jira and GitHub credentials, and SSH agent. That stays true until beta moves into the VM. Nobody commits in `~/Documents/code/wts/maple-beta`: each run resets it to `origin/beta` and drops any edits there.
 
 Maple calls `make beta-build` itself to fetch and build beta before it restarts into it.
 

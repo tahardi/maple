@@ -1,5 +1,5 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -75,6 +75,7 @@ describe('update.sh', () => {
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
     expect(git(beta, 'rev-parse', 'HEAD')).toBe(want);
+    expect(run('git', ['symbolic-ref', '--quiet', 'HEAD'], beta).status).not.toBe(0);
   });
 
   test('moves the beta worktree to a new origin/beta commit', async () => {
@@ -114,11 +115,71 @@ describe('update.sh', () => {
     expect(await readFile(join(beta, 'beta.txt'), 'utf8')).toBe('beta one');
   });
 
-  test('fails when origin has no such branch', () => {
+  test('recreates the beta worktree after its folder is deleted', async () => {
+    // given
+    expect(update().status).toBe(0);
+    await rm(beta, { recursive: true, force: true });
     // when
-    const result = update('missing');
+    const result = update();
+    // then
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(await readFile(join(beta, 'beta.txt'), 'utf8')).toBe('beta one');
+  });
+
+  test('leaves an enclosing checkout untouched when the beta folder is not a worktree', async () => {
+    // given
+    beta = join(clone, 'maple-beta');
+    await mkdir(beta);
+    await writeFile(join(clone, 'main.txt'), 'uncommitted');
+    // when
+    const result = update();
     // then
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('fetching origin/missing');
+    expect(result.stderr).toContain(`checking beta worktree at ${beta}`);
+    expect(await readFile(join(clone, 'main.txt'), 'utf8')).toBe('uncommitted');
+  });
+
+  test.each([
+    {
+      name: 'origin has no such branch',
+      setup: async (): Promise<void> => {},
+      branch: 'missing',
+      want: 'fetching origin/missing',
+    },
+    {
+      name: 'the beta folder cannot be created',
+      setup: async (): Promise<void> => {
+        await writeFile(join(dir, 'file'), '');
+        beta = join(dir, 'file', 'maple-beta');
+      },
+      branch: 'beta',
+      want: 'creating beta worktree at',
+    },
+    {
+      name: 'the beta folder is a plain folder',
+      setup: async (): Promise<void> => {
+        await mkdir(beta);
+      },
+      branch: 'beta',
+      want: 'checking beta worktree at',
+    },
+    {
+      name: 'the beta worktree is locked',
+      setup: async (): Promise<void> => {
+        expect(update().status).toBe(0);
+        await writeFile(git(beta, 'rev-parse', '--path-format=absolute', '--git-path', 'index.lock'), '');
+      },
+      branch: 'beta',
+      want: 'moving beta worktree to origin/beta',
+    },
+  ])('fails when $name', async ({ setup, branch, want }) => {
+    // given
+    await setup();
+    // when
+    const result = update(branch);
+    // then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(want);
   });
 });
