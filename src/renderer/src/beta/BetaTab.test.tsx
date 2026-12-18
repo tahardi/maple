@@ -44,7 +44,7 @@ describe('BetaTab', () => {
     const current = await within(nav).findByRole('button', { name: /Beta: second/ });
     expect(current).toHaveAttribute('aria-current', 'true');
     expect(within(nav).getByRole('button', { name: /Beta: first/ })).not.toHaveAttribute('aria-current');
-    expect(current).toHaveTextContent(new Date(sessions[0].startedAt).toLocaleDateString());
+    expect(current).toHaveAccessibleDescription(new Date(sessions[0].startedAt).toLocaleDateString());
     expect(
       within(nav).getByText('Changes land on the beta branch right away. Nothing here is reviewed.'),
     ).toBeVisible();
@@ -84,6 +84,22 @@ describe('BetaTab', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Beta: first/ }));
     // then
     expect(await screen.findByText('resuming beta session: no VM')).toBeVisible();
+    const nav = screen.getByRole('navigation', { name: 'Beta sessions' });
+    expect(within(nav).getByRole('button', { name: 'Beta: first' })).toBeEnabled();
+    expect(within(nav).getByRole('button', { name: 'Beta: second' })).toBeEnabled();
+  });
+
+  test('the session rows are disabled while a new session starts', async () => {
+    // given
+    setup({ startBeta: vi.fn(() => new Promise<never>(() => undefined)) });
+    await screen.findByRole('button', { name: 'Beta: first' });
+    await userEvent.click(screen.getByRole('button', { name: 'New session' }));
+    // when
+    await userEvent.type(screen.getByRole('textbox', { name: 'Session name' }), 'third{Enter}');
+    // then
+    const nav = screen.getByRole('navigation', { name: 'Beta sessions' });
+    expect(within(nav).getByRole('button', { name: 'Beta: first' })).toBeDisabled();
+    expect(within(nav).getByRole('button', { name: 'Beta: second' })).toBeDisabled();
   });
 
   test('the session rows are disabled and the picked one says Opening… while a resume runs', async () => {

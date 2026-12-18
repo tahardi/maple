@@ -21,18 +21,16 @@
 .session {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
+}
+
+.session button {
   text-align: left;
 }
 
-.session[aria-current='true'] {
+.session button[aria-current='true'] {
   box-shadow: inset 3px 0 0 var(--accent-strong);
   background: var(--surface-hover);
-}
-
-.date {
-  font-size: var(--font-xs);
-  color: var(--text-muted);
 }
 
 .warning {

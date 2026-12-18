@@ -83,20 +83,19 @@ export function BetaTab({ tab }: { tab: TabState }) {
           </Notice>
         )}
         {list.sessions.map((session) => (
-          <button
-            key={session.sessionId}
-            type="button"
-            className={styles.session}
-            aria-current={session.sessionId === list.current ? 'true' : undefined}
-            aria-busy={opening === session.sessionId ? true : undefined}
-            disabled={opening !== null}
-            onClick={() => {
-              run(window.maple.tabs.resumeBeta(tab.projectKey, session.sessionId), session.sessionId);
-            }}
-          >
-            <span>{opening === session.sessionId ? 'Opening…' : session.name}</span>
-            <span className={styles.date}>{new Date(session.startedAt).toLocaleDateString()}</span>
-          </button>
+          <div key={session.sessionId} className={styles.session}>
+            <Button
+              label={session.name}
+              hint={new Date(session.startedAt).toLocaleDateString()}
+              current={session.sessionId === list.current}
+              disabled={busy}
+              busy={opening === session.sessionId}
+              busyLabel="Opening…"
+              onClick={() => {
+                run(window.maple.tabs.resumeBeta(tab.projectKey, session.sessionId), session.sessionId);
+              }}
+            />
+          </div>
         ))}
         <p className={styles.warning}>Changes land on the beta branch right away. Nothing here is reviewed.</p>
       </nav>

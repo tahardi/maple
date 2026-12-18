@@ -10,6 +10,7 @@ type ButtonProps = {
   haspopup?: 'menu';
   expanded?: boolean;
   pressed?: boolean;
+  current?: boolean;
   disabled?: boolean;
   busy?: boolean;
   busyLabel?: string;
@@ -28,6 +29,7 @@ export function Button(props: ButtonProps) {
     haspopup,
     expanded,
     pressed,
+    current,
     disabled,
     busy,
     busyLabel,
@@ -46,6 +48,7 @@ export function Button(props: ButtonProps) {
         aria-label={ariaLabel}
         aria-busy={busy === true ? true : undefined}
         aria-pressed={pressed}
+        aria-current={current === true ? 'true' : undefined}
         aria-haspopup={haspopup}
         aria-expanded={expanded}
         aria-describedby={note === null ? undefined : id}
