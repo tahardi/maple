@@ -11,6 +11,7 @@ import { registerConfig } from './config';
 import type { ZoomChange } from '@main/app/window/zoom/zoom';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { fakeRunner } from '@main/testing/fakeRunner';
+import type { BetaSessions } from '@main/beta/BetaSessions';
 
 type Handler = (event: IpcMainInvokeEvent) => Promise<unknown>;
 
@@ -94,6 +95,7 @@ function deps(window: () => BrowserWindow | null = () => null) {
     setSeen: () => Promise.resolve(),
     seen: () => Promise.resolve({}),
     startQueue: new EventEmitter() as StartQueue,
+    beta: {} as BetaSessions,
     startReview: () => Promise.reject(new Error('opening review: not faked')),
     prs: {
       latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),

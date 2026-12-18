@@ -109,11 +109,57 @@ export class SessionManager extends EventEmitter<Events> {
     return this.open(projectKey, 'vault', null, resumeId, null, tabId);
   }
 
+  async switchBeta(
+    projectKey: string,
+    tabId: string,
+    next: { sessionId: string; name: string; resume: boolean; prompt: string | null },
+  ): Promise<TabState> {
+    const old = this.tabs.get(tabId);
+    if (old !== null && old.sessionId === next.sessionId && this.processes.isAlive(tabId)) {
+      return old;
+    }
+    if (old !== null) {
+      await this.processes.kill(tabId);
+    }
+    const tab: TabState = {
+      id: tabId,
+      projectKey,
+      kind: 'beta',
+      cardKey: null,
+      sessionId: next.sessionId,
+      name: next.name,
+      worktreePath: null,
+      worktreePaths: [],
+    };
+    if (old === null) {
+      this.tabs.add(tab);
+    } else {
+      this.tabs.update(tab);
+    }
+    try {
+      this.processes.launch(tab, { resume: next.resume, prompt: next.prompt });
+    } catch (err) {
+      if (old === null) {
+        this.tabs.drop(tabId);
+      }
+      throw err;
+    }
+    this.changed();
+    return tab;
+  }
+
+  betaTab(): TabState | null {
+    return this.tabs.list().find((tab) => tab.kind === 'beta') ?? null;
+  }
+
   resume(tabId: string): void {
     this.processes.launch(this.tabs.require(tabId), { resume: true, prompt: null });
   }
 
   async startFresh(tabId: string): Promise<void> {
+    if (this.tabs.require(tabId).kind === 'beta') {
+      throw new Error('starting fresh: start a new Beta session from New session in the Beta tab');
+    }
     await this.processes.kill(tabId);
     const tab = { ...this.tabs.require(tabId), sessionId: this.deps.uuid() };
     this.tabs.update(tab);

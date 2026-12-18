@@ -3,6 +3,8 @@ import type { Fetched } from '@shared/types/app/fetched';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { PrInfo } from '@shared/types/github/prInfo';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
+import type { TabState } from '@shared/types/tabs/tabState';
+import type { BetaList } from '@shared/types/beta/betaList';
 import { vi } from 'vitest';
 
 type FakeOverrides = { [A in keyof MapleApi]?: Partial<MapleApi[A]> };
@@ -62,6 +64,19 @@ function shownPrIsOpen(get: MapleApi['pr']['get'] | undefined): Pick<MapleApi['p
   };
 }
 
+function fakeBetaTab(projectKey: string, name: string): TabState {
+  return {
+    id: 'beta-tab',
+    projectKey,
+    kind: 'beta',
+    cardKey: null,
+    sessionId: 's-beta',
+    name,
+    worktreePath: null,
+    worktreePaths: [],
+  };
+}
+
 export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
   const shownPr = shownPrIsOpen(overrides.pr?.get);
   const maple: MapleApi = {
@@ -111,6 +126,12 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
           worktreePaths: [],
         }),
       ),
+      openBeta: vi.fn<(projectKey: string) => Promise<TabState | null>>(() => Promise.resolve(null)),
+      startBeta: vi.fn((projectKey: string, text: string) => Promise.resolve(fakeBetaTab(projectKey, `Beta: ${text}`))),
+      resumeBeta: vi.fn((projectKey: string, sessionId: string) =>
+        Promise.resolve({ ...fakeBetaTab(projectKey, 'Beta: resumed'), sessionId }),
+      ),
+      betaSessions: vi.fn<() => Promise<BetaList>>(() => Promise.resolve({ current: null, sessions: [] })),
       close: vi.fn(() => Promise.resolve({ closed: true, needsConfirm: false })),
       resume: vi.fn(() => Promise.resolve()),
       startFresh: vi.fn(() => Promise.resolve()),

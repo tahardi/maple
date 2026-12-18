@@ -117,7 +117,7 @@ describe('notifyTab', () => {
     notifications.length = 0;
   });
 
-  test.each<{ name: string; tab: TabState; title: string }>([
+  test.each<{ name: string; tab: TabState; title: string; body?: string }>([
     { name: 'a card tab', tab: cardTab, title: 'DIG-44 needs you' },
     {
       name: 'a planner tab',
@@ -125,15 +125,19 @@ describe('notifyTab', () => {
       title: 'Dig Days planner needs you',
     },
     { name: 'a vault tab', tab: { ...cardTab, kind: 'vault', cardKey: null }, title: 'Dig Days vault needs you' },
-  ])('shows a notification for $name', ({ tab, title }) => {
+    {
+      name: 'a beta tab',
+      tab: { ...cardTab, kind: 'beta', cardKey: null, name: 'Beta: fix tabs' },
+      title: 'Beta: fix tabs needs you',
+      body: 'Beta',
+    },
+  ])('shows a notification for $name', ({ tab, title, body = 'Dig Days' }) => {
     // given
     const { asWindow } = fakeWindow(false);
     // when
     notifyTab(() => asWindow, tab, 'Dig Days');
     // then
-    expect(notifications).toEqual([
-      { options: { title, body: 'Dig Days' }, shown: true, click: expect.any(Function) as unknown },
-    ]);
+    expect(notifications).toEqual([{ options: { title, body }, shown: true, click: expect.any(Function) as unknown }]);
   });
 
   test('clicking the notification focuses the window and activates the tab', () => {

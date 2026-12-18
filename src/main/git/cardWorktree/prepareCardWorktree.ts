@@ -15,7 +15,7 @@ type PrepareDeps = {
 
 const MAX_ERROR = 500;
 
-function promptLine(error: string): string {
+export function promptLine(error: string): string {
   const line = error.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ');
   return line.length > MAX_ERROR ? `…${line.slice(-MAX_ERROR)}` : line;
 }

@@ -16,6 +16,8 @@ import { cleanupReview } from '@main/git/reviewWorktree/cleanupReview';
 import { registerTabs } from './tabs';
 import { fakeRunner } from '@main/testing/fakeRunner';
 import type { Runner } from '@main/remote/runner';
+import type { BetaSessions } from '@main/beta/BetaSessions';
+import type { BetaList } from '@shared/types/beta/betaList';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
@@ -94,9 +96,23 @@ function fakeQueue() {
 
 const runner = fakeRunner();
 
+const SESSION = '0b8f8f7e-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
+
+const betaList: BetaList = { current: SESSION, sessions: [{ sessionId: SESSION, name: 'Beta: x', startedAt: 1 }] };
+
+function fakeBeta() {
+  return {
+    open: vi.fn(() => Promise.resolve(null)),
+    start: vi.fn(() => Promise.resolve(tab)),
+    resume: vi.fn(() => Promise.resolve(tab)),
+    list: vi.fn(() => betaList),
+  };
+}
+
 function setup() {
   const sessions = fakeSessions();
   const startQueue = fakeQueue();
+  const beta = fakeBeta();
   const engine = Object.assign(new EventEmitter(), { statuses: vi.fn(() => [status]) });
   const terminals = { closeTab: vi.fn() };
   const startReview = vi.fn<(projectKey: string, cardKey: string) => Promise<TabState>>(() => Promise.resolve(tab));
@@ -134,11 +150,12 @@ function setup() {
       startReview,
       warnings: () => [],
       xenaStatus: () => null,
+      beta: beta as unknown as BetaSessions,
     },
     logger,
     sessionCost,
   );
-  return { sessions, terminals, engine, setActiveTab, sendToWindow, startQueue, startReview };
+  return { sessions, terminals, engine, setActiveTab, sendToWindow, startQueue, startReview, beta };
 }
 
 function invoke(channel: string, ...args: unknown[]): unknown {
@@ -545,5 +562,64 @@ describe('registerTabs', () => {
     // then
     expect(sessions.close).toHaveBeenCalledWith('t1');
     expect(cleanupReview).not.toHaveBeenCalled();
+  });
+
+  test('tabs:startBeta starts a named beta session', async () => {
+    // given
+    const { beta } = setup();
+    // when
+    const got = await invoke('tabs:startBeta', 'DIG', '  fix the tab bar ');
+    // then
+    expect(beta.start).toHaveBeenCalledWith('DIG', 'fix the tab bar');
+    expect(got).toEqual(tab);
+  });
+
+  test.each(['', '   ', 'a'.repeat(61), 'a\nb'])('tabs:startBeta rejects the name %j', (text) => {
+    // given
+    const { beta } = setup();
+    // when
+    const run = () => invoke('tabs:startBeta', 'DIG', text);
+    // then
+    expect(run).toThrow('handling tabs:startBeta: arguments are invalid');
+    expect(beta.start).not.toHaveBeenCalled();
+  });
+
+  test('tabs:resumeBeta resumes the session', async () => {
+    // given
+    const { beta } = setup();
+    // when
+    const got = await invoke('tabs:resumeBeta', 'DIG', SESSION);
+    // then
+    expect(beta.resume).toHaveBeenCalledWith('DIG', SESSION);
+    expect(got).toEqual(tab);
+  });
+
+  test('tabs:resumeBeta rejects a session id that is not a uuid', () => {
+    // given
+    const { beta } = setup();
+    // when
+    const run = () => invoke('tabs:resumeBeta', 'DIG', '../x');
+    // then
+    expect(run).toThrow('handling tabs:resumeBeta: arguments are invalid');
+    expect(beta.resume).not.toHaveBeenCalled();
+  });
+
+  test('tabs:openBeta opens the current session', async () => {
+    // given
+    const { beta } = setup();
+    // when
+    const got = await invoke('tabs:openBeta', 'DIG');
+    // then
+    expect(beta.open).toHaveBeenCalledWith('DIG');
+    expect(got).toBeNull();
+  });
+
+  test('tabs:betaSessions returns the list', async () => {
+    // given
+    setup();
+    // when
+    const got = await invoke('tabs:betaSessions');
+    // then
+    expect(got).toEqual(betaList);
   });
 });

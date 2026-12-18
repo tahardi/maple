@@ -17,7 +17,11 @@ async function git(runner: Runner, repo: string, args: string[], okCodes = [0]):
   return result.code;
 }
 
-export async function createCardWorktree(runner: Runner, { repo, path, branch }: WorktreePlan): Promise<boolean> {
+export async function createCardWorktree(
+  runner: Runner,
+  { repo, path, branch }: WorktreePlan,
+  from = 'origin/main',
+): Promise<boolean> {
   let exists: ExecResult;
   try {
     exists = await runner.exec(['test', '-e', path]);
@@ -29,7 +33,7 @@ export async function createCardWorktree(runner: Runner, { repo, path, branch }:
   }
   await git(runner, repo, ['fetch', 'origin']);
   const found = await git(runner, repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], [0, 1]);
-  const add = found === 0 ? [path, branch] : ['-b', branch, '--no-track', path, 'origin/main'];
+  const add = found === 0 ? [path, branch] : ['-b', branch, '--no-track', path, from];
   await git(runner, repo, ['worktree', 'add', ...add]);
   return true;
 }

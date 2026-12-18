@@ -1,4 +1,4 @@
-export type TabKind = 'planner' | 'card' | 'vault';
+export type TabKind = 'planner' | 'card' | 'vault' | 'beta';
 
 export type TabState = {
   id: string;
@@ -9,4 +9,5 @@ export type TabState = {
   worktreePath: string | null;
   worktreePaths: string[];
   review?: boolean;
+  name?: string;
 };

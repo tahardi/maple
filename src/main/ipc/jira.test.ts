@@ -15,6 +15,7 @@ import { registerJira } from './jira';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { errorText } from '@shared/errors/errorText';
 import { fakeRunner } from '@main/testing/fakeRunner';
+import type { BetaSessions } from '@main/beta/BetaSessions';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
@@ -58,6 +59,7 @@ const base = {
   seen: () => Promise.resolve({}),
   watchVault: () => undefined,
   startQueue: new EventEmitter() as StartQueue,
+  beta: {} as BetaSessions,
   startReview: () => Promise.reject(new Error('opening review: not faked')),
   prs: {
     latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),

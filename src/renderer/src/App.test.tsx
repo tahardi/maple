@@ -390,6 +390,36 @@ describe('App', () => {
     expect(screen.getByTestId('home')).not.toBeVisible();
   });
 
+  test('shows the Beta tab when it is active', async () => {
+    // given
+    fakeMaple({
+      tabs: {
+        list: () =>
+          Promise.resolve([
+            {
+              id: 'b1',
+              projectKey: 'DIG',
+              kind: 'beta',
+              cardKey: null,
+              sessionId: 's1',
+              name: 'Beta: x',
+              worktreePath: null,
+              worktreePaths: [],
+            },
+          ]),
+      },
+    });
+    render(<App />);
+    await screen.findByTestId('home');
+    // when
+    act(() => {
+      useMaple.getState().activate('b1');
+    });
+    // then
+    expect(await screen.findByTestId('beta-tab')).toBeVisible();
+    expect(screen.getByTestId('home')).not.toBeVisible();
+  });
+
   test('keeps Home mounted while a vault tab is active', async () => {
     // given
     fakeMaple({

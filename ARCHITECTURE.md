@@ -113,6 +113,19 @@ fetch run a command. When one fails, the rest are still created, and the session
 under `/card KEY` in its first message. A failure to read the card is only logged. The session then enters the worktree
 with Claude Code's worktree tool, which makes its git metadata writable.
 
+**Beta.** The Beta tab is one tab of kind `beta`, shown beside Home and Vault in every project, whichever project
+opened it. Its Beta sessions live in `beta.json`, never in `state.json`, so a release that does not know the kind never
+reads it. `beta.json` also keeps the tab id, so after a relaunch Maple resumes the current Beta session in the same
+`maple-<tabId>` tmux session, which `new-session -A` reattaches to. Before every start or resume,
+`src/main/beta/BetaSessions.ts` creates any missing beta worktree, `<worktreesDir>/maple-beta-work` and
+`<worktreesDir>/dotclaude-beta`, on local branch `beta` from `origin/beta`, from the `maple` and `dotclaude` repos next
+to `worktreesDir`. Beta sessions run on the host desktop in 1.0, the same machine as `make beta`, whose build worktree
+`<worktreesDir>/maple-beta` is detached and reset to `origin/beta` on every build, so Beta sessions never work there. The session starts in the maple repo, as card sessions do. A new one gets `--name "Beta: <text>"` and
+the prompt `/beta <maple worktree> <dotclaude worktree> <name>`, plus any worktree failures. The dotclaude `/beta` skill
+enters the worktrees and commits and pushes straight to `beta`. Only one Beta session runs at a time, since all share
+one worktree and branch: picking another in the Beta tab's list ends the running Claude and resumes the picked one in
+the same tab.
+
 **Closing.** Closing a tab kills its tmux session and remembers the card's session id in `closedSessions`. Opening the
 same card later resumes that session. Closing a review tab also removes its worktree and local branch in the background,
 unless they hold work that is not on the PR.
@@ -232,6 +245,8 @@ user switches away while it is still `queued`.
   the last chosen project, and seen dots (`src/main/app/state/state.ts`).
 - `state.json.1` to `.N`: launch backups, newest first, `stateBackups` kept (`src/main/app/state/backupState.ts`).
 - `state.json.corrupt`: an unreadable `state.json`, moved aside at launch.
+- `beta.json`: the Beta tab id, the current Beta session, and every Beta session's id, name, and start time
+  (`src/main/beta/betaFile.ts`).
 - `hooksFile.json` and `hooks.jsonl`: the desktop hooks settings and the events file they append to, under the local-runner switch only.
 - `logs/main.log`: the main process log with secrets scrubbed (`src/main/app/log/log.ts`).
 - `events/<YYYY-MM-DD>.jsonl`: the event log, one file per local day (`src/main/events/eventLog.ts`).
@@ -262,6 +277,10 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 
 - **Auto-sync**: Maple's check that the active card tab's open PR conflicts with main, after which it asks Claude to
   merge main. See sync state.
+- **Beta session**: a Claude conversation in the Beta tab that changes Maple and dotclaude on the `beta` branch with
+  no card or PR. Beta sessions are named `Beta: …`; any session list Maple adds leaves them out.
+- **Beta tab**: the one pinned tab of kind `beta`, shown in every project, with the list of Beta sessions and the
+  running one's Claude pane. It is never a card tab, a kept tab, part of `state.json`, or in the start queue.
 - **Card**: a Jira issue, such as `MPL-277`. A card tab runs one Claude session for one card.
 - **Event log**: one JSON line per event (session spawn and exit, hooks, dot changes, PR and review events, UI
   actions) in `events/`, kept as a record of what happened.
@@ -291,7 +310,8 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 - **Start queue**: cards waiting to start until the working, load, memory, and pace limits allow.
 - **Status dot**: a tab's state, one of `working`, `waiting`, `ready`, `idle`, or `merged`.
 - **Sync state**: `queued` or `syncing` while auto-sync's merge-main prompt waits or runs; otherwise none.
-- **Tab**: an open session in the window: a card tab, a planner, or a vault tab. Saved in `state.json`.
+- **Tab**: an open session in the window: a card tab, a planner, a vault tab, or the Beta tab. Saved in `state.json`,
+  except the Beta tab.
 - **tmux session**: `maple-<tabId>` on the `maple` tmux server, the terminal that holds a tab's `claude` process.
 - **Vault**: the Obsidian vault at `vaultDir`. A vault tab runs Claude there; card tabs can browse it read-only.
 - **`waiting`** (Needs you): Claude stopped and needs the user, by a permission prompt or because the card is not

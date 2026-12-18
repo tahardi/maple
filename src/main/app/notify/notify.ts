@@ -15,8 +15,9 @@ export function shouldNotify(
 }
 
 export function notifyTab(window: () => BrowserWindow | null, tab: TabState, projectName: string): void {
-  const who = tab.cardKey ?? `${projectName} ${tab.kind}`;
-  const notification = new Notification({ title: `${who} needs you`, body: projectName });
+  const who = tab.name ?? tab.cardKey ?? `${projectName} ${tab.kind}`;
+  const body = tab.kind === 'beta' ? 'Beta' : projectName;
+  const notification = new Notification({ title: `${who} needs you`, body });
   notification.on('click', () => {
     const win = window();
     if (win && !win.isDestroyed()) {

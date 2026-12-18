@@ -186,4 +186,16 @@ describe('TabRegistry', () => {
     expect(registry.snapshot().closedSessions).toEqual({ 'DIG-1': 'old' });
     expect(closedSessions).toEqual({ 'DIG-1': 'old' });
   });
+
+  test('snapshot leaves beta tabs out', () => {
+    // given
+    const registry = new TabRegistry({});
+    const card = tab('t1', 'card', 'DIG-44');
+    registry.add(card);
+    registry.add(tab('b1', 'beta', null));
+    // when
+    const snapshot = registry.snapshot();
+    // then
+    expect(snapshot.tabs).toEqual([card]);
+  });
 });

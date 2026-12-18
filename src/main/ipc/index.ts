@@ -22,6 +22,7 @@ import { registerRepo } from './repo';
 import { registerReviews } from './reviews';
 import { registerSession } from './session';
 import { registerTabs } from './tabs';
+import type { BetaSessions } from '@main/beta/BetaSessions';
 import { registerTerminal } from './terminal';
 import { registerVault } from './vault';
 
@@ -51,6 +52,7 @@ export type IpcDeps = {
   reviewsDir: string;
   runner: Runner;
   home: string;
+  beta: BetaSessions;
 };
 
 const registrars: readonly ((deps: IpcDeps) => void)[] = [

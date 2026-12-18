@@ -52,6 +52,13 @@ describe('Button', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('a current button is marked current', () => {
+    // when
+    render(<Button label="Beta: x" onClick={vi.fn()} current />);
+    // then
+    expect(screen.getByRole('button', { name: 'Beta: x' })).toHaveAttribute('aria-current', 'true');
+  });
+
   test('shows the reason beside the button as its description', () => {
     // when
     render(<Button label="Approve & merge" onClick={vi.fn()} disabled reason="Checks are failing" />);
