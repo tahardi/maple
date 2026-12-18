@@ -67,7 +67,7 @@ config=$(jq 'del(.remote)' ~/.config/maple-vm/config.json) && printf '%s\n' "$co
 
 The command refuses to replace a config already in the VM. Leave `remote` out: with it, Maple connects over SSH even when it already runs in the VM.
 
-Some parts do not work yet when Maple runs in the VM: tab status (working, waiting, done) and the start queue's limits that count working tabs, Apply decisions, and vault notes, because the VM has no vault folder.
+Some parts do not work yet when Maple runs in the VM: tab status (working, waiting, done) and the start queue's limits that count working tabs, and vault notes, because the VM has no vault folder.
 
 The clipboard does not cross the viewer. You cannot try approving or merging in the VM, because its tokens cannot approve or merge; tests cover those flows with fakes.
 
@@ -154,12 +154,19 @@ Maple runs Claude sessions with permissions skipped and holds a Jira token, so i
 
 - The renderer is sandboxed and isolated, has a strict Content-Security-Policy, and may not navigate away from the app. Links open in the browser, and only `http` and `https` links.
 - The renderer gets clipboard access only. Every other permission, such as notifications, camera, or location, is denied.
-- Untrusted text renders as text. A lint rule rejects `innerHTML` and `dangerouslySetInnerHTML`. Security findings and review drafts always show as plain text, never as Markdown.
-- Card sessions write findings to `~/.local/state/maple/findings` in the VM, which the VM's managed settings allow.
+- Untrusted text renders as text. A lint rule rejects `innerHTML` and `dangerouslySetInnerHTML`. Review drafts always show as plain text, never as Markdown.
 - The main process checks every IPC argument, reads files only inside a tab's worktree, and never returns the Jira token.
 - `git` and `gh` run with argument arrays, never through a shell. Commands for the VM, `claude` included, are shell-quoted argument by argument before ssh sends them.
 - Claude hooks append to an events file Maple follows through the runner; Maple validates every line and drops oversized ones.
 - Terminal clipboard writes (OSC 52) from the VM reach the desktop clipboard. Clipboard reads are never answered.
+- Outside Markdown has no raw HTML. Code blocks in it are drawn as escaped HTML by Monaco's colorizer.
+- The main process does not check which frame sent an IPC call.
+- SSH pins the host key, ignores ssh config, turns off agent and X11 forwarding, and caps each command's output size and time. Terminal streams have no such cap, and any desktop process running as Taylor can reuse the open SSH connection.
+- git in the VM runs with fsmonitor off, repo filters blanked, and lazy fetching off, and worktree paths are checked with `realpath`.
+- Review checks out only a plain-named branch of the project's own repos, never a fork, and runs no git hooks.
+- Open in Obsidian passes only Markdown notes inside the vault, with symlinks resolved.
+- CI runs with a read-only token, and every action is pinned to a commit that Dependabot keeps current. `main` needs a PR and passing checks, but no approval.
+- Known gaps: under the local-runner switch, Claude's Write and Edit tools are outside the Bash sandbox, and the hooks events file has no rate limit (XENA-187).
 - With `remote` set, Maple runs `xena status --json` on the desktop every 30 seconds and shows a red notice when Xena reports a cut network, a service that is down, an open alert, a failed guardrail run, or audit drift.
 
 ## Live Tests
