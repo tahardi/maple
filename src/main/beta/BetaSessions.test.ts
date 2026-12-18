@@ -27,7 +27,7 @@ const config: MapleConfig = {
   remote: null,
 };
 
-const MAPLE = '/home/dev/Documents/code/wts/maple-beta';
+const MAPLE = '/home/dev/Documents/code/wts/maple-beta-work';
 const DOTCLAUDE = '/home/dev/Documents/code/wts/dotclaude-beta';
 
 const empty: BetaFile = { version: 1, tabId: null, current: null, sessions: [] };

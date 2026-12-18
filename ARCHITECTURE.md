@@ -117,9 +117,10 @@ with Claude Code's worktree tool, which makes its git metadata writable.
 opened it. Its Beta sessions live in `beta.json`, never in `state.json`, so a release that does not know the kind never
 reads it. `beta.json` also keeps the tab id, so after a relaunch Maple resumes the current Beta session in the same
 `maple-<tabId>` tmux session, which `new-session -A` reattaches to. Before every start or resume,
-`src/main/beta/BetaSessions.ts` creates any missing beta worktree, `<worktreesDir>/maple-beta` and
+`src/main/beta/BetaSessions.ts` creates any missing beta worktree, `<worktreesDir>/maple-beta-work` and
 `<worktreesDir>/dotclaude-beta`, on local branch `beta` from `origin/beta`, from the `maple` and `dotclaude` repos next
-to `worktreesDir`. The session starts in the maple repo, as card sessions do. A new one gets `--name "Beta: <text>"` and
+to `worktreesDir`. Beta sessions run on the host desktop in 1.0, the same machine as `make beta`, whose build worktree
+`<worktreesDir>/maple-beta` is detached and reset to `origin/beta` on every build, so Beta sessions never work there. The session starts in the maple repo, as card sessions do. A new one gets `--name "Beta: <text>"` and
 the prompt `/beta <maple worktree> <dotclaude worktree> <name>`, plus any worktree failures. The dotclaude `/beta` skill
 enters the worktrees and commits and pushes straight to `beta`. Only one Beta session runs at a time, since all share
 one worktree and branch: picking another in the Beta tab's list ends the running Claude and resumes the picked one in
