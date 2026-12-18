@@ -52,13 +52,6 @@ describe('Button', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('a link button carries the link variant', () => {
-    // when
-    render(<Button label="Open lesson" onClick={vi.fn()} variant="link" />);
-    // then
-    expect(screen.getByRole('button', { name: 'Open lesson' })).toHaveAttribute('data-variant', 'link');
-  });
-
   test('shows the reason beside the button as its description', () => {
     // when
     render(<Button label="Approve & merge" onClick={vi.fn()} disabled reason="Checks are failing" />);

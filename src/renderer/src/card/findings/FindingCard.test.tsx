@@ -1,12 +1,12 @@
 import { render, screen, within } from '@testing-library/react';
 import type { Finding } from '@shared/types/findings/finding';
 import { useMaple } from '@renderer/store';
-import { FAKE_CONFIG, fakeMaple } from '@renderer/testing/fakeMaple';
+import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { finding, glance } from '@renderer/testing/findingsFixture';
 import { FindingCard } from './FindingCard';
 
 function show(given: Finding) {
-  return render(<FindingCard tabId="t1" finding={given} working={false} lessons={[]} onCollapse={vi.fn()} />);
+  return render(<FindingCard tabId="t1" finding={given} working={false} onCollapse={vi.fn()} />);
 }
 
 const path = [
@@ -102,19 +102,5 @@ describe('FindingCard', () => {
     expect(screen.queryByText(glance.attacker)).not.toBeInTheDocument();
     expect(screen.queryByText('What an attacker can do')).not.toBeInTheDocument();
     expect(screen.queryByText('Run any command.')).not.toBeInTheDocument();
-  });
-
-  test('puts the Learn link on its own line below the decision', () => {
-    // given
-    useMaple.setState({
-      config: { ...FAKE_CONFIG, data: FAKE_CONFIG.data && { ...FAKE_CONFIG.data, vaultDir: '/vault' } },
-    });
-    // when
-    show(finding(glance));
-    // then
-    const agree = screen.getByRole('button', { name: 'Fix now ▾' });
-    const learn = screen.getByRole('button', { name: 'Learn about this kind of problem' });
-    expect(agree.compareDocumentPosition(learn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(agree.closest('[data-part="decide"]')).not.toContainElement(learn);
   });
 });

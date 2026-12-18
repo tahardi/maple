@@ -1,7 +1,6 @@
 import type { FindingApplied } from './findingApplied';
 import type { FindingDecision } from './findingDecision';
 import type { FindingIdentity } from './findingIdentity';
-import type { FindingLesson } from './findingLesson';
 import type { FindingVisual } from './findingVisual';
 import type { FixSize } from './fixSize';
 import type { ImpactChip } from './impactChip';
@@ -32,5 +31,4 @@ export type Finding = {
   severityOverride: Severity | null;
   handedOver?: boolean;
   fingerprint?: string;
-  lesson?: FindingLesson;
 };

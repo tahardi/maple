@@ -28,19 +28,31 @@ export type SavedState = {
   queue: QueuedCard[];
 };
 
+function dropLearningTabs(tabs: unknown): unknown {
+  if (!Array.isArray(tabs)) {
+    return tabs;
+  }
+  return tabs.filter(
+    (tab: unknown) => !(typeof tab === 'object' && tab !== null && 'kind' in tab && tab.kind === 'learning'),
+  );
+}
+
 const stateSchema = z.object({
   version: z.literal(2),
-  tabs: z.array(
-    z.object({
-      id: z.string(),
-      projectKey: z.string(),
-      kind: z.enum(['planner', 'card', 'vault', 'learning']),
-      cardKey: z.string().nullable(),
-      sessionId: z.string(),
-      worktreePath: z.string().nullable(),
-      worktreePaths: z.array(z.string()).default([]),
-      review: z.boolean().optional(),
-    }),
+  tabs: z.preprocess(
+    dropLearningTabs,
+    z.array(
+      z.object({
+        id: z.string(),
+        projectKey: z.string(),
+        kind: z.enum(['planner', 'card', 'vault']),
+        cardKey: z.string().nullable(),
+        sessionId: z.string(),
+        worktreePath: z.string().nullable(),
+        worktreePaths: z.array(z.string()).default([]),
+        review: z.boolean().optional(),
+      }),
+    ),
   ),
   closedSessions: z.record(z.string(), z.string()).default({}),
   notifications: z.boolean().nullable(),

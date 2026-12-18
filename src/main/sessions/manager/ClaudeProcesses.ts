@@ -88,7 +88,7 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     const env = {
       MAPLE_TAB_ID: tab.id,
       MAPLE_HOOKS_FILE: hooks?.events ?? vmHooksFile(this.deps.home),
-      ...((tab.kind === 'card' || tab.kind === 'learning') && {
+      ...(tab.kind === 'card' && {
         MAPLE_FINDINGS_DIR: hooks?.findingsDir ?? vmFindingsDir(this.deps.home),
       }),
     };

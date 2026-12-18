@@ -220,61 +220,6 @@ describe('useMaple', () => {
     expect(setActive.mock.calls).toEqual(calls);
   });
 
-  test('showLesson activates the tab with the note selected', async () => {
-    // given
-    const { setActive } = setup();
-    await useMaple.getState().init();
-    // when
-    useMaple.getState().showLesson('bear-1', 'Learning/Security/xss.md');
-    // then
-    expect(useMaple.getState().activeTabId).toBe('bear-1');
-    expect(useMaple.getState().lessonNote).toBe('Learning/Security/xss.md');
-    expect(setActive).toHaveBeenCalledWith('bear-1');
-  });
-
-  test('selectLesson changes the note without activating a tab', async () => {
-    // given
-    const { setActive } = setup();
-    await useMaple.getState().init();
-    // when
-    useMaple.getState().selectLesson('Learning/Security/xss.md');
-    // then
-    expect(useMaple.getState().lessonNote).toBe('Learning/Security/xss.md');
-    expect(setActive).not.toHaveBeenCalled();
-  });
-
-  test.each([
-    {
-      name: 'a renamed note',
-      from: 'Learning/a.md',
-      to: 'Learning/b.md',
-      note: 'Learning/a.md',
-      want: 'Learning/b.md',
-    },
-    {
-      name: 'a note inside a moved folder',
-      from: 'Learning/Sec',
-      to: 'Sec',
-      note: 'Learning/Sec/xss.md',
-      want: 'Sec/xss.md',
-    },
-    {
-      name: 'an unrelated note',
-      from: 'Inbox.md',
-      to: 'Done.md',
-      note: 'Learning/Sec/xss.md',
-      want: 'Learning/Sec/xss.md',
-    },
-    { name: 'no note selected', from: 'Inbox.md', to: 'Done.md', note: null, want: null },
-  ])('moveVault moves the selected lesson note: $name', ({ from, to, note, want }) => {
-    // given
-    useMaple.getState().selectLesson(note);
-    // when
-    useMaple.getState().moveVault(from, to);
-    // then
-    expect(useMaple.getState().lessonNote).toBe(want);
-  });
-
   test('moveVault records each move in order', () => {
     // given
     const { moveVault } = useMaple.getState();

@@ -67,7 +67,7 @@ config=$(jq 'del(.remote)' ~/.config/maple-vm/config.json) && printf '%s\n' "$co
 
 The command refuses to replace a config already in the VM. Leave `remote` out: with it, Maple connects over SSH even when it already runs in the VM.
 
-Some parts do not work yet when Maple runs in the VM: tab status (working, waiting, done) and the start queue's limits that count working tabs, Apply decisions, and the Learning tab and vault notes, because the VM has no vault folder.
+Some parts do not work yet when Maple runs in the VM: tab status (working, waiting, done) and the start queue's limits that count working tabs, Apply decisions, and vault notes, because the VM has no vault folder.
 
 The clipboard does not cross the viewer. You cannot try approving or merging in the VM, because its tokens cannot approve or merge; tests cover those flows with fakes.
 

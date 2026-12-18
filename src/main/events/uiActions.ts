@@ -10,7 +10,6 @@ const RECORDED_CHANNELS: ReadonlySet<string> = new Set([
   'tabs:openCard',
   'tabs:reviewCard',
   'tabs:openVault',
-  'tabs:openLearning',
   'tabs:close',
   'tabs:resume',
   'app:discardKept',
@@ -23,9 +22,6 @@ const RECORDED_CHANNELS: ReadonlySet<string> = new Set([
   'findings:decide',
   'findings:override',
   'findings:apply',
-  'learning:grade',
-  'learning:fromFinding',
-  'learning:teach',
 ]);
 
 type Entry = [EventRefs, UiActionData];
@@ -89,12 +85,10 @@ export function uiActionRecorder(
     if (channel === 'tabs:close' && first !== null && deps.closeNeedsConfirm(first, args[1] === true)) {
       return [];
     }
-    if (channel === 'tabs:openVault' || channel === 'tabs:openLearning' || channel === 'learning:teach') {
+    if (channel === 'tabs:openVault') {
       return [[{ ...NO_REFS, project: first }, plain]];
     }
-    return [
-      [channel === 'jira:report' || channel === 'learning:grade' ? NO_REFS : tabRefs(first, lookup(first)), plain],
-    ];
+    return [[channel === 'jira:report' ? NO_REFS : tabRefs(first, lookup(first)), plain]];
   };
 
   return (channel, args) => {
