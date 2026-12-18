@@ -6,28 +6,19 @@ const MERGES = 'Approves and merges maple PR #1 at aaaaaaa.';
 
 describe('approveConfirm', () => {
   test.each([
-    { name: 'nothing open', undecided: 0, unviewed: 0, body: MERGES, danger: false },
-    { name: 'one undecided', undecided: 1, unviewed: 0, body: `1 finding not decided. ${MERGES}`, danger: true },
-    { name: 'two undecided', undecided: 2, unviewed: 0, body: `2 findings not decided. ${MERGES}`, danger: true },
-    { name: 'one unviewed', undecided: 0, unviewed: 1, body: `1 changed file not viewed. ${MERGES}`, danger: true },
-    { name: 'two unviewed', undecided: 0, unviewed: 2, body: `2 changed files not viewed. ${MERGES}`, danger: true },
-    {
-      name: 'both',
-      undecided: 1,
-      unviewed: 2,
-      body: `1 finding not decided. 2 changed files not viewed. ${MERGES}`,
-      danger: true,
-    },
-  ])('names the one PR in the title with $name', ({ undecided, unviewed, body, danger }) => {
+    { name: 'nothing open', unviewed: 0, body: MERGES, danger: false },
+    { name: 'one unviewed', unviewed: 1, body: `1 changed file not viewed. ${MERGES}`, danger: true },
+    { name: 'two unviewed', unviewed: 2, body: `2 changed files not viewed. ${MERGES}`, danger: true },
+  ])('names the one PR in the title with $name', ({ unviewed, body, danger }) => {
     // when
-    const confirm = approveConfirm({ prs: [maple], undecided, unviewed });
+    const confirm = approveConfirm({ prs: [maple], unviewed });
     // then
     expect(confirm).toEqual({ title: 'Approve & merge maple PR #1?', body, danger });
   });
 
   test('counts several PRs in the title and names each with its commit in the body', () => {
     // when
-    const confirm = approveConfirm({ prs: [maple, dotclaude], undecided: 0, unviewed: 1 });
+    const confirm = approveConfirm({ prs: [maple, dotclaude], unviewed: 1 });
     // then
     expect(confirm).toEqual({
       title: 'Approve & merge 2 PRs?',

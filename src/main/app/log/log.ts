@@ -19,7 +19,6 @@ export type LogScope =
   | 'repo'
   | 'terminal'
   | 'vault'
-  | 'findings'
   | 'reviews'
   | 'events'
   | 'remote'

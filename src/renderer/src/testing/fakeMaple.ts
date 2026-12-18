@@ -189,14 +189,6 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       ...shownPr,
       open: overrides.pr?.open ?? shownPr.open,
     },
-    findings: {
-      get: vi.fn(() => Promise.resolve({ data: null, error: null, fetchedAt: null })),
-      decide: vi.fn(() => Promise.resolve()),
-      override: vi.fn(() => Promise.resolve()),
-      apply: vi.fn(() => Promise.resolve()),
-      onChanged: vi.fn(unsubscribe),
-      ...overrides.findings,
-    },
     reviews: {
       drafts: vi.fn(() => Promise.resolve({ data: null, error: null, fetchedAt: null })),
       onChanged: vi.fn(unsubscribe),

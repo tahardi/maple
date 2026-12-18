@@ -14,10 +14,8 @@ import userEvent from '@testing-library/user-event';
 import { useMaple } from '../store';
 import { FAKE_CONFIG, fakeMaple } from '../testing/fakeMaple';
 import { card, SPRINT } from '../testing/sprintFixture';
-import { finding, findingsFile } from '../testing/findingsFixture';
 import { draftComment, reviewDrafts } from '../testing/reviewDraftsFixture';
 import { CardTab } from './CardTab';
-import headerStyles from './CardHeader.module.css';
 import { TerminalPane } from '@renderer/card/terminal/TerminalPane';
 
 vi.mock('@renderer/card/viewer/editor/monacoSetup', () => ({}));
@@ -107,11 +105,6 @@ function reviewOf(paths: readonly string[]): () => Promise<Fetched<Review>> {
       error: null,
       fetchedAt: null,
     });
-}
-
-function undecidedFindings(count: number) {
-  const file = findingsFile(Array.from({ length: count }, (_, i) => finding({ id: `F${String(i + 1)}` })));
-  return vi.fn(() => Promise.resolve({ data: file, error: null, fetchedAt: null }));
 }
 
 function fakeRepo(withPr: boolean, cards: readonly Card[] = []) {
@@ -1544,10 +1537,7 @@ describe('CardTab', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('approving PR: offline');
   });
 
-  test.each([
-    { name: 'unviewed files', undecided: 0 },
-    { name: 'undecided findings', undecided: 1 },
-  ])('a review reload at a new commit closes the $name confirm without approving', async ({ undecided }) => {
+  test('a review reload at a new commit closes the confirm without approving', async () => {
     // given
     const moved = 'd'.repeat(40);
     const files = [{ path: 'src/a.ts', status: 'M' as const, oldPath: null, stamp: 'f'.repeat(40) }];
@@ -1567,7 +1557,6 @@ describe('CardTab', () => {
     const approve = vi.fn<() => Promise<void>>(() => Promise.resolve());
     const changed = captureRepoChanged({
       pr: { get, review, approve },
-      findings: { get: undecidedFindings(undecided) },
     });
     render(<CardTab tab={tab} />);
     await screen.findByRole('checkbox', { name: 'Viewed src/a.ts' });
@@ -1678,7 +1667,6 @@ describe('CardTab', () => {
   function fakeApprove(
     paths: readonly string[] = ['src/a.ts'],
     approve = vi.fn<(tabId: string, heads: readonly PrHead[]) => Promise<void>>(() => Promise.resolve()),
-    undecided = 0,
   ) {
     fakeMaple({
       repo: {
@@ -1696,7 +1684,6 @@ describe('CardTab', () => {
         review: reviewOf(paths),
         approve,
       },
-      findings: { get: undecidedFindings(undecided) },
     });
     return approve;
   }
@@ -1718,47 +1705,18 @@ describe('CardTab', () => {
     expect(approve).not.toHaveBeenCalled();
   });
 
-  test('the approve dialog lists undecided findings', async () => {
+  test('the unviewed files dialog approves on confirm', async () => {
     // given
-    fakeApprove([], undefined, 1);
-    render(<CardTab tab={tab} />);
-    await screen.findByText('aaaaaaa');
-    // when
-    await clickApprove();
-    // then
-    const dialog = screen.getByRole('dialog');
-    await vi.waitFor(() => {
-      expect(dialog).toHaveTextContent('1 finding not decided.');
-    });
-    expect(within(dialog).getByRole('button', { name: 'Approve & merge' })).toHaveAttribute('data-variant', 'danger');
-  });
-
-  test('one dialog lists both findings and unviewed files, and confirming approves', async () => {
-    // given
-    const approve = fakeApprove(['src/a.ts'], undefined, 1);
+    const approve = fakeApprove(['src/a.ts']);
     render(<CardTab tab={tab} />);
     await screen.findByRole('checkbox', { name: 'Viewed src/a.ts' });
     await clickApprove();
-    expect(screen.getByRole('dialog')).toHaveTextContent('1 finding not decided. 1 changed file not viewed.');
+    expect(screen.getByRole('dialog')).toHaveTextContent('1 changed file not viewed.');
     // when
     await confirmApprove();
     // then
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(approve).toHaveBeenCalledWith('t1', [{ url: pr.url, headSha: head }]);
-  });
-
-  test('decided findings add no warning to the approve dialog', async () => {
-    // given
-    fakeApprove([], undefined);
-    const decision = { kind: 'fix-later' as const, reason: null, decidedAt: '2026-11-12T12:00:00.000Z' };
-    const file = findingsFile([finding({ decision })]);
-    window.maple.findings.get = vi.fn(() => Promise.resolve({ data: file, error: null, fetchedAt: null }));
-    render(<CardTab tab={tab} />);
-    await screen.findByText('aaaaaaa');
-    // when
-    await clickApprove();
-    // then
-    expect(screen.getByRole('dialog')).toHaveTextContent('Approves and merges maple PR #13 at aaaaaaa.');
   });
 
   test('shows no Close button in the Claude pane', async () => {
@@ -2169,83 +2127,6 @@ describe('CardTab', () => {
     expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+`');
     expect(button).toHaveAttribute('title', 'Show or hide the terminal (Ctrl+`)');
     expect(button).toHaveTextContent(/^Terminal$/);
-  });
-
-  test.each([
-    { dot: 'ready' as const, count: 2, label: 'Findings (2)' },
-    { dot: 'working' as const, count: 2, label: 'Findings (2)' },
-    { dot: 'ready' as const, count: 0, label: null },
-  ])('the findings button with a $dot dot and $count findings reads $label', async ({ dot, count, label }) => {
-    // given
-    const file = findingsFile(Array.from({ length: count }, (_, i) => finding({ id: `F${String(i + 1)}` })));
-    const get = vi.fn(() => Promise.resolve({ data: file, error: null, fetchedAt: null }));
-    fakeMaple({ findings: { get } });
-    useMaple.setState({
-      statuses: { t1: { tabId: 't1', dot, sessionAlive: true, exitCode: null, resumeFailed: false, sync: null } },
-    });
-    // when
-    render(<CardTab tab={tab} />);
-    // then
-    const banner = within(screen.getByRole('banner'));
-    if (label === null) {
-      await waitFor(() => {
-        expect(get).toHaveBeenCalledWith('t1');
-      });
-      expect(banner.queryByRole('button', { name: /findings/i })).not.toBeInTheDocument();
-    } else {
-      expect(await banner.findByRole('button', { name: label })).toBeInTheDocument();
-    }
-  });
-
-  test.each([
-    { dot: 'ready' as const, open: 2, warn: true },
-    { dot: 'working' as const, open: 2, warn: false },
-    { dot: 'ready' as const, open: 0, warn: false },
-  ])(
-    'the findings button with a $dot dot and $open undecided findings is warning-colored: $warn',
-    async ({ dot, open, warn }) => {
-      // given
-      const decision = { kind: 'not-real' as const, reason: null, decidedAt: '2026-11-12T12:00:00.000Z' };
-      const file =
-        open === 0
-          ? findingsFile([finding({ decision })])
-          : findingsFile(Array.from({ length: open }, (_, i) => finding({ id: `F${String(i + 1)}` })));
-      fakeMaple({ findings: { get: vi.fn(() => Promise.resolve({ data: file, error: null, fetchedAt: null })) } });
-      useMaple.setState({
-        statuses: { t1: { tabId: 't1', dot, sessionAlive: true, exitCode: null, resumeFailed: false, sync: null } },
-      });
-      // when
-      render(<CardTab tab={tab} />);
-      // then
-      const button = await within(screen.getByRole('banner')).findByRole('button', { name: /^Findings \(/ });
-      expect(button.classList.contains(headerStyles.needsYou)).toBe(warn);
-    },
-  );
-
-  test('a findings file that cannot be read still shows a button that opens its error', async () => {
-    // given
-    const error = 'reading findings: MPL-20.json is from a newer Maple';
-    fakeMaple({ findings: { get: vi.fn(() => Promise.resolve({ data: null, error, fetchedAt: null })) } });
-    render(<CardTab tab={tab} />);
-    // when
-    await userEvent.click(
-      await within(screen.getByRole('banner')).findByRole('button', { name: "Findings can't be read" }),
-    );
-    // then
-    expect(screen.getByRole('tab', { name: 'Findings', selected: true })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(error);
-  });
-
-  test('the findings button opens the Findings tab', async () => {
-    // given
-    const file = findingsFile([finding({ title: 'Branch name reaches a shell' })]);
-    fakeMaple({ findings: { get: vi.fn(() => Promise.resolve({ data: file, error: null, fetchedAt: null })) } });
-    render(<CardTab tab={tab} />);
-    // when
-    await userEvent.click(await within(screen.getByRole('banner')).findByRole('button', { name: 'Findings (1)' }));
-    // then
-    expect(screen.getByRole('tab', { name: 'Findings', selected: true })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Branch name reaches a shell' })).toBeInTheDocument();
   });
 
   test('a review tab shows none of the configured action buttons', async () => {

@@ -1,20 +1,17 @@
 import type { Fetched } from '@shared/types/app/fetched';
 import type { Draft } from '@shared/types/files/draft';
-import type { FindingsFile } from '@shared/types/findings/findingsFile';
 import type { Review } from '@shared/types/github/review';
 import type { ReviewComment } from '@shared/types/github/reviewComment';
 import type { DraftComment } from '@shared/types/reviews/draftComment';
 import type { ReviewDrafts } from '@shared/types/reviews/reviewDrafts';
 import { useState } from 'react';
 import { useFileComments } from '@renderer/card/comments/useFileComments';
-import { FindingsView } from '@renderer/card/findings/FindingsView';
 import { VAULT_PREFIX } from '@renderer/card/vault/VaultSwitch';
 import { CodeView } from '@renderer/card/viewer/code/CodeView';
 import { NoteView } from '@renderer/card/viewer/note/NoteView';
 import { baseName } from '@renderer/card/viewer/tabs/baseName';
 import { CARD_DESCRIPTION } from '@renderer/card/viewer/tabs/cardDescription';
 import { FileTabMenu } from '@renderer/card/viewer/tabs/FileTabMenu';
-import { FINDINGS } from '@renderer/card/viewer/tabs/findingsTab';
 import { PR_DESCRIPTION } from '@renderer/card/viewer/tabs/prDescription';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import { useMaple } from '@renderer/store';
@@ -38,7 +35,6 @@ type Props = {
   preview?: string | null;
   onPin?: (path: string) => void;
   onReloadReview?: () => void;
-  findings?: Fetched<FindingsFile> | null;
   reviewDrafts?: Fetched<ReviewDrafts> | null;
   editFile?: string | null;
 };
@@ -47,7 +43,7 @@ const NO_DRAFTS: Record<string, Draft> = {};
 
 const NO_REVIEW_DRAFTS: readonly DraftComment[] = [];
 
-const NAMED_TABS = [PR_DESCRIPTION, CARD_DESCRIPTION, FINDINGS];
+const NAMED_TABS = [PR_DESCRIPTION, CARD_DESCRIPTION];
 
 export function FileViewer({
   tabId,
@@ -66,7 +62,6 @@ export function FileViewer({
   preview = null,
   onPin,
   onReloadReview,
-  findings = null,
   reviewDrafts = null,
   editFile = null,
 }: Props) {
@@ -93,9 +88,6 @@ export function FileViewer({
     }
     if (activeFile === CARD_DESCRIPTION) {
       return <DescriptionView text={cardBody ?? ''} />;
-    }
-    if (activeFile === FINDINGS) {
-      return <FindingsView tabId={tabId} file={findings?.data ?? null} error={findings?.error ?? null} />;
     }
     if (activeFile.startsWith(VAULT_PREFIX)) {
       return (

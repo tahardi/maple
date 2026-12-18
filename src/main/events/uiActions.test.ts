@@ -45,7 +45,6 @@ describe('uiActionRecorder', () => {
     { channel: 'tabs:openCard', args: ['MPL', 'MPL-7'], refs: cardRefs },
     { channel: 'tabs:reviewCard', args: ['MPL', 'MPL-7'], refs: cardRefs },
     { channel: 'tabs:openVault', args: ['MPL'], refs: projectRefs },
-    { channel: 'findings:apply', args: ['t1'], refs: tabRefs },
     { channel: 'tabs:close', args: ['t1', false], refs: tabRefs },
     { channel: 'tabs:resume', args: ['t1'], refs: tabRefs },
     { channel: 'app:discardKept', args: ['t1'], refs: tabRefs },

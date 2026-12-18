@@ -164,7 +164,7 @@ describe('writeHooksFile', () => {
 
   test('turns the sandbox on with no escape hatch and allows writes to the given dirs', async () => {
     // given
-    const writeDirs = ['/home/me/.config/maple/findings', '/home/me/.config/maple/reviews'];
+    const writeDirs = ['/home/me/.config/maple/reviews'];
 
     // when
     writeHooksFile(file, writeDirs, '/e/hooks.jsonl', wts);

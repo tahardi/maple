@@ -17,11 +17,7 @@ import { folderName } from '@renderer/card/viewer/tree/folderName';
 import { QuickOpen } from '@renderer/card/viewer/quickOpen/QuickOpen';
 import { PR_DESCRIPTION } from '@renderer/card/viewer/tabs/prDescription';
 import { CARD_DESCRIPTION } from '@renderer/card/viewer/tabs/cardDescription';
-import { FINDINGS } from '@renderer/card/viewer/tabs/findingsTab';
-import { useFindings } from '@renderer/card/findings/useFindings';
 import { useReviewDrafts } from '@renderer/card/reviewDrafts/useReviewDrafts';
-import { findingsLabel } from '@renderer/card/findings/findingsLabel';
-import { undecided } from '@shared/findings/undecided';
 import { TerminalPane } from '@renderer/card/terminal/TerminalPane';
 import { useCardData } from './useCardData';
 import { useApproveFlow } from './approve/useApproveFlow';
@@ -65,7 +61,6 @@ export function CardTab({ tab }: { tab: TabState }) {
   const dot = useMaple((s) => (tab.id in s.statuses ? s.statuses[tab.id].dot : 'idle'));
   const closeTab = useMaple((s) => s.closeTab);
   const active = useMaple((s) => s.activeTabId === tab.id);
-  const findings = useFindings(tab.id);
   const reviewDrafts = useReviewDrafts(tab.id);
   const body = useRef<HTMLDivElement>(null);
   const middle = useRef<HTMLDivElement>(null);
@@ -142,7 +137,6 @@ export function CardTab({ tab }: { tab: TabState }) {
     tab.id,
     pinned,
     unviewed,
-    undecided(findings.data),
     blocker !== null,
     prOpen ? (pr.data?.url ?? null) : null,
     open,
@@ -207,11 +201,6 @@ export function CardTab({ tab }: { tab: TabState }) {
         }}
         onOpenPr={() => {
           openFile(PR_DESCRIPTION, null, true);
-        }}
-        findingsLabel={findingsLabel(findings)}
-        findingsNeedYou={dot === 'ready' && undecided(findings.data) > 0}
-        onOpenFindings={() => {
-          openFile(FINDINGS, null, true);
         }}
         submit={
           tab.review === true ? (
@@ -294,7 +283,6 @@ export function CardTab({ tab }: { tab: TabState }) {
                 line={openFiles.line}
                 review={pinned}
                 onReloadReview={reloadPinnedReview}
-                findings={findings}
                 reviewDrafts={reviewDrafts}
                 noteChanges
               />

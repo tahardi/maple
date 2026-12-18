@@ -21,9 +21,6 @@ type Props = {
   cost: SessionCost | null;
   onOpenCard: () => void;
   onOpenPr: () => void;
-  findingsLabel: string | null;
-  findingsNeedYou: boolean;
-  onOpenFindings: () => void;
   submit?: ReactNode;
 };
 
@@ -57,9 +54,6 @@ export function CardHeader({
   cost,
   onOpenCard,
   onOpenPr,
-  findingsLabel,
-  findingsNeedYou,
-  onOpenFindings,
   submit,
 }: Props) {
   const info = pr?.data ?? null;
@@ -89,14 +83,6 @@ export function CardHeader({
           </a>
           {ci}
         </>
-      )}
-      {findingsLabel !== null && (
-        <button
-          className={findingsNeedYou ? `${styles.findings} ${styles.needsYou}` : styles.findings}
-          onClick={onOpenFindings}
-        >
-          {findingsLabel}
-        </button>
       )}
       {info && (
         <>

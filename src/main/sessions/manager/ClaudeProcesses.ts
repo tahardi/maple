@@ -8,7 +8,7 @@ import { errorText } from '@shared/errors/errorText';
 import { SSH_LOST_CODE } from '@shared/sessions/sshLostCode';
 import { appLogger, logFailure, type Logger } from '@main/app/log/log';
 import { setActiveSession } from '@main/vault/activeSession';
-import { vmFindingsDir, vmHooksFile, vmReviewsDir } from '@main/remote/vmPaths';
+import { vmHooksFile, vmReviewsDir } from '@main/remote/vmPaths';
 import { tmuxArgs } from '../tmux';
 import { writeHooksFile } from '../hooks/hooksFile';
 import type { SessionDeps } from '../SessionManager';
@@ -74,7 +74,7 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     const cwd = this.cwd(tab, project, config.vaultDir);
     const hooks = this.deps.hooks;
     if (hooks) {
-      writeHooksFile(hooks.file, [hooks.findingsDir, hooks.reviewsDir], hooks.events, config.worktreesDir);
+      writeHooksFile(hooks.file, [hooks.reviewsDir], hooks.events, config.worktreesDir);
     }
     const args = [
       '--dangerously-skip-permissions',
@@ -88,9 +88,6 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     const env = {
       MAPLE_TAB_ID: tab.id,
       MAPLE_HOOKS_FILE: hooks?.events ?? vmHooksFile(this.deps.home),
-      ...(tab.kind === 'card' && {
-        MAPLE_FINDINGS_DIR: hooks?.findingsDir ?? vmFindingsDir(this.deps.home),
-      }),
       ...(tab.kind === 'card' && { MAPLE_REVIEWS_DIR: hooks?.reviewsDir ?? vmReviewsDir(this.deps.home) }),
     };
     const command = ['tmux', ...tmuxArgs(tmuxName(tab.id), this.deps.tmuxConf, cwd, env, ['claude', ...args])];
