@@ -11,7 +11,7 @@ export function useReviewDrafts(tabId: string): Fetched<ReviewDrafts> {
 
   useEffect(
     () =>
-      window.maple.findings.onChanged(() => {
+      window.maple.reviews.onChanged(() => {
         setVersion((v) => v + 1);
       }),
     [],
@@ -19,7 +19,7 @@ export function useReviewDrafts(tabId: string): Fetched<ReviewDrafts> {
 
   useEffect(() => {
     let live = true;
-    window.maple.findings.drafts(tabId).then(
+    window.maple.reviews.drafts(tabId).then(
       (result) => {
         if (live) {
           setDrafts(result);

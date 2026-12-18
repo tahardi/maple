@@ -69,7 +69,7 @@ import { createZoom, type Zoom } from '@main/app/window/zoom/windowZoom';
 import { zoomKey } from '@main/app/window/zoom/zoomKey';
 import { fallbackRunner } from '@main/remote/fallbackRunner';
 import { vmHome, type Runner } from '@main/remote/runner';
-import { vmDecisionsDir, vmFindingsDir, vmHooksFile, vmTmuxConf } from '@main/remote/vmPaths';
+import { vmDecisionsDir, vmFindingsDir, vmHooksFile, vmReviewsDir, vmTmuxConf } from '@main/remote/vmPaths';
 import { SshRunner, type ConnectHooks } from '@main/remote/sshRunner';
 import { errorText } from '@shared/errors/errorText';
 
@@ -135,9 +135,9 @@ async function start(): Promise<Zoom> {
   const eventsFile = desktop ? join(configDir(), 'hooks.jsonl') : vmHooksFile(home);
   const prepareVm = async (): Promise<string | null> => {
     try {
-      const made = await runner.exec(['mkdir', '-p', vmFindingsDir(home), vmDecisionsDir(home)]);
+      const made = await runner.exec(['mkdir', '-p', vmFindingsDir(home), vmDecisionsDir(home), vmReviewsDir(home)]);
       if (made.code !== 0) {
-        throw new Error(`creating findings dir: ${made.stderr.trim()}`);
+        throw new Error(`creating state dirs: ${made.stderr.trim()}`);
       }
 
       const reset = await runner.exec(['sh', '-c', 'mkdir -p "$(dirname "$1")" && : > "$1"', 'sh', eventsFile]);
@@ -228,14 +228,18 @@ async function start(): Promise<Zoom> {
     askDeleteToday: (bytes) => askDeleteToday((options) => dialog.showMessageBox(options), bytes),
   });
   const findingsDir = desktop ? join(configDir(), 'findings') : vmFindingsDir(home);
+  const reviewsDir = desktop ? join(configDir(), 'reviews') : vmReviewsDir(home);
   if (desktop) {
     await mkdir(findingsDir, { recursive: true });
+    await mkdir(reviewsDir, { recursive: true });
   }
   const prepared = connected ? await prepareVm() : null;
   if (prepared !== null) {
     warnings.push(prepared);
   }
-  const hooks = desktop ? { file: join(configDir(), 'hooksFile.json'), events: eventsFile, findingsDir } : null;
+  const hooks = desktop
+    ? { file: join(configDir(), 'hooksFile.json'), events: eventsFile, findingsDir, reviewsDir }
+    : null;
   appLogger.info('hook', hooks ? 'desktop hooks on' : 'desktop hooks off', { localRunner: desktop });
   const creds = readCreds(jiraEnvPath());
   void creds.then(
@@ -425,6 +429,7 @@ async function start(): Promise<Zoom> {
       emit(mainWindow, 'vault', 'onChanged');
     }, appLogger),
     findingsDir,
+    reviewsDir,
     decisionsDir: join(configDir(), 'decisions'),
     setActiveTab: (tabId) => {
       activeTabId = tabId;

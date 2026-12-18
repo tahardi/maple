@@ -107,6 +107,7 @@ function register(
       jiraCreds: new Promise<never>(() => undefined),
       watchVault: () => undefined,
       findingsDir,
+      reviewsDir: '/tmp/maple/reviews',
       decisionsDir,
       runner,
       home: '/home/dev',
@@ -146,14 +147,6 @@ const file = {
   updatedAt: '2026-11-12T12:00:00.000Z',
   resume: null,
   findings: [],
-};
-
-const drafts = {
-  version: 1,
-  card: 'MPL-1',
-  headSha: 'a'.repeat(40),
-  summary: 'Looks close.',
-  comments: [{ id: 'c1', path: 'src/a.ts', line: 3, body: 'Check it.', kind: 'review', severity: null }],
 };
 
 describe('registerFindings', () => {
@@ -230,54 +223,6 @@ describe('registerFindings', () => {
     firePoll(dir);
     // then
     expect(sendToWindow).toHaveBeenCalledWith('findings:changed');
-  });
-
-  test('refreshes the tab when the review drafts poll fires', () => {
-    // given
-    const runner = new LocalRunner();
-    register(dir, decisions, [], runner);
-    // when
-    firePoll(join(dir, 'reviews'));
-    // then
-    expect(pollFindings).toHaveBeenCalledWith(runner, join(dir, 'reviews'), expect.any(Function));
-    expect(sendToWindow).toHaveBeenCalledWith('findings:changed');
-  });
-
-  test('findings:drafts reads the tab card review drafts', async () => {
-    // given
-    await mkdir(join(dir, 'reviews'));
-    await writeFile(join(dir, 'reviews', 'MPL-1.json'), JSON.stringify(drafts));
-    const invoke = register(dir, decisions);
-    // when
-    const got = await invoke('findings:drafts', 'card');
-    // then
-    expect(got).toEqual({ data: drafts, error: null, fetchedAt: expect.any(String) as string });
-  });
-
-  test('findings:drafts returns the error text for a bad drafts file', async () => {
-    // given
-    await mkdir(join(dir, 'reviews'));
-    await writeFile(join(dir, 'reviews', 'MPL-1.json'), JSON.stringify({ ...drafts, version: 2 }));
-    const invoke = register(dir, decisions);
-    // when
-    const got = await invoke('findings:drafts', 'card');
-    // then
-    const error = 'reading review drafts: MPL-1.json is from a newer Maple';
-    expect(got).toEqual({ data: null, error, fetchedAt: null });
-    expect(logger.warn).toHaveBeenCalledWith('findings', 'failed', {
-      operation: 'findings:drafts',
-      tabId: 'card',
-      error,
-    });
-  });
-
-  test('findings:drafts returns no data for a planner tab', async () => {
-    // given
-    const invoke = register(dir, decisions);
-    // when
-    const got = await invoke('findings:drafts', 'planner');
-    // then
-    expect(got).toEqual({ data: null, error: null, fetchedAt: null });
   });
 
   test('ignores a decision a session wrote into the findings file', async () => {

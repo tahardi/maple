@@ -18,9 +18,9 @@ import { commentOnLine, replyToComment, resolveThread, reviewComments } from '@m
 import { ghRunner } from '@main/github/ghRunner';
 import { approveAndMerge, diffLines } from '@main/github/pr';
 import { submitReview } from '@main/github/submitReview';
-import { clearReviewDrafts } from '@main/findings/reviews/clearReviewDrafts';
-import { readReviewDrafts } from '@main/findings/reviews/readReviewDrafts';
-import { reviewDraftsSchema } from '@main/findings/reviews/reviewDraftsSchema';
+import { clearReviewDrafts } from '@main/review/drafts/clearReviewDrafts';
+import { readReviewDrafts } from '@main/review/drafts/readReviewDrafts';
+import { reviewDraftsSchema } from '@main/review/drafts/reviewDraftsSchema';
 import { mergeAll } from '@main/github/mergeAll';
 import { worktreePrs } from '@main/github/worktreePrs';
 import type { PrPoller } from '@main/github/PrPoller';
@@ -197,7 +197,7 @@ export function registerPr(deps: IpcDeps, logger: Logger = appLogger, events: Pr
           throw new Error('submitting review: Claude is working');
         }
         const { run, pr } = await openPrFor(tabId, 'submitting review');
-        const drafts = await readReviewDrafts(deps.runner, deps.findingsDir, cardKey);
+        const drafts = await readReviewDrafts(deps.runner, deps.reviewsDir, cardKey);
         if (!hasReviewDrafts(drafts)) {
           throw new Error(`submitting review: no review drafts for ${cardKey}`);
         }
@@ -209,7 +209,7 @@ export function registerPr(deps: IpcDeps, logger: Logger = appLogger, events: Pr
           record(tabId, (t) => events.reviewed(t, pr, event, drafts.comments.length));
           const { headSha } = drafts;
           logger.info('gh', 'reviewed', { tabId, repo: prRepo(pr.url), number: pr.number, event, headSha });
-          await clearReviewDrafts(deps.runner, deps.findingsDir, drafts).catch((err: unknown) => {
+          await clearReviewDrafts(deps.runner, deps.reviewsDir, drafts).catch((err: unknown) => {
             throw new Error(`submitting review: posted, but ${errorText(err)}`);
           });
         } finally {

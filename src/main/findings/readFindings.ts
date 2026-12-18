@@ -3,7 +3,7 @@ import type { FindingsFile } from '@shared/types/findings/findingsFile';
 import { readVmFile } from '@main/remote/readVmFile';
 import type { Runner } from '@main/remote/runner';
 import { findingsSchema } from './findingsSchema';
-import { versionOf } from './versionOf';
+import { versionOf } from '@main/review/drafts/versionOf';
 
 const KEY = /^[A-Z][A-Z0-9]*-\d+$/;
 

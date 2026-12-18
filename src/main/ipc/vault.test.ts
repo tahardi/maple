@@ -99,6 +99,7 @@ function register(vaultDir: () => Promise<string | null>) {
       jiraCreds: new Promise<never>(() => undefined),
       watchVault,
       findingsDir: '/tmp/maple/findings',
+      reviewsDir: '/tmp/maple/reviews',
       decisionsDir: '/tmp/maple/decisions',
       runner,
       home: '/home/dev',

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -25,12 +25,10 @@ describe('readReviewDrafts', () => {
   let dir = '';
   const runner = new LocalRunner();
 
-  const save = (content: unknown): Promise<void> =>
-    writeFile(join(dir, 'reviews', 'MPL-1.json'), JSON.stringify(content));
+  const save = (content: unknown): Promise<void> => writeFile(join(dir, 'MPL-1.json'), JSON.stringify(content));
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'maple-reviews-'));
-    await mkdir(join(dir, 'reviews'));
   });
 
   afterEach(async () => {
@@ -114,7 +112,7 @@ describe('readReviewDrafts', () => {
 
   test('rejects text that is not JSON without echoing it', async () => {
     // given
-    await writeFile(join(dir, 'reviews', 'MPL-1.json'), 'JIRA_TOKEN=secret-value');
+    await writeFile(join(dir, 'MPL-1.json'), 'JIRA_TOKEN=secret-value');
     // when
     const read = readReviewDrafts(runner, dir, 'MPL-1');
     // then
@@ -124,7 +122,7 @@ describe('readReviewDrafts', () => {
   test('rejects a symlink', async () => {
     // given
     await writeFile(join(dir, 'other.json'), JSON.stringify(file([])));
-    await symlink(join(dir, 'other.json'), join(dir, 'reviews', 'MPL-1.json'));
+    await symlink(join(dir, 'other.json'), join(dir, 'MPL-1.json'));
     // when
     const read = readReviewDrafts(runner, dir, 'MPL-1');
     // then

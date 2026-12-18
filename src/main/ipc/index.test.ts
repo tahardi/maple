@@ -82,6 +82,7 @@ describe('registerIpc', () => {
     jiraCreds: new Promise<never>(() => undefined),
     watchVault: () => undefined,
     findingsDir: '/tmp/maple/findings',
+    reviewsDir: '/tmp/maple/reviews',
     decisionsDir: '/tmp/maple/decisions',
     runner: fakeRunner(),
     home: '/home/dev',
@@ -181,7 +182,7 @@ describe('registerIpc', () => {
     { channel: 'pr:resolve', args: ['t1', 'PRRT_1', 'yes'] },
     { channel: 'pr:comments', args: [1] },
     { channel: 'pr:diffLines', args: [1] },
-    { channel: 'findings:drafts', args: [1] },
+    { channel: 'reviews:drafts', args: [1] },
     { channel: 'app:setNotifications', args: ['yes'] },
   ])('$channel rejects invalid arguments $args', async ({ channel, args }) => {
     // given

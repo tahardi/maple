@@ -139,6 +139,7 @@ function register(
       jiraCreds: new Promise<never>(() => undefined),
       watchVault: () => undefined,
       findingsDir: '/tmp/maple/findings',
+      reviewsDir: '/tmp/maple/reviews',
       decisionsDir: '/tmp/maple/decisions',
       runner: fakeRunner(),
       home: '/home/dev',
@@ -236,7 +237,7 @@ function reviewer(
   const sessions = { get: () => ({ ...eventTab, kind: 'card', review }), sendPrompt } as unknown as SessionManager;
   const status = { statuses: () => [{ tabId: 't1', dot }] } as unknown as StatusEngine;
   const submit = register('pr:submitReview', '/wt', sessions, { status, runner: fakeRunner({ exec }) });
-  return { submit, posts, written, sendPrompt };
+  return { submit, posts, written, sendPrompt, exec };
 }
 
 describe('registerPr', () => {
@@ -1213,10 +1214,12 @@ describe('registerPr', () => {
 
   test('pr:submitReview posts the drafts at the PR and clears them', async () => {
     // given
-    const { submit, posts, written, sendPrompt } = reviewer();
+    const { submit, posts, written, sendPrompt, exec } = reviewer();
     // when
     await submit('t1', 'APPROVE', reviewed);
     // then
+    const commands = exec.mock.calls.map(([cmd]) => cmd.join(' '));
+    expect(commands).toEqual(expect.arrayContaining([expect.stringContaining('/tmp/maple/reviews/DIG-44.json')]));
     expect(ghRunner).toHaveBeenCalledWith('tahardi/maple');
     expect(posts).toEqual([postDrafts]);
     expect(written).toEqual([{ ...reviewed, summary: '', comments: [] }]);

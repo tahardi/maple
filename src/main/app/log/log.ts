@@ -20,6 +20,7 @@ export type LogScope =
   | 'terminal'
   | 'vault'
   | 'findings'
+  | 'reviews'
   | 'events'
   | 'remote'
   | 'app';

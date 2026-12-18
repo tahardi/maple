@@ -46,7 +46,7 @@ describe('claude hooks', () => {
       createLogger(() => undefined),
     );
     const hooks = join(dir, 'hooksFile.json');
-    writeHooksFile(hooks, join(dir, 'findings'), join(dir, 'hooks.jsonl'), join(dir, 'wts'));
+    writeHooksFile(hooks, [join(dir, 'findings'), join(dir, 'reviews')], join(dir, 'hooks.jsonl'), join(dir, 'wts'));
     flags = ['--dangerously-skip-permissions', '--settings', hooks];
   });
 

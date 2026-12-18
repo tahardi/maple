@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -28,8 +28,6 @@ describe('clearReviewDrafts', () => {
   });
 
   test('empties the summary and comments and keeps the head', async () => {
-    // given
-    await mkdir(join(dir, 'reviews'));
     // when
     await clearReviewDrafts(runner, dir, drafts);
     // then

@@ -132,7 +132,7 @@ describe('writeHooksFile', () => {
 
   test('writes the four hooks and the sandbox block', async () => {
     // when
-    writeHooksFile(file, '/f', '/e/hooks.jsonl', wts);
+    writeHooksFile(file, ['/f'], '/e/hooks.jsonl', wts);
 
     // then
     const parsed = JSON.parse(await readFile(file, 'utf8')) as Hooks & { sandbox: unknown };
@@ -144,7 +144,7 @@ describe('writeHooksFile', () => {
 
   test('writes the same commands the VM managed settings hold', async () => {
     // when
-    writeHooksFile(file, '/f', '/e/hooks.jsonl', wts);
+    writeHooksFile(file, ['/f'], '/e/hooks.jsonl', wts);
 
     // then
     const parsed = JSON.parse(await readFile(file, 'utf8')) as Hooks;
@@ -155,19 +155,19 @@ describe('writeHooksFile', () => {
 
   test('pins the events file so a repo setting cannot move it', async () => {
     // when
-    writeHooksFile(file, '/f', '/home/me/.config/maple/hooks.jsonl', wts);
+    writeHooksFile(file, ['/f'], '/home/me/.config/maple/hooks.jsonl', wts);
 
     // then
     const parsed = JSON.parse(await readFile(file, 'utf8')) as { env: unknown };
     expect(parsed.env).toEqual({ MAPLE_HOOKS_FILE: '/home/me/.config/maple/hooks.jsonl' });
   });
 
-  test('turns the sandbox on with no escape hatch and allows writes to the findings dir', async () => {
+  test('turns the sandbox on with no escape hatch and allows writes to the given dirs', async () => {
     // given
-    const findingsDir = '/home/me/.config/maple/findings';
+    const writeDirs = ['/home/me/.config/maple/findings', '/home/me/.config/maple/reviews'];
 
     // when
-    writeHooksFile(file, findingsDir, '/e/hooks.jsonl', wts);
+    writeHooksFile(file, writeDirs, '/e/hooks.jsonl', wts);
 
     // then
     const parsed = JSON.parse(await readFile(file, 'utf8')) as { sandbox: unknown };
@@ -175,13 +175,13 @@ describe('writeHooksFile', () => {
       enabled: true,
       failIfUnavailable: true,
       allowUnsandboxedCommands: false,
-      filesystem: { allowWrite: [findingsDir], denyWrite: worktreeClaudePaths(wts) },
+      filesystem: { allowWrite: writeDirs, denyWrite: worktreeClaudePaths(wts) },
     });
   });
 
   test('denies Claude file tools in every worktree Claude folder and server file', async () => {
     // when
-    writeHooksFile(file, '/f', '/e/hooks.jsonl', wts);
+    writeHooksFile(file, ['/f'], '/e/hooks.jsonl', wts);
 
     // then
     const parsed = JSON.parse(await readFile(file, 'utf8')) as { permissions: unknown };
@@ -197,7 +197,7 @@ describe('writeHooksFile', () => {
 
   test('cleans a trailing slash off the worktrees dir in the file tool rules', async () => {
     // when
-    writeHooksFile(file, '/f', '/e/hooks.jsonl', `${wts}/`);
+    writeHooksFile(file, ['/f'], '/e/hooks.jsonl', `${wts}/`);
 
     // then
     const parsed = JSON.parse(await readFile(file, 'utf8')) as { permissions: { deny: string[] } };
@@ -211,10 +211,10 @@ describe('writeHooksFile', () => {
 
   test('replaces the file without leaving a temp file behind', () => {
     // given
-    writeHooksFile(file, '/f', '/e/hooks.jsonl', wts);
+    writeHooksFile(file, ['/f'], '/e/hooks.jsonl', wts);
 
     // when
-    writeHooksFile(file, '/f', '/e/hooks.jsonl', wts);
+    writeHooksFile(file, ['/f'], '/e/hooks.jsonl', wts);
 
     // then
     expect(readdirSync(dir)).toEqual(['hooksFile.json']);
@@ -225,7 +225,7 @@ describe('writeHooksFile', () => {
     const missing = join(dir, 'nested', 'maple', 'hooksFile.json');
 
     // when
-    writeHooksFile(missing, '/f', '/e/hooks.jsonl', wts);
+    writeHooksFile(missing, ['/f'], '/e/hooks.jsonl', wts);
 
     // then
     expect(JSON.parse(await readFile(missing, 'utf8'))).toHaveProperty('hooks.Stop');
