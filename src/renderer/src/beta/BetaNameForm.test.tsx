@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BetaNameForm } from './BetaNameForm';
+import styles from './BetaNameForm.module.css';
 
 function setup(busy = false) {
   const onStart = vi.fn();
@@ -23,16 +24,27 @@ describe('BetaNameForm', () => {
     expect(screen.getByRole('textbox', { name: 'Session name' })).toHaveAttribute('maxLength', '60');
   });
 
-  test('Start is disabled with a visible reason until a name is typed', async () => {
+  test('Start is disabled until a name is typed, and the box suggests typing one', async () => {
     // given
     setup();
+    const box = screen.getByRole('textbox', { name: 'Session name' });
     expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
-    expect(screen.getByText('Type a name first')).toBeVisible();
+    expect(box).toHaveAttribute('placeholder', 'Type a name first');
     // when
-    await userEvent.type(screen.getByRole('textbox', { name: 'Session name' }), 'x');
+    await userEvent.type(box, 'x');
     // then
     expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled();
-    expect(screen.queryByText('Type a name first')).not.toBeInTheDocument();
+  });
+
+  test('Start and Cancel sit in their own row below the name box', () => {
+    // given
+    setup();
+    // when
+    const row = screen.getByRole('button', { name: 'Start' }).parentElement;
+    // then
+    expect(row).toHaveClass(styles.actions);
+    expect(row).toContainElement(screen.getByRole('button', { name: 'Cancel' }));
+    expect(row).not.toContainElement(screen.getByRole('textbox', { name: 'Session name' }));
   });
 
   test.each(['Enter', 'Start'])('Enter or Start sends the trimmed name: %s', async (how) => {
