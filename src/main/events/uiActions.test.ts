@@ -45,9 +45,6 @@ describe('uiActionRecorder', () => {
     { channel: 'tabs:openCard', args: ['MPL', 'MPL-7'], refs: cardRefs },
     { channel: 'tabs:reviewCard', args: ['MPL', 'MPL-7'], refs: cardRefs },
     { channel: 'tabs:openVault', args: ['MPL'], refs: projectRefs },
-    { channel: 'tabs:openLearning', args: ['MPL'], refs: projectRefs },
-    { channel: 'learning:teach', args: ['MPL', 'Learning/Security/xss.md'], refs: projectRefs },
-    { channel: 'learning:fromFinding', args: ['t1', 'F1', 'now'], refs: tabRefs },
     { channel: 'findings:apply', args: ['t1'], refs: tabRefs },
     { channel: 'tabs:close', args: ['t1', false], refs: tabRefs },
     { channel: 'tabs:resume', args: ['t1'], refs: tabRefs },
@@ -66,15 +63,6 @@ describe('uiActionRecorder', () => {
 
     // then
     expect(append.mock.calls).toEqual([[refs, { channel, action: null, length: null }]]);
-  });
-
-  test('records learning:grade', () => {
-    // given
-    const { append, record } = setup();
-    // when
-    record('learning:grade', ['Learning/Security/xss.md', [0, 1, 2]]);
-    // then
-    expect(append.mock.calls).toEqual([[noRefs, { channel: 'learning:grade', action: null, length: null }]]);
   });
 
   test.each([

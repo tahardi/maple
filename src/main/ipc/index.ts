@@ -17,7 +17,6 @@ import { registerApp } from './app';
 import { registerConfig } from './config';
 import { registerFindings } from './findings';
 import { registerJira } from './jira';
-import { registerLearning } from './learning';
 import { registerPr } from './pr';
 import { registerPreflight } from './preflight';
 import { registerRepo } from './repo';
@@ -66,7 +65,6 @@ const registrars: readonly ((deps: IpcDeps) => void)[] = [
   registerTerminal,
   registerRepo,
   registerVault,
-  registerLearning,
   registerPr,
   registerFindings,
   registerReviews,

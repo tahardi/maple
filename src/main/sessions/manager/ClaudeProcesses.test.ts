@@ -159,10 +159,8 @@ describe('ClaudeProcesses', () => {
 
   test.each([
     { kind: 'card' as const, hooks: null, want: '/home/dev/.local/state/maple/findings' },
-    { kind: 'learning' as const, hooks: null, want: '/home/dev/.local/state/maple/findings' },
     { kind: 'vault' as const, hooks: null, want: undefined },
     { kind: 'card' as const, hooks: desktopHooks, want: '/tmp/maple/findings' },
-    { kind: 'learning' as const, hooks: desktopHooks, want: '/tmp/maple/findings' },
     { kind: 'vault' as const, hooks: desktopHooks, want: undefined },
   ])('launch gives MAPLE_FINDINGS_DIR to a $kind tab with hooks $hooks: $want', ({ kind, hooks, want }) => {
     // given
@@ -310,45 +308,36 @@ describe('ClaudeProcesses', () => {
     expect(spawnFn).not.toHaveBeenCalled();
   });
 
-  test.each([{ kind: 'vault' as const }, { kind: 'learning' as const }])(
-    'launch on a $kind tab starts in the VM home',
-    ({ kind }) => {
-      // given
-      const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' });
-      // when
-      processes.launch(tab(kind), { resume: false, prompt: null });
-      // then
-      expect(ptys[0].options.cwd).toBe('/home/dev');
-    },
-  );
+  test('launch on a vault tab starts in the VM home', () => {
+    // given
+    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' });
+    // when
+    processes.launch(tab('vault'), { resume: false, prompt: null });
+    // then
+    expect(ptys[0].options.cwd).toBe('/home/dev');
+  });
 
-  test.each([{ kind: 'vault' as const }, { kind: 'learning' as const }])(
-    'launch on a desktop $kind tab starts in the vault dir',
-    ({ kind }) => {
-      // given
-      const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, desktopHooks);
-      // when
-      processes.launch(tab(kind), { resume: false, prompt: null });
-      // then
-      expect(ptys[0].options.cwd).toBe('/tmp/vault');
-      expect(ptys[0].args[ptys[0].args.indexOf('-c') + 1]).toBe('/tmp/vault');
-    },
-  );
+  test('launch on a desktop vault tab starts in the vault dir', () => {
+    // given
+    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, desktopHooks);
+    // when
+    processes.launch(tab('vault'), { resume: false, prompt: null });
+    // then
+    expect(ptys[0].options.cwd).toBe('/tmp/vault');
+    expect(ptys[0].args[ptys[0].args.indexOf('-c') + 1]).toBe('/tmp/vault');
+  });
 
-  test.each([{ kind: 'vault' as const }, { kind: 'learning' as const }])(
-    'launch on a desktop $kind tab without a vaultDir throws',
-    ({ kind }) => {
-      // given
-      const { processes, spawnFn } = setup({ ...config, vaultDir: null }, desktopHooks);
-      // when
-      const launch = () => {
-        processes.launch(tab(kind), { resume: false, prompt: null });
-      };
-      // then
-      expect(launch).toThrow('starting session: no vaultDir in config');
-      expect(spawnFn).not.toHaveBeenCalled();
-    },
-  );
+  test('launch on a desktop vault tab without a vaultDir throws', () => {
+    // given
+    const { processes, spawnFn } = setup({ ...config, vaultDir: null }, desktopHooks);
+    // when
+    const launch = () => {
+      processes.launch(tab('vault'), { resume: false, prompt: null });
+    };
+    // then
+    expect(launch).toThrow('starting session: no vaultDir in config');
+    expect(spawnFn).not.toHaveBeenCalled();
+  });
 
   test('launch on a desktop planner tab starts in the planner dir', () => {
     // given

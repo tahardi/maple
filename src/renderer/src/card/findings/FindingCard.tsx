@@ -1,11 +1,9 @@
 import type { Finding } from '@shared/types/findings/finding';
-import type { LessonSummary } from '@shared/types/learning/lessonSummary';
 import { effectiveSeverity } from '@shared/findings/effectiveSeverity';
 import { Badge } from '@renderer/shell/blocks/Badge';
 import { Button } from '@renderer/shell/blocks/Button';
 import { AttackStory } from '@renderer/security/visual/AttackStory';
 import { DecisionBox } from './DecisionBox';
-import { LearnLink } from './LearnLink';
 import { SEVERITY_TONES } from './severityTones';
 import styles from './FindingCard.module.css';
 
@@ -13,11 +11,10 @@ type FindingCardProps = {
   tabId: string;
   finding: Finding;
   working: boolean;
-  lessons: readonly LessonSummary[];
   onCollapse: () => void;
 };
 
-export function FindingCard({ tabId, finding, working, lessons, onCollapse }: FindingCardProps) {
+export function FindingCard({ tabId, finding, working, onCollapse }: FindingCardProps) {
   const severity = effectiveSeverity(finding);
   const steps = finding.visual?.path;
   const section = (label: string, text: string) => (
@@ -50,7 +47,6 @@ export function FindingCard({ tabId, finding, working, lessons, onCollapse }: Fi
       <div className={styles.part} data-kind="decide" data-part="decide">
         <DecisionBox tabId={tabId} finding={finding} working={working} />
       </div>
-      <LearnLink tabId={tabId} finding={finding} working={working} lessons={lessons} />
     </article>
   );
 }

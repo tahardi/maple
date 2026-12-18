@@ -54,10 +54,10 @@ flowchart LR
 
 ## IPC Surface
 
-`window.maple` has thirteen areas: `config`, `preflight`, `jira`, `tabs`, `session`, `terminal`, `repo`, `vault`,
-`learning`, `pr`, `findings`, `reviews`, and `app`. `src/shared/api/mapleApi.ts` declares them as the `MapleApi` type
-and the `IPC_CHANNELS` table. Each area has one API file in `src/shared/api/` (for example `src/shared/api/session.ts`)
-and one handler file in `src/main/ipc/` (for example `src/main/ipc/session.ts`).
+`window.maple` has twelve areas: `config`, `preflight`, `jira`, `tabs`, `session`, `terminal`, `repo`, `vault`,
+`pr`, `findings`, `reviews`, and `app`. `src/shared/api/mapleApi.ts` declares them as the `MapleApi` type and the
+`IPC_CHANNELS` table. Each area has one API file in `src/shared/api/` (for example `src/shared/api/session.ts`) and
+one handler file in `src/main/ipc/` (for example `src/main/ipc/session.ts`).
 
 Every method is one of three channel kinds:
 
@@ -78,8 +78,8 @@ A **tab** is a saved record (`TabState`); a **session** is the Claude conversati
 `src/main/sessions/SessionManager.ts`, owns both and splits the work across `src/main/sessions/manager/`: the tab
 registry, the Claude processes, the worktree tracker, and the tab saver.
 
-**Opening.** Starting a card runs, inside `tmux new-session -A` in the VM in the project's `plannerDir` (vault and
-learning tabs use the VM home in the VM and `vaultDir` on the desktop):
+**Opening.** Starting a card runs, inside `tmux new-session -A` in the VM in the project's `plannerDir` (vault tabs
+use the VM home in the VM and `vaultDir` on the desktop):
 
 ```text
 claude --dangerously-skip-permissions --session-id <new uuid> | --resume <id>  [prompt]
@@ -90,7 +90,7 @@ A new card gets `--session-id` with a fresh uuid and the card prompt. Reopening 
 same id.
 Review on someone else's In Review card first checks out their PR branch in its own worktree, then opens a card tab
 marked as a review whose prompt is `/card KEY review`, and that tab is never auto-synced or merged from. The tmux
-session's environment carries `MAPLE_TAB_ID` and, for card and learning tabs, `MAPLE_FINDINGS_DIR` at
+session's environment carries `MAPLE_TAB_ID` and, for card tabs, `MAPLE_FINDINGS_DIR` at
 `~/.local/state/maple/findings` in the VM. Card tabs, review tabs included, also get `MAPLE_REVIEWS_DIR` at
 `~/.local/state/maple/reviews` in the VM, the folder their review drafts go in. No desktop variable or token crosses
 into the session; Claude in the VM uses the Jira bot token Xena installs.
@@ -100,7 +100,7 @@ reattaches to the same tmux session, up to three times in a row before it report
 VM link". Each try first reconnects; while the link is still down the try counts and no ssh starts. Output resets the
 count only once a launch has been up for 10 seconds, so the error a failed ssh prints does not.
 
-**Hooks.** Every session gets `MAPLE_HOOKS_FILE`, the events file its hooks append to: `~/.xena/hooks.jsonl` in the VM, or `hooks.jsonl` in the config dir under the local-runner switch with no remote block. Each hook is one `jq` command that reads Claude's stdin and appends one event line keyed on `MAPLE_TAB_ID`. Both the VM's managed settings and Maple's desktop hooks file also set `MAPLE_HOOKS_FILE` in their `env`, which outranks a repo's own settings, so a repo cannot point the hooks at another file. In the VM, Xena installs those commands as managed settings, which also turn the Bash sandbox on, and sessions get no `--settings`. On the desktop, Maple writes the same commands to its hooks file in the config dir and starts each session with `--settings <hooks file>`. The hooks file also forces the Bash sandbox and lets sessions write to Maple's findings folder, which `MAPLE_FINDINGS_DIR` names for card and learning tabs, and to its review drafts folder, which `MAPLE_REVIEWS_DIR` names for card tabs. Maple creates and empties the events file when it prepares the runner, then follows it with `src/main/sessions/hooks/hookEvents.ts`, which drops lines over 64 KB (the runner stops buffering a line once it passes that size), validates the rest, and hands each event to the status engine, the event recorder, and PR events. A Stop for a tab whose card lookup is still running, with no new prompt since it started, is dropped with one warning a minute, so a flood of forged events costs one Jira and GitHub lookup rather than one per line. A Stop that follows a new prompt during a lookup is held, and runs one more lookup when the first ends. Anything in the VM can write the file, so the worst a bad line can do is change status dots.
+**Hooks.** Every session gets `MAPLE_HOOKS_FILE`, the events file its hooks append to: `~/.xena/hooks.jsonl` in the VM, or `hooks.jsonl` in the config dir under the local-runner switch with no remote block. Each hook is one `jq` command that reads Claude's stdin and appends one event line keyed on `MAPLE_TAB_ID`. Both the VM's managed settings and Maple's desktop hooks file also set `MAPLE_HOOKS_FILE` in their `env`, which outranks a repo's own settings, so a repo cannot point the hooks at another file. In the VM, Xena installs those commands as managed settings, which also turn the Bash sandbox on, and sessions get no `--settings`. On the desktop, Maple writes the same commands to its hooks file in the config dir and starts each session with `--settings <hooks file>`. The hooks file also forces the Bash sandbox and lets sessions write to Maple's findings folder, which `MAPLE_FINDINGS_DIR` names for card tabs, and to its review drafts folder, which `MAPLE_REVIEWS_DIR` names for card tabs. Maple creates and empties the events file when it prepares the runner, then follows it with `src/main/sessions/hooks/hookEvents.ts`, which drops lines over 64 KB (the runner stops buffering a line once it passes that size), validates the rest, and hands each event to the status engine, the event recorder, and PR events. A Stop for a tab whose card lookup is still running, with no new prompt since it started, is dropped with one warning a minute, so a flood of forged events costs one Jira and GitHub lookup rather than one per line. A Stop that follows a new prompt during a lookup is held, and runs one more lookup when the first ends. Anything in the VM can write the file, so the worst a bad line can do is change status dots.
 
 **Worktrees.** For each card tab the worktree tracker watches `worktreesDir` for folders named after the card key. A
 card may have several worktrees; the tab keeps one selected.
@@ -184,9 +184,9 @@ The inputs:
 - **Stop with background tasks** stays `working`. `src/main/sessions/backgroundWait.ts` sorts the task kinds: a
   subagent or workflow waits until the next Stop; a shell task or a session cron waits at most
   `backgroundWaitMinutes`, then runs the Stop check.
-- **Stop check.** A Stop hook runs it from any dot, not only `working`. Planner, vault, and learning tabs go to
-  `idle`. A card tab looks up the card in Jira and its PRs from the PR poller, waiting for a fresh poll, with a 15 s
-  timeout each. Done is `merged`; In Review with at least one open PR and no failed checks on any open PR is `ready`;
+- **Stop check.** A Stop hook runs it from any dot, not only `working`. Planner and vault tabs go to `idle`. A card
+  tab looks up the card in Jira and its PRs from the PR poller, waiting for a fresh poll, with a 15 s timeout each.
+  Done is `merged`; In Review with at least one open PR and no failed checks on any open PR is `ready`;
   anything else, or a failed lookup, is `waiting`.
 - **Esc or Ctrl+C** typed while `working` (and not waiting on background tasks) runs the Stop check.
 - **Claude exits:** `working` becomes `idle`; other dots stay. A resume that exits within 5 s with no input starts fresh
@@ -217,8 +217,7 @@ user switches away while it is still `queued`.
   core count, and free memory for the start queue.
 - **Worktree watcher** (`src/main/git/worktreeWatcher.ts`): file-system watches, debounced 300 ms, on `worktreesDir`
   (to find a card's worktrees), on the shown worktree (to refresh its file changes), and on the vault.
-  The vault watch (`src/main/vault/vaultWatcher.ts`) is shared by the `vault` and `learning` IPC areas and sends
-  `vault.onChanged`.
+  The vault watch (`src/main/vault/vaultWatcher.ts`) serves the `vault` IPC area and sends `vault.onChanged`.
 - **Findings** (`src/main/findings/pollFindings.ts`): every 5 s, one command over the runner lists the findings dir. A
   change sends `findings:changed`, and the card tab re-reads its findings.
 - **Review drafts** (`src/main/review/drafts/pollReviewDrafts.ts`): every 5 s, one command over the runner lists the
@@ -268,8 +267,8 @@ user switches away while it is still `queued`.
 - `electron/`: Electron's own data, only when `MAPLE_CONFIG_DIR` is set.
 
 `config.json` and `state.json` each carry a format `version`; a file without one counts as version 1. `state.json` is
-at version 2, which added the `learning` tab kind; version 1 files load unchanged. At load,
-`src/main/util/upgrade.ts` upgrades an older file one version at a time. A `config.json` from a newer Maple is
+at version 2; version 1 files load unchanged, and a saved tab of the removed `learning` kind is dropped at load.
+At load, `src/main/util/upgrade.ts` upgrades an older file one version at a time. A `config.json` from a newer Maple is
 shown as a config error. A `state.json` from a newer Maple stays in place: Maple starts with no tabs, shows a notice
 naming the file, and does not save state that run.
 
@@ -295,26 +294,7 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
   its own.
 - **Hook**: a command Claude runs on an event such as Stop. Each one appends a line to the hook events file.
 - **Hook events file**: `hooks.jsonl`, which hooks append to and Maple follows through the runner.
-- **`idle`** (Idle): no turn has run since spawn, Claude exited mid-turn, or a planner, vault, or learning turn ended.
-- **Learning**: the pinned tab after Vault, shown when `vaultDir` is set. It lists the lesson notes in
-  `Learning/Security/`, one per kind of vulnerability, with their to-learn, learned, and comfortable states, and runs
-  its own Claude session in the vault. It is a tab of kind `learning`, one per project.
-- **Learning session**: the Learning tab's Claude session. It gets `MAPLE_FINDINGS_DIR` so it can read a finding.
-  Maple writes lessons through it with the prompt `/learn <note path>`, sent by Learn now on a finding or by Write
-  lesson on a note with pending work. Maple starts the tab with that prompt when it is closed, sends the prompt when it
-  is idle, and refuses while it is working or has exited.
-- **Learn now / Learn later**: buttons on each finding. Both add a dated entry with the PR link and the code to the
-  finding's lesson note, creating the note when needed, and record `lesson` on the finding in the findings file.
-  Learn now also asks the Learning session to write the lesson and opens the Learning tab on the note.
-- **Lesson note**: a vault note at `Learning/Security/<class>.md` whose frontmatter holds `status`, `comfortable`, quiz
-  `grades`, and review answers in `reviews`; Maple's `learning` IPC area lists them, sets `comfortable`, and adds
-  finding entries under `## Findings`. The Learn skill writes the `## Lesson` section and a tie-in paragraph under each
-  entry; a comfortable note gets only the tie-ins. A note with a `## Lesson` section opens as the lesson page: the
-  explanation, how an attack works, a step-by-step code walk in a read-only editor, a multiple-choice quiz, and the
-  findings. The main process parses the note's `maple-trace` and `maple-quiz` blocks and keeps the quiz answers until
-  grading; each graded attempt appends a dated grade, with the indexes of missed questions, and sets `status: learned`.
-  Each quiz ends with up to two review questions from other graded lesson notes, picked by Maple; each review answer is
-  saved to its own note's `reviews` and leaves the lesson's score alone.
+- **`idle`** (Idle): no turn has run since spawn, Claude exited mid-turn, or a planner or vault turn ended.
 - **`merged`** (Merged): the card is Done.
 - **Planner**: a project's Claude session in its `plannerDir`, shown in the Home tab's planner pane, for planning and
   suggesting batches of cards to start. It is a tab of kind `planner`.
@@ -336,7 +316,7 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 - **Start queue**: cards waiting to start until the working, load, memory, and pace limits allow.
 - **Status dot**: a tab's state, one of `working`, `waiting`, `ready`, `idle`, or `merged`.
 - **Sync state**: `queued` or `syncing` while auto-sync's merge-main prompt waits or runs; otherwise none.
-- **Tab**: an open session in the window: a card tab, a planner, a vault tab, or a learning tab. Saved in `state.json`.
+- **Tab**: an open session in the window: a card tab, a planner, or a vault tab. Saved in `state.json`.
 - **tmux session**: `maple-<tabId>` on the `maple` tmux server, the terminal that holds a tab's `claude` process.
 - **Vault**: the Obsidian vault at `vaultDir`. A vault tab runs Claude there; card tabs can browse it read-only.
 - **`waiting`** (Needs you): Claude stopped and needs the user, by a permission prompt or because the card is not

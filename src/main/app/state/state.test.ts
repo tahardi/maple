@@ -107,15 +107,27 @@ describe('state', () => {
     expect(result).toEqual({ state, warning: null, readOnly: false });
   });
 
-  test('keeps a learning tab', async () => {
+  test('drops a learning tab and keeps the others', async () => {
     // given
-    const learningTab = { ...savedState.tabs[0], kind: 'learning' as const, cardKey: null, worktreePath: null };
-    const state = { ...savedState, tabs: [learningTab] };
-    await saveState(state, dir);
+    const learningTab = {
+      id: 'learn-1',
+      projectKey: 'DIG',
+      kind: 'learning',
+      cardKey: null,
+      sessionId: 'session-2',
+      worktreePath: null,
+      worktreePaths: [],
+    };
+    const saved = {
+      ...savedState,
+      tabs: [learningTab, savedState.tabs[0]],
+      seen: { 'tab-1': 'waiting', 'learn-1': 'idle' },
+    };
+    await writeFile(join(dir, 'state.json'), JSON.stringify(saved));
     // when
     const result = await loadState(dir);
     // then
-    expect(result).toEqual({ state, warning: null, readOnly: false });
+    expect(result).toEqual({ state: savedState, warning: null, readOnly: false });
   });
 
   test('loads a version 1 file as version 2', async () => {

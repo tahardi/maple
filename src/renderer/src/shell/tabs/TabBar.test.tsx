@@ -77,7 +77,7 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Vault', 'Learning', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Vault', 'BEAR-1', 'BEAR-2']);
   });
 
   test('clicking Vault opens the project vault tab and activates it', async () => {
@@ -112,50 +112,12 @@ describe('TabBar', () => {
     expect(openVault).not.toHaveBeenCalled();
   });
 
-  test.each([
-    { vault: 'set', config: VAULT_CONFIG, want: ['Home', 'Vault', 'Learning'] },
-    { vault: 'unset', config: FAKE_CONFIG, want: ['Home'] },
-  ])('shows Learning after Vault only when vaultDir is set ($vault)', ({ config, want }) => {
-    // given
-    useMaple.setState({ config });
-    // when
-    render(<TabBar />);
-    // then
-    expect(
-      screen
-        .getAllByRole('tab')
-        .map((t) => t.textContent)
-        .filter((label) => !label.startsWith('BEAR')),
-    ).toEqual(want);
-  });
-
-  test('clicking Learning opens or activates the learning tab', async () => {
-    // given
-    const activate = vi.fn();
-    const openLearning = vi.fn(() => Promise.resolve(tab('learning-BEAR', 'BEAR', 'learning', null)));
-    fakeMaple({ tabs: { openLearning } });
-    useMaple.setState({ config: VAULT_CONFIG, activate });
-    const { rerender } = render(<TabBar />);
-    await userEvent.click(screen.getByRole('tab', { name: 'Learning' }));
-    useMaple.setState({ tabs: [...useMaple.getState().tabs, tab('learning-BEAR', 'BEAR', 'learning', null)] });
-    rerender(<TabBar />);
-    // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Learning' }));
-    // then
-    expect(openLearning).toHaveBeenCalledTimes(1);
-    expect(openLearning).toHaveBeenCalledWith('BEAR');
-    expect(activate.mock.calls).toEqual([['learning-BEAR'], ['learning-BEAR']]);
-  });
-
-  test.each([
-    { kind: 'vault' as const, label: 'Vault' },
-    { kind: 'learning' as const, label: 'Learning' },
-  ])('an open $kind tab shows no dot and no close button while its session works', ({ kind, label }) => {
+  test('an open vault tab shows no dot and no close button while its session works', () => {
     // given
     useMaple.setState({
       config: VAULT_CONFIG,
       activeTabId: 'p1',
-      tabs: [...useMaple.getState().tabs, tab('p1', 'BEAR', kind, null)],
+      tabs: [...useMaple.getState().tabs, tab('p1', 'BEAR', 'vault', null)],
       statuses: {
         p1: { tabId: 'p1', dot: 'working', sessionAlive: true, exitCode: null, resumeFailed: false, sync: null },
       },
@@ -163,14 +125,14 @@ describe('TabBar', () => {
     // when
     render(<TabBar />);
     // then
-    const pinned = screen.getByRole('tab', { name: label });
+    const pinned = screen.getByRole('tab', { name: 'Vault' });
     expect(pinned.querySelector('[data-dot]')).toBeNull();
     expect(pinned).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByRole('button', { name: `Close ${label}` })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close Vault' })).not.toBeInTheDocument();
   });
 
   test.each([
-    { vault: 'set', config: VAULT_CONFIG, pinned: ['Home', 'Vault', 'Learning'] },
+    { vault: 'set', config: VAULT_CONFIG, pinned: ['Home', 'Vault'] },
     { vault: 'unset', config: FAKE_CONFIG, pinned: ['Home'] },
   ])('with the vault $vault, pinned tabs sit before the divider and card tabs after it', ({ config, pinned }) => {
     // given
@@ -216,23 +178,18 @@ describe('TabBar', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  test.each([
-    { name: 'Vault', method: 'openVault', channel: 'tabs:openVault', reason: 'opening vault: no vaultDir in config' },
-    {
-      name: 'Learning',
-      method: 'openLearning',
-      channel: 'tabs:openLearning',
-      reason: 'opening learning: no vaultDir in config',
-    },
-  ] as const)('shows why the $name tab failed to open', async ({ name, method, channel, reason }) => {
+  test('shows why the Vault tab failed to open', async () => {
     // given
     const activate = vi.fn();
-    const open = vi.fn(() => Promise.reject(new Error(`Error invoking remote method '${channel}': Error: ${reason}`)));
-    fakeMaple({ tabs: { [method]: open } });
+    const reason = 'opening vault: no vaultDir in config';
+    const openVault = vi.fn(() =>
+      Promise.reject(new Error(`Error invoking remote method 'tabs:openVault': Error: ${reason}`)),
+    );
+    fakeMaple({ tabs: { openVault } });
     useMaple.setState({ config: VAULT_CONFIG, activate });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vault' }));
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent(new RegExp(`^${reason}$`));
     expect(activate).not.toHaveBeenCalled();

@@ -56,7 +56,6 @@ const finding = z.object({
     })
     .nullable(),
   severityOverride: z.enum(['high', 'medium', 'low']).nullable(),
-  lesson: z.object({ note: z.string().max(4096), mode: z.enum(['now', 'later']), at: time }).optional(),
 });
 
 export const findingsSchema: z.ZodType<FindingsFile> = z.object({
