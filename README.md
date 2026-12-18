@@ -159,7 +159,7 @@ Maple runs Claude sessions with permissions skipped and holds a Jira token, so i
 - `git` and `gh` run with argument arrays, never through a shell. Commands for the VM, `claude` included, are shell-quoted argument by argument before ssh sends them.
 - Claude hooks append to an events file Maple follows through the runner; Maple validates every line and drops oversized ones.
 - Terminal clipboard writes (OSC 52) from the VM reach the desktop clipboard. Clipboard reads are never answered.
-- Outside Markdown has no raw HTML. Code blocks in it are drawn as escaped HTML by Monaco's colorizer.
+- Markdown from outside Maple, such as cards and PR comments, renders with no raw HTML, and its code blocks are drawn as escaped HTML by Monaco's colorizer.
 - The main process does not check which frame sent an IPC call.
 - SSH pins the host key, ignores ssh config, turns off agent and X11 forwarding, and caps each command's output size and time. Terminal streams have no such cap, and any desktop process running as Taylor can reuse the open SSH connection.
 - git in the VM runs with fsmonitor off, repo filters blanked, and lazy fetching off, and worktree paths are checked with `realpath`.

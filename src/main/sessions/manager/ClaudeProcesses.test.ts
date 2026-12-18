@@ -258,6 +258,20 @@ describe('ClaudeProcesses', () => {
     );
   });
 
+  test('launch with desktop hooks lets the sandbox write only the review drafts folder', async () => {
+    // given
+    const { processes } = setup(config, desktopHooks);
+
+    // when
+    processes.launch(tab('card'), { resume: false, prompt: null });
+
+    // then
+    const parsed = JSON.parse(await readFile(desktopHooks.file, 'utf8')) as {
+      sandbox: { filesystem: { allowWrite: string[] } };
+    };
+    expect(parsed.sandbox.filesystem.allowWrite).toEqual([desktopHooks.reviewsDir]);
+  });
+
   test('launch again covers a worktree created after the first launch', async () => {
     // given
     const { processes } = setup(config, desktopHooks);
