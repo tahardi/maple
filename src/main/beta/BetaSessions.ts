@@ -45,13 +45,15 @@ export class BetaSessions {
     const name = `Beta: ${text}`;
     const { paths, failures } = await this.prepare();
     const session = { sessionId: this.deps.uuid(), name, startedAt: this.deps.now() };
-    const tabId = await this.save({ current: session.sessionId, sessions: [session, ...this.file.sessions] });
-    return this.deps.sessions.switchBeta(projectKey, tabId, {
+    const tabId = this.tabId();
+    const tab = await this.deps.sessions.switchBeta(projectKey, tabId, {
       sessionId: session.sessionId,
       name,
       resume: false,
       prompt: betaPrompt(name, paths, failures),
     });
+    await this.save({ tabId, current: session.sessionId, sessions: [session, ...this.file.sessions] });
+    return tab;
   }
 
   async resume(projectKey: string, sessionId: string): Promise<TabState> {
@@ -60,13 +62,15 @@ export class BetaSessions {
       throw new Error(`resuming beta session: ${sessionId} is not a Beta session`);
     }
     await this.prepare();
-    const tabId = await this.save({ current: sessionId, sessions: this.file.sessions });
-    return this.deps.sessions.switchBeta(projectKey, tabId, {
+    const tabId = this.tabId();
+    const tab = await this.deps.sessions.switchBeta(projectKey, tabId, {
       sessionId,
       name: session.name,
       resume: true,
       prompt: null,
     });
+    await this.save({ tabId, current: sessionId, sessions: this.file.sessions });
+    return tab;
   }
 
   private async prepare(): Promise<{ paths: string[]; failures: string[] }> {
@@ -86,11 +90,15 @@ export class BetaSessions {
     return { paths: plans.map((plan) => plan.path), failures };
   }
 
-  private async save(change: Pick<BetaFile, 'current' | 'sessions'>): Promise<string> {
+  private tabId(): string {
     const tabId = this.file.tabId ?? this.deps.uuid();
-    const next: BetaFile = { ...this.file, ...change, tabId };
+    this.file = { ...this.file, tabId };
+    return tabId;
+  }
+
+  private async save(change: Pick<BetaFile, 'tabId' | 'current' | 'sessions'>): Promise<void> {
+    const next: BetaFile = { ...this.file, ...change };
     await saveBeta(next, this.deps.dir);
     this.file = next;
-    return tabId;
   }
 }

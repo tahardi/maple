@@ -144,10 +144,16 @@ describe('BetaSessions', () => {
       { sessionId: 'b', name: 'Beta: b', startedAt: 2 },
       { sessionId: 'a', name: 'Beta: a', startedAt: 1 },
     ];
-    const { beta, switchBeta } = setup(dir, { ...empty, tabId: 'tab', current: 'b', sessions });
+    const { beta, switchBeta, run } = setup(dir, { ...empty, tabId: 'tab', current: 'b', sessions });
     // when
     await beta.resume('DIG', 'a');
     // then
+    const adds = run.mock.calls.map(([cmd]) => cmd).filter((cmd) => cmd.includes('worktree'));
+    expect(adds).toEqual([
+      expect.arrayContaining([MAPLE, 'origin/beta']),
+      expect.arrayContaining([DOTCLAUDE, 'origin/beta']),
+    ]);
+    expect(Math.max(...run.mock.invocationCallOrder)).toBeLessThan(switchBeta.mock.invocationCallOrder[0]);
     expect(switchBeta).toHaveBeenCalledWith('DIG', 'tab', {
       sessionId: 'a',
       name: 'Beta: a',
@@ -204,5 +210,19 @@ describe('BetaSessions', () => {
     // then
     expect(list.current).toBe('uuid-3');
     expect(list.sessions.map((s) => s.name)).toEqual(['Beta: second', 'Beta: first']);
+  });
+
+  test('start that fails to launch leaves beta.json unchanged', async () => {
+    // given
+    const old = { sessionId: 'old', name: 'Beta: old', startedAt: 1 };
+    const initial: BetaFile = { ...empty, tabId: 'tab', current: 'old', sessions: [old] };
+    const { beta, switchBeta } = setup(dir, initial);
+    switchBeta.mockRejectedValueOnce(new Error('starting session: spawn failed'));
+    // when
+    const start = beta.start('DIG', 'x');
+    // then
+    await expect(start).rejects.toThrow('starting session: spawn failed');
+    expect(await loadBeta(dir)).toEqual(empty);
+    expect(beta.list()).toEqual({ current: 'old', sessions: [old] });
   });
 });

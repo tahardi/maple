@@ -157,6 +157,9 @@ export class SessionManager extends EventEmitter<Events> {
   }
 
   async startFresh(tabId: string): Promise<void> {
+    if (this.tabs.require(tabId).kind === 'beta') {
+      throw new Error('starting fresh: start a new Beta session from New session in the Beta tab');
+    }
     await this.processes.kill(tabId);
     const tab = { ...this.tabs.require(tabId), sessionId: this.deps.uuid() };
     this.tabs.update(tab);

@@ -79,6 +79,38 @@ describe('TabBar', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  test('a failed Beta start closes the dialog and shows the error', async () => {
+    // given
+    const activate = vi.fn();
+    const startBeta = vi.fn(() => Promise.reject(new Error('starting beta session: no VM')));
+    fakeMaple({ tabs: { startBeta } });
+    useMaple.setState({ activate });
+    render(<TabBar />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Beta' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New Beta session' });
+    // when
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Session name' }), 'x{Enter}');
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('starting beta session: no VM');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(activate).not.toHaveBeenCalled();
+  });
+
+  test('a failed Beta open shows the error', async () => {
+    // given
+    const activate = vi.fn();
+    const openBeta = vi.fn(() => Promise.reject(new Error('resuming beta session: x is not a Beta session')));
+    fakeMaple({ tabs: { openBeta } });
+    useMaple.setState({ activate });
+    render(<TabBar />);
+    // when
+    await userEvent.click(screen.getByRole('tab', { name: 'Beta' }));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('resuming beta session: x is not a Beta session');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(activate).not.toHaveBeenCalled();
+  });
+
   test('Beta with a session activates the beta tab', async () => {
     // given
     const activate = vi.fn();

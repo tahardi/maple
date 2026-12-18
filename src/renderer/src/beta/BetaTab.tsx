@@ -12,6 +12,7 @@ export function BetaTab({ tab }: { tab: TabState }) {
   const [list, setList] = useState<BetaList>({ current: null, sessions: [] });
   const [naming, setNaming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,16 +34,19 @@ export function BetaTab({ tab }: { tab: TabState }) {
     };
   }, [tab.sessionId]);
 
-  const run = (work: Promise<TabState>) => {
+  const run = (work: Promise<TabState>, sessionId: string | null) => {
     setBusy(true);
+    setOpening(sessionId);
     setError(null);
     work.then(
       () => {
         setBusy(false);
+        setOpening(null);
         setNaming(false);
       },
       (err: unknown) => {
         setBusy(false);
+        setOpening(null);
         setError(errorText(err));
       },
     );
@@ -61,7 +65,7 @@ export function BetaTab({ tab }: { tab: TabState }) {
           <BetaNameForm
             busy={busy}
             onStart={(text) => {
-              run(window.maple.tabs.startBeta(tab.projectKey, text));
+              run(window.maple.tabs.startBeta(tab.projectKey, text), null);
             }}
             onCancel={() => {
               setNaming(false);
@@ -84,11 +88,13 @@ export function BetaTab({ tab }: { tab: TabState }) {
             type="button"
             className={styles.session}
             aria-current={session.sessionId === list.current ? 'true' : undefined}
+            aria-busy={opening === session.sessionId ? true : undefined}
+            disabled={opening !== null}
             onClick={() => {
-              run(window.maple.tabs.resumeBeta(tab.projectKey, session.sessionId));
+              run(window.maple.tabs.resumeBeta(tab.projectKey, session.sessionId), session.sessionId);
             }}
           >
-            <span>{session.name}</span>
+            <span>{opening === session.sessionId ? 'Opening…' : session.name}</span>
             <span className={styles.date}>{new Date(session.startedAt).toLocaleDateString()}</span>
           </button>
         ))}

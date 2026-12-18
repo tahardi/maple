@@ -792,6 +792,18 @@ describe('SessionManager', () => {
     expect(ptys[1].options.cwd).toBe('/home/dev');
   });
 
+  test('startFresh on a beta tab throws and spawns nothing', async () => {
+    // given
+    const { manager, spawnFn } = setup();
+    await manager.switchBeta('DIG', 'beta-tab', { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: null });
+    // when
+    const fresh = manager.startFresh('beta-tab');
+    // then
+    await expect(fresh).rejects.toThrow('starting fresh: start a new Beta session from New session in the Beta tab');
+    expect(spawnFn).toHaveBeenCalledTimes(1);
+    expect(manager.get('beta-tab')?.sessionId).toBe('b-1');
+  });
+
   test('close on a vault tab saves no closed session', async () => {
     // given
     const { manager, save } = setup({}, vaultConfig);
@@ -1355,5 +1367,24 @@ describe('SessionManager', () => {
     expect(halo).toEqual(dig);
     expect(manager.list()).toHaveLength(1);
     expect(spawnFn).toHaveBeenCalledTimes(1);
+  });
+
+  test('switchBeta drops a new beta tab when its launch fails', async () => {
+    // given
+    const { manager, spawnFn } = setup();
+    vi.mocked(spawnFn).mockImplementationOnce(() => {
+      throw new Error('starting session: spawn failed');
+    });
+    // when
+    const run = manager.switchBeta('DIG', 'beta-tab', {
+      sessionId: 'b-1',
+      name: 'Beta: x',
+      resume: false,
+      prompt: null,
+    });
+    // then
+    await expect(run).rejects.toThrow('starting session: spawn failed');
+    expect(manager.list()).toEqual([]);
+    expect(manager.betaTab()).toBeNull();
   });
 });

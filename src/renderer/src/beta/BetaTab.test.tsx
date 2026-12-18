@@ -77,6 +77,26 @@ describe('BetaTab', () => {
     expect(resumeBeta).toHaveBeenCalledWith('BEAR', 'b-1');
   });
 
+  test('a failed resume shows the error', async () => {
+    // given
+    setup({ resumeBeta: vi.fn(() => Promise.reject(new Error('resuming beta session: no VM'))) });
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: /Beta: first/ }));
+    // then
+    expect(await screen.findByText('resuming beta session: no VM')).toBeVisible();
+  });
+
+  test('the session rows are disabled and the picked one says Opening… while a resume runs', async () => {
+    // given
+    setup({ resumeBeta: vi.fn(() => new Promise<never>(() => undefined)) });
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: /Beta: first/ }));
+    // then
+    const nav = screen.getByRole('navigation', { name: 'Beta sessions' });
+    expect(within(nav).getByRole('button', { name: /Opening…/ })).toBeDisabled();
+    expect(within(nav).getByRole('button', { name: /Beta: second/ })).toBeDisabled();
+  });
+
   test('a failed start shows the error', async () => {
     // given
     setup({ startBeta: vi.fn(() => Promise.reject(new Error('starting beta session: no VM'))) });

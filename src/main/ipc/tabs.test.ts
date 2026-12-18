@@ -594,6 +594,16 @@ describe('registerTabs', () => {
     expect(got).toEqual(tab);
   });
 
+  test('tabs:resumeBeta rejects a session id that is not a uuid', () => {
+    // given
+    const { beta } = setup();
+    // when
+    const run = () => invoke('tabs:resumeBeta', 'DIG', '../x');
+    // then
+    expect(run).toThrow('handling tabs:resumeBeta: arguments are invalid');
+    expect(beta.resume).not.toHaveBeenCalled();
+  });
+
   test('tabs:openBeta opens the current session', async () => {
     // given
     const { beta } = setup();
