@@ -47,7 +47,6 @@ function tab(kind: TabState['kind'], projectKey = 'DIG'): TabState {
 const desktopHooks: DesktopHooks = {
   file: '/tmp/maple/hooksFile.json',
   events: '/tmp/maple/hooks.jsonl',
-  findingsDir: '/tmp/maple/findings',
   reviewsDir: '/tmp/maple/reviews',
 };
 
@@ -131,7 +130,6 @@ describe('ClaudeProcesses', () => {
     const env = {
       MAPLE_TAB_ID: 't1',
       MAPLE_HOOKS_FILE: '/home/dev/.xena/hooks.jsonl',
-      MAPLE_FINDINGS_DIR: '/home/dev/.local/state/maple/findings',
       MAPLE_REVIEWS_DIR: '/home/dev/.local/state/maple/reviews',
     };
     const claude = ['claude', ...base, '--session-id', 's1', '/card DIG-44'];
@@ -158,18 +156,18 @@ describe('ClaudeProcesses', () => {
   });
 
   test.each([
-    { kind: 'card' as const, hooks: null, want: '/home/dev/.local/state/maple/findings' },
-    { kind: 'vault' as const, hooks: null, want: undefined },
-    { kind: 'card' as const, hooks: desktopHooks, want: '/tmp/maple/findings' },
-    { kind: 'vault' as const, hooks: desktopHooks, want: undefined },
-  ])('launch gives MAPLE_FINDINGS_DIR to a $kind tab with hooks $hooks: $want', ({ kind, hooks, want }) => {
+    { kind: 'card' as const, hooks: null },
+    { kind: 'vault' as const, hooks: null },
+    { kind: 'card' as const, hooks: desktopHooks },
+    { kind: 'vault' as const, hooks: desktopHooks },
+  ])('launch gives no MAPLE_FINDINGS_DIR to a $kind tab with hooks $hooks', ({ kind, hooks }) => {
     // given
     const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, hooks);
     // when
     processes.launch(tab(kind), { resume: false, prompt: null });
     // then
     const assignments = ptys[0].args.filter((arg) => arg.startsWith('MAPLE_FINDINGS_DIR='));
-    expect(assignments).toEqual(want === undefined ? [] : [`MAPLE_FINDINGS_DIR=${want}`]);
+    expect(assignments).toEqual([]);
   });
 
   test.each([
@@ -216,7 +214,7 @@ describe('ClaudeProcesses', () => {
   );
 
   test.each([{ resume: false }, { resume: true }])(
-    'launch with desktop hooks passes the hooks settings, events file, and desktop findings and review drafts dirs: resume $resume',
+    'launch with desktop hooks passes the hooks settings, events file, and desktop review drafts dir: resume $resume',
     ({ resume }) => {
       // given
       const { processes, spawnFn } = setup(config, desktopHooks);
@@ -226,7 +224,6 @@ describe('ClaudeProcesses', () => {
       const env = {
         MAPLE_TAB_ID: 't1',
         MAPLE_HOOKS_FILE: '/tmp/maple/hooks.jsonl',
-        MAPLE_FINDINGS_DIR: '/tmp/maple/findings',
         MAPLE_REVIEWS_DIR: '/tmp/maple/reviews',
       };
       const claude = [

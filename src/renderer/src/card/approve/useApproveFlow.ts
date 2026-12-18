@@ -25,7 +25,6 @@ export function useApproveFlow(
   tabId: string,
   review: Review | null,
   unviewed: number,
-  undecided: number,
   blocked: boolean,
   shownUrl: string | null,
   open: readonly PrInfo[],
@@ -65,7 +64,6 @@ export function useApproveFlow(
     dialog: asking
       ? approveConfirm({
           prs: items,
-          undecided,
           unviewed,
         })
       : null,

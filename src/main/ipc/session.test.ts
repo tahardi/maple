@@ -54,9 +54,7 @@ function setup() {
     jira: new Promise<never>(() => undefined),
     jiraCreds: new Promise<never>(() => undefined),
     watchVault: () => undefined,
-    findingsDir: '/tmp/maple/findings',
     reviewsDir: '/tmp/maple/reviews',
-    decisionsDir: '/tmp/maple/decisions',
     runner: fakeRunner(),
     home: '/home/dev',
   });

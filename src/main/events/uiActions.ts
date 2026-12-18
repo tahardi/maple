@@ -19,9 +19,6 @@ const RECORDED_CHANNELS: ReadonlySet<string> = new Set([
   'session:sendPrompt',
   'jira:moveToSprint',
   'jira:report',
-  'findings:decide',
-  'findings:override',
-  'findings:apply',
 ]);
 
 type Entry = [EventRefs, UiActionData];

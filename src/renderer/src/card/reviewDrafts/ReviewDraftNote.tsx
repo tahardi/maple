@@ -1,6 +1,6 @@
-import type { Severity } from '@shared/types/findings/severity';
+import type { Severity } from '@shared/types/reviews/severity';
 import type { DraftComment } from '@shared/types/reviews/draftComment';
-import { SEVERITY_TONES } from '@renderer/card/findings/severityTones';
+import { SEVERITY_TONES } from './severityTones';
 import { Badge } from '@renderer/shell/blocks/Badge';
 import styles from './ReviewDraftNote.module.css';
 

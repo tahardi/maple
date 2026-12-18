@@ -8,7 +8,6 @@ import { useApproveFlow } from './useApproveFlow';
 type Props = {
   review: Review | null;
   unviewed: number;
-  undecided?: number;
   blocked?: boolean;
   shownUrl?: string | null;
   open?: readonly PrInfo[];
@@ -41,12 +40,11 @@ function reviewAt(headSha: string): Review {
 
 function renderFlow(initialProps: Props) {
   return renderHook(
-    ({ review, unviewed, undecided, blocked, shownUrl, open }: Props) =>
+    ({ review, unviewed, blocked, shownUrl, open }: Props) =>
       useApproveFlow(
         't1',
         review,
         unviewed,
-        undecided ?? 0,
         blocked ?? false,
         shownUrl === undefined ? SHOWN_URL : shownUrl,
         open ?? [shown],
@@ -115,25 +113,17 @@ describe('useApproveFlow', () => {
   });
 
   test.each([
-    { name: 'nothing open', undecided: 0, unviewed: 0, body: MERGES, danger: false },
-    {
-      name: 'two undecided findings',
-      undecided: 2,
-      unviewed: 0,
-      body: `2 findings not decided. ${MERGES}`,
-      danger: true,
-    },
+    { name: 'nothing open', unviewed: 0, body: MERGES, danger: false },
     {
       name: 'two unviewed files',
-      undecided: 0,
       unviewed: 2,
       body: `2 changed files not viewed. ${MERGES}`,
       danger: true,
     },
-  ])('approve with $name always asks first', ({ undecided, unviewed, body, danger }) => {
+  ])('approve with $name always asks first', ({ unviewed, body, danger }) => {
     // given
     const approve = fakeApprove();
-    const { result } = renderFlow({ review: reviewAt('h1'), unviewed, undecided });
+    const { result } = renderFlow({ review: reviewAt('h1'), unviewed });
     // when
     act(() => {
       result.current.approve();
@@ -143,14 +133,14 @@ describe('useApproveFlow', () => {
     expect(approve).not.toHaveBeenCalled();
   });
 
-  test('confirm merges with undecided findings', () => {
+  test('confirm merges with unviewed files', () => {
     // given
     const approve = fakeApprove();
-    const { result } = renderFlow({ review: reviewAt('h1'), unviewed: 0, undecided: 1 });
+    const { result } = renderFlow({ review: reviewAt('h1'), unviewed: 1 });
     act(() => {
       result.current.approve();
     });
-    expect(result.current.dialog?.body).toBe(`1 finding not decided. ${MERGES}`);
+    expect(result.current.dialog?.body).toBe(`1 changed file not viewed. ${MERGES}`);
     // when
     act(() => {
       result.current.confirm();

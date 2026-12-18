@@ -97,7 +97,6 @@ function wrappedCard(tabId: string, claude: string[]): string[] {
   const env = {
     MAPLE_TAB_ID: tabId,
     MAPLE_HOOKS_FILE: HOOKS_FILE,
-    MAPLE_FINDINGS_DIR: '/home/dev/.local/state/maple/findings',
     MAPLE_REVIEWS_DIR: '/home/dev/.local/state/maple/reviews',
   };
   return ['tmux', ...tmuxArgs(`maple-${tabId}`, TMUX_CONF, '/tmp/dig-days', env, ['claude', ...claude])];

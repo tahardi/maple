@@ -7,7 +7,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CardHeader } from './CardHeader';
 import css from './CardHeader.module.css?raw';
-import styles from './CardHeader.module.css';
 
 const card: Card = {
   key: 'MPL-20',
@@ -55,9 +54,6 @@ const base = {
   reviewedSha: null,
   reviewUpdated: false,
   onOpenPr: vi.fn(),
-  findingsLabel: null,
-  findingsNeedYou: false,
-  onOpenFindings: vi.fn(),
 };
 
 describe('CardHeader', () => {
@@ -330,38 +326,6 @@ describe('CardHeader', () => {
     // then
     expect(screen.queryByText(/ddddddd|Updated to/)).toBeNull();
   });
-
-  test('the findings button comes right after the CI badge', () => {
-    // given
-    const ci = <span data-testid="ci">CI</span>;
-    const props = { ...base, card, pr: fetched(pr), ci, findingsLabel: 'Findings (2)' };
-    // when
-    render(<CardHeader {...props} />);
-    // then
-    expect(screen.getByTestId('ci').nextElementSibling).toBe(screen.getByRole('button', { name: 'Findings (2)' }));
-  });
-
-  test('the findings button shows without a PR', () => {
-    // given
-    const props = { ...base, card, pr: null, findingsLabel: 'Findings (1)' };
-    // when
-    render(<CardHeader {...props} />);
-    // then
-    expect(screen.getByRole('button', { name: 'Findings (1)' })).toBeInTheDocument();
-  });
-
-  test.each([{ needYou: true }, { needYou: false }])(
-    'the findings button with findingsNeedYou $needYou has the warning class $needYou',
-    ({ needYou }) => {
-      // given
-      const props = { ...base, card, findingsLabel: 'Findings (2)', findingsNeedYou: needYou };
-      // when
-      render(<CardHeader {...props} />);
-      // then
-      const button = screen.getByRole('button', { name: 'Findings (2)' });
-      expect(button.classList.contains(styles.needsYou)).toBe(needYou);
-    },
-  );
 
   test('shows a Review badge on a review tab', () => {
     // given

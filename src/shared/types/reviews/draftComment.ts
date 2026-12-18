@@ -1,4 +1,4 @@
-import type { Severity } from '../findings/severity';
+import type { Severity } from './severity';
 
 export type DraftComment = {
   id: string;
