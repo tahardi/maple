@@ -25,6 +25,7 @@ make test-all  # run test-unit, test-live, and test-e2e
 make clean  # delete node_modules and build and test output
 make run     # start the app in development mode (needs a display, so not in the sandbox)
 make try  # start a separate Maple with its own tabs and sessions, safe to close next to your main one; see "Trying a branch"
+make beta  # fetch, build, and open the beta branch with your everyday config; quit Maple first; see "Beta"
 make test-live  # check Maple's assumptions against the real claude, Jira, and GitHub
 make install-apparmor  # install the AppArmor profile Maple needs, with sudo
 make install  # build Maple, copy it to ~/.local/share/maple/app, and add the Maple (VM) and Maple (H) launchers
@@ -76,6 +77,25 @@ The clipboard does not cross the viewer. You cannot try approving or merging in 
 `make try` copies the VM config from `~/.config/maple-vm/config.json`, so the branch build runs on the desktop and its sessions run in the VM. Pass `try_config_src=<path>` to copy another config, such as `make try try_config_src=$HOME/.config/maple/config.json` for the desktop one. Branches belong in the VM: XENA-228 will retire this as a normal path and keep it only for emergencies.
 
 The SSH master socket lives in `$XDG_RUNTIME_DIR`, so its path stays inside the 108-byte Unix socket limit and the try build shares the connection a running VM Maple already holds, with no extra YubiKey touch, once that VM Maple is installed from a build with this socket path. An older installed VM Maple keeps its socket in its config dir, so the try build asks for one more touch and takes over the VM's vault socket; when the try build's connection closes, the installed Maple's sessions lose the vault until it restarts, so quit the installed VM Maple before `make try` until it is updated.
+
+## Beta
+
+`make beta` fetches `origin/beta` into `~/Documents/code/wts/maple-beta`, builds it, and opens it with your everyday VM config in `~/.config/maple-vm`, so it shows your usual tabs and sessions. Quit Maple first: beta and the installed Maple share that config dir, and only one Maple runs per config dir.
+
+The installed Maple is untouched, and the Maple (VM) launcher still opens it. Beta runs the beta worktree's own Electron on its build, with no packaging step, and About shows the beta commit. Dependencies reinstall only when `package-lock.json` changed, so later runs start sooner.
+
+Beta runs unreviewed code on the desktop. Nobody commits in `~/Documents/code/wts/maple-beta`: each run resets it to `origin/beta` and drops any edits there.
+
+Maple calls `make beta-build` itself to fetch and build beta before it restarts into it.
+
+Override the defaults on the command line:
+
+```bash
+make beta \
+    beta_branch=<branch> \
+    beta_dir=<path> \
+    beta_config_dir=<path>
+```
 
 ## Tests
 
