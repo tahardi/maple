@@ -175,8 +175,6 @@ describe('ClaudeProcesses', () => {
   test.each([
     { kind: 'card' as const, hooks: null, want: '/home/dev/.local/state/maple/reviews' },
     { kind: 'card' as const, hooks: desktopHooks, want: '/tmp/maple/reviews' },
-    { kind: 'learning' as const, hooks: null, want: undefined },
-    { kind: 'learning' as const, hooks: desktopHooks, want: undefined },
     { kind: 'vault' as const, hooks: null, want: undefined },
     { kind: 'vault' as const, hooks: desktopHooks, want: undefined },
     { kind: 'planner' as const, hooks: null, want: undefined },
