@@ -142,6 +142,35 @@ describe('update.sh', () => {
 
   test.each([
     {
+      name: 'the main checkout',
+      setup: (): string => clone,
+    },
+    {
+      name: 'another repo',
+      setup: (): string => seed,
+    },
+    {
+      name: 'a worktree on a branch',
+      setup: (): string => {
+        const card = join(dir, 'card');
+        git(clone, 'worktree', 'add', '--quiet', '-b', 'card', card, 'origin/main');
+        return card;
+      },
+    },
+  ])('leaves $name untouched when it is given as the beta folder', async ({ setup }) => {
+    // given
+    beta = setup();
+    await writeFile(join(beta, 'main.txt'), 'uncommitted');
+    // when
+    const result = update();
+    // then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`checking beta worktree at ${beta}`);
+    expect(await readFile(join(beta, 'main.txt'), 'utf8')).toBe('uncommitted');
+  });
+
+  test.each([
+    {
       name: 'origin has no such branch',
       setup: async (): Promise<void> => {},
       branch: 'missing',

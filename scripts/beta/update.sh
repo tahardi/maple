@@ -18,7 +18,15 @@ if [ ! -e "$dir" ]; then
         || fail "creating beta worktree at $dir"
 fi
 
+common() {
+    timeout 60 git -C "$1" rev-parse --path-format=absolute --git-common-dir 2> /dev/null
+}
+
 top=$(timeout 60 git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || top=
-[ -n "$top" ] && [ "$top" = "$(cd "$dir" && pwd -P)" ] || fail "checking beta worktree at $dir"
+[ -n "$top" ] \
+    && [ "$top" = "$(cd "$dir" && pwd -P)" ] \
+    && [ "$(common "$dir")" = "$(common "$repo")" ] \
+    && ! timeout 60 git -C "$dir" symbolic-ref --quiet HEAD > /dev/null \
+    || fail "checking beta worktree at $dir"
 
 timeout 60 git -C "$dir" reset --quiet --hard "origin/$branch" || fail "moving beta worktree to origin/$branch"
