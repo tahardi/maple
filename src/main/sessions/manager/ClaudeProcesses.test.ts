@@ -326,6 +326,41 @@ describe('ClaudeProcesses', () => {
     expect(ptys[0].options.cwd).toBe('/home/dev');
   });
 
+  test('launch on a beta tab starts in the maple repo next to the worktrees dir', () => {
+    // given
+    const { processes, ptys } = setup({ ...config, worktreesDir: '/home/dev/Documents/code/wts' });
+    // when
+    processes.launch(tab('beta'), { resume: false, prompt: null });
+    // then
+    expect(ptys[0].options.cwd).toBe('/home/dev/Documents/code/maple');
+  });
+
+  test('launch of a new beta session passes its name', () => {
+    // given
+    const { processes, ptys } = setup();
+    // when
+    processes.launch({ ...tab('beta'), name: 'Beta: x' }, { resume: false, prompt: '/beta a b Beta: x' });
+    // then
+    expect(ptys[0].args.slice(-6)).toEqual([
+      '--dangerously-skip-permissions',
+      '--name',
+      'Beta: x',
+      '--session-id',
+      's1',
+      '/beta a b Beta: x',
+    ]);
+  });
+
+  test('launch with resume passes no name', () => {
+    // given
+    const { processes, ptys } = setup();
+    // when
+    processes.launch({ ...tab('beta'), name: 'Beta: x' }, { resume: true, prompt: null });
+    // then
+    expect(ptys[0].args).not.toContain('--name');
+    expect(ptys[0].args.slice(-2)).toEqual(['--resume', 's1']);
+  });
+
   test('launch on a desktop vault tab starts in the vault dir', () => {
     // given
     const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, desktopHooks);

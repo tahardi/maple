@@ -12,6 +12,7 @@ import type { TabState } from '@shared/types/tabs/tabState';
 import { LocalRunner } from '@main/remote/localRunner';
 import type { Runner } from '@main/remote/runner';
 import { registerReviews } from './reviews';
+import type { BetaSessions } from '@main/beta/BetaSessions';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
@@ -60,6 +61,7 @@ function register(reviewsDir: string, runner: Runner = new LocalRunner()) {
       setSeen: () => Promise.resolve(),
       seen: () => Promise.resolve({}),
       startQueue: new EventEmitter() as StartQueue,
+      beta: {} as BetaSessions,
       startReview: () => Promise.reject(new Error('opening review: not faked')),
       prs: {
         latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),

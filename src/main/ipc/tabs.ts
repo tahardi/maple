@@ -11,9 +11,17 @@ import { closeNeedsConfirm } from '@main/sessions/closeNeedsConfirm';
 import { cardKeyArg, projectKeyArg, tabIdArg } from './args';
 import { handle } from './handle';
 import { on } from './on';
+import { SESSION_ID } from '@main/sessions/transcripts/transcripts';
+
+const betaTextArg = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .regex(/^[^\p{Cc}]+$/u);
 
 export function registerTabs(
-  { sessions, terminals, status, window, setActiveTab, startQueue, startReview, runner, home }: IpcDeps,
+  { sessions, terminals, status, window, setActiveTab, startQueue, startReview, runner, home, beta }: IpcDeps,
   logger: Logger = appLogger,
   costOf: typeof sessionCost = sessionCost,
 ): void {
@@ -35,6 +43,16 @@ export function registerTabs(
   handle('tabs', 'openVault', z.tuple([projectKeyArg]), (projectKey) =>
     logged('tabs:openVault', [projectKey], () => sessions.openVault(projectKey, null)),
   );
+  handle('tabs', 'openBeta', z.tuple([projectKeyArg]), (projectKey) =>
+    logged('tabs:openBeta', [projectKey], () => beta.open(projectKey)),
+  );
+  handle('tabs', 'startBeta', z.tuple([projectKeyArg, betaTextArg]), (projectKey, text) =>
+    logged('tabs:startBeta', [projectKey, text], () => beta.start(projectKey, text)),
+  );
+  handle('tabs', 'resumeBeta', z.tuple([projectKeyArg, z.string().regex(SESSION_ID)]), (projectKey, sessionId) =>
+    logged('tabs:resumeBeta', [projectKey, sessionId], () => beta.resume(projectKey, sessionId)),
+  );
+  handle('tabs', 'betaSessions', z.tuple([]), () => beta.list());
   handle('tabs', 'close', z.tuple([tabIdArg, z.boolean()]), async (tabId, force): Promise<CloseResult> => {
     if (closeNeedsConfirm(status.statuses(), tabId, force)) {
       return { closed: false, needsConfirm: true };

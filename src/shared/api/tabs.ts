@@ -5,6 +5,7 @@ import type { TabState } from '../types/tabs/tabState';
 import type { TabStatus } from '../types/tabs/tabStatus';
 import type { Unsubscribe } from '../types/app/unsubscribe';
 import type { QueueState } from '../types/queue/queueState';
+import type { BetaList } from '../types/beta/betaList';
 
 export type TabsApi = {
   list(): Promise<TabState[]>;
@@ -13,6 +14,10 @@ export type TabsApi = {
   reviewCard(projectKey: string, cardKey: string): Promise<TabState>;
   openPlanner(projectKey: string): Promise<TabState>;
   openVault(projectKey: string): Promise<TabState>;
+  openBeta(projectKey: string): Promise<TabState | null>;
+  startBeta(projectKey: string, text: string): Promise<TabState>;
+  resumeBeta(projectKey: string, sessionId: string): Promise<TabState>;
+  betaSessions(): Promise<BetaList>;
   close(tabId: string, force: boolean): Promise<CloseResult>;
   resume(tabId: string): Promise<void>;
   startFresh(tabId: string): Promise<void>;
@@ -36,6 +41,10 @@ export const TABS_CHANNELS = {
   reviewCard: 'invoke',
   openPlanner: 'invoke',
   openVault: 'invoke',
+  openBeta: 'invoke',
+  startBeta: 'invoke',
+  resumeBeta: 'invoke',
+  betaSessions: 'invoke',
   close: 'invoke',
   resume: 'invoke',
   startFresh: 'invoke',

@@ -9,6 +9,7 @@ import type { Terminals } from '@main/sessions/Terminals';
 import { registerTerminal } from './terminal';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { fakeRunner } from '@main/testing/fakeRunner';
+import type { BetaSessions } from '@main/beta/BetaSessions';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 type Listener = (event: IpcMainEvent, ...args: unknown[]) => void;
@@ -71,6 +72,7 @@ function setup(tabs: TabState[] = [tab]) {
       setSeen: () => Promise.resolve(),
       seen: () => Promise.resolve({}),
       startQueue: new EventEmitter() as StartQueue,
+      beta: {} as BetaSessions,
       startReview: () => Promise.reject(new Error('opening review: not faked')),
       prs: {
         latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),

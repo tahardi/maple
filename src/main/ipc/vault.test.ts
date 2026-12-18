@@ -7,6 +7,7 @@ import type { Terminals } from '@main/sessions/Terminals';
 import { registerVault } from './vault';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { fakeRunner } from '@main/testing/fakeRunner';
+import type { BetaSessions } from '@main/beta/BetaSessions';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
@@ -89,6 +90,7 @@ function register(vaultDir: () => Promise<string | null>) {
       setSeen: () => Promise.resolve(),
       seen: () => Promise.resolve({}),
       startQueue: new EventEmitter() as StartQueue,
+      beta: {} as BetaSessions,
       startReview: () => Promise.reject(new Error('opening review: not faked')),
       prs: {
         latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),

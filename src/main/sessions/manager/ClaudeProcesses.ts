@@ -9,6 +9,7 @@ import { SSH_LOST_CODE } from '@shared/sessions/sshLostCode';
 import { appLogger, logFailure, type Logger } from '@main/app/log/log';
 import { setActiveSession } from '@main/vault/activeSession';
 import { vmHooksFile, vmReviewsDir } from '@main/remote/vmPaths';
+import { betaPaths } from '@main/beta/betaPaths';
 import { tmuxArgs } from '../tmux';
 import { writeHooksFile } from '../hooks/hooksFile';
 import type { SessionDeps } from '../SessionManager';
@@ -79,6 +80,7 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     const args = [
       '--dangerously-skip-permissions',
       ...(hooks ? ['--settings', hooks.file] : []),
+      ...(!resume && tab.name !== undefined ? ['--name', tab.name] : []),
       resume ? '--resume' : '--session-id',
       tab.sessionId,
     ];
@@ -178,6 +180,9 @@ export class ClaudeProcesses extends EventEmitter<Events> {
   }
 
   private cwd(tab: TabState, project: ProjectConfig, vaultDir: string | null): string {
+    if (tab.kind === 'beta') {
+      return betaPaths(this.deps.config().worktreesDir, this.deps.home).cwd;
+    }
     if (tab.kind === 'card' || tab.kind === 'planner') {
       return project.plannerDir;
     }

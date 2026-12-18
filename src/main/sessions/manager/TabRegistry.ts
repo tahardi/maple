@@ -89,7 +89,8 @@ export class TabRegistry {
   }
 
   snapshot(): { tabs: TabState[]; closedSessions: Record<string, string> } {
-    return { tabs: [...this.list(), ...this.kept.map((k) => k.tab)], closedSessions: { ...this.closed } };
+    const open = this.list().filter((tab) => tab.kind !== 'beta');
+    return { tabs: [...open, ...this.kept.map((k) => k.tab)], closedSessions: { ...this.closed } };
   }
 
   private closedSession(cardKey: string): string | null {

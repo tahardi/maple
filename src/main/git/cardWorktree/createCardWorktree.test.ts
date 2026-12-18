@@ -33,6 +33,22 @@ describe('createCardWorktree', () => {
     expect(gitOut(repo, 'for-each-ref', '--format=%(upstream)', 'refs/heads/mpl-7-thing')).toBe('');
   });
 
+  test('creates the worktree from the given start point', async () => {
+    // given
+    const path = join(root, 'wts', 'maple-beta');
+    gitIn(repo, 'checkout', '-b', 'beta');
+    gitIn(repo, 'commit', '--allow-empty', '-m', 'beta only');
+    gitIn(repo, 'push', 'origin', 'beta');
+    gitIn(repo, 'checkout', 'main');
+    gitIn(repo, 'branch', '-D', 'beta');
+    // when
+    const created = await createCardWorktree(runner, { repo, path, branch: 'beta' }, 'origin/beta');
+    // then
+    expect(created).toBe(true);
+    expect(gitOut(path, 'branch', '--show-current')).toBe('beta');
+    expect(gitOut(path, 'rev-parse', 'HEAD')).toBe(gitOut(repo, 'rev-parse', 'origin/beta'));
+  });
+
   test('checks out the branch when it already exists', async () => {
     // given
     const path = join(root, 'wts', 'repo-mpl-7-thing');

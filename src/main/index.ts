@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -55,6 +56,8 @@ import { SessionManager } from '@main/sessions/SessionManager';
 import { Terminals } from '@main/sessions/Terminals';
 import { STATE_BACKUPS } from '@main/app/state/backupState';
 import { loadState, saveState } from '@main/app/state/state';
+import { BetaSessions } from '@main/beta/BetaSessions';
+import { loadBeta, type BetaFile } from '@main/beta/betaFile';
 import { createStateStore } from '@main/app/state/stateStore';
 import { createConfigGate } from '@main/app/config/configGate';
 import { StartQueue } from '@main/sessions/StartQueue';
@@ -245,14 +248,15 @@ async function start(): Promise<Zoom> {
     () => undefined,
   );
   const store = createStateStore(state, saveState, readOnly);
+  const requireConfig = (): MapleConfig => {
+    const current = config();
+    if (!current) {
+      throw new Error('starting session: config is not loaded');
+    }
+    return current;
+  };
   const sessions = new SessionManager({
-    config: () => {
-      const current = config();
-      if (!current) {
-        throw new Error('starting session: config is not loaded');
-      }
-      return current;
-    },
+    config: requireConfig,
     save: (tabs, closedSessions) => store.patch({ tabs, closedSessions }),
     closedSessions: state.closedSessions,
     uuid: randomUUID,
@@ -262,6 +266,19 @@ async function start(): Promise<Zoom> {
     runner,
     home,
     hooks,
+  });
+  const beta = new BetaSessions({
+    sessions,
+    runner,
+    config: requireConfig,
+    home,
+    dir: configDir(),
+    initial: await loadBeta().catch((err: unknown): BetaFile => {
+      warnings.push(errorText(err));
+      return { version: 1, tabId: null, current: null, sessions: [] };
+    }),
+    uuid: randomUUID,
+    now: Date.now,
   });
   const terminals = new Terminals({ runner });
   const jira = creds.then((c) => new JiraClient(c));
@@ -446,6 +463,7 @@ async function start(): Promise<Zoom> {
     setZoom: zoom.set,
     runner,
     home,
+    beta,
   });
   app.on('before-quit', (event) => {
     quitting = !event.defaultPrevented;

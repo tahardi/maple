@@ -1,5 +1,5 @@
 import type { TabState } from '@shared/types/tabs/tabState';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
 import { FAKE_CONFIG, fakeMaple } from '@renderer/testing/fakeMaple';
@@ -40,12 +40,73 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Beta', 'BEAR-1', 'BEAR-2']);
     const inbox = screen.getByRole('button', { name: /^Inbox/ });
     expect(within(screen.getByRole('tablist')).queryByRole('button', { name: /^Inbox/ })).not.toBeInTheDocument();
     expect(inbox.compareDocumentPosition(screen.getByRole('button', { name: /^Project/ }))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  test('shows Beta as a pinned tab in every project and never among the card tabs', () => {
+    // given
+    useMaple.setState({ tabs: [...useMaple.getState().tabs, tab('b1', 'DIG', 'beta', null)] });
+    render(<TabBar />);
+    // when
+    const labels = screen.getAllByRole('tab').map((t) => t.textContent);
+    // then
+    expect(labels).toEqual(['Home', 'Beta', 'BEAR-1', 'BEAR-2']);
+  });
+
+  test('Beta with no session opens the new session dialog and Start activates the new tab', async () => {
+    // given
+    const activate = vi.fn();
+    const openBeta = vi.fn(() => Promise.resolve(null));
+    const startBeta = vi.fn(() => Promise.resolve(tab('beta-tab', 'BEAR', 'beta', null)));
+    fakeMaple({ tabs: { openBeta, startBeta } });
+    useMaple.setState({ activate });
+    render(<TabBar />);
+    // when
+    await userEvent.click(screen.getByRole('tab', { name: 'Beta' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New Beta session' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Session name' }), 'fix tabs{Enter}');
+    // then
+    expect(openBeta).toHaveBeenCalledWith('BEAR');
+    expect(startBeta).toHaveBeenCalledWith('BEAR', 'fix tabs');
+    await waitFor(() => {
+      expect(activate).toHaveBeenCalledWith('beta-tab');
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('Beta with a session activates the beta tab', async () => {
+    // given
+    const activate = vi.fn();
+    const openBeta = vi.fn(() => Promise.resolve(tab('b1', 'BEAR', 'beta', null)));
+    fakeMaple({ tabs: { openBeta } });
+    useMaple.setState({ activate });
+    render(<TabBar />);
+    // when
+    await userEvent.click(screen.getByRole('tab', { name: 'Beta' }));
+    // then
+    await waitFor(() => {
+      expect(activate).toHaveBeenCalledWith('b1');
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('clicking Beta activates the open beta tab of another project without opening another', async () => {
+    // given
+    const activate = vi.fn();
+    const openBeta = vi.fn();
+    fakeMaple({ tabs: { openBeta } });
+    useMaple.setState({ activate, tabs: [...useMaple.getState().tabs, tab('b1', 'DIG', 'beta', null)] });
+    render(<TabBar />);
+    // when
+    await userEvent.click(screen.getByRole('tab', { name: 'Beta' }));
+    // then
+    expect(activate).toHaveBeenCalledWith('b1');
+    expect(openBeta).not.toHaveBeenCalled();
   });
 
   test('opening the project menu closes the inbox', async () => {
@@ -77,7 +138,7 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Vault', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Vault', 'Beta', 'BEAR-1', 'BEAR-2']);
   });
 
   test('clicking Vault opens the project vault tab and activates it', async () => {
@@ -132,8 +193,8 @@ describe('TabBar', () => {
   });
 
   test.each([
-    { vault: 'set', config: VAULT_CONFIG, pinned: ['Home', 'Vault'] },
-    { vault: 'unset', config: FAKE_CONFIG, pinned: ['Home'] },
+    { vault: 'set', config: VAULT_CONFIG, pinned: ['Home', 'Vault', 'Beta'] },
+    { vault: 'unset', config: FAKE_CONFIG, pinned: ['Home', 'Beta'] },
   ])('with the vault $vault, pinned tabs sit before the divider and card tabs after it', ({ config, pinned }) => {
     // given
     useMaple.setState({ config });
@@ -315,7 +376,7 @@ describe('TabBar', () => {
     render(<TabBar />);
     // then
     const dots = screen.getAllByRole('tab').map((t) => t.querySelector('[data-dot]')?.getAttribute('data-dot') ?? null);
-    expect(dots).toEqual([null, null, 'ready']);
+    expect(dots).toEqual([null, null, null, 'ready']);
   });
 
   test('shows a close button beside each card tab only', () => {

@@ -1289,4 +1289,71 @@ describe('SessionManager', () => {
       wrappedCard(tab.id, [...base, '--session-id', now?.sessionId ?? '', '/card DIG-44 review']),
     );
   });
+
+  test('switchBeta opens one beta tab with the given id, name, and prompt', async () => {
+    // given
+    const { manager, ptys, endTmux } = setup();
+    const next = { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: '/beta a b Beta: x' };
+    // when
+    const tab = await manager.switchBeta('DIG', 'beta-tab', next);
+    // then
+    expect(tab).toEqual({
+      id: 'beta-tab',
+      projectKey: 'DIG',
+      kind: 'beta',
+      cardKey: null,
+      sessionId: 'b-1',
+      name: 'Beta: x',
+      worktreePath: null,
+      worktreePaths: [],
+    });
+    expect(manager.betaTab()).toEqual(tab);
+    expect(ptys).toHaveLength(1);
+    expect(ptys[0].args.slice(-5)).toEqual(['--name', 'Beta: x', '--session-id', 'b-1', '/beta a b Beta: x']);
+    expect(endTmux).not.toHaveBeenCalled();
+  });
+
+  test('switchBeta to another session kills the old one and resumes the new one in the same tab', async () => {
+    // given
+    const { manager, ptys, endTmux } = setup();
+    await manager.switchBeta('DIG', 'beta-tab', { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: null });
+    // when
+    const tab = await manager.switchBeta('DIG', 'beta-tab', {
+      sessionId: 'b-2',
+      name: 'Beta: y',
+      resume: true,
+      prompt: null,
+    });
+    // then
+    expect(endTmux).toHaveBeenCalledTimes(1);
+    expect(endTmux).toHaveBeenCalledWith('maple-beta-tab');
+    expect(tab).toMatchObject({ id: 'beta-tab', sessionId: 'b-2', name: 'Beta: y' });
+    expect(ptys[1].args.slice(-2)).toEqual(['--resume', 'b-2']);
+    expect(manager.list()).toEqual([tab]);
+  });
+
+  test('switchBeta to the live current session spawns nothing', async () => {
+    // given
+    const { manager, spawnFn } = setup();
+    const next = { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: null };
+    const first = await manager.switchBeta('DIG', 'beta-tab', next);
+    // when
+    const again = await manager.switchBeta('DIG', 'beta-tab', { ...next, resume: true });
+    // then
+    expect(again).toEqual(first);
+    expect(spawnFn).toHaveBeenCalledTimes(1);
+  });
+
+  test('switchBeta finds the beta tab opened in another project', async () => {
+    // given
+    const { manager, spawnFn } = setup();
+    const next = { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: null };
+    const dig = await manager.switchBeta('DIG', 'beta-tab', next);
+    // when
+    const halo = await manager.switchBeta('HALO', 'beta-tab', { ...next, resume: true });
+    // then
+    expect(halo).toEqual(dig);
+    expect(manager.list()).toHaveLength(1);
+    expect(spawnFn).toHaveBeenCalledTimes(1);
+  });
 });

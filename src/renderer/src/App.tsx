@@ -3,6 +3,7 @@ import styles from './App.module.css';
 import { CardTab } from './card/CardTab';
 import { HomeTab } from './home/HomeTab';
 import { VaultTab } from './vault/VaultTab';
+import { BetaTab } from './beta/BetaTab';
 import { Notice } from './shell/blocks/Notice';
 import { QuitGuard } from './shell/QuitGuard';
 import { ReportLauncher } from './shell/ReportLauncher';
@@ -36,7 +37,8 @@ export function App() {
 
   const cardTabs = tabs.filter((t) => t.kind === 'card');
   const vaultTabs = tabs.filter((t) => t.kind === 'vault');
-  const tabActive = [...cardTabs, ...vaultTabs].some((t) => t.id === activeTabId);
+  const betaTab = tabs.find((t) => t.kind === 'beta');
+  const tabActive = [...cardTabs, ...vaultTabs, ...(betaTab ? [betaTab] : [])].some((t) => t.id === activeTabId);
 
   const errors = [...problems.map((p) => p.message), ...(configError === null ? [] : [configError, RELOAD_HINT])];
 
@@ -85,6 +87,13 @@ export function App() {
           </TabErrorBoundary>
         </div>
       ))}
+      {betaTab && (
+        <div className={styles.slot} hidden={betaTab.id !== activeTabId}>
+          <TabErrorBoundary>
+            <BetaTab tab={betaTab} />
+          </TabErrorBoundary>
+        </div>
+      )}
       {visited.map((key) => (
         <div key={key} className={styles.slot} hidden={key !== projectKey || tabActive}>
           <TabErrorBoundary>
