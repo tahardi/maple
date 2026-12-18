@@ -73,6 +73,32 @@ try: node_modules/.package-lock.json
 	    npm run dev -- -- --ozone-platform=x11 \
 	    $(dev_stderr)
 
+beta_dir := $(HOME)/Documents/code/wts/maple-beta
+beta_branch := beta
+beta_config_dir := $(HOME)/.config/maple
+beta_env := MAPLE_LOCAL_RUNNER=1
+
+.PHONY: build
+build: node_modules/.package-lock.json
+	@npm run build
+
+.PHONY: beta-build
+beta-build:
+	@bash $(CURDIR)/scripts/beta/update.sh \
+	    $(CURDIR) \
+	    $(beta_dir) \
+	    $(beta_branch)
+	@MAPLE_CHANNEL=beta $(MAKE) -C $(beta_dir) build
+
+.PHONY: beta
+beta: beta-build
+	@MAPLE_CONFIG_DIR=$(beta_config_dir) \
+	    $(beta_env) \
+	    $(beta_dir)/node_modules/electron/dist/electron \
+	    $(beta_dir) \
+	    --ozone-platform=x11 \
+	    $(dev_stderr)
+
 .PHONY: test-all
 test-all: test-unit test-live test-e2e
 
@@ -85,8 +111,7 @@ test-live: node_modules/.package-lock.json
 	@npm run test:live
 
 .PHONY: test-e2e
-test-e2e: node_modules/.package-lock.json
-	@npm run build
+test-e2e: build
 	@npx playwright test
 
 app_dir := $(HOME)/.local/share/maple/app
@@ -108,8 +133,7 @@ define launcher
 endef
 
 .PHONY: package
-package: node_modules/.package-lock.json
-	@npm run build
+package: build
 	@npx electron-builder --linux dir
 
 .PHONY: install
