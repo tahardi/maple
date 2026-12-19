@@ -155,8 +155,25 @@ describe('Button', () => {
     // when
     render(<Button label="Vibe: x" onClick={vi.fn()} detail="Idle · 12/19/2026" />);
     // then
-    const button = screen.getByRole('button', { name: /^Vibe: x/ });
+    const button = screen.getByRole('button', { name: 'Vibe: x' });
     expect(button).toHaveTextContent('Idle · 12/19/2026');
     expect(button).toHaveAccessibleDescription('Idle · 12/19/2026');
+  });
+
+  test.each([
+    { note: 'reason', props: { reason: 'Busy elsewhere' }, want: 'Busy elsewhere 12/19/2026' },
+    { note: 'hint', props: { hint: 'Opens the vibe' }, want: 'Opens the vibe 12/19/2026' },
+  ])('a $note and a detail both describe the button, the $note first', ({ props, want }) => {
+    // when
+    render(<Button label="Vibe: x" detail="12/19/2026" {...props} />);
+    // then
+    expect(screen.getByRole('button', { name: 'Vibe: x' })).toHaveAccessibleDescription(want);
+  });
+
+  test('an aria label still names a button with a detail', () => {
+    // when
+    render(<Button label="Close" ariaLabel="Close Vibe: x" detail="12/19/2026" />);
+    // then
+    expect(screen.getByRole('button', { name: 'Close Vibe: x' })).toHaveAccessibleDescription('12/19/2026');
   });
 });
