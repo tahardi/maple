@@ -2,6 +2,7 @@ import type { MapleApi } from '@shared/api/mapleApi';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import type { ListedSession } from '@shared/types/sessionList/listedSession';
 import type { TabState } from '@shared/types/tabs/tabState';
+import type { TabStatus } from '@shared/types/tabs/tabStatus';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
@@ -58,6 +59,26 @@ describe('SessionsPage', () => {
     const warning = within(nav).getByText('Changes land on the beta branch right away. Nothing here is reviewed.');
     expect(warning).toBeVisible();
     expect(warning.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  test('an open session shows its status as a dot before its name', async () => {
+    // given
+    setup();
+    const status: TabStatus = {
+      tabId: 'tab-3',
+      dot: 'working',
+      sessionAlive: true,
+      exitCode: null,
+      resumeFailed: false,
+      sync: null,
+    };
+    useMaple.setState({ statuses: { 'tab-3': status } });
+    // when
+    const row = (await screen.findByRole('button', { name: /^Vibe: third/ })).parentElement;
+    // then
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByRole('img', { name: 'Working' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Vibe: third/ })).toHaveAccessibleDescription('12/19/2026');
   });
 
   test('picking an open session shows it without resuming anything', async () => {

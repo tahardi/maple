@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { ClaudePane } from '@renderer/claude/ClaudePane';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
+import tabStyles from '@renderer/shell/tabs/TabBar.module.css';
 import { useMaple } from '@renderer/store';
 import { LIST_PAGES } from './listPages';
 import { SessionNameForm } from './SessionNameForm';
@@ -75,22 +76,21 @@ export function SessionsPage({ kind, active, tabs }: Props) {
       run(window.maple.tabs.resumeListed(kind, projectKey, session.sessionId), session.sessionId);
     }
   };
-  const hint = (session: ListedSession) => {
-    const date = new Date(session.startedAt).toLocaleDateString();
+  const dotOf = (session: ListedSession) => {
     const tab = tabOf(session);
-    const dot = tab === undefined || !Object.hasOwn(statuses, tab.id) ? null : statuses[tab.id].dot;
-    return dot === null ? date : `${DOT_LABELS[dot]} · ${date}`;
+    return tab === undefined || !Object.hasOwn(statuses, tab.id) ? null : statuses[tab.id].dot;
   };
   const open = list.sessions.filter((s) => tabOf(s) !== undefined);
   const closed = list.sessions.filter((s) => tabOf(s) === undefined);
   const row = (session: ListedSession) => {
     const tab = tabOf(session);
     const { name } = session;
+    const dot = dotOf(session);
     return (
-      <div key={session.sessionId} className={styles.session} data-open={tab !== undefined}>
+      <div key={session.sessionId} className={styles.session} data-open={tab !== undefined} data-dot={dot !== null}>
         <Button
           label={name}
-          detail={hint(session)}
+          detail={new Date(session.startedAt).toLocaleDateString()}
           current={session.sessionId === active?.sessionId}
           disabled={busy}
           busy={opening === session.sessionId}
@@ -99,6 +99,11 @@ export function SessionsPage({ kind, active, tabs }: Props) {
             pick(session);
           }}
         />
+        {dot !== null && (
+          <span className={styles.dot}>
+            <span role="img" className={tabStyles.dot} data-dot={dot} aria-label={DOT_LABELS[dot]} />
+          </span>
+        )}
         {tab !== undefined && (
           <span className={styles.close}>
             <Button label="Close" ariaLabel={`Close ${name}`} onClick={() => void closeTab(tab.id, false)} />
