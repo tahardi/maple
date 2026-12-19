@@ -13,11 +13,18 @@ describe('startupTarget', () => {
     'returns $want for a $running build with saved $saved and argv $argv',
     ({ running, saved, argv, present, want }) => {
       // given
-      const exists = (path: string): boolean => path === betaTarget('/h').execPath && present;
+      const exists = (path: string): boolean => path === betaTarget('~/wts', '/h').execPath && present;
       // when
-      const got = startupTarget(running, saved, ['/app/maple', ...argv], '/h', exists);
+      const got = startupTarget(running, saved, ['/app/maple', ...argv], '~/wts', '/h', exists);
       // then
-      expect(got).toEqual(want === 'betaTarget' ? betaTarget('/h') : null);
+      expect(got).toEqual(want === 'betaTarget' ? betaTarget('~/wts', '/h') : null);
     },
   );
+
+  test('returns null when the config has no worktrees dir', () => {
+    // when
+    const got = startupTarget('release', 'beta', ['/app/maple'], null, '/h', () => true);
+    // then
+    expect(got).toBeNull();
+  });
 });

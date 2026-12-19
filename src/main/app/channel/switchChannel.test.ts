@@ -9,10 +9,12 @@ function deps(current: Channel, build: () => Promise<void> = () => Promise.resol
     order,
     current,
     home: '/h',
+    worktreesDir: '~/Documents/code/wts' as string | null,
+    desktop: true,
     exists: vi.fn(() => Promise.resolve(true)),
-    build: vi.fn(async () => {
+    build: vi.fn(async (dir: string) => {
       await build();
-      order.push('build');
+      order.push(`build ${dir}`);
     }),
     save: vi.fn((channel: Channel) => {
       order.push(`save ${channel}`);
@@ -48,14 +50,29 @@ describe('switchChannel', () => {
     expect(d.relaunch).not.toHaveBeenCalled();
   });
 
+  test.each([
+    { case: 'outside Maple (H)', desktop: false, worktreesDir: '~/wts', want: 'beta runs only in Maple (H) in 1.0' },
+    { case: 'before the config loads', desktop: true, worktreesDir: null, want: 'the config is not loaded' },
+  ])('rejects switching to beta $case', async ({ desktop, worktreesDir, want }) => {
+    // given
+    const d = { ...deps('release'), desktop, worktreesDir };
+    // when
+    const got = switchChannel('beta', d);
+    // then
+    await expect(got).rejects.toThrow(`switching to beta: ${want}`);
+    expect(d.build).not.toHaveBeenCalled();
+    expect(d.save).not.toHaveBeenCalled();
+    expect(d.relaunch).not.toHaveBeenCalled();
+  });
+
   test('builds beta, saves the choice, then relaunches into beta', async () => {
     // given
     const d = deps('release');
     // when
     await switchChannel('beta', d);
     // then
-    expect(d.order).toEqual(['build', 'save beta', 'relaunch']);
-    expect(d.relaunch).toHaveBeenCalledWith(betaTarget('/h'));
+    expect(d.order).toEqual(['build /h/Documents/code/wts/maple-beta', 'save beta', 'relaunch']);
+    expect(d.relaunch).toHaveBeenCalledWith(betaTarget('~/Documents/code/wts', '/h'));
   });
 
   test('leaves the choice and relaunch alone when the beta build fails', async () => {
@@ -82,54 +99,87 @@ describe('switchChannel', () => {
 });
 
 describe('channelInfo', () => {
+  const WORKTREE = '/h/Documents/code/wts/maple-beta';
+  const RELEASE = '/h/.local/share/maple/app/maple';
   test.each([
     {
       case: 'a release build sees the beta worktree',
       channel: 'release' as const,
+      desktop: true,
+      worktreesDir: '~/Documents/code/wts',
       exists: true,
       available: 'switchable',
       reason: null,
-      path: '/h/Documents/code/wts/maple-beta',
+      path: WORKTREE,
     },
     {
       case: 'a release build has no beta worktree',
       channel: 'release' as const,
+      desktop: true,
+      worktreesDir: '~/Documents/code/wts',
       exists: false,
       available: 'unavailable',
-      reason: 'No beta worktree at ~/Documents/code/wts/maple-beta. Run make beta once.',
-      path: '/h/Documents/code/wts/maple-beta',
+      reason: `No beta worktree at ${WORKTREE}. Run make beta beta_dir=${WORKTREE} once.`,
+      path: WORKTREE,
+    },
+    {
+      case: 'a release build runs outside Maple (H)',
+      channel: 'release' as const,
+      desktop: false,
+      worktreesDir: '~/Documents/code/wts',
+      exists: true,
+      available: 'unavailable',
+      reason: 'Beta runs only in Maple (H) in 1.0.',
+      path: null,
+    },
+    {
+      case: 'a release build has no config yet',
+      channel: 'release' as const,
+      desktop: true,
+      worktreesDir: null,
+      exists: true,
+      available: 'unavailable',
+      reason: 'Beta needs a loaded config to find its worktree.',
+      path: null,
     },
     {
       case: 'a beta build sees the installed release',
       channel: 'beta' as const,
+      desktop: true,
+      worktreesDir: '~/Documents/code/wts',
       exists: true,
       available: 'switchable',
       reason: null,
-      path: '/h/.local/share/maple/app/maple',
+      path: RELEASE,
     },
     {
       case: 'a beta build has no release installed',
       channel: 'beta' as const,
+      desktop: true,
+      worktreesDir: '~/Documents/code/wts',
       exists: false,
       available: 'unavailable',
       reason: 'No release installed. Run make install.',
-      path: '/h/.local/share/maple/app/maple',
+      path: RELEASE,
     },
-  ])('reports the other channel as $available when $case', async ({ channel, exists, available, reason, path }) => {
-    // given
-    const check = vi.fn(() => Promise.resolve(exists));
-    const build = { sha: 'abc1234', date: '2026-12-19T10:00:00.000Z', channel };
-    // when
-    const got = await channelInfo({ build, version: '0.1.0', home: '/h', exists: check });
-    // then
-    expect(got).toEqual({
-      channel,
-      version: '0.1.0',
-      sha: 'abc1234',
-      built: '2026-12-19T10:00:00.000Z',
-      switchable: available === 'switchable',
-      reason,
-    });
-    expect(check).toHaveBeenCalledWith(path);
-  });
+  ])(
+    'reports the other channel as $available when $case',
+    async ({ channel, desktop, worktreesDir, exists, available, reason, path }) => {
+      // given
+      const check = vi.fn(() => Promise.resolve(exists));
+      const build = { sha: 'abc1234', date: '2026-12-19T10:00:00.000Z', channel };
+      // when
+      const got = await channelInfo({ build, version: '0.1.0', home: '/h', worktreesDir, desktop, exists: check });
+      // then
+      expect(got).toEqual({
+        channel,
+        version: '0.1.0',
+        sha: 'abc1234',
+        built: '2026-12-19T10:00:00.000Z',
+        switchable: available === 'switchable',
+        reason,
+      });
+      expect(check.mock.calls).toEqual(path === null ? [] : [[path]]);
+    },
+  );
 });

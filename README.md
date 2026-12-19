@@ -103,7 +103,9 @@ To open beta the way Maple (VM) does, pass `beta_config_dir=$HOME/.config/maple-
 
 The menu at the right end of the tab bar shows which Maple is running: `Release <version>`, or a yellow `Beta · <commit>`. Pick the other one to switch. Picking Beta builds beta with `make beta-build`, then Maple closes and reopens as beta with the same tabs; if the build fails, the release keeps running and shows the error. Picking Release reopens the installed release without building anything. Sessions keep running in tmux and come back after the switch. Beta marks the window with a yellow stripe across the top and a yellow bar at the bottom that says beta runs unreviewed code.
 
-Maple remembers the choice in `state.json`. When the release starts and the saved choice is beta, it reopens straight into the last beta build without rebuilding. If beta won't start, right-click the Maple (H) or Maple (VM) launcher and choose Open Release: it starts the release with `--release`, which skips that redirect.
+Maple remembers the choice in `state.json`. When the release starts and the saved choice is beta, it reopens straight into the last beta build without rebuilding. If beta won't start, right-click the Maple (H) launcher and choose Open Release: it starts the release with `--release`, which skips that redirect and saves Release as the choice, so the launcher opens the release until you pick Beta again.
+
+Beta builds in `maple-beta` under the config's `worktreesDir`, and Maple passes that folder to `make beta-build` as `beta_dir`. In 1.0, Beta is only offered in Maple (H); Maple (VM) shows it greyed out with the reason.
 
 Beta and the release share `state.json`, a known risk for now. If beta adds a state field, the release drops it the next time it saves. If beta raises the state format version, the release opens with no tabs until you switch back to beta.
 

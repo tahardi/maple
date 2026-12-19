@@ -44,7 +44,7 @@ import { readBuildInfo, type BuildInfo } from '@main/app/buildInfo';
 import { startupTarget } from '@main/app/channel/startupTarget';
 import { channelInfo, switchChannel } from '@main/app/channel/switchChannel';
 import { buildBeta } from '@main/app/channel/buildBeta';
-import { rememberBeta } from '@main/app/channel/rememberBeta';
+import { rememberChannel } from '@main/app/channel/rememberChannel';
 import type { RunCommand } from '@main/app/channel/buildBeta';
 import { parentEnv } from '@main/util/parentEnv';
 import { logUncaught } from '@main/app/log/logUncaught';
@@ -290,9 +290,11 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     () => undefined,
   );
   const store = createStateStore(state, saveState, readOnly);
-  rememberBeta(build.channel, state.channel, (channel) => store.patch({ channel })).catch((err: unknown) => {
-    appLogger.warn('app', 'failed', { operation: 'rememberBeta', error: errorText(err) });
-  });
+  rememberChannel(build.channel, state.channel, process.argv, (channel) => store.patch({ channel })).catch(
+    (err: unknown) => {
+      appLogger.warn('app', 'failed', { operation: 'rememberChannel', error: errorText(err) });
+    },
+  );
   const requireConfig = (): MapleConfig => {
     const current = config();
     if (!current) {
@@ -514,6 +516,8 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         build,
         version: app.getVersion(),
         home: homedir(),
+        worktreesDir: config()?.worktreesDir ?? null,
+        desktop,
         exists: (path) => Promise.resolve(existsSync(path)),
       }),
     switchChannel: async (to) => {
@@ -522,8 +526,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         await switchChannel(to, {
           current: build.channel,
           home: homedir(),
+          worktreesDir: config()?.worktreesDir ?? null,
+          desktop,
           exists: (path) => Promise.resolve(existsSync(path)),
-          build: () => buildBeta(homedir(), runCommand),
+          build: (dir) => buildBeta(dir, runCommand),
           save: (channel) => store.patch({ channel }),
           relaunch: (target) => {
             app.relaunch(target);
@@ -557,6 +563,7 @@ if (claimInstance(app)) {
         booted.build.channel,
         booted.saved.state.channel,
         process.argv,
+        booted.loaded.data?.worktreesDir ?? null,
         homedir(),
         existsSync,
       );
