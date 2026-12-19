@@ -132,7 +132,8 @@ unless they hold work that is not on the PR.
 
 **Quitting** stops the pollers and the start queue, detaches from the tmux sessions by closing the local ssh ptys
 (the sessions keep running in the VM and reattach at the next launch), closes the shell terminals, and waits up to
-two seconds for the event recorder to finish writing.
+two seconds for the event recorder to finish writing. Restart into beta skips the "working cards" confirm, because
+sessions keep running in the desktop's tmux server and reattach after the relaunch.
 
 **Launch.** Maple loads `config.json` and `state.json`, then `src/main/sessions/restore.ts` reopens every saved tab with
 its session id, so each one resumes. A tab whose project is gone from config, or that fails to open, is kept in
@@ -224,6 +225,11 @@ user switches away while it is still `queued`.
   turns `merged`, it removes each worktree of a merged card whose PR merged or closed, then its local branch. It skips
   a worktree with uncommitted changes, commits not in the PR, or no branch checked out, logs why, and tries each
   worktree once per PR head.
+- **Beta watcher** (`src/main/beta/watchBeta.ts`): beta builds only. Every 60 s, one `gh api compare` call per repo
+  counts the commits on `beta` past the running Maple build and past the dotclaude commit whose instructions are
+  installed (`~/.claude/instructions-commit`, else `main`). Counts above zero show the Restart into beta bar, which
+  installs dotclaude beta's skills and CLAUDE.md on this desktop, rebuilds beta Maple, and relaunches it with
+  `--reopen-beta` so the Beta tab reopens. A release build puts main's instructions back at launch when they differ.
 - **Start queue recheck**: every 15 s, plus on every dot change and tab change, the start queue retries queued cards.
 - **VM load** (`src/main/sessions/VmLoad.ts`): every 15 s, one command over the runner reads the VM's load average,
   core count, and free memory for the start queue.

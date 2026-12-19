@@ -12,6 +12,7 @@ import { TabErrorBoundary } from './shell/TabErrorBoundary';
 import { TabBar } from '@renderer/shell/tabs/TabBar';
 import { KeptTabs } from '@renderer/shell/kept/KeptTabs';
 import { BetaStatusBar } from '@renderer/shell/channel/BetaStatusBar';
+import { BetaMovedBar } from '@renderer/shell/beta/BetaMovedBar';
 import { useMaple } from './store';
 
 const RELOAD_HINT = 'Fix ~/.config/maple/config.json, then Reload config (Ctrl+Shift+R)';
@@ -73,6 +74,7 @@ export function App() {
           </ul>
         </Notice>
       )}
+      <BetaMovedBar />
       <KeptTabs />
       <TabBar />
       {cardTabs.map((tab) => (

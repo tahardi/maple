@@ -242,6 +242,9 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       onShortcutsRequested: vi.fn(unsubscribe),
       channel: vi.fn(() => Promise.resolve(RELEASE_CHANNEL)),
       switchChannel: vi.fn(() => Promise.resolve()),
+      betaMoves: vi.fn(() => Promise.resolve(null)),
+      onBetaMoves: vi.fn(unsubscribe),
+      restartIntoBeta: vi.fn(() => Promise.resolve()),
       ...overrides.app,
     },
   };

@@ -138,6 +138,8 @@ function register(
       beta: {} as BetaSessions,
       channel: () => Promise.reject(new Error('reading channel: not faked')),
       switchChannel: () => Promise.resolve(),
+      betaMoves: () => null,
+      restartIntoBeta: null,
       prs: { latest: latestPr, search: searchPr, refresh: refreshPrs },
       jira: new Promise<never>(() => undefined),
       jiraCreds: new Promise<never>(() => undefined),

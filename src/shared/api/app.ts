@@ -5,6 +5,7 @@ import type { KeptTab } from '../types/tabs/keptTab';
 import type { XenaStatus } from '../types/app/xenaStatus';
 import type { Channel } from '../types/app/channel';
 import type { ChannelInfo } from '../types/app/channelInfo';
+import type { BetaMoves } from '../types/app/betaMoves';
 
 export type AppApi = {
   setNotifications(on: boolean): Promise<void>;
@@ -23,6 +24,9 @@ export type AppApi = {
   onShortcutsRequested(cb: () => void): Unsubscribe;
   channel(): Promise<ChannelInfo>;
   switchChannel(to: Channel): Promise<void>;
+  betaMoves(): Promise<BetaMoves | null>;
+  onBetaMoves(cb: (m: BetaMoves) => void): Unsubscribe;
+  restartIntoBeta(): Promise<void>;
 };
 
 export const APP_CHANNELS = {
@@ -42,4 +46,7 @@ export const APP_CHANNELS = {
   onShortcutsRequested: 'event',
   channel: 'invoke',
   switchChannel: 'invoke',
+  betaMoves: 'invoke',
+  onBetaMoves: 'event',
+  restartIntoBeta: 'invoke',
 } as const satisfies { [M in keyof AppApi]: ChannelKind };

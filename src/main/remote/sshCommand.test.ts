@@ -110,7 +110,7 @@ describe('sshArgs', () => {
       '-o',
       'ControlPath=/run/u/maple-ssh-%C',
       '-o',
-      'ControlPersist=10m',
+      'ControlPersist=4h',
       '-o',
       'ForwardX11=no',
       '-o',
@@ -120,6 +120,16 @@ describe('sshArgs', () => {
       '-o',
       'ServerAliveCountMax=3',
     ]);
+  });
+
+  test('keeps the shared connection for four hours', () => {
+    // given
+    const configDir = '/c';
+    // when
+    const args = sshArgs(remote, configDir);
+    // then
+    expect(args).toContain('ControlPersist=4h');
+    expect(args).not.toContain('ControlPersist=10m');
   });
 });
 

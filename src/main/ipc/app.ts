@@ -20,6 +20,8 @@ export function registerApp({
   window,
   channel,
   switchChannel,
+  betaMoves,
+  restartIntoBeta,
 }: IpcDeps): void {
   let confirmed = false;
   handle('app', 'setNotifications', z.tuple([z.boolean()]), (on) => setNotifications(on));
@@ -36,6 +38,15 @@ export function registerApp({
   handle('app', 'channel', z.tuple([]), () => channel());
   handle('app', 'switchChannel', z.tuple([z.enum(['release', 'beta'])]), async (to) => {
     await switchChannel(to);
+    confirmed = true;
+    app.quit();
+  });
+  handle('app', 'betaMoves', z.tuple([]), () => betaMoves());
+  handle('app', 'restartIntoBeta', z.tuple([]), async () => {
+    if (restartIntoBeta === null) {
+      throw new Error('restarting into beta: this Maple is not a beta build');
+    }
+    await restartIntoBeta();
     confirmed = true;
     app.quit();
   });
