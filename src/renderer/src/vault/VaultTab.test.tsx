@@ -796,16 +796,18 @@ describe('VaultTab', () => {
   test('shows why a note cannot move to another vault and keeps it in place', async () => {
     // given
     const rename = vi.fn(() => Promise.reject(new Error('renaming note: notes cannot move between vaults')));
-    fakeVault({ rename });
+    const { read } = fakeVault({ rename });
     render(<VaultTab tab={vaultTab} />);
     await openVault();
-    await screen.findByText('Inbox.md');
+    await userEvent.click(await screen.findByText('Inbox.md'));
     // when
     dragOnto('Inbox.md', row('tech'));
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent('renaming note: notes cannot move between vaults');
     expect(rename).toHaveBeenCalledWith('personal/Inbox.md', 'tech/Inbox.md');
-    expect(screen.getByText('Inbox.md')).toBeInTheDocument();
+    expect(screen.getByText('Inbox.md', { selector: 'li span' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Inbox.md' })).toHaveAttribute('aria-selected', 'true');
+    expect(read).not.toHaveBeenCalledWith('tech/Inbox.md');
   });
 
   test('shows why moving a note failed', async () => {
