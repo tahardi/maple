@@ -81,8 +81,9 @@ import { SessionManager } from '@main/sessions/SessionManager';
 import { Terminals } from '@main/sessions/Terminals';
 import { STATE_BACKUPS } from '@main/app/state/backupState';
 import { loadState, saveState } from '@main/app/state/state';
-import { BetaSessions } from '@main/beta/BetaSessions';
-import { loadBeta, type BetaFile } from '@main/beta/betaFile';
+import { betaReady } from '@main/beta/betaReady';
+import { ListedSessions } from '@main/sessionList/ListedSessions';
+import { EMPTY_LIST, loadSessionList, type SessionListFile } from '@main/sessionList/sessionListFile';
 import { createStateStore } from '@main/app/state/stateStore';
 import { createConfigGate } from '@main/app/config/configGate';
 import { StartQueue } from '@main/sessions/StartQueue';
@@ -102,6 +103,8 @@ import { SshRunner, type ConnectHooks } from '@main/remote/sshRunner';
 import { errorText } from '@shared/errors/errorText';
 
 let mainWindow: BrowserWindow | null = null;
+
+const GENERAL_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 const runCommand: RunCommand = (cmd, args, timeoutMs) =>
   new Promise((resolve) => {
@@ -350,16 +353,34 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     home,
     hooks,
   });
-  const beta = new BetaSessions({
-    sessions,
-    runner,
-    config: requireConfig,
-    home,
-    dir: configDir(),
-    initial: await loadBeta().catch((err: unknown): BetaFile => {
+  const loadList = (name: string) =>
+    loadSessionList(name).catch((err: unknown): SessionListFile => {
       warnings.push(errorText(err));
-      return { version: 1, tabId: null, current: null, sessions: [] };
-    }),
+      return EMPTY_LIST;
+    });
+  const beta = new ListedSessions({
+    kind: 'beta',
+    file: 'beta.json',
+    label: 'Beta',
+    name: (text) => `Vibe: ${text}`,
+    ready: betaReady({ runner, config: requireConfig, home }),
+    keepMs: null,
+    sessions,
+    dir: configDir(),
+    initial: await loadList('beta.json'),
+    uuid: randomUUID,
+    now: Date.now,
+  });
+  const general = new ListedSessions({
+    kind: 'general',
+    file: 'sessions.json',
+    label: 'general',
+    name: (text) => text,
+    ready: () => Promise.resolve(null),
+    keepMs: GENERAL_KEEP_MS,
+    sessions,
+    dir: configDir(),
+    initial: await loadList('sessions.json'),
     uuid: randomUUID,
     now: Date.now,
   });
@@ -541,6 +562,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     appLogger.warn('app', 'failed', { operation: 'reopenBeta', error: errorText(err) });
     warnings.push(errorText(err));
   });
+  const lastProject = store.current().lastProject;
+  if (lastProject !== null) {
+    await general.open(lastProject);
+  }
   if (warning !== null) {
     appLogger.warn('restore', 'loading state', { warning });
   }
@@ -662,7 +687,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     setZoom: zoom.set,
     runner,
     home,
-    beta,
+    lists: { beta, general },
     channel: () =>
       channelInfo({
         build,

@@ -13,7 +13,9 @@ import { handle } from './handle';
 import { on } from './on';
 import { SESSION_ID } from '@main/sessions/transcripts/transcripts';
 
-const betaTextArg = z
+const listKindArg = z.enum(['beta', 'general']);
+
+const sessionTextArg = z
   .string()
   .trim()
   .min(1)
@@ -21,7 +23,7 @@ const betaTextArg = z
   .regex(/^[^\p{Cc}]+$/u);
 
 export function registerTabs(
-  { sessions, terminals, status, window, setActiveTab, startQueue, startReview, runner, home, beta }: IpcDeps,
+  { sessions, terminals, status, window, setActiveTab, startQueue, startReview, runner, home, lists }: IpcDeps,
   logger: Logger = appLogger,
   costOf: typeof sessionCost = sessionCost,
 ): void {
@@ -43,16 +45,20 @@ export function registerTabs(
   handle('tabs', 'openVault', z.tuple([projectKeyArg]), (projectKey) =>
     logged('tabs:openVault', [projectKey], () => sessions.openVault(projectKey, null)),
   );
-  handle('tabs', 'openBeta', z.tuple([projectKeyArg]), (projectKey) =>
-    logged('tabs:openBeta', [projectKey], () => beta.open(projectKey)),
+  handle('tabs', 'openList', z.tuple([listKindArg, projectKeyArg]), (kind, projectKey) =>
+    logged('tabs:openList', [kind, projectKey], () => lists[kind].open(projectKey)),
   );
-  handle('tabs', 'startBeta', z.tuple([projectKeyArg, betaTextArg]), (projectKey, text) =>
-    logged('tabs:startBeta', [projectKey, text], () => beta.start(projectKey, text)),
+  handle('tabs', 'startListed', z.tuple([listKindArg, projectKeyArg, sessionTextArg]), (kind, projectKey, text) =>
+    logged('tabs:startListed', [kind, projectKey, text], () => lists[kind].start(projectKey, text)),
   );
-  handle('tabs', 'resumeBeta', z.tuple([projectKeyArg, z.string().regex(SESSION_ID)]), (projectKey, sessionId) =>
-    logged('tabs:resumeBeta', [projectKey, sessionId], () => beta.resume(projectKey, sessionId)),
+  handle(
+    'tabs',
+    'resumeListed',
+    z.tuple([listKindArg, projectKeyArg, z.string().regex(SESSION_ID)]),
+    (kind, projectKey, sessionId) =>
+      logged('tabs:resumeListed', [kind, projectKey, sessionId], () => lists[kind].resume(projectKey, sessionId)),
   );
-  handle('tabs', 'betaSessions', z.tuple([]), () => beta.list());
+  handle('tabs', 'sessionList', z.tuple([listKindArg]), (kind) => lists[kind].list());
   handle('tabs', 'close', z.tuple([tabIdArg, z.boolean()]), async (tabId, force): Promise<CloseResult> => {
     if (closeNeedsConfirm(status.statuses(), tabId, force)) {
       return { closed: false, needsConfirm: true };
@@ -60,6 +66,9 @@ export function registerTabs(
     const tab = sessions.get(tabId);
     await sessions.close(tabId);
     terminals.closeTab(tabId);
+    for (const list of Object.values(lists)) {
+      await list.closed(tabId);
+    }
     if (tab?.review === true && tab.cardKey !== null) {
       void cleanupReview(runner, tab.cardKey, tab.worktreePaths, logger);
     }

@@ -131,6 +131,12 @@ describe('notifyTab', () => {
       title: 'Beta: fix tabs needs you',
       body: 'Vibe',
     },
+    {
+      name: 'a general tab',
+      tab: { ...cardTab, kind: 'general', cardKey: null, name: 'ideas' },
+      title: 'ideas needs you',
+      body: 'Sessions',
+    },
   ])('shows a notification for $name', ({ tab, title, body = 'Dig Days' }) => {
     // given
     const { asWindow } = fakeWindow(false);
