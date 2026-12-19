@@ -153,26 +153,32 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         {open.map(row)}
         {closed.length > 0 && <h3 className={styles.heading}>{page.closed}</h3>}
         {closed.map(row)}
+        {kind === 'beta' && (
+          <div className={styles.promote}>
+            <div className={styles.start}>
+              <Button
+                label="Promote"
+                variant="primary"
+                disabled={active === null}
+                reason={active === null ? 'Open a vibe to promote from it.' : null}
+                onClick={() => {
+                  if (active !== null) {
+                    window.maple.session.sendPrompt(active.id, '/promote');
+                  }
+                }}
+              />
+            </div>
+            <p className={styles.warning}>
+              Groups beta work not yet on main by feature and files cards for the ones you pick.
+            </p>
+          </div>
+        )}
       </nav>
       <div className={styles.claude}>
         {active === null && <p className={styles.empty}>{page.empty}</p>}
         {tabs.map((tab) => (
           <div key={tab.id} className={styles.pane} hidden={tab.id !== active?.id}>
-            <ClaudePane
-              tabId={tab.id}
-              actions={
-                kind === 'beta'
-                  ? [
-                      {
-                        label: 'Promote',
-                        onClick: () => {
-                          window.maple.session.sendPrompt(tab.id, '/promote');
-                        },
-                      },
-                    ]
-                  : []
-              }
-            />
+            <ClaudePane tabId={tab.id} actions={[]} />
           </div>
         ))}
       </div>

@@ -91,17 +91,30 @@ describe('SessionsPage', () => {
     expect(screen.getByRole('button', { name: /^Vibe: third/ })).toHaveAccessibleDescription('12/19/2026');
   });
 
-  test('Promote runs /promote in the vibe being viewed', async () => {
+  test('Promote at the foot of the list runs /promote in the vibe being viewed', async () => {
     // given
     const sendPrompt = vi.fn();
     setup();
     window.maple.session.sendPrompt = sendPrompt;
-    const pane = screen.getAllByTestId('claude-pane').find((p) => p.closest('[hidden]') === null);
-    expect(pane).toBeDefined();
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     // when
-    await userEvent.click(within(pane as HTMLElement).getByRole('button', { name: 'Promote' }));
+    await userEvent.click(within(nav).getByRole('button', { name: 'Promote' }));
     // then
     expect(sendPrompt).toHaveBeenCalledWith('tab-2', '/promote');
+    expect(
+      within(nav).getByText('Groups beta work not yet on main by feature and files cards for the ones you pick.'),
+    ).toBeVisible();
+    expect(screen.getAllByTestId('claude-pane').every((p) => within(p).queryByRole('button') === null)).toBe(true);
+  });
+
+  test('Promote is disabled with a reason when no vibe is shown', () => {
+    // given
+    const { rerender } = setup();
+    // when
+    rerender(<SessionsPage kind="beta" active={null} tabs={[second, third]} />);
+    // then
+    expect(screen.getByRole('button', { name: 'Promote' })).toBeDisabled();
+    expect(screen.getByText('Open a vibe to promote from it.')).toBeVisible();
   });
 
   test('the general page has no Promote button', () => {

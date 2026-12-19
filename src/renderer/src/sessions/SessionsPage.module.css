@@ -145,7 +145,15 @@
   text-align: center;
 }
 
-.tab[data-kind='beta'] .start button {
+.promote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+
+.tab[data-kind='beta'] .start button:not([data-variant]) {
   background: var(--warning-bg);
   color: var(--warning-text);
   border-color: var(--warning);
