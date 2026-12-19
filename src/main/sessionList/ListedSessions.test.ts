@@ -35,7 +35,9 @@ function setup(dir: string, initial: SessionListFile = EMPTY_LIST, keepMs: numbe
   const openListed = vi.fn((_projectKey: string, tabId: string, kind: ListKind, next: Next) =>
     Promise.resolve(listedTab(tabId, kind, next)),
   );
-  const ready = vi.fn((name: string, ask: string | null) => Promise.resolve(`/beta ${name}${ask ?? ''}`));
+  const ready = vi.fn((s: { sessionId: string; name: string }, ask: string | null) =>
+    Promise.resolve(`/beta ${s.name}${ask ?? ''}`),
+  );
   const list = new ListedSessions({
     kind: 'beta',
     file: 'beta.json',
@@ -74,7 +76,7 @@ describe('ListedSessions', () => {
     // when
     const tab = await list.start('DIG', 'fix the tab bar', 'Ask');
     // then
-    expect(ready).toHaveBeenCalledWith('Beta: fix the tab bar', 'Ask');
+    expect(ready).toHaveBeenCalledWith({ sessionId: 'uuid-2', name: 'Beta: fix the tab bar' }, 'Ask');
     expect(openListed).toHaveBeenCalledWith('DIG', 'uuid-1', 'beta', {
       sessionId: 'uuid-2',
       name: 'Beta: fix the tab bar',
@@ -108,7 +110,7 @@ describe('ListedSessions', () => {
     // when
     await list.resume('DIG', 'a');
     // then
-    expect(ready).toHaveBeenCalledWith('Beta: a', null);
+    expect(ready).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'a', name: 'Beta: a' }), null);
     expect(openListed).toHaveBeenCalledWith('DIG', 'tab-a', 'beta', {
       sessionId: 'a',
       name: 'Beta: a',

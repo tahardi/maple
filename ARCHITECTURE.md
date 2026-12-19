@@ -121,14 +121,16 @@ pane. Close on a row ends that session's tmux session and records when it closed
 `state.json`; the list file keeps each session's tab id so a relaunch reattaches to the same tmux session. At launch
 Maple reopens every open general session, and `--reopen-beta` reopens every open Beta session. The Sessions page shows
 general sessions closed in the last seven days and forgets older ones. General sessions start in the home directory
-with no prompt. Before every Beta start or resume, `src/main/beta/betaReady.ts` creates any missing beta worktree,
-`<worktreesDir>/maple-beta-work` and `<worktreesDir>/dotclaude-beta`, on local branch `beta` from `origin/beta`, from
-the `maple` and `dotclaude` repos next to `worktreesDir`. Beta sessions run on the host desktop in 1.0, the same machine
+with no prompt. Before every Beta start or resume, `src/main/beta/betaReady.ts` creates the session's own worktrees,
+`<worktreesDir>/maple-beta-<id>` and `<worktreesDir>/dotclaude-beta-<id>` where `<id>` is the first eight characters of
+the session id, on local branch `beta-<id>` from `origin/beta`, from the `maple` and `dotclaude` repos next to
+`worktreesDir`. Beta sessions run on the host desktop in 1.0, the same machine
 as `make beta`, whose build worktree `<worktreesDir>/maple-beta` is detached and reset to `origin/beta` on every build,
 so Beta sessions never work there. The session starts in the maple repo, as card sessions do. A new one gets
 `--name "Beta: <text>"` and the prompt `/beta <maple worktree> <dotclaude worktree> <name>`, plus any worktree
-failures. The dotclaude `/beta` skill enters the worktrees and commits and pushes straight to `beta`. All Beta sessions
-share one worktree and branch, so two running at once can see each other's uncommitted changes.
+failures. The dotclaude `/beta` skill enters the worktrees, commits on the session branch, rebases onto `origin/beta`, and
+pushes to `beta`, so parallel Beta sessions meet only as ordinary git conflicts. Restart into beta installs dotclaude
+from the separate `<worktreesDir>/dotclaude-beta` worktree, which no session works in.
 
 **Closing.** Closing a tab kills its tmux session and remembers the card's session id in `closedSessions`. Opening the
 same card later resumes that session. Closing a review tab also removes its worktree and local branch in the background,

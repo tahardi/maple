@@ -20,6 +20,26 @@ describe('betaPaths', () => {
     });
   });
 
+  test('gives each Beta session its own worktrees on its own branch', () => {
+    // given
+    const sessionId = '0b8f8f7e-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
+    // when
+    const { plans } = betaPaths('/home/dev/Documents/code/wts', '/home/dev', sessionId);
+    // then
+    expect(plans).toEqual([
+      {
+        repo: '/home/dev/Documents/code/maple',
+        path: '/home/dev/Documents/code/wts/maple-beta-0b8f8f7e',
+        branch: 'beta-0b8f8f7e',
+      },
+      {
+        repo: '/home/dev/Documents/code/dotclaude',
+        path: '/home/dev/Documents/code/wts/dotclaude-beta-0b8f8f7e',
+        branch: 'beta-0b8f8f7e',
+      },
+    ]);
+  });
+
   test('keeps the Beta session worktree apart from the make beta build worktree', () => {
     // given
     const buildWorktree = '/home/dev/Documents/code/wts/maple-beta';

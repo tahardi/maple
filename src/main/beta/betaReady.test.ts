@@ -22,8 +22,9 @@ const config: MapleConfig = {
   remote: null,
 };
 
-const MAPLE = '/home/dev/Documents/code/wts/maple-beta-work';
-const DOTCLAUDE = '/home/dev/Documents/code/wts/dotclaude-beta';
+const ID = '0b8f8f7e-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
+const MAPLE = '/home/dev/Documents/code/wts/maple-beta-0b8f8f7e';
+const DOTCLAUDE = '/home/dev/Documents/code/wts/dotclaude-beta-0b8f8f7e';
 
 function setup(exec?: (cmd: string[]) => Promise<ExecResult>) {
   const run = vi.fn(
@@ -37,16 +38,23 @@ function setup(exec?: (cmd: string[]) => Promise<ExecResult>) {
 }
 
 describe('betaReady', () => {
-  test('creates missing beta worktrees and returns the beta prompt', async () => {
+  test("creates the session's own worktrees on its branch off origin/beta and returns the beta prompt", async () => {
     // given
     const { ready, run } = setup();
     // when
-    const prompt = await ready('Beta: fix the tab bar', null);
+    const prompt = await ready({ sessionId: ID, name: 'Beta: fix the tab bar' }, null);
     // then
     const adds = run.mock.calls.map(([cmd]) => cmd).filter((cmd) => cmd.includes('worktree'));
     expect(adds).toEqual([
-      expect.arrayContaining(['-C', '/home/dev/Documents/code/maple', '-b', 'beta', MAPLE, 'origin/beta']),
-      expect.arrayContaining(['-C', '/home/dev/Documents/code/dotclaude', '-b', 'beta', DOTCLAUDE, 'origin/beta']),
+      expect.arrayContaining(['-C', '/home/dev/Documents/code/maple', '-b', 'beta-0b8f8f7e', MAPLE, 'origin/beta']),
+      expect.arrayContaining([
+        '-C',
+        '/home/dev/Documents/code/dotclaude',
+        '-b',
+        'beta-0b8f8f7e',
+        DOTCLAUDE,
+        'origin/beta',
+      ]),
     ]);
     expect(prompt).toBe(`/beta ${MAPLE} ${DOTCLAUDE} Beta: fix the tab bar`);
   });
@@ -55,7 +63,7 @@ describe('betaReady', () => {
     // given
     const { ready } = setup();
     // when
-    const prompt = await ready('Beta: Merge main', 'Merge main into beta.');
+    const prompt = await ready({ sessionId: ID, name: 'Beta: Merge main' }, 'Merge main into beta.');
     // then
     expect(prompt).toBe(`/beta ${MAPLE} ${DOTCLAUDE} Beta: Merge main\n\nAsk: Merge main into beta.`);
   });
@@ -72,7 +80,7 @@ describe('betaReady', () => {
     };
     const { ready, logger } = setup(exec);
     // when
-    const prompt = await ready('Beta: x', null);
+    const prompt = await ready({ sessionId: ID, name: 'Beta: x' }, null);
     // then
     const failure = `${MAPLE}: creating worktree: checking ${MAPLE}: running command: timing out`;
     expect(prompt).toBe(`/beta ${MAPLE} ${DOTCLAUDE} Beta: x\n\nMaple could not create these worktrees:\n- ${failure}`);

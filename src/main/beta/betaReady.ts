@@ -5,14 +5,15 @@ import { appLogger, type Logger } from '@main/app/log/log';
 import { createCardWorktree } from '@main/git/cardWorktree/createCardWorktree';
 import { promptLine } from '@main/git/cardWorktree/prepareCardWorktree';
 import type { Runner } from '@main/remote/runner';
+import type { ReadySession } from '@main/sessionList/readySession';
 import { betaPaths } from './betaPaths';
 
 type ReadyDeps = { runner: Runner; config: () => MapleConfig; home: string; logger?: Logger };
 
-export function betaReady(deps: ReadyDeps): (name: string, ask: string | null) => Promise<string> {
+export function betaReady(deps: ReadyDeps): (session: ReadySession, ask: string | null) => Promise<string> {
   const log = deps.logger ?? appLogger;
-  return async (name, ask) => {
-    const { plans } = betaPaths(deps.config().worktreesDir, deps.home);
+  return async ({ sessionId, name }, ask) => {
+    const { plans } = betaPaths(deps.config().worktreesDir, deps.home, sessionId);
     const failures: string[] = [];
     for (const plan of plans) {
       try {

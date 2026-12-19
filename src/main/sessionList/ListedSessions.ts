@@ -5,6 +5,7 @@ import type { TabState } from '@shared/types/tabs/tabState';
 import { errorText } from '@shared/errors/errorText';
 import { appLogger, type Logger } from '@main/app/log/log';
 import type { SessionManager } from '@main/sessions/SessionManager';
+import type { ReadySession } from './readySession';
 import { saveSessionList, type SessionListFile } from './sessionListFile';
 
 type ListDeps = {
@@ -12,7 +13,7 @@ type ListDeps = {
   file: string;
   label: string;
   name: (text: string) => string;
-  ready: (name: string, ask: string | null) => Promise<string | null>;
+  ready: (session: ReadySession, ask: string | null) => Promise<string | null>;
   keepMs: number | null;
   sessions: Pick<SessionManager, 'openListed'>;
   dir: string;
@@ -63,10 +64,11 @@ export class ListedSessions {
 
   async start(projectKey: string, text: string, ask: string | null = null): Promise<TabState> {
     const name = this.deps.name(text);
-    const prompt = await this.deps.ready(name, ask);
     const tabId = this.deps.uuid();
+    const sessionId = this.deps.uuid();
+    const prompt = await this.deps.ready({ sessionId, name }, ask);
     const session: ListedSession = {
-      sessionId: this.deps.uuid(),
+      sessionId,
       name,
       startedAt: this.deps.now(),
       tabId,
@@ -82,7 +84,7 @@ export class ListedSessions {
     if (session === undefined) {
       throw new Error(`resuming ${this.deps.label} session: ${sessionId} is not a ${this.deps.label} session`);
     }
-    await this.deps.ready(session.name, null);
+    await this.deps.ready(session, null);
     const tabId = session.tabId ?? this.deps.uuid();
     const tab = await this.launch(projectKey, session, tabId, true, null);
     const opened = { ...session, tabId, closedAt: null };
