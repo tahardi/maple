@@ -43,6 +43,16 @@ describe('ChannelMenu', () => {
     expect(screen.getByRole('menu')).toHaveTextContent(WARNING);
   });
 
+  test('in the VM the beta warning says the code runs inside the VM, not with full access', async () => {
+    // given
+    setup({ ...RELEASE_CHANNEL, host: false });
+    // when
+    await userEvent.click(trigger());
+    // then
+    expect(screen.getByRole('menu')).toHaveTextContent('Vibemode runs unreviewed code inside the VM.');
+    expect(screen.getByRole('menu')).not.toHaveTextContent(/full access/);
+  });
+
   test('shows why the other channel is unavailable as visible text', async () => {
     // given
     setup({ ...BETA, switchable: false, reason: 'No release installed. Run make install.' });

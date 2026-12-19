@@ -35,6 +35,7 @@ const BETA: ChannelInfo = {
   built: '2026-12-19T10:00:00.000Z',
   switchable: true,
   reason: null,
+  host: true,
 };
 
 const keptTab = (id: string, reason: string): KeptTab => ({ tab: tab(id, 'DIG'), reason });

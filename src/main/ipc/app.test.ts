@@ -25,6 +25,7 @@ const CHANNEL: ChannelInfo = {
   built: '2026-12-19T10:00:00.000Z',
   switchable: true,
   reason: null,
+  host: true,
 };
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;

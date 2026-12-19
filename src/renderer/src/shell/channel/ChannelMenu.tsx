@@ -9,7 +9,8 @@ import { useMenuKeys } from '@renderer/shell/menu/useMenuKeys';
 import { errorText } from '@shared/errors/errorText';
 import styles from './ChannelMenu.module.css';
 
-const WARNING = "Vibemode runs unreviewed code on this desktop with your full access. Xena's walls don't cover it.";
+const HOST_RISK = 'Vibemode runs unreviewed code on this desktop with your full access.';
+const VM_RISK = 'Vibemode runs unreviewed code inside the VM.';
 const SESSIONS = "Sessions keep running in this machine's tmux server and come back.";
 
 const ITEMS: readonly { channel: Channel; name: string; detail: string }[] = [
@@ -26,9 +27,7 @@ const CONFIRM = {
   },
   beta: {
     title: 'Switch to Vibemode',
-    body:
-      `Maple closes and reopens as Vibemode after building it. ${SESSIONS} ` +
-      'Vibemode runs unreviewed code on this desktop with your full access.',
+    body: `Maple closes and reopens as Vibemode after building it. ${SESSIONS}`,
     confirmLabel: 'Build and switch to Vibemode',
     busyLabel: 'Building Vibemode…',
   },
@@ -52,6 +51,7 @@ export function ChannelMenu() {
   if (info === null) {
     return null;
   }
+  const risk = info.host ? HOST_RISK : VM_RISK;
   const label = info.channel === 'beta' ? `Vibe · ${info.sha}` : `Release ${info.version}`;
   const switchTo = (to: Channel) => {
     setConfirming(null);
@@ -110,7 +110,7 @@ export function ChannelMenu() {
               </div>
             );
           })}
-          <Notice tone="warning">{WARNING}</Notice>
+          <Notice tone="warning">{info.host ? `${risk} Xena's walls don't cover it.` : risk}</Notice>
         </div>
       )}
       {error !== null && (
@@ -128,7 +128,7 @@ export function ChannelMenu() {
       {confirming !== null && (
         <ConfirmDialog
           title={CONFIRM[confirming].title}
-          body={CONFIRM[confirming].body}
+          body={confirming === 'beta' ? `${CONFIRM.beta.body} ${risk}` : CONFIRM.release.body}
           confirmLabel={CONFIRM[confirming].confirmLabel}
           onConfirm={() => {
             switchTo(confirming);
