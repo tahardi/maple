@@ -93,7 +93,7 @@ import { createZoom, type Zoom } from '@main/app/window/zoom/windowZoom';
 import { zoomKey } from '@main/app/window/zoom/zoomKey';
 import { fallbackRunner } from '@main/remote/fallbackRunner';
 import { vmHome, type Runner } from '@main/remote/runner';
-import { vmReviewsDir, vmTmuxConf } from '@main/remote/vmPaths';
+import { vmTmuxConf } from '@main/remote/vmPaths';
 import { SshRunner, type ConnectHooks } from '@main/remote/sshRunner';
 import { errorText } from '@shared/errors/errorText';
 
@@ -195,11 +195,12 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const runner: Runner = ssh ?? fallbackRunner();
   const home = vmHome(remote);
   const tmuxConf = vmTmuxConf(home);
-  const desktop = ssh === null && process.env.MAPLE_LOCAL_RUNNER === '1';
+  const localRunner = process.env.MAPLE_LOCAL_RUNNER === '1';
+  const desktop = ssh === null && localRunner;
   const vm = inVm();
   const { hooks, eventsFile, reviewsDir, emptyEvents } = hookSetup({
     ssh: ssh !== null,
-    localRunner: process.env.MAPLE_LOCAL_RUNNER === '1',
+    localRunner,
     inVm: vm,
     configDir: configDir(),
     home,
@@ -209,7 +210,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     : 'mkdir -p "$(dirname "$1")" && : >> "$1"';
   const prepareVm = async (): Promise<string | null> => {
     try {
-      const made = await runner.exec(['mkdir', '-p', vmReviewsDir(home)]);
+      const made = await runner.exec(['mkdir', '-p', reviewsDir]);
       if (made.code !== 0) {
         throw new Error(`creating reviews dir: ${made.stderr.trim()}`);
       }
@@ -309,7 +310,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     warnings.push(prepared);
   }
   appLogger.info('hook', hooks ? 'desktop hooks on' : 'desktop hooks off', {
-    localRunner: process.env.MAPLE_LOCAL_RUNNER === '1',
+    localRunner,
     inVm: vm,
     emptyEvents,
   });

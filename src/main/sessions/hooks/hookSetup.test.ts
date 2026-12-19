@@ -30,6 +30,16 @@ describe('hookSetup', () => {
       want: { ...vmPaths, emptyEvents: false },
     },
     {
+      name: 'over ssh with the local runner switch, still uses the VM paths',
+      where: { ssh: true, localRunner: true, inVm: false },
+      want: { ...vmPaths, emptyEvents: true },
+    },
+    {
+      name: 'over ssh with the VM marker, still empties the VM events file',
+      where: { ssh: true, localRunner: false, inVm: true },
+      want: { ...vmPaths, emptyEvents: true },
+    },
+    {
       name: 'no remote and no local runner, uses the VM paths',
       where: { ssh: false, localRunner: false, inVm: false },
       want: { ...vmPaths, emptyEvents: true },
