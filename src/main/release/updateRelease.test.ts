@@ -48,11 +48,13 @@ describe('updateRelease', () => {
 
   test('skips a repo that is not behind', async () => {
     // given
-    const { deps, calls } = setup({}, { maple: 0, dotclaude: 3 });
+    const { deps, calls, relaunch } = setup({}, { maple: 0, dotclaude: 3 });
     // when
     await updateRelease(deps);
     // then
     expect(calls.some((c) => c.includes('/h/code/maple'))).toBe(false);
+    expect(calls).toContain('bash /h/code/dotclaude/install.sh desktop');
+    expect(relaunch).toHaveBeenCalledWith(releaseTarget('/h'));
   });
 
   test.each<{ line: string; answer: Answer; error: string }>([
@@ -60,6 +62,16 @@ describe('updateRelease', () => {
       line: 'git -C /h/code/dotclaude symbolic-ref --short HEAD',
       answer: { code: 0, stderr: '', stdout: 'feature\n' },
       error: 'updating dotclaude: checking out feature, not main',
+    },
+    {
+      line: 'git -C /h/code/dotclaude symbolic-ref --short HEAD',
+      answer: { code: 128, stderr: 'fatal: ref HEAD is not a symbolic ref\n', stdout: '' },
+      error: 'updating dotclaude: checking out no branch, not main',
+    },
+    {
+      line: 'git -C /h/code/dotclaude status --porcelain --untracked-files=no',
+      answer: { code: 128, stderr: 'fatal: not a git repository\n', stdout: '' },
+      error: 'updating dotclaude: checking for changes: fatal: not a git repository',
     },
     {
       line: 'git -C /h/code/dotclaude status --porcelain --untracked-files=no',
@@ -70,6 +82,11 @@ describe('updateRelease', () => {
       line: 'git -C /h/code/dotclaude pull --ff-only origin main',
       answer: { code: 1, stderr: 'fatal: Not possible to fast-forward\n' },
       error: 'updating dotclaude: pulling main: fatal: Not possible to fast-forward',
+    },
+    {
+      line: 'bash /h/code/dotclaude/install.sh desktop',
+      answer: { code: 1, stderr: 'copying skills failed\n' },
+      error: 'updating dotclaude: running install.sh desktop: copying skills failed',
     },
     {
       line: 'make -C /h/code/maple install',

@@ -3,17 +3,10 @@ import { useEffect, useState } from 'react';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import { errorText } from '@shared/errors/errorText';
-
-function commits(n: number, repo: string): string {
-  return `${String(n)} new ${repo} ${n === 1 ? 'commit' : 'commits'}`;
-}
+import { commitCounts } from './commitCounts';
 
 function sentence(m: BetaMoves): string {
-  const parts = [
-    ...(m.maple > 0 ? [commits(m.maple, 'Maple')] : []),
-    ...(m.dotclaude > 0 ? [commits(m.dotclaude, 'dotclaude')] : []),
-  ];
-  return `Beta has ${parts.join(' and ')}.`;
+  return `Beta has ${commitCounts(m, 'new')}.`;
 }
 
 export function BetaMovedBar() {

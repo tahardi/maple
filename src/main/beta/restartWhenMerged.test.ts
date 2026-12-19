@@ -53,6 +53,32 @@ describe('restartWhenMerged', () => {
     expect(restart).not.toHaveBeenCalled();
   });
 
+  test('does not check again while a check is still running', async () => {
+    // given
+    const merged = vi.fn(() => new Promise<boolean>(() => undefined));
+    const { send } = setup(merged);
+    await send('merge', 'waiting', 'working');
+    // when
+    await send('merge', 'waiting', 'working');
+    // then
+    expect(merged).toHaveBeenCalledOnce();
+  });
+
+  test('checks again after a failed check and restarts once beta has caught up', async () => {
+    // given
+    const merged = vi
+      .fn<() => Promise<boolean>>()
+      .mockRejectedValueOnce(new Error('gh down'))
+      .mockResolvedValueOnce(true);
+    const { send, restart } = setup(merged);
+    await send('merge', 'waiting', 'working');
+    // when
+    await send('merge', 'waiting', 'working');
+    // then
+    expect(merged).toHaveBeenCalledTimes(2);
+    expect(restart).toHaveBeenCalledOnce();
+  });
+
   test('stops listening after it restarts', async () => {
     // given
     const { send, restart, status } = setup(() => Promise.resolve(true));

@@ -173,6 +173,7 @@ export class ClaudeProcesses extends EventEmitter<Events> {
       this.detach(proc);
     }
     this.processes.delete(tabId);
+    this.sizes.delete(tabId);
     await this.deps.endTmux(tmuxName(tabId));
   }
 
