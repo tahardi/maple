@@ -36,6 +36,7 @@ const CONFIRM = {
 
 export function ChannelMenu() {
   const info = useMaple((s) => s.channel);
+  const refreshChannel = useMaple((s) => s.refreshChannel);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<Channel | null>(null);
   const [switching, setSwitching] = useState<Channel | null>(null);
@@ -71,6 +72,9 @@ export function ChannelMenu() {
         busy={switching !== null}
         busyLabel={switching === null ? undefined : CONFIRM[switching].busyLabel}
         onClick={() => {
+          if (!open) {
+            refreshChannel();
+          }
           setOpen(!open);
         }}
       />

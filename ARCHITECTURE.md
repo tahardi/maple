@@ -242,7 +242,7 @@ user switches away while it is still `queued`.
 
 - `config.json`: user config, read by `src/main/app/config/config.ts`. See the README's Config section.
 - `state.json`: a format `version`, open tabs, closed sessions, the start queue, the notifications toggle, zoom,
-  the last chosen project, and seen dots (`src/main/app/state/state.ts`).
+  the last chosen project, seen dots, and the chosen channel (`src/main/app/state/state.ts`).
 - `state.json.1` to `.N`: launch backups, newest first, `stateBackups` kept (`src/main/app/state/backupState.ts`).
 - `state.json.corrupt`: an unreadable `state.json`, moved aside at launch.
 - `beta.json`: the Beta tab id, the current Beta session, and every Beta session's id, name, and start time
@@ -281,6 +281,10 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
   no card or PR. Beta sessions are named `Beta: …`; any session list Maple adds leaves them out.
 - **Beta tab**: the one pinned tab of kind `beta`, shown in every project, with the list of Beta sessions and the
   running one's Claude pane. It is never a card tab, a kept tab, part of `state.json`, or in the start queue.
+- **Channel**: which Maple build runs, `release` or `beta`, stamped into `build.json` at build time from
+  `MAPLE_CHANNEL`. The tab bar's channel menu switches between them by relaunching (`src/main/app/channel/`), and
+  `state.json` keeps the choice. A release whose saved choice is beta relaunches into the last beta build at launch,
+  unless started with `--release`.
 - **Card**: a Jira issue, such as `MPL-277`. A card tab runs one Claude session for one card.
 - **Event log**: one JSON line per event (session spawn and exit, hooks, dot changes, PR and review events, UI
   actions) in `events/`, kept as a record of what happened.

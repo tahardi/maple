@@ -20,4 +20,13 @@ describe('buildBeta', () => {
     // then
     await expect(got).rejects.toThrow(`building beta: ${lines.slice(5).join('\n')}`);
   });
+
+  test('throws when the build is killed with no exit code', async () => {
+    // given
+    const run = vi.fn(() => Promise.resolve({ code: null, stderr: 'timing out after 600000ms' }));
+    // when
+    const got = buildBeta('/h', run);
+    // then
+    await expect(got).rejects.toThrow('building beta: timing out after 600000ms');
+  });
 });

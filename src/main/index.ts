@@ -94,7 +94,11 @@ const runCommand: RunCommand = (cmd, args, timeoutMs) =>
         resolve({ code: 0, stderr });
         return;
       }
-      resolve({ code: typeof err.code === 'number' ? err.code : 1, stderr: stderr || errorText(err) });
+      const timedOut = err.killed === true;
+      resolve({
+        code: typeof err.code === 'number' ? err.code : null,
+        stderr: timedOut ? `timing out after ${String(timeoutMs)}ms` : stderr || errorText(err),
+      });
     });
   });
 
@@ -508,17 +512,24 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         home: homedir(),
         exists: (path) => Promise.resolve(existsSync(path)),
       }),
-    switchChannel: (to) =>
-      switchChannel(to, {
-        current: build.channel,
-        home: homedir(),
-        exists: (path) => Promise.resolve(existsSync(path)),
-        build: () => buildBeta(homedir(), runCommand),
-        save: (channel) => store.patch({ channel }),
-        relaunch: (target) => {
-          app.relaunch(target);
-        },
-      }),
+    switchChannel: async (to) => {
+      appLogger.info('app', 'switching channel', { from: build.channel, to });
+      try {
+        await switchChannel(to, {
+          current: build.channel,
+          home: homedir(),
+          exists: (path) => Promise.resolve(existsSync(path)),
+          build: () => buildBeta(homedir(), runCommand),
+          save: (channel) => store.patch({ channel }),
+          relaunch: (target) => {
+            app.relaunch(target);
+          },
+        });
+      } catch (err) {
+        appLogger.warn('app', 'failed', { operation: 'switchChannel', error: errorText(err) });
+        throw err;
+      }
+    },
   });
   app.on('before-quit', (event) => {
     quitting = !event.defaultPrevented;

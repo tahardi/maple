@@ -39,6 +39,8 @@ function dropLearningTabs(tabs: unknown): unknown {
   );
 }
 
+const channelSchema = z.enum(['release', 'beta']).catch('release');
+
 const stateSchema = z.object({
   version: z.literal(2),
   tabs: z.preprocess(
@@ -62,7 +64,7 @@ const stateSchema = z.object({
   lastProject: z.string().nullable().default(null),
   seen: z.record(z.string(), dotSchema).catch({}),
   queue: z.array(z.object({ projectKey: z.string(), cardKey: z.string() })).default([]),
-  channel: z.enum(['release', 'beta']).catch('release'),
+  channel: channelSchema,
 });
 
 function emptyState(): SavedState {
@@ -97,12 +99,14 @@ export async function loadState(
   const path = join(dir, 'state.json');
   let state: SavedState;
   try {
-    const upgraded = upgrade(JSON.parse(await readFile(path, 'utf8')), STATE_VERSION, stateUpgrades);
+    const raw: unknown = JSON.parse(await readFile(path, 'utf8'));
+    const upgraded = upgrade(raw, STATE_VERSION, stateUpgrades);
     if (upgraded.newer) {
       const warning =
         `reading state: ${path} is from a newer Maple (version ${String(upgraded.version)}, ` +
         `this build reads up to ${String(STATE_VERSION)}), starting with no tabs and not saving until Maple is updated`;
-      return { state: emptyState(), warning, readOnly: true };
+      const channel = z.object({ channel: channelSchema }).catch({ channel: 'release' }).parse(raw).channel;
+      return { state: { ...emptyState(), channel }, warning, readOnly: true };
     }
     const parsed = stateSchema.parse(upgraded.raw);
     const tabIds = new Set(parsed.tabs.map((t) => t.id));

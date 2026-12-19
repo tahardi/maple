@@ -30,6 +30,7 @@ type MapleState = {
   drafts: Record<string, Record<string, Draft>>;
   vaultMoves: readonly VaultMove[];
   init: () => Promise<void>;
+  refreshChannel: () => void;
   selectProject: (key: string, tabId?: string | null) => void;
   activate: (tabId: string | null) => void;
   markSeen: (tabIds: readonly string[]) => void;
@@ -151,6 +152,15 @@ export const useMaple = create<MapleState>()((set, get) => ({
     if (Object.keys(kept).length !== Object.keys(seen).length) {
       saveSeen(kept);
     }
+  },
+
+  refreshChannel() {
+    window.maple.app.channel().then(
+      (channel) => {
+        set({ channel });
+      },
+      () => undefined,
+    );
   },
 
   selectProject(key, tabId) {

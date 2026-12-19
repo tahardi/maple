@@ -365,6 +365,18 @@ describe('useMaple', () => {
     expect(useMaple.getState().channel).toEqual(want);
   });
 
+  test('refreshChannel replaces the channel info with the latest', async () => {
+    // given
+    const channel = vi.fn(() => Promise.resolve(BETA));
+    setup(undefined, { channel });
+    // when
+    useMaple.getState().refreshChannel();
+    // then
+    await vi.waitFor(() => {
+      expect(useMaple.getState().channel).toEqual(BETA);
+    });
+  });
+
   test('init loads the kept tabs', async () => {
     // given
     const kept = [keptTab('old-1', 'project DIG is not in config')];
