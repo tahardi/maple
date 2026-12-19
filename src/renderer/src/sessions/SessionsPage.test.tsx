@@ -45,7 +45,7 @@ describe('SessionsPage', () => {
     // when
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     // then
-    const current = await within(nav).findByRole('button', { name: /^Vibe: second/ });
+    const current = await within(nav).findByRole('button', { name: 'Vibe: second' });
     expect(current).toHaveAttribute('aria-current', 'true');
     const names = within(nav)
       .getAllByRole('button', { name: /^Vibe:/ })
@@ -58,6 +58,17 @@ describe('SessionsPage', () => {
     const warning = within(nav).getByText('Changes land on the beta branch right away. Nothing here is reviewed.');
     expect(warning).toBeVisible();
     expect(warning.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  test('with every session closed there is no Running heading', async () => {
+    // given
+    const { rerender } = setup();
+    // when
+    rerender(<SessionsPage kind="beta" active={null} tabs={[]} />);
+    // then
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
+    expect(await within(nav).findByRole('heading', { name: 'Closed Vibes' })).toBeVisible();
+    expect(within(nav).queryByRole('heading', { name: 'Running Vibes' })).not.toBeInTheDocument();
   });
 
   test('picking an open session shows it without resuming anything', async () => {
@@ -127,6 +138,9 @@ describe('SessionsPage', () => {
     const row = third.parentElement;
     expect(row).not.toBeNull();
     expect(within(row ?? document.body).getByRole('img', { name: 'Working' })).toBeInTheDocument();
+    expect(within(first.parentElement ?? document.body).queryByRole('img')).not.toBeInTheDocument();
+    const second = screen.getByRole('button', { name: 'Vibe: second' });
+    expect(within(second.parentElement ?? document.body).queryByRole('img')).not.toBeInTheDocument();
     expect(third).toHaveAccessibleDescription(new Date(sessions[0].startedAt).toLocaleDateString());
     expect(first).toHaveAccessibleDescription(new Date(sessions[2].startedAt).toLocaleDateString());
   });
