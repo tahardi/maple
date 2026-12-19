@@ -45,6 +45,7 @@ import { startupTarget } from '@main/app/channel/startupTarget';
 import { channelInfo, switchChannel } from '@main/app/channel/switchChannel';
 import { buildBeta } from '@main/app/channel/buildBeta';
 import { rememberChannel } from '@main/app/channel/rememberChannel';
+import { betaBehindMain } from '@main/app/channel/betaBehindMain';
 import type { RunCommand } from '@main/app/channel/buildBeta';
 import { parentEnv } from '@main/util/parentEnv';
 import { logUncaught } from '@main/app/log/logUncaught';
@@ -171,6 +172,13 @@ async function boot(): Promise<Boot> {
 async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const { state, warning, readOnly } = saved;
   const warnings: string[] = warning === null ? [] : [warning];
+  if (build.channel === 'beta') {
+    const behind = await betaBehindMain(defaultRunner);
+    if (behind.length > 0) {
+      appLogger.warn('app', 'checking beta against main', { warnings: behind });
+    }
+    warnings.push(...behind);
+  }
   const remote = loaded.data?.remote ?? null;
   const ssh = remote ? new SshRunner(remote, configDir()) : null;
   const runner: Runner = ssh ?? fallbackRunner();
