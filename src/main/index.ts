@@ -380,7 +380,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     kind: 'general',
     file: 'sessions.json',
     label: 'general',
-    name: (text) => text,
+    name: (text) => `Session: ${text}`,
     ready: () => Promise.resolve(null),
     keepMs: KEEP_CLOSED_MS,
     sessions,

@@ -195,14 +195,16 @@ describe('SessionsPage', () => {
     expect(screen.queryByRole('textbox', { name: 'Session name' })).not.toBeInTheDocument();
   });
 
-  test('the general page has no prefix, no warning, and a seven day closed heading', async () => {
+  test('the general page names sessions Session:, heads Running and Closed Sessions, and has no warning', async () => {
     // given
     setup({}, 'general');
     // when
     const nav = screen.getByRole('navigation', { name: 'General sessions' });
+    await userEvent.click(within(nav).getByRole('button', { name: 'New session' }));
     // then
-    expect(await within(nav).findByRole('heading', { name: 'Closed in the last 7 days' })).toBeVisible();
-    expect(within(nav).getByRole('heading', { name: 'Running sessions' })).toBeVisible();
+    expect(await within(nav).findByRole('heading', { name: 'Closed Sessions' })).toBeVisible();
+    expect(within(nav).getByRole('heading', { name: 'Running Sessions' })).toBeVisible();
+    expect(within(nav).getByText('Session:')).toBeVisible();
     expect(within(nav).queryByText(/beta branch/)).not.toBeInTheDocument();
   });
 

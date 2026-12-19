@@ -22,10 +22,10 @@ export const LIST_PAGES: Record<ListKind, ListPage> = {
   },
   general: {
     nav: 'General sessions',
-    prefix: null,
+    prefix: 'Session:',
     warning: null,
-    running: 'Running sessions',
-    closed: 'Closed in the last 7 days',
+    running: 'Running Sessions',
+    closed: 'Closed Sessions',
     start: 'New session',
     empty: 'Pick a session or start a new one.',
   },
