@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from 'vitest';
 import type { InstructionsTarget } from '@shared/types/app/instructionsTarget';
 import { appLogger } from '@main/app/log/log';
 import { restoreMainInstructions } from './restoreMainInstructions';
@@ -12,16 +12,24 @@ function target(instructions: string | null, main: string | null, restore = () =
 }
 
 describe('restoreMainInstructions', () => {
+  let info: MockInstance<typeof appLogger.info>;
+
+  beforeEach(() => {
+    info = vi.spyOn(appLogger, 'info').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   test('restores main when the two commits differ, and logs it', async () => {
     // given
     const t = target('beta1', 'main1');
-    const info = vi.spyOn(appLogger, 'info').mockImplementation(() => undefined);
     // when
     await restoreMainInstructions(t);
     // then
     expect(t.restoreMain).toHaveBeenCalledOnce();
     expect(info).toHaveBeenCalledWith('app', 'restored main instructions', { from: 'beta1', to: 'main1' });
-    info.mockRestore();
   });
 
   test('does nothing when they match', async () => {
@@ -31,6 +39,7 @@ describe('restoreMainInstructions', () => {
     await restoreMainInstructions(t);
     // then
     expect(t.restoreMain).not.toHaveBeenCalled();
+    expect(info).not.toHaveBeenCalled();
   });
 
   test('does nothing when instructions-commit is missing', async () => {
@@ -40,6 +49,7 @@ describe('restoreMainInstructions', () => {
     await restoreMainInstructions(t);
     // then
     expect(t.restoreMain).not.toHaveBeenCalled();
+    expect(info).not.toHaveBeenCalled();
   });
 
   test('throws restoring main instructions when the commits cannot be read', async () => {
@@ -50,6 +60,7 @@ describe('restoreMainInstructions', () => {
     // then
     await expect(got).rejects.toThrow('restoring main instructions: EISDIR');
     expect(t.restoreMain).not.toHaveBeenCalled();
+    expect(info).not.toHaveBeenCalled();
   });
 
   test('throws restoring main instructions on a failed run', async () => {
@@ -59,5 +70,6 @@ describe('restoreMainInstructions', () => {
     const got = restoreMainInstructions(t);
     // then
     await expect(got).rejects.toThrow('restoring main instructions: running install.sh desktop: boom');
+    expect(info).not.toHaveBeenCalled();
   });
 });
