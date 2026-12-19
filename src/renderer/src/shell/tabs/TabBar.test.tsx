@@ -40,7 +40,7 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Sessions', 'Vibe', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Vibes', 'Sessions', 'BEAR-1', 'BEAR-2']);
     const inbox = screen.getByRole('button', { name: /^Inbox/ });
     expect(within(screen.getByRole('tablist')).queryByRole('button', { name: /^Inbox/ })).not.toBeInTheDocument();
     expect(inbox.compareDocumentPosition(screen.getByRole('button', { name: /^Project/ }))).toBe(
@@ -55,11 +55,11 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Sessions', 'Vibe', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Vibes', 'Sessions', 'BEAR-1', 'BEAR-2']);
   });
 
   test.each([
-    { kind: 'beta', label: 'Vibe' },
+    { kind: 'beta', label: 'Vibes' },
     { kind: 'general', label: 'Sessions' },
   ] as const)('$label with no open session shows its page', async ({ kind, label }) => {
     // given
@@ -88,7 +88,7 @@ describe('TabBar', () => {
     expect(screen.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'false');
   });
 
-  test.each(['Vibe', 'Sessions'])('%s shows no dot, since it holds many sessions', (name) => {
+  test.each(['Vibes', 'Sessions'])('%s shows no dot, since it holds many sessions', (name) => {
     // given
     const base = { sessionAlive: true, exitCode: null, resumeFailed: false, sync: null };
     useMaple.setState({
@@ -113,7 +113,7 @@ describe('TabBar', () => {
     useMaple.setState({ activate });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vibes' }));
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent('resuming Beta session: x is not a Beta session');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -128,7 +128,7 @@ describe('TabBar', () => {
     useMaple.setState({ activate });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vibes' }));
     // then
     await waitFor(() => {
       expect(activate).toHaveBeenCalledWith('b1');
@@ -143,7 +143,7 @@ describe('TabBar', () => {
     useMaple.setState({ activate, pageTabs: { beta: 'b2' }, tabs: [...useMaple.getState().tabs, ...beta] });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vibes' }));
     // then
     expect(activate).toHaveBeenCalledWith('b2');
   });
@@ -156,7 +156,7 @@ describe('TabBar', () => {
     useMaple.setState({ activate, tabs: [...useMaple.getState().tabs, tab('b1', 'DIG', 'beta', null)] });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vibes' }));
     // then
     expect(activate).toHaveBeenCalledWith('b1');
     expect(openList).not.toHaveBeenCalled();
@@ -191,7 +191,7 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Vault', 'Sessions', 'Vibe', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Vaults', 'Vibes', 'Sessions', 'BEAR-1', 'BEAR-2']);
   });
 
   test('clicking Vault opens the project vault tab and activates it', async () => {
@@ -202,7 +202,7 @@ describe('TabBar', () => {
     useMaple.setState({ config: VAULT_CONFIG, activate });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Vault' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vaults' }));
     // then
     expect(openVault).toHaveBeenCalledWith('BEAR');
     expect(activate).toHaveBeenCalledWith('vault-BEAR');
@@ -220,7 +220,7 @@ describe('TabBar', () => {
     });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Vault' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vaults' }));
     // then
     expect(activate).toHaveBeenCalledWith('v1');
     expect(openVault).not.toHaveBeenCalled();
@@ -239,15 +239,15 @@ describe('TabBar', () => {
     // when
     render(<TabBar />);
     // then
-    const pinned = screen.getByRole('tab', { name: 'Vault' });
+    const pinned = screen.getByRole('tab', { name: 'Vaults' });
     expect(pinned.querySelector('[data-dot]')).toBeNull();
     expect(pinned).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByRole('button', { name: 'Close Vault' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close Vaults' })).not.toBeInTheDocument();
   });
 
   test.each([
-    { vault: 'set', config: VAULT_CONFIG, pinned: ['Home', 'Vault', 'Sessions', 'Vibe'] },
-    { vault: 'unset', config: FAKE_CONFIG, pinned: ['Home', 'Sessions', 'Vibe'] },
+    { vault: 'set', config: VAULT_CONFIG, pinned: ['Home', 'Vaults', 'Vibes', 'Sessions'] },
+    { vault: 'unset', config: FAKE_CONFIG, pinned: ['Home', 'Vibes', 'Sessions'] },
   ])('with the vault $vault, pinned tabs sit before the divider and card tabs after it', ({ config, pinned }) => {
     // given
     useMaple.setState({ config });
@@ -316,10 +316,10 @@ describe('TabBar', () => {
     fakeMaple({ tabs: { openVault } });
     useMaple.setState({ config: VAULT_CONFIG, activate: vi.fn() });
     render(<TabBar />);
-    await userEvent.click(screen.getByRole('tab', { name: 'Vault' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vaults' }));
     await screen.findByRole('alert');
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Vault' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vaults' }));
     // then
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -335,7 +335,7 @@ describe('TabBar', () => {
     useMaple.setState({ config: VAULT_CONFIG, activate });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Vault' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vaults' }));
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent(new RegExp(`^${reason}$`));
     expect(activate).not.toHaveBeenCalled();

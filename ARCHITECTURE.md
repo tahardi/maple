@@ -113,7 +113,7 @@ fetch run a command. When one fails, the rest are still created, and the session
 under `/card KEY` in its first message. A failure to read the card is only logged. The session then enters the worktree
 with Claude Code's worktree tool, which makes its git metadata writable.
 
-**Listed sessions.** The Vibe and Sessions pinned pages each list Claude sessions that belong to no card: Beta
+**Listed sessions.** The Vibes and Sessions pinned pages each list Claude sessions that belong to no card: Beta
 sessions (kind `beta`, in `beta.json`) and general sessions (kind `general`, in `sessions.json`).
 `src/main/sessionList/ListedSessions.ts` keeps each list. Every open session in a list has its own tab id, tab, and
 `maple-<tabId>` tmux session, so sessions in one list run side by side, and picking one in the list only shows its
@@ -296,7 +296,7 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 
 - **Auto-sync**: Maple's check that the active card tab's open PR conflicts with main, after which it asks Claude to
   merge main. See sync state.
-- **Beta session**: a listed session on the Vibe page that changes Maple and dotclaude on the `beta` branch with
+- **Beta session**: a listed session on the Vibes page that changes Maple and dotclaude on the `beta` branch with
   no card or PR. Beta sessions are named `Vibe: …`.
 - **Card**: a Jira issue, such as `MPL-277`. A card tab runs one Claude session for one card.
 - **Channel**: which Maple build runs, `release` or `beta`, stamped into `build.json` at build time from

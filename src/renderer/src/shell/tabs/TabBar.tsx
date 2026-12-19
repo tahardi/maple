@@ -97,7 +97,7 @@ export function TabBar() {
           {
             key: 'vault',
             id: null,
-            label: 'Vault',
+            label: 'Vaults',
             dot: undefined,
             sync: null,
             selected: vaultTab !== undefined && vaultTab.id === activeTabId,
@@ -106,8 +106,8 @@ export function TabBar() {
             },
           },
         ]),
+    listItem('beta', 'Vibes'),
     listItem('general', 'Sessions'),
-    listItem('beta', 'Vibe'),
   ];
   const cardItems = cardTabs.map((t) => ({
     key: t.id,
