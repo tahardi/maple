@@ -159,7 +159,7 @@ export class SshRunner implements Runner {
 
   async stop(): Promise<void> {
     const child = this.deps.spawn('ssh', [...this.base(), '-O', 'exit', this.target]);
-    await collect(child, undefined, MAX_BUFFER, LINK_CHECK_MS).catch(() => undefined);
+    await collect(child, undefined, MAX_BUFFER, LINK_CHECK_MS);
   }
 
   connect(hooks: ConnectHooks): Promise<boolean> {

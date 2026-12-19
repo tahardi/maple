@@ -466,10 +466,15 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     sessions.killAll();
     terminals.closeAll();
     stopHooks();
-    void ssh?.stop();
-    void recorder.drain().then(() => {
-      app.exit(0);
-    });
+    void recorder
+      .drain()
+      .then(() => ssh?.stop())
+      .catch((err: unknown) => {
+        appLogger.warn('remote', 'failed', { operation: 'stop', error: errorText(err) });
+      })
+      .then(() => {
+        app.exit(0);
+      });
   });
   await gate.start();
   if (build.channel === 'release' && desktop && config() !== null) {

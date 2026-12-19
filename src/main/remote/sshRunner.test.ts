@@ -272,6 +272,19 @@ describe('SshRunner', () => {
     // then
     await expect(stopping).resolves.toBeUndefined();
   });
+
+  test('stop gives up when the VM never answers', async () => {
+    // given
+    vi.useFakeTimers();
+    const child = openChild();
+    // when
+    const stopping = runner(fakeSpawn(child)).stop();
+    const checked = expect(stopping).rejects.toThrow(`running command: timing out after ${String(LINK_CHECK_MS)}ms`);
+    await vi.advanceTimersByTimeAsync(LINK_CHECK_MS);
+    // then
+    await checked;
+    expect(child.kill).toHaveBeenCalled();
+  });
 });
 
 describe('SshRunner.start', () => {
