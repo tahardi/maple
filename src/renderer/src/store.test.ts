@@ -365,6 +365,20 @@ describe('useMaple', () => {
     expect(useMaple.getState().channel).toEqual(want);
   });
 
+  test('refreshChannel keeps the current channel info when loading fails', async () => {
+    // given
+    const channel = vi.fn(() => Promise.reject(new Error('invoking app:channel: gone')));
+    setup(undefined, { channel });
+    useMaple.setState({ channel: BETA });
+    // when
+    useMaple.getState().refreshChannel();
+    await vi.waitFor(() => {
+      expect(channel).toHaveBeenCalledOnce();
+    });
+    // then
+    expect(useMaple.getState().channel).toEqual(BETA);
+  });
+
   test('refreshChannel replaces the channel info with the latest', async () => {
     // given
     const channel = vi.fn(() => Promise.resolve(BETA));

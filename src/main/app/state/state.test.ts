@@ -390,13 +390,17 @@ describe('state', () => {
     expect(await readdir(dir)).not.toContain('state.json.1');
   });
 
-  test('keeps a saved beta channel from a newer state.json', async () => {
+  test.each([
+    { saved: 'beta', want: 'beta' },
+    { saved: undefined, want: 'release' },
+    { saved: 'nightly', want: 'release' },
+  ])('reads a newer state.json with channel $saved as $want', async ({ saved, want }) => {
     // given
-    await writeFile(join(dir, 'state.json'), JSON.stringify({ ...savedState, version: 3, channel: 'beta' }));
+    await writeFile(join(dir, 'state.json'), JSON.stringify({ ...savedState, version: 3, channel: saved }));
     // when
     const result = await loadState(dir);
     // then
-    expect(result.state).toEqual({ ...emptyState, channel: 'beta' });
+    expect(result.state).toEqual({ ...emptyState, channel: want });
     expect(result.readOnly).toBe(true);
   });
 

@@ -44,6 +44,7 @@ import { readBuildInfo, type BuildInfo } from '@main/app/buildInfo';
 import { startupTarget } from '@main/app/channel/startupTarget';
 import { channelInfo, switchChannel } from '@main/app/channel/switchChannel';
 import { buildBeta } from '@main/app/channel/buildBeta';
+import { rememberBeta } from '@main/app/channel/rememberBeta';
 import type { RunCommand } from '@main/app/channel/buildBeta';
 import { parentEnv } from '@main/util/parentEnv';
 import { logUncaught } from '@main/app/log/logUncaught';
@@ -97,7 +98,7 @@ const runCommand: RunCommand = (cmd, args, timeoutMs) =>
       const timedOut = err.killed === true;
       resolve({
         code: typeof err.code === 'number' ? err.code : null,
-        stderr: timedOut ? `timing out after ${String(timeoutMs)}ms` : stderr || errorText(err),
+        stderr: timedOut ? `${stderr}\ntiming out after ${String(timeoutMs / 1000)}s` : stderr || errorText(err),
       });
     });
   });
@@ -289,6 +290,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     () => undefined,
   );
   const store = createStateStore(state, saveState, readOnly);
+  rememberBeta(build.channel, state.channel, (channel) => store.patch({ channel })).catch((err: unknown) => {
+    appLogger.warn('app', 'failed', { operation: 'rememberBeta', error: errorText(err) });
+  });
   const requireConfig = (): MapleConfig => {
     const current = config();
     if (!current) {
