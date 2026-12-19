@@ -49,6 +49,7 @@ import { rememberChannel } from '@main/app/channel/rememberChannel';
 import { betaBehindMain } from '@main/app/channel/betaBehindMain';
 import { betaWorktree } from '@main/app/channel/channelTargets';
 import { hostInstructions } from '@main/beta/hostInstructions';
+import { createCardWorktree } from '@main/git/cardWorktree/createCardWorktree';
 import { reopenBeta } from '@main/beta/reopenBeta';
 import { restartIntoBeta } from '@main/beta/restartIntoBeta';
 import { restoreMainInstructions } from '@main/beta/restoreMainInstructions';
@@ -373,7 +374,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     }
     return current.worktreesDir;
   };
-  const instructions = hostInstructions(defaultRunner, worktreesDir, homedir());
+  const instructions = hostInstructions(defaultRunner, worktreesDir, homedir(), (plan) =>
+    createCardWorktree(runner, plan, 'origin/beta'),
+  );
   let latestMoves: BetaMoves | null = null;
   const betaDesktop = build.channel === 'beta' && desktop;
   const stopBeta = betaDesktop

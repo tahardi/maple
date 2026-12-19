@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { posix } from 'node:path';
 import type { Runner } from '@main/app/preflight';
 import type { InstructionsTarget } from '@shared/types/app/instructionsTarget';
+import type { WorktreePlan } from '@main/git/cardWorktree/worktreePlan';
 import { betaPaths } from './betaPaths';
 import { SHA } from './betaRepos';
 
@@ -19,15 +20,20 @@ async function readCommit(path: string): Promise<string | null> {
   }
 }
 
-function dotclaudePaths(worktreesDir: string, home: string): { installSh: string; worktree: string } {
+function dotclaudePaths(worktreesDir: string, home: string): { installSh: string; plan: WorktreePlan } {
   const plan = betaPaths(worktreesDir, home).plans.find((p) => posix.basename(p.repo) === 'dotclaude');
   if (plan === undefined) {
     throw new Error('finding the dotclaude beta worktree: betaPaths has no dotclaude plan');
   }
-  return { installSh: posix.join(plan.repo, 'install.sh'), worktree: plan.path };
+  return { installSh: posix.join(plan.repo, 'install.sh'), plan };
 }
 
-export function hostInstructions(run: Runner, worktreesDir: () => string, home: string): InstructionsTarget {
+export function hostInstructions(
+  run: Runner,
+  worktreesDir: () => string,
+  home: string,
+  prepare: (plan: WorktreePlan) => Promise<boolean>,
+): InstructionsTarget {
   const step = async (what: string, cmd: string, args: string[]): Promise<void> => {
     const result = await run(cmd, args, undefined, INSTALL_TIMEOUT_MS);
     if (result.code !== 0) {
@@ -40,7 +46,9 @@ export function hostInstructions(run: Runner, worktreesDir: () => string, home: 
       main: await readCommit(posix.join(home, '.claude/dotclaude-commit')),
     }),
     installBeta: async (sha) => {
-      const { installSh, worktree } = dotclaudePaths(worktreesDir(), home);
+      const { installSh, plan } = dotclaudePaths(worktreesDir(), home);
+      const worktree = plan.path;
+      await prepare(plan);
       await step('fetching dotclaude beta', 'git', ['-C', worktree, 'fetch', 'origin', 'beta']);
       await step('running install.sh desktop-instructions', 'bash', [installSh, 'desktop-instructions', worktree, sha]);
     },
