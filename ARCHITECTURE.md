@@ -230,6 +230,10 @@ user switches away while it is still `queued`.
   installed (`~/.claude/instructions-commit`, else `main`). Counts above zero show the Restart into beta bar, which
   installs dotclaude beta's skills and CLAUDE.md on this desktop, rebuilds beta Maple, and relaunches it with
   `--reopen-beta` so the Beta tab reopens. A release build puts main's instructions back at launch when they differ.
+  At launch a beta build also counts the commits on `main` past `beta` in each repo. Counts above zero show the Merge
+  main bar, also under File > Merge main into beta. It starts a `Beta: Merge main` session whose prompt ends with an
+  `Ask:` line. When that session stops working and `beta` is level with `main` in both repos
+  (`src/main/beta/restartWhenMerged.ts`), Maple restarts into beta.
 - **Start queue recheck**: every 15 s, plus on every dot change and tab change, the start queue retries queued cards.
 - **VM load** (`src/main/sessions/VmLoad.ts`): every 15 s, one command over the runner reads the VM's load average,
   core count, and free memory for the start queue.

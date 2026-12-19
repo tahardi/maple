@@ -155,6 +155,8 @@ function setup() {
       switchChannel: () => Promise.resolve(),
       betaMoves: () => null,
       restartIntoBeta: null,
+      betaBehind: () => null,
+      mergeMain: null,
     },
     logger,
     sessionCost,

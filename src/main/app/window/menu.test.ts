@@ -170,6 +170,41 @@ describe('setAppMenu', () => {
     expect(labels).toContain('Keyboard shortcuts');
   });
 
+  test('File > Merge main into beta asks for the merge on a beta build', () => {
+    // given
+    const mergeMain = vi.fn();
+    setAppMenu(
+      () => Promise.resolve(),
+      () => Promise.resolve(),
+      () => Promise.resolve(),
+      vi.fn(),
+      vi.fn(),
+      mergeMain,
+    );
+    const file = buildFromTemplate.mock.calls[0]?.[0].find((top) => top.label === 'File');
+    const labels = Array.isArray(file?.submenu) ? file.submenu.map((entry) => entry.label) : [];
+    const item = menuItems().find((entry) => entry.label === 'Merge main into beta');
+    // when
+    item?.click?.({} as never, undefined, {});
+    // then
+    expect(labels).toContain('Merge main into beta');
+    expect(mergeMain).toHaveBeenCalledOnce();
+  });
+
+  test('leaves out Merge main into beta on a release build', () => {
+    // when
+    setAppMenu(
+      () => Promise.resolve(),
+      () => Promise.resolve(),
+      () => Promise.resolve(),
+      vi.fn(),
+      vi.fn(),
+      null,
+    );
+    // then
+    expect(menuItems().map((entry) => entry.label)).not.toContain('Merge main into beta');
+  });
+
   test('Help > About Maple shows the version, commit, and build date', async () => {
     // given
     setAppMenu(

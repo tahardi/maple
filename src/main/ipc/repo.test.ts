@@ -80,6 +80,8 @@ function invoke(channel: string, ...args: unknown[]): unknown {
       switchChannel: () => Promise.resolve(),
       betaMoves: () => null,
       restartIntoBeta: null,
+      betaBehind: () => null,
+      mergeMain: null,
       startReview: () => Promise.reject(new Error('opening review: not faked')),
       prs: {
         latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),

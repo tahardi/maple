@@ -41,7 +41,7 @@ export class BetaSessions {
     return current === null ? null : this.resume(projectKey, current);
   }
 
-  async start(projectKey: string, text: string): Promise<TabState> {
+  async start(projectKey: string, text: string, ask: string | null = null): Promise<TabState> {
     const name = `Beta: ${text}`;
     const { paths, failures } = await this.prepare();
     const session = { sessionId: this.deps.uuid(), name, startedAt: this.deps.now() };
@@ -50,7 +50,7 @@ export class BetaSessions {
       sessionId: session.sessionId,
       name,
       resume: false,
-      prompt: betaPrompt(name, paths, failures),
+      prompt: betaPrompt(name, paths, failures, ask),
     });
     await this.save({ tabId, current: session.sessionId, sessions: [session, ...this.file.sessions] });
     return tab;

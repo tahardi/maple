@@ -6,6 +6,7 @@ import type { XenaStatus } from '../types/app/xenaStatus';
 import type { Channel } from '../types/app/channel';
 import type { ChannelInfo } from '../types/app/channelInfo';
 import type { BetaMoves } from '../types/app/betaMoves';
+import type { BetaBehind } from '../types/app/betaBehind';
 
 export type AppApi = {
   setNotifications(on: boolean): Promise<void>;
@@ -27,6 +28,9 @@ export type AppApi = {
   betaMoves(): Promise<BetaMoves | null>;
   onBetaMoves(cb: (m: BetaMoves) => void): Unsubscribe;
   restartIntoBeta(): Promise<void>;
+  betaBehind(): Promise<BetaBehind | null>;
+  mergeMain(): Promise<void>;
+  onMergeMainRequested(cb: () => void): Unsubscribe;
 };
 
 export const APP_CHANNELS = {
@@ -49,4 +53,7 @@ export const APP_CHANNELS = {
   betaMoves: 'invoke',
   onBetaMoves: 'event',
   restartIntoBeta: 'invoke',
+  betaBehind: 'invoke',
+  mergeMain: 'invoke',
+  onMergeMainRequested: 'event',
 } as const satisfies { [M in keyof AppApi]: ChannelKind };

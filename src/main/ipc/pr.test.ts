@@ -140,6 +140,8 @@ function register(
       switchChannel: () => Promise.resolve(),
       betaMoves: () => null,
       restartIntoBeta: null,
+      betaBehind: () => null,
+      mergeMain: null,
       prs: { latest: latestPr, search: searchPr, refresh: refreshPrs },
       jira: new Promise<never>(() => undefined),
       jiraCreds: new Promise<never>(() => undefined),

@@ -8,6 +8,7 @@ import type { XenaStatus } from '@shared/types/app/xenaStatus';
 import type { Channel } from '@shared/types/app/channel';
 import type { ChannelInfo } from '@shared/types/app/channelInfo';
 import type { BetaMoves } from '@shared/types/app/betaMoves';
+import type { BetaBehind } from '@shared/types/app/betaBehind';
 import type { PrPoller } from '@main/github/PrPoller';
 import type { SessionManager } from '@main/sessions/SessionManager';
 import type { StartQueue } from '@main/sessions/StartQueue';
@@ -60,6 +61,8 @@ export type IpcDeps = {
   switchChannel: (to: Channel) => Promise<void>;
   betaMoves: () => BetaMoves | null;
   restartIntoBeta: (() => Promise<void>) | null;
+  betaBehind: () => BetaBehind | null;
+  mergeMain: ((restart: () => Promise<void>) => Promise<void>) | null;
 };
 
 const registrars: readonly ((deps: IpcDeps) => void)[] = [

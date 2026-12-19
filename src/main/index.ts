@@ -55,6 +55,9 @@ import { restartIntoBeta } from '@main/beta/restartIntoBeta';
 import { restoreMainInstructions } from '@main/beta/restoreMainInstructions';
 import { watchBeta } from '@main/beta/watchBeta';
 import type { BetaMoves } from '@shared/types/app/betaMoves';
+import type { BetaBehind } from '@shared/types/app/betaBehind';
+import { restartWhenMerged } from '@main/beta/restartWhenMerged';
+import { MERGE_MAIN_ASK } from '@main/beta/mergeMainAsk';
 import type { RunCommand } from '@main/app/channel/buildBeta';
 import { parentEnv } from '@main/util/parentEnv';
 import { logUncaught } from '@main/app/log/logUncaught';
@@ -181,12 +184,12 @@ async function boot(): Promise<Boot> {
 async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const { state, warning, readOnly } = saved;
   const warnings: string[] = warning === null ? [] : [warning];
+  let behindMain: BetaBehind | null = null;
   if (build.channel === 'beta') {
-    const behind = await betaBehindMain(defaultRunner);
-    if (behind.length > 0) {
-      appLogger.warn('app', 'checking beta against main', { warnings: behind });
-    }
-    warnings.push(...behind);
+    const checked = await betaBehindMain(defaultRunner);
+    behindMain = checked.behind;
+    appLogger.info('app', 'checking beta against main', { behind: checked.behind, errors: checked.errors });
+    warnings.push(...checked.errors);
   }
   const remote = loaded.data?.remote ?? null;
   const ssh = remote ? new SshRunner(remote, configDir()) : null;
@@ -518,6 +521,53 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     () => store.current().zoom,
     (level) => store.patch({ zoom: level }),
   );
+  const restartBeta = betaDesktop
+    ? async () => {
+        appLogger.info('app', 'restarting into beta', { sha: build.sha });
+        try {
+          await restartIntoBeta({
+            run: defaultRunner,
+            target: instructions,
+            worktreesDir: worktreesDir(),
+            home: homedir(),
+            build: () => buildBeta(betaWorktree(worktreesDir(), homedir()), runCommand),
+            relaunch: (target) => {
+              relaunchInto(target, (t) => {
+                app.relaunch(t);
+              });
+            },
+          });
+        } catch (err) {
+          appLogger.warn('app', 'failed', { operation: 'restartIntoBeta', error: errorText(err) });
+          throw err;
+        }
+      }
+    : null;
+  let stopMergeWatch: () => void = () => undefined;
+  const mergeMain =
+    restartBeta === null
+      ? null
+      : async (restart: () => Promise<void>): Promise<void> => {
+          const projectKey = store.current().lastProject;
+          if (projectKey === null) {
+            throw new Error('merging main into beta: no project is open');
+          }
+          appLogger.info('app', 'merging main into beta', { projectKey });
+          const tab = await beta.start(projectKey, 'Merge main', MERGE_MAIN_ASK);
+          stopMergeWatch();
+          stopMergeWatch = restartWhenMerged({
+            status,
+            tabId: tab.id,
+            merged: async () => {
+              const { behind, errors } = await betaBehindMain(defaultRunner);
+              if (errors.length > 0) {
+                throw new Error(errors.join('; '));
+              }
+              return behind.maple + behind.dotclaude === 0;
+            },
+            restart,
+          });
+        };
   registerIpc({
     window: () => mainWindow,
     worktreeFor: (tabId) => sessions.get(tabId)?.worktreePath ?? null,
@@ -595,28 +645,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       }
     },
     betaMoves: () => latestMoves,
-    restartIntoBeta: betaDesktop
-      ? async () => {
-          appLogger.info('app', 'restarting into beta', { sha: build.sha });
-          try {
-            await restartIntoBeta({
-              run: defaultRunner,
-              target: instructions,
-              worktreesDir: worktreesDir(),
-              home: homedir(),
-              build: () => buildBeta(betaWorktree(worktreesDir(), homedir()), runCommand),
-              relaunch: (target) => {
-                relaunchInto(target, (t) => {
-                  app.relaunch(t);
-                });
-              },
-            });
-          } catch (err) {
-            appLogger.warn('app', 'failed', { operation: 'restartIntoBeta', error: errorText(err) });
-            throw err;
-          }
-        }
-      : null,
+    restartIntoBeta: restartBeta,
+    betaBehind: () => behindMain,
+    mergeMain,
   });
   app.on('before-quit', (event) => {
     quitting = !event.defaultPrevented;

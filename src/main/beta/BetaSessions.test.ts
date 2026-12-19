@@ -107,6 +107,21 @@ describe('BetaSessions', () => {
     expect(beta.list().sessions[0]).toEqual({ sessionId: 'uuid-1', name, startedAt: 1001 });
   });
 
+  test('start passes an ask on to the beta prompt', async () => {
+    // given
+    const { beta, switchBeta } = setup(dir, empty);
+    // when
+    await beta.start('DIG', 'Merge main', 'Merge main into beta.');
+    // then
+    expect(switchBeta).toHaveBeenCalledWith(
+      'DIG',
+      expect.any(String),
+      expect.objectContaining({
+        prompt: `/beta ${MAPLE} ${DOTCLAUDE} Beta: Merge main\n\nAsk: Merge main into beta.`,
+      }),
+    );
+  });
+
   test('start keeps the tab id from beta.json so tmux reattaches after a relaunch', async () => {
     // given
     const { beta, switchBeta } = setup(dir, { ...empty, tabId: 'saved-tab' });

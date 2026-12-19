@@ -11,6 +11,7 @@ export function setAppMenu(
   setZoom: (change: ZoomChange) => Promise<void>,
   reportBug: () => void,
   showShortcuts: () => void,
+  mergeMain: (() => void) | null = null,
 ): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -18,6 +19,7 @@ export function setAppMenu(
         label: 'File',
         submenu: [
           { label: 'Reload config', accelerator: 'Ctrl+Shift+R', click: () => void reloadConfig() },
+          ...(mergeMain === null ? [] : [{ label: 'Merge main into beta', click: mergeMain }]),
           { type: 'separator' },
           { role: 'quit' },
         ],
