@@ -19,6 +19,8 @@ import {
 } from '@main/app/config/config';
 import { followHookEvents } from '@main/sessions/hooks/hookEvents';
 import { claimInstance } from '@main/app/instance';
+import { inVm } from '@main/app/inVm';
+import { hookSetup } from '@main/sessions/hooks/hookSetup';
 import { defaultRunner } from '@main/app/preflight';
 import { watchXenaStatus } from '@main/xena/status';
 import type { XenaStatus } from '@shared/types/app/xenaStatus';
@@ -91,7 +93,7 @@ import { createZoom, type Zoom } from '@main/app/window/zoom/windowZoom';
 import { zoomKey } from '@main/app/window/zoom/zoomKey';
 import { fallbackRunner } from '@main/remote/fallbackRunner';
 import { vmHome, type Runner } from '@main/remote/runner';
-import { vmHooksFile, vmReviewsDir, vmTmuxConf } from '@main/remote/vmPaths';
+import { vmTmuxConf } from '@main/remote/vmPaths';
 import { SshRunner, type ConnectHooks } from '@main/remote/sshRunner';
 import { errorText } from '@shared/errors/errorText';
 
@@ -193,16 +195,27 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const runner: Runner = ssh ?? fallbackRunner();
   const home = vmHome(remote);
   const tmuxConf = vmTmuxConf(home);
-  const desktop = ssh === null && process.env.MAPLE_LOCAL_RUNNER === '1';
-  const eventsFile = desktop ? join(configDir(), 'hooks.jsonl') : vmHooksFile(home);
+  const localRunner = process.env.MAPLE_LOCAL_RUNNER === '1';
+  const desktop = ssh === null && localRunner;
+  const vm = inVm();
+  const { hooks, eventsFile, reviewsDir, emptyEvents } = hookSetup({
+    ssh: ssh !== null,
+    localRunner,
+    inVm: vm,
+    configDir: configDir(),
+    home,
+  });
+  const resetEvents = emptyEvents
+    ? 'mkdir -p "$(dirname "$1")" && : > "$1"'
+    : 'mkdir -p "$(dirname "$1")" && : >> "$1"';
   const prepareVm = async (): Promise<string | null> => {
     try {
-      const made = await runner.exec(['mkdir', '-p', vmReviewsDir(home)]);
+      const made = await runner.exec(['mkdir', '-p', reviewsDir]);
       if (made.code !== 0) {
         throw new Error(`creating reviews dir: ${made.stderr.trim()}`);
       }
 
-      const reset = await runner.exec(['sh', '-c', 'mkdir -p "$(dirname "$1")" && : > "$1"', 'sh', eventsFile]);
+      const reset = await runner.exec(['sh', '-c', resetEvents, 'sh', eventsFile]);
       if (reset.code !== 0) {
         throw new Error(`resetting hook events file: ${reset.stderr.trim()}`);
       }
@@ -289,16 +302,18 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     limits: pruneLimits(config()),
     askDeleteToday: (bytes) => askDeleteToday((options) => dialog.showMessageBox(options), bytes),
   });
-  const reviewsDir = desktop ? join(configDir(), 'reviews') : vmReviewsDir(home);
-  if (desktop) {
+  if (hooks) {
     await mkdir(reviewsDir, { recursive: true });
   }
   const prepared = connected ? await prepareVm() : null;
   if (prepared !== null) {
     warnings.push(prepared);
   }
-  const hooks = desktop ? { file: join(configDir(), 'hooksFile.json'), events: eventsFile, reviewsDir } : null;
-  appLogger.info('hook', hooks ? 'desktop hooks on' : 'desktop hooks off', { localRunner: desktop });
+  appLogger.info('hook', hooks ? 'desktop hooks on' : 'desktop hooks off', {
+    localRunner,
+    inVm: vm,
+    emptyEvents,
+  });
   const creds = readCreds(jiraEnvPath());
   void creds.then(
     (c) => {
