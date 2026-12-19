@@ -1,0 +1,88 @@
+import { describe, expect, test, vi } from 'vitest';
+import type { Runner } from '@main/app/preflight';
+import { anchorholdVaults } from './anchorholdVaults';
+
+type Status = { vault: string | null; vaults: { name: string; path: string; shared: boolean; exists: boolean }[] };
+
+const status: Status = {
+  vault: '/v/personal',
+  vaults: [
+    { name: 'personal', path: '/v/personal', shared: false, exists: true },
+    { name: 'infra', path: '/v/infra', shared: false, exists: true },
+    { name: 'tech', path: '/v/tech', shared: true, exists: false },
+  ],
+};
+
+function runner(stdout: string, code = 0, stderr = ''): Runner {
+  return vi.fn<Runner>(() => Promise.resolve({ code, stdout, stderr }));
+}
+
+describe('anchorholdVaults', () => {
+  test('runs anchorhold status --json on the desktop', async () => {
+    // given
+    const run = runner(JSON.stringify(status));
+    // when
+    await anchorholdVaults(run);
+    // then
+    expect(run).toHaveBeenCalledWith('anchorhold', ['status', '--json'], undefined, 20_000);
+  });
+
+  test('returns each vault and names the default save vault by its path', async () => {
+    // given
+    const run = runner(JSON.stringify({ ...status, version: 3, db: '/x' }));
+    // when
+    const vaults = await anchorholdVaults(run);
+    // then
+    expect(vaults).toEqual({ vaults: status.vaults, saveVault: 'personal' });
+  });
+
+  test('has no default save vault when anchorhold prints a null vault', async () => {
+    // given
+    const run = runner(JSON.stringify({ ...status, vault: null }));
+    // when
+    const vaults = await anchorholdVaults(run);
+    // then
+    expect(vaults.saveVault).toBeNull();
+  });
+
+  test.each<{ name: string; run: Runner; error: string }>([
+    {
+      name: 'anchorhold is missing',
+      run: runner('', 127),
+      error: "reading vaults: anchorhold is not installed or not on Maple's PATH",
+    },
+    {
+      name: 'anchorhold times out',
+      run: runner('', 1, 'timing out after 20000ms'),
+      error: 'reading vaults: anchorhold status timed out',
+    },
+    {
+      name: 'anchorhold fails',
+      run: runner('', 2, "reading config: x: vault name 'A' must be lowercase letters, digits, and hyphens\n"),
+      error:
+        "reading vaults: anchorhold status failed: reading config: x: vault name 'A' must be lowercase letters, " +
+        'digits, and hyphens',
+    },
+    {
+      name: 'anchorhold prints no json',
+      run: runner('not json'),
+      error: 'reading vaults: anchorhold status printed unreadable output',
+    },
+    {
+      name: 'a vault name has a slash',
+      run: runner(JSON.stringify({ vault: null, vaults: [{ ...status.vaults[0], name: 'a/b' }] })),
+      error: 'reading vaults: anchorhold status printed unreadable output',
+    },
+    {
+      name: 'anchorhold lists no vaults',
+      run: runner(JSON.stringify({ vault: null, vaults: [] })),
+      error: 'reading vaults: anchorhold lists no vaults',
+    },
+  ])('rejects with "$error" when $name', async ({ run, error }) => {
+    // given
+    // when
+    const read = anchorholdVaults(run);
+    // then
+    await expect(read).rejects.toThrow(error);
+  });
+});

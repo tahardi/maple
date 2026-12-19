@@ -163,11 +163,10 @@ function fakeVault(
   written: readonly string[] = notes.map((note) => note.path),
   cards: readonly Card[] = [],
 ) {
-  useMaple.setState({
-    config: { ...FAKE_CONFIG, data: FAKE_CONFIG.data && { ...FAKE_CONFIG.data, vaultDir: '/vault' } },
-  });
   const vault = {
-    list: vi.fn(() => Promise.resolve([...notes])),
+    list: vi.fn(() =>
+      Promise.resolve({ vaults: [{ name: 'personal', shared: false, save: true }], notes: [...notes] }),
+    ),
     read: vi.fn(() => Promise.resolve('## Findings')),
     written: vi.fn(() => Promise.resolve([...written])),
   };
@@ -207,6 +206,7 @@ describe('CardTab', () => {
     fakeMaple();
     // when
     render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Worktree' }));
     // then
     expect(await screen.findAllByText('Waiting for worktree…')).toHaveLength(2);
     expect(screen.getByTestId('viewer-slot')).toHaveTextContent('Waiting for worktree…');
@@ -231,6 +231,7 @@ describe('CardTab', () => {
     fakeMaple({ jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) } });
     // when
     render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Worktree' }));
     // then
     expect(await screen.findAllByText('Merged, worktree removed')).toHaveLength(2);
     expect(screen.getByTestId('viewer-slot')).toHaveTextContent('Merged, worktree removed');
@@ -255,6 +256,7 @@ describe('CardTab', () => {
     fakeMaple({ jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) } });
     // when
     render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Worktree' }));
     // then
     expect(await screen.findAllByText('Closed, worktree removed')).toHaveLength(2);
     expect(within(screen.getByTestId('claude-slot')).getByText('Closed')).toBeInTheDocument();
@@ -280,6 +282,7 @@ describe('CardTab', () => {
     // when
     render(<CardTab tab={{ ...tab, worktreePath: null }} />);
     await screen.findByText('File Tree');
+    await userEvent.click(await screen.findByRole('button', { name: 'Worktree' }));
     // then
     expect(screen.getAllByText('Waiting for worktree…')).toHaveLength(2);
     expect(screen.queryByText('Closed, worktree removed')).not.toBeInTheDocument();
@@ -306,6 +309,7 @@ describe('CardTab', () => {
       // when
       render(<CardTab tab={{ ...tab, worktreePath: null }} />);
       await screen.findByText('File Tree');
+      await userEvent.click(await screen.findByRole('button', { name: 'Worktree' }));
       // then
       expect(screen.getAllByText('Waiting for worktree…')).toHaveLength(2);
       expect(screen.queryByText('Merged, worktree removed')).not.toBeInTheDocument();
@@ -989,9 +993,6 @@ describe('CardTab', () => {
 
   test('shows nothing but the view switch above a single-repo tree', async () => {
     // given
-    useMaple.setState({
-      config: { ...FAKE_CONFIG, data: FAKE_CONFIG.data && { ...FAKE_CONFIG.data, vaultDir: '/vault' } },
-    });
     fakeMaple({
       repo: {
         listFiles: () => Promise.resolve(['README.md']),
@@ -1962,17 +1963,19 @@ describe('CardTab', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  test('shows no vault switch without vaultDir', async () => {
+  test('shows why the vaults cannot be read in the vault view', async () => {
     // given
-    const list = vi.fn(() => Promise.resolve([]));
+    const list = vi.fn(() =>
+      Promise.reject(new Error("reading vaults: anchorhold is not installed or not on Maple's PATH")),
+    );
     fakeMaple({ vault: { list } });
     // when
     render(<CardTab tab={{ ...tab, worktreePath: null }} />);
     // then
-    expect(await screen.findAllByText('Waiting for worktree…')).toHaveLength(2);
-    expect(screen.queryByRole('button', { name: 'Vault' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Worktree' })).not.toBeInTheDocument();
-    expect(list).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText("reading vaults: anchorhold is not installed or not on Maple's PATH"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Vault' })).toBeInTheDocument();
   });
 
   test('a tab without a worktree defaults to the vault', async () => {
@@ -2031,11 +2034,11 @@ describe('CardTab', () => {
     const now = new Date().toISOString();
     fakeVault(
       [
-        { path: 'Claude.md', modifiedAt: now },
-        { path: 'Projects/Maple/Spike.md', modifiedAt: now },
-        { path: 'Taylor.md', modifiedAt: now },
+        { path: 'personal/Claude.md', modifiedAt: now },
+        { path: 'personal/Projects/Maple/Spike.md', modifiedAt: now },
+        { path: 'personal/Taylor.md', modifiedAt: now },
       ],
-      ['Claude.md'],
+      ['personal/Claude.md'],
       [
         card('MPL-20', 'In Progress', {
           descriptionMd: 'Output: `Projects/Maple/Spike.md` and `Projects/Maple/Missing.md`',

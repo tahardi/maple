@@ -53,7 +53,7 @@ export type IpcDeps = {
   prs: Pick<PrPoller, 'latest' | 'search' | 'refresh'>;
   jira: Promise<JiraClient>;
   jiraCreds: Promise<JiraCreds>;
-  watchVault: (dir: string) => void;
+  watchVault: (dirs: readonly string[]) => void;
   reviewsDir: string;
   runner: Runner;
   home: string;

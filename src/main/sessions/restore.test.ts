@@ -133,7 +133,7 @@ describe('restoreTabs', () => {
 
   test('keeps a vault tab when the vault is not configured', async () => {
     // given
-    const reason = 'opening vault: no vaultDir in config';
+    const reason = "reading vaults: anchorhold is not installed or not on Maple's PATH";
     const { sessions, manager } = fakeSessions(['DIG']);
     sessions.openVault.mockImplementation(() => {
       throw new Error(reason);
@@ -249,7 +249,7 @@ describe('restoreTabs', () => {
     // given
     const { sessions, manager } = fakeSessions(['DIG']);
     sessions.openVault.mockImplementation(() => {
-      throw new Error('opening vault: no vaultDir in config');
+      throw new Error("reading vaults: anchorhold is not installed or not on Maple's PATH");
     });
     const state = saved([savedTab('vault', 'DIG', null, 's4'), savedTab('card', 'DIG', 'DIG-44', 's1')]);
     // when

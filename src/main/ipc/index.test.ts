@@ -48,6 +48,7 @@ describe('registerIpc', () => {
     runner: fakeRunner(),
     home: '/home/dev',
     hooks: null,
+    saveVaultDir: () => '/tmp/vault',
   });
   const status = new StatusEngine({
     sessions,

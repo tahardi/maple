@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { LocalRunner } from '@main/remote/localRunner';
+import type { Vaults } from '@main/vault/anchorhold/vaults';
 import { vaultWrites } from './vaultWrites';
 
 function toolUse(name: string, input: Record<string, unknown>): string {
@@ -14,7 +15,13 @@ const S2 = '00000000-0000-4000-8000-000000000002';
 const runner = new LocalRunner();
 
 describe('vaultWrites', () => {
-  const vault = '/home/me/vault';
+  const vault: Vaults = {
+    vaults: [
+      { name: 'personal', path: '/home/me/vault', shared: false, exists: true },
+      { name: 'infra', path: '/home/me/infra', shared: false, exists: true },
+    ],
+    saveVault: 'personal',
+  };
   let root = '';
   let dir = '';
 
@@ -47,7 +54,12 @@ describe('vaultWrites', () => {
     // when
     const paths = await vaultWrites(runner, S1, vault, root);
     // then
-    expect(paths).toEqual(['Daily/2026-10-20.md', 'Inbox.md', 'Projects/Spike.md', 'Research.md']);
+    expect(paths).toEqual([
+      'personal/Daily/2026-10-20.md',
+      'personal/Inbox.md',
+      'personal/Projects/Spike.md',
+      'personal/Research.md',
+    ]);
   });
 
   test('counts an anchorhold write without .md as the .md note', async () => {
@@ -64,7 +76,7 @@ describe('vaultWrites', () => {
     // when
     const paths = await vaultWrites(runner, S1, vault, root);
     // then
-    expect(paths).toEqual(['Daily/Today.md', 'Projects/Spike.md', 'v1.2/Note.md']);
+    expect(paths).toEqual(['personal/Daily/Today.md', 'personal/Projects/Spike.md', 'personal/v1.2/Note.md']);
   });
 
   test('counts notes the VM vault tool wrote', async () => {
@@ -73,7 +85,25 @@ describe('vaultWrites', () => {
     // when
     const paths = await vaultWrites(runner, S1, vault, root);
     // then
-    expect(paths).toEqual(['Projects/Xena/Notes.md']);
+    expect(paths).toEqual(['personal/Projects/Xena/Notes.md']);
+  });
+
+  test('puts a file tool write in the vault that holds it', async () => {
+    // given
+    await writeFile(join(dir, `${S1}.jsonl`), toolUse('Write', { file_path: '/home/me/infra/Ops.md', content: '' }));
+    // when
+    const paths = await vaultWrites(runner, S1, vault, root);
+    // then
+    expect(paths).toEqual(['infra/Ops.md']);
+  });
+
+  test('skips a note tool write when anchorhold has no default save vault', async () => {
+    // given
+    await writeFile(join(dir, `${S1}.jsonl`), toolUse('mcp__anchorhold__anchorhold_write_note', { path: 'Inbox.md' }));
+    // when
+    const paths = await vaultWrites(runner, S1, { ...vault, saveVault: null }, root);
+    // then
+    expect(paths).toEqual([]);
   });
 
   test.each([

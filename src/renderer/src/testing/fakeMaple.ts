@@ -23,7 +23,6 @@ export const RELEASE_CHANNEL: ChannelInfo = {
 export const FAKE_CONFIG: Fetched<MapleConfig> = {
   data: {
     worktreesDir: '/tmp/wts',
-    vaultDir: null,
     notifications: false,
     backgroundWaitMinutes: 15,
     eventKeepDays: 365,
@@ -195,7 +194,7 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       ...overrides.repo,
     },
     vault: {
-      list: vi.fn(() => Promise.resolve([])),
+      list: vi.fn(() => Promise.resolve({ vaults: [], notes: [] })),
       read: vi.fn(() => Promise.resolve('')),
       written: vi.fn(() => Promise.resolve([])),
       before: vi.fn(() => Promise.resolve(null)),

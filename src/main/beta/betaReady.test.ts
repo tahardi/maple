@@ -6,7 +6,6 @@ import { betaReady } from './betaReady';
 
 const config: MapleConfig = {
   worktreesDir: '/home/dev/Documents/code/wts',
-  vaultDir: null,
   notifications: true,
   backgroundWaitMinutes: 15,
   eventKeepDays: 365,

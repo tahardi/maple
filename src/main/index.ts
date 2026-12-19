@@ -39,6 +39,7 @@ import { findCardPr } from '@main/review/findCardPr';
 import { startReview } from '@main/review/startReview';
 import { tapDoneSnapshots } from '@main/vault/tapDoneSnapshots';
 import { vaultWatcher } from '@main/vault/vaultWatcher';
+import { reloadVaults, saveVaultDir } from '@main/vault/anchorhold/vaultCatalog';
 import { emit } from '@main/ipc/emit';
 import { jiraEnvPath, readCreds } from '@main/jira/readCreds';
 import { appLogger, setLogSecrets, startLogging } from '@main/app/log/log';
@@ -297,11 +298,13 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const gate = createConfigGate(
     loaded.data,
     async ({ worktreesDir }) => {
+      await reloadVaults().catch(() => undefined);
       await restoreTabs(state, sessions, (key) => findWorktrees(runner, worktreesDir, key));
       stopLoad = vmLoad.start();
       stopQueue = startQueue.start();
     },
     async ({ worktreesDir }) => {
+      await reloadVaults().catch(() => undefined);
       await restoreTabs({ ...state, tabs: sessions.keptTabs().map((k) => k.tab) }, sessions, (key) =>
         findWorktrees(runner, worktreesDir, key),
       );
@@ -355,6 +358,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     runner,
     home,
     hooks,
+    saveVaultDir,
   });
   const loadList = (name: string) =>
     loadSessionList(name).catch((err: unknown): SessionListFile => {

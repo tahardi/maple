@@ -325,14 +325,25 @@ function mapleConfig() {
   }
 }
 
-function handLogPath(args, config) {
+function handLogPath(args) {
   const flag = args.indexOf('--hand-log');
   if (flag !== -1) {
     return args[flag + 1] ?? fail('reading hand log: --hand-log needs a file');
   }
-  return typeof config.vaultDir === 'string'
-    ? join(expandHome(config.vaultDir), 'Projects', 'Maple', 'Hand Log.md')
-    : null;
+  const result = spawnSync('anchorhold', ['status', '--json'], { encoding: 'utf8', timeout: 20_000 });
+  if (result.status !== 0) {
+    return null;
+  }
+  const vault = tryParse(result.stdout)?.vault;
+  return typeof vault === 'string' ? join(vault, 'Projects', 'Maple', 'Hand Log.md') : null;
+}
+
+function tryParse(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 function handMinutes(path) {
@@ -381,7 +392,7 @@ try {
 
 const config = mapleConfig();
 const dollars = cardDollars(config, mapleConfigDir());
-const hand = handMinutes(handLogPath(args, config));
+const hand = handMinutes(handLogPath(args));
 const rows = cards
   .filter((card) => !card.fields.summary.startsWith('[TEST]'))
   .sort((a, b) => Number(a.key.split('-')[1]) - Number(b.key.split('-')[1]))

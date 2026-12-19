@@ -16,8 +16,6 @@ const tab = (id: string, projectKey: string, kind: TabState['kind'], cardKey: st
   worktreePaths: [],
 });
 
-const VAULT_CONFIG = { ...FAKE_CONFIG, data: FAKE_CONFIG.data && { ...FAKE_CONFIG.data, vaultDir: '/vault' } };
-
 describe('TabBar', () => {
   beforeEach(() => {
     fakeMaple();
@@ -40,7 +38,7 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Vibes', 'Sessions', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Vaults', 'Vibes', 'Sessions', 'BEAR-1', 'BEAR-2']);
     const inbox = screen.getByRole('button', { name: /^Inbox/ });
     expect(within(screen.getByRole('tablist')).queryByRole('button', { name: /^Inbox/ })).not.toBeInTheDocument();
     expect(inbox.compareDocumentPosition(screen.getByRole('button', { name: /^Project/ }))).toBe(
@@ -55,7 +53,7 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Vibes', 'Sessions', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Vaults', 'Vibes', 'Sessions', 'BEAR-1', 'BEAR-2']);
   });
 
   test.each([
@@ -184,9 +182,8 @@ describe('TabBar', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  test('shows a Vault tab after Home when the vault is configured', () => {
+  test('shows a Vaults tab after Home', () => {
     // given
-    useMaple.setState({ config: VAULT_CONFIG });
     render(<TabBar />);
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
@@ -199,7 +196,7 @@ describe('TabBar', () => {
     const activate = vi.fn();
     const openVault = vi.fn(() => Promise.resolve(tab('vault-BEAR', 'BEAR', 'vault', null)));
     fakeMaple({ tabs: { openVault } });
-    useMaple.setState({ config: VAULT_CONFIG, activate });
+    useMaple.setState({ activate });
     render(<TabBar />);
     // when
     await userEvent.click(screen.getByRole('tab', { name: 'Vaults' }));
@@ -214,7 +211,6 @@ describe('TabBar', () => {
     const openVault = vi.fn();
     fakeMaple({ tabs: { openVault } });
     useMaple.setState({
-      config: VAULT_CONFIG,
       activate,
       tabs: [...useMaple.getState().tabs, tab('v1', 'BEAR', 'vault', null), tab('v2', 'DIG', 'vault', null)],
     });
@@ -229,7 +225,6 @@ describe('TabBar', () => {
   test('an open vault tab shows no dot and no close button while its session works', () => {
     // given
     useMaple.setState({
-      config: VAULT_CONFIG,
       activeTabId: 'p1',
       tabs: [...useMaple.getState().tabs, tab('p1', 'BEAR', 'vault', null)],
       statuses: {
@@ -245,12 +240,9 @@ describe('TabBar', () => {
     expect(screen.queryByRole('button', { name: 'Close Vaults' })).not.toBeInTheDocument();
   });
 
-  test.each([
-    { vault: 'set', config: VAULT_CONFIG, pinned: ['Home', 'Vaults', 'Vibes', 'Sessions'] },
-    { vault: 'unset', config: FAKE_CONFIG, pinned: ['Home', 'Vibes', 'Sessions'] },
-  ])('with the vault $vault, pinned tabs sit before the divider and card tabs after it', ({ config, pinned }) => {
+  test('pinned tabs sit before the divider and card tabs after it', () => {
     // given
-    useMaple.setState({ config });
+    const pinned = ['Home', 'Vaults', 'Vibes', 'Sessions'];
     // when
     render(<TabBar />);
     // then
@@ -266,7 +258,7 @@ describe('TabBar', () => {
   test('the Close tab confirm is danger', async () => {
     // given
     fakeMaple({ tabs: { close: () => Promise.resolve({ closed: false, needsConfirm: true }) } });
-    useMaple.setState({ config: VAULT_CONFIG, tabs: [...useMaple.getState().tabs, tab('v1', 'BEAR', 'vault', null)] });
+    useMaple.setState({ tabs: [...useMaple.getState().tabs, tab('v1', 'BEAR', 'vault', null)] });
     render(<TabBar />);
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Close BEAR-2' }));
@@ -311,10 +303,10 @@ describe('TabBar', () => {
     // given
     const openVault = vi
       .fn()
-      .mockRejectedValueOnce(new Error('opening vault: no vaultDir in config'))
+      .mockRejectedValueOnce(new Error("reading vaults: anchorhold is not installed or not on Maple's PATH"))
       .mockResolvedValueOnce(tab('vault-BEAR', 'BEAR', 'vault', null));
     fakeMaple({ tabs: { openVault } });
-    useMaple.setState({ config: VAULT_CONFIG, activate: vi.fn() });
+    useMaple.setState({ activate: vi.fn() });
     render(<TabBar />);
     await userEvent.click(screen.getByRole('tab', { name: 'Vaults' }));
     await screen.findByRole('alert');
@@ -327,12 +319,12 @@ describe('TabBar', () => {
   test('shows why the Vault tab failed to open', async () => {
     // given
     const activate = vi.fn();
-    const reason = 'opening vault: no vaultDir in config';
+    const reason = "reading vaults: anchorhold is not installed or not on Maple's PATH";
     const openVault = vi.fn(() =>
       Promise.reject(new Error(`Error invoking remote method 'tabs:openVault': Error: ${reason}`)),
     );
     fakeMaple({ tabs: { openVault } });
-    useMaple.setState({ config: VAULT_CONFIG, activate });
+    useMaple.setState({ activate });
     render(<TabBar />);
     // when
     await userEvent.click(screen.getByRole('tab', { name: 'Vaults' }));
@@ -461,7 +453,7 @@ describe('TabBar', () => {
     render(<TabBar />);
     // then
     const dots = screen.getAllByRole('tab').map((t) => t.querySelector('[data-dot]')?.getAttribute('data-dot') ?? null);
-    expect(dots).toEqual([null, null, null, null, 'ready']);
+    expect(dots).toEqual([null, null, null, null, null, 'ready']);
   });
 
   test('shows a close button beside each card tab only', () => {
