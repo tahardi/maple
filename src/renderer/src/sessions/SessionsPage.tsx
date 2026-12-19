@@ -26,6 +26,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const [naming, setNaming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
+  const [closing, setClosing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const openTabs = tabs.map((t) => `${t.id}:${t.sessionId}`).join(',');
 
@@ -62,6 +63,20 @@ export function SessionsPage({ kind, active, tabs }: Props) {
       (err: unknown) => {
         setBusy(false);
         setOpening(null);
+        setError(errorText(err));
+      },
+    );
+  };
+
+  const close = (tabId: string) => {
+    setClosing(tabId);
+    setError(null);
+    closeTab(tabId, false).then(
+      () => {
+        setClosing(null);
+      },
+      (err: unknown) => {
+        setClosing(null);
         setError(errorText(err));
       },
     );
@@ -106,7 +121,15 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         )}
         {tab !== undefined && (
           <span className={styles.close}>
-            <Button label="Close" ariaLabel={`Close ${name}`} onClick={() => void closeTab(tab.id, false)} />
+            <Button
+              label="Close"
+              ariaLabel={`Close ${name}`}
+              busy={closing === tab.id}
+              busyLabel="Closing…"
+              onClick={() => {
+                close(tab.id);
+              }}
+            />
           </span>
         )}
       </div>

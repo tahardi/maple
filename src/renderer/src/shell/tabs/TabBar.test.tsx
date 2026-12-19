@@ -275,6 +275,38 @@ describe('TabBar', () => {
     expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveAttribute('data-variant', 'danger');
   });
 
+  test('the Close tab confirm names the listed session that will end', () => {
+    // given
+    const vibe = { ...tab('b1', 'BEAR', 'beta', null), name: 'Vibe: one' };
+    useMaple.setState({ tabs: [...useMaple.getState().tabs, vibe], confirmClose: 'b1' });
+    // when
+    render(<TabBar />);
+    // then
+    expect(screen.getByRole('dialog')).toHaveTextContent('Vibe: one is still working. Close anyway?');
+  });
+
+  test('the Close tab confirm shows Closing… while it runs and the error when it fails', async () => {
+    // given
+    let fail: (err: Error) => void = () => undefined;
+    const closeTab = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
+    const vibe = { ...tab('b1', 'BEAR', 'beta', null), name: 'Vibe: one' };
+    useMaple.setState({ tabs: [...useMaple.getState().tabs, vibe], confirmClose: 'b1', closeTab });
+    render(<TabBar />);
+    // when
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    const closing = within(screen.getByRole('dialog')).getByRole('button', { name: 'Closing…' });
+    fail(new Error('closing tab: tmux is gone'));
+    // then
+    expect(closeTab).toHaveBeenCalledWith('b1', true);
+    expect(closing).toBeDisabled();
+    expect(await screen.findByRole('alert')).toHaveTextContent('closing tab: tmux is gone');
+  });
+
   test('clicking Vault again clears the failure', async () => {
     // given
     const openVault = vi

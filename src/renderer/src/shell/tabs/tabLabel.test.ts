@@ -7,6 +7,7 @@ describe('tabLabel', () => {
     { kind: 'vault', cardKey: null, want: 'Vaults' },
     { kind: 'planner', cardKey: null, want: 'Planner' },
     { kind: 'beta', cardKey: null, want: 'Vibes' },
+    { kind: 'general', cardKey: null, want: 'Sessions' },
   ])('labels a $kind tab $want', ({ kind, cardKey, want }) => {
     // given
     const tab = { kind, cardKey };

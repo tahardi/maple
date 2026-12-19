@@ -158,6 +158,27 @@ describe('SessionsPage', () => {
     expect(screen.queryByRole('button', { name: 'Close Vibe: first' })).not.toBeInTheDocument();
   });
 
+  test('Close shows Closing… while it runs and the error when it fails', async () => {
+    // given
+    let fail: (err: Error) => void = () => undefined;
+    const { closeTab } = setup();
+    closeTab.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Close Vibe: third' }));
+    const closing = screen.getByRole('button', { name: 'Close Vibe: third' });
+    fail(new Error('closing tab: tmux is gone'));
+    // then
+    expect(closing).toHaveTextContent('Closing…');
+    expect(closing).toBeDisabled();
+    expect(await screen.findByText('closing tab: tmux is gone')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Close Vibe: third' })).toBeEnabled();
+  });
+
   test('keeps a pane for every open session and shows only the active one', () => {
     // given
     setup();

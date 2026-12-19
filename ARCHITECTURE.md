@@ -120,14 +120,14 @@ sessions (kind `beta`, in `beta.json`) and general sessions (kind `general`, in 
 pane. Close on a row ends that session's tmux session and records when it closed. Listed tabs are never in
 `state.json`; the list file keeps each session's tab id so a relaunch reattaches to the same tmux session. At launch
 Maple reopens every open general session, and `--reopen-beta` reopens every open Beta session. Both pages show
-sessions closed in the last seven days and forget older ones; at launch Maple renames saved `Beta:` sessions to `Vibe:`. General sessions start in the home directory
-with no prompt. Before every Beta start or resume, `src/main/beta/betaReady.ts` creates the session's own worktrees,
+sessions closed in the last seven days and forget older ones; at launch Maple renames saved `Beta:` sessions to
+`Vibe:`. General sessions start in the home directory with no prompt. Before every Beta start or resume, `src/main/beta/betaReady.ts` creates the session's own worktrees,
 `<worktreesDir>/maple-beta-<id>` and `<worktreesDir>/dotclaude-beta-<id>` where `<id>` is the first eight characters of
 the session id, on local branch `beta-<id>` from `origin/beta`, from the `maple` and `dotclaude` repos next to
 `worktreesDir`. Beta sessions run on the host desktop in 1.0, the same machine
 as `make beta`, whose build worktree `<worktreesDir>/maple-beta` is detached and reset to `origin/beta` on every build,
 so Beta sessions never work there. The session starts in the maple repo, as card sessions do. A new one gets
-`--name "Beta: <text>"` and the prompt `/beta <maple worktree> <dotclaude worktree> <name>`, plus any worktree
+`--name "Vibe: <text>"` and the prompt `/beta <maple worktree> <dotclaude worktree> <name>`, plus any worktree
 failures. The dotclaude `/beta` skill enters the worktrees, commits on the session branch, rebases onto `origin/beta`, and
 pushes to `beta`, so parallel Beta sessions meet only as ordinary git conflicts. Restart into beta installs dotclaude
 from the separate `<worktreesDir>/dotclaude-beta` worktree, which no session works in.
@@ -238,8 +238,8 @@ user switches away while it is still `queued`.
   so the open Beta sessions reopen. A release build puts main's instructions back at launch when they differ.
   A beta build also counts the commits on `main` past `beta` in each repo, at launch and every 60 s. Counts above
   zero show the Merge main bar, also under File > Merge main into Vibemode. It starts a `Vibe: Merge main <sha>`
-  session, named after main's short sha, whose prompt ends with an `Ask:` line. When that session stops working and `beta` is level with `main` in both repos
-  (`src/main/beta/restartWhenMerged.ts`), Maple restarts into beta.
+  session, named after main's short sha, whose prompt ends with an `Ask:` line. When that session stops working and
+  `beta` is level with `main` in both repos (`src/main/beta/restartWhenMerged.ts`), Maple restarts into beta.
   A release build runs the same watcher against `main` instead of `beta`. Counts above zero show the release update
   bar, whose Update and restart (`src/main/release/updateRelease.ts`) pulls `main` into each checkout that is behind,
   runs dotclaude's `install.sh desktop` and Maple's `make install`, and relaunches the release.

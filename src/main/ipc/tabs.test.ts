@@ -587,6 +587,33 @@ describe('registerTabs', () => {
     expect(general.closed).toHaveBeenCalledWith('t1');
   });
 
+  test('tabs:close that still needs a confirm marks no session closed', async () => {
+    // given
+    const { beta, general, engine } = setup();
+    engine.statuses.mockReturnValue([{ ...status, dot: 'working' }]);
+    // when
+    await invoke('tabs:close', 't1', false);
+    // then
+    expect(beta.closed).not.toHaveBeenCalled();
+    expect(general.closed).not.toHaveBeenCalled();
+  });
+
+  test('tabs:close logs a list that fails to record the close and still tells the others', async () => {
+    // given
+    const { beta, general } = setup();
+    beta.closed.mockRejectedValueOnce(new Error('writing sessions: disk full'));
+    // when
+    const got = await invoke('tabs:close', 't1', true);
+    // then
+    expect(got).toEqual({ closed: true, needsConfirm: false });
+    expect(general.closed).toHaveBeenCalledWith('t1');
+    expect(logger.warn).toHaveBeenCalledWith('session', 'failed', {
+      operation: 'recordClosedSession',
+      tabId: 't1',
+      error: 'writing sessions: disk full',
+    });
+  });
+
   test.each(['beta', 'general'] as const)('tabs:startListed starts a named %s session', async (kind) => {
     // given
     const lists = setup();
