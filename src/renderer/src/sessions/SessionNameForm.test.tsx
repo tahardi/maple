@@ -1,27 +1,36 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { BetaNameForm } from './BetaNameForm';
-import styles from './BetaNameForm.module.css';
+import { SessionNameForm } from './SessionNameForm';
+import styles from './SessionNameForm.module.css';
 
-function setup(busy = false) {
+function setup(busy = false, prefix: string | null = 'Vibe:') {
   const onStart = vi.fn();
   const onCancel = vi.fn();
-  render(<BetaNameForm busy={busy} onStart={onStart} onCancel={onCancel} />);
+  render(<SessionNameForm prefix={prefix} busy={busy} onStart={onStart} onCancel={onCancel} />);
   return { onStart, onCancel };
 }
 
-describe('BetaNameForm', () => {
-  test('shows the fixed Beta: prefix before the name box', () => {
+describe('SessionNameForm', () => {
+  test('shows the fixed Vibe: prefix before the name box', () => {
     // given
     setup();
     // when
-    const prefix = screen.getByText('Beta:');
+    const prefix = screen.getByText('Vibe:');
     // then
     expect(screen.getByText('Name the new session')).toBeInTheDocument();
     expect(prefix.compareDocumentPosition(screen.getByRole('textbox', { name: 'Session name' }))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(screen.getByRole('textbox', { name: 'Session name' })).toHaveAttribute('maxLength', '60');
+  });
+
+  test('shows no prefix when the list has none', () => {
+    // given
+    setup(false, null);
+    // when
+    const prefix = screen.queryByText('Vibe:');
+    // then
+    expect(prefix).not.toBeInTheDocument();
   });
 
   test('Start is disabled until a name is typed, and the box suggests typing one', async () => {

@@ -1,0 +1,159 @@
+import { errorText } from '@shared/errors/errorText';
+import { DOT_LABELS } from '@shared/status/dots';
+import type { ListKind } from '@shared/types/sessionList/listKind';
+import type { ListedSession } from '@shared/types/sessionList/listedSession';
+import type { SessionList } from '@shared/types/sessionList/sessionList';
+import type { TabState } from '@shared/types/tabs/tabState';
+import { useEffect, useState } from 'react';
+import { ClaudePane } from '@renderer/claude/ClaudePane';
+import { Button } from '@renderer/shell/blocks/Button';
+import { Notice } from '@renderer/shell/blocks/Notice';
+import { useMaple } from '@renderer/store';
+import { LIST_PAGES } from './listPages';
+import { SessionNameForm } from './SessionNameForm';
+import styles from './SessionsPage.module.css';
+
+type Props = { kind: ListKind; active: TabState | null; tabs: readonly TabState[] };
+
+export function SessionsPage({ kind, active, tabs }: Props) {
+  const page = LIST_PAGES[kind];
+  const projectKey = useMaple((s) => s.projectKey);
+  const statuses = useMaple((s) => s.statuses);
+  const activate = useMaple((s) => s.activate);
+  const closeTab = useMaple((s) => s.closeTab);
+  const [list, setList] = useState<SessionList>({ current: null, sessions: [] });
+  const [naming, setNaming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const openTabs = tabs.map((t) => `${t.id}:${t.sessionId}`).join(',');
+
+  useEffect(() => {
+    let live = true;
+    window.maple.tabs.sessionList(kind).then(
+      (next) => {
+        if (live) {
+          setList(next);
+        }
+      },
+      (err: unknown) => {
+        if (live) {
+          setError(errorText(err));
+        }
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [kind, openTabs]);
+
+  const run = (work: Promise<TabState>, sessionId: string | null) => {
+    setBusy(true);
+    setOpening(sessionId);
+    setError(null);
+    work.then(
+      (tab) => {
+        setBusy(false);
+        setOpening(null);
+        setNaming(false);
+        activate(tab.id);
+      },
+      (err: unknown) => {
+        setBusy(false);
+        setOpening(null);
+        setError(errorText(err));
+      },
+    );
+  };
+
+  const tabOf = (session: ListedSession) => tabs.find((t) => t.id === session.tabId);
+  const pick = (session: ListedSession) => {
+    const tab = tabOf(session);
+    if (tab !== undefined) {
+      activate(tab.id);
+    } else if (projectKey !== null) {
+      run(window.maple.tabs.resumeListed(kind, projectKey, session.sessionId), session.sessionId);
+    }
+  };
+  const hint = (session: ListedSession) => {
+    const date = new Date(session.startedAt).toLocaleDateString();
+    const tab = tabOf(session);
+    const dot = tab === undefined || !Object.hasOwn(statuses, tab.id) ? null : statuses[tab.id].dot;
+    return dot === null ? date : `${DOT_LABELS[dot]} · ${date}`;
+  };
+  const open = list.sessions.filter((s) => tabOf(s) !== undefined);
+  const closed = list.sessions.filter((s) => tabOf(s) === undefined);
+  const row = (session: ListedSession) => {
+    const tab = tabOf(session);
+    const name = session.name.replace(/^Beta: /, 'Vibe: ');
+    return (
+      <div key={session.sessionId} className={styles.session} data-open={tab !== undefined}>
+        <Button
+          label={name}
+          hint={hint(session)}
+          current={session.sessionId === active?.sessionId}
+          disabled={busy}
+          busy={opening === session.sessionId}
+          busyLabel="Opening…"
+          onClick={() => {
+            pick(session);
+          }}
+        />
+        {tab !== undefined && (
+          <span className={styles.close}>
+            <Button label="Close" ariaLabel={`Close ${name}`} onClick={() => void closeTab(tab.id, false)} />
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className={styles.tab} data-testid={`${kind}-page`}>
+      <nav aria-label={page.nav} className={styles.sessions}>
+        <Button
+          label={page.start}
+          onClick={() => {
+            setNaming(true);
+          }}
+        />
+        {naming && (
+          <SessionNameForm
+            prefix={page.prefix}
+            busy={busy}
+            onStart={(text) => {
+              if (projectKey !== null) {
+                run(window.maple.tabs.startListed(kind, projectKey, text), null);
+              }
+            }}
+            onCancel={() => {
+              setNaming(false);
+            }}
+          />
+        )}
+        {error !== null && (
+          <Notice
+            tone="danger"
+            onDismiss={() => {
+              setError(null);
+            }}
+          >
+            {error}
+          </Notice>
+        )}
+        {open.map(row)}
+        {closed.length > 0 && <h3 className={styles.heading}>{page.closed}</h3>}
+        {closed.map(row)}
+        {page.warning !== null && <p className={styles.warning}>{page.warning}</p>}
+      </nav>
+      <div className={styles.claude}>
+        {active === null && <p className={styles.empty}>Pick a session or start a new one.</p>}
+        {tabs.map((tab) => (
+          <div key={tab.id} className={styles.pane} hidden={tab.id !== active?.id}>
+            <ClaudePane tabId={tab.id} actions={[]} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -40,7 +40,7 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Vibe', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Sessions', 'Vibe', 'BEAR-1', 'BEAR-2']);
     const inbox = screen.getByRole('button', { name: /^Inbox/ });
     expect(within(screen.getByRole('tablist')).queryByRole('button', { name: /^Inbox/ })).not.toBeInTheDocument();
     expect(inbox.compareDocumentPosition(screen.getByRole('button', { name: /^Project/ }))).toBe(
@@ -55,58 +55,67 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Vibe', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Sessions', 'Vibe', 'BEAR-1', 'BEAR-2']);
   });
 
-  test('Beta with no session opens the new session dialog and Start activates the new tab', async () => {
+  test.each([
+    { kind: 'beta', label: 'Vibe' },
+    { kind: 'general', label: 'Sessions' },
+  ] as const)('$label with no open session shows its page', async ({ kind, label }) => {
     // given
-    const activate = vi.fn();
-    const openBeta = vi.fn(() => Promise.resolve(null));
-    const startBeta = vi.fn(() => Promise.resolve(tab('beta-tab', 'BEAR', 'beta', null)));
-    fakeMaple({ tabs: { openBeta, startBeta } });
-    useMaple.setState({ activate });
+    const openPage = vi.fn();
+    const openList = vi.fn(() => Promise.resolve(null));
+    fakeMaple({ tabs: { openList } });
+    useMaple.setState({ openPage });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
-    const dialog = await screen.findByRole('dialog', { name: 'New Beta session' });
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Session name' }), 'fix tabs{Enter}');
+    await userEvent.click(screen.getByRole('tab', { name: label }));
     // then
-    expect(openBeta).toHaveBeenCalledWith('BEAR');
-    expect(startBeta).toHaveBeenCalledWith('BEAR', 'fix tabs');
+    expect(openList).toHaveBeenCalledWith(kind, 'BEAR');
     await waitFor(() => {
-      expect(activate).toHaveBeenCalledWith('beta-tab');
+      expect(openPage).toHaveBeenCalledWith(kind);
     });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  test('a failed Beta start closes the dialog and shows the error', async () => {
+  test('the shown page is the selected pinned tab', () => {
     // given
-    const activate = vi.fn();
-    const startBeta = vi.fn(() => Promise.reject(new Error('starting beta session: no VM')));
-    fakeMaple({ tabs: { startBeta } });
-    useMaple.setState({ activate });
+    useMaple.setState({ page: 'general' });
     render(<TabBar />);
-    await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
-    const dialog = await screen.findByRole('dialog', { name: 'New Beta session' });
     // when
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Session name' }), 'x{Enter}');
+    const sessions = screen.getByRole('tab', { name: 'Sessions' });
     // then
-    expect(await screen.findByRole('alert')).toHaveTextContent('starting beta session: no VM');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(activate).not.toHaveBeenCalled();
+    expect(sessions).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'false');
+  });
+
+  test.each(['Vibe', 'Sessions'])('%s shows no dot, since it holds many sessions', (name) => {
+    // given
+    const base = { sessionAlive: true, exitCode: null, resumeFailed: false, sync: null };
+    useMaple.setState({
+      tabs: [...useMaple.getState().tabs, tab('b1', 'BEAR', 'beta', null), tab('g1', 'BEAR', 'general', null)],
+      statuses: {
+        b1: { ...base, tabId: 'b1', dot: 'waiting' },
+        g1: { ...base, tabId: 'g1', dot: 'waiting' },
+      },
+    });
+    render(<TabBar />);
+    // when
+    const pinned = screen.getByRole('tab', { name });
+    // then
+    expect(within(pinned).queryByRole('img')).not.toBeInTheDocument();
   });
 
   test('a failed Beta open shows the error', async () => {
     // given
     const activate = vi.fn();
-    const openBeta = vi.fn(() => Promise.reject(new Error('resuming beta session: x is not a Beta session')));
-    fakeMaple({ tabs: { openBeta } });
+    const openList = vi.fn(() => Promise.reject(new Error('resuming Beta session: x is not a Beta session')));
+    fakeMaple({ tabs: { openList } });
     useMaple.setState({ activate });
     render(<TabBar />);
     // when
     await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
     // then
-    expect(await screen.findByRole('alert')).toHaveTextContent('resuming beta session: x is not a Beta session');
+    expect(await screen.findByRole('alert')).toHaveTextContent('resuming Beta session: x is not a Beta session');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(activate).not.toHaveBeenCalled();
   });
@@ -114,8 +123,8 @@ describe('TabBar', () => {
   test('Beta with a session activates the beta tab', async () => {
     // given
     const activate = vi.fn();
-    const openBeta = vi.fn(() => Promise.resolve(tab('b1', 'BEAR', 'beta', null)));
-    fakeMaple({ tabs: { openBeta } });
+    const openList = vi.fn(() => Promise.resolve(tab('b1', 'BEAR', 'beta', null)));
+    fakeMaple({ tabs: { openList } });
     useMaple.setState({ activate });
     render(<TabBar />);
     // when
@@ -127,18 +136,30 @@ describe('TabBar', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  test('clicking Vibe returns to the beta session shown last', async () => {
+    // given
+    const activate = vi.fn();
+    const beta = [tab('b1', 'BEAR', 'beta', null), tab('b2', 'BEAR', 'beta', null)];
+    useMaple.setState({ activate, pageTabs: { beta: 'b2' }, tabs: [...useMaple.getState().tabs, ...beta] });
+    render(<TabBar />);
+    // when
+    await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
+    // then
+    expect(activate).toHaveBeenCalledWith('b2');
+  });
+
   test('clicking Beta activates the open beta tab of another project without opening another', async () => {
     // given
     const activate = vi.fn();
-    const openBeta = vi.fn();
-    fakeMaple({ tabs: { openBeta } });
+    const openList = vi.fn();
+    fakeMaple({ tabs: { openList } });
     useMaple.setState({ activate, tabs: [...useMaple.getState().tabs, tab('b1', 'DIG', 'beta', null)] });
     render(<TabBar />);
     // when
     await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
     // then
     expect(activate).toHaveBeenCalledWith('b1');
-    expect(openBeta).not.toHaveBeenCalled();
+    expect(openList).not.toHaveBeenCalled();
   });
 
   test('opening the project menu closes the inbox', async () => {
@@ -170,7 +191,7 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Vault', 'Vibe', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Vault', 'Sessions', 'Vibe', 'BEAR-1', 'BEAR-2']);
   });
 
   test('clicking Vault opens the project vault tab and activates it', async () => {
@@ -225,8 +246,8 @@ describe('TabBar', () => {
   });
 
   test.each([
-    { vault: 'set', config: VAULT_CONFIG, pinned: ['Home', 'Vault', 'Vibe'] },
-    { vault: 'unset', config: FAKE_CONFIG, pinned: ['Home', 'Vibe'] },
+    { vault: 'set', config: VAULT_CONFIG, pinned: ['Home', 'Vault', 'Sessions', 'Vibe'] },
+    { vault: 'unset', config: FAKE_CONFIG, pinned: ['Home', 'Sessions', 'Vibe'] },
   ])('with the vault $vault, pinned tabs sit before the divider and card tabs after it', ({ config, pinned }) => {
     // given
     useMaple.setState({ config });
@@ -408,7 +429,7 @@ describe('TabBar', () => {
     render(<TabBar />);
     // then
     const dots = screen.getAllByRole('tab').map((t) => t.querySelector('[data-dot]')?.getAttribute('data-dot') ?? null);
-    expect(dots).toEqual([null, null, null, 'ready']);
+    expect(dots).toEqual([null, null, null, null, 'ready']);
   });
 
   test('shows a close button beside each card tab only', () => {
