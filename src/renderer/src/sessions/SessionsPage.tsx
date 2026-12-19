@@ -143,6 +143,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
             {error}
           </Notice>
         )}
+        {open.length > 0 && <h3 className={styles.heading}>{page.running}</h3>}
         {open.map(row)}
         {closed.length > 0 && <h3 className={styles.heading}>{page.closed}</h3>}
         {closed.map(row)}

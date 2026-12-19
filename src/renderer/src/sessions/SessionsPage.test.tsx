@@ -53,7 +53,8 @@ describe('SessionsPage', () => {
       .map((b) => b.firstChild?.textContent);
     expect(names).toEqual(['Vibe: third', 'Vibe: second', 'Vibe: first']);
     expect(within(nav).getByRole('button', { name: 'New vibe' })).toBeVisible();
-    expect(within(nav).getByRole('heading', { name: 'Closed' })).toBeVisible();
+    expect(within(nav).getByRole('heading', { name: 'Running Vibes' })).toBeVisible();
+    expect(within(nav).getByRole('heading', { name: 'Closed Vibes' })).toBeVisible();
     expect(
       within(nav).getByText('Changes land on the beta branch right away. Nothing here is reviewed.'),
     ).toBeVisible();
@@ -133,6 +134,7 @@ describe('SessionsPage', () => {
     const nav = screen.getByRole('navigation', { name: 'General sessions' });
     // then
     expect(await within(nav).findByRole('heading', { name: 'Closed in the last 7 days' })).toBeVisible();
+    expect(within(nav).getByRole('heading', { name: 'Running sessions' })).toBeVisible();
     expect(within(nav).queryByText(/beta branch/)).not.toBeInTheDocument();
   });
 
