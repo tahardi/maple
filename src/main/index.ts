@@ -103,7 +103,7 @@ import { errorText } from '@shared/errors/errorText';
 
 let mainWindow: BrowserWindow | null = null;
 
-const GENERAL_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+const KEEP_CLOSED_MS = 7 * 24 * 60 * 60 * 1000;
 
 const runCommand: RunCommand = (cmd, args, timeoutMs) =>
   new Promise((resolve) => {
@@ -357,16 +357,20 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       warnings.push(errorText(err));
       return EMPTY_LIST;
     });
+  const betaList = await loadList('beta.json');
   const beta = new ListedSessions({
     kind: 'beta',
     file: 'beta.json',
     label: 'Beta',
     name: (text) => `Vibe: ${text}`,
     ready: betaReady({ runner, config: requireConfig, home }),
-    keepMs: null,
+    keepMs: KEEP_CLOSED_MS,
     sessions,
     dir: configDir(),
-    initial: await loadList('beta.json'),
+    initial: {
+      ...betaList,
+      sessions: betaList.sessions.map((s) => ({ ...s, name: s.name.replace(/^Beta: /, 'Vibe: ') })),
+    },
     uuid: randomUUID,
     now: Date.now,
   });
@@ -376,7 +380,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     label: 'general',
     name: (text) => text,
     ready: () => Promise.resolve(null),
-    keepMs: GENERAL_KEEP_MS,
+    keepMs: KEEP_CLOSED_MS,
     sessions,
     dir: configDir(),
     initial: await loadList('sessions.json'),

@@ -85,7 +85,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const closed = list.sessions.filter((s) => tabOf(s) === undefined);
   const row = (session: ListedSession) => {
     const tab = tabOf(session);
-    const name = session.name.replace(/^Beta: /, 'Vibe: ');
+    const { name } = session;
     return (
       <div key={session.sessionId} className={styles.session} data-open={tab !== undefined}>
         <Button
@@ -119,6 +119,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
             }}
           />
         </div>
+        {page.warning !== null && <p className={styles.warning}>{page.warning}</p>}
         {naming && (
           <SessionNameForm
             prefix={page.prefix}
@@ -147,10 +148,9 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         {open.map(row)}
         {closed.length > 0 && <h3 className={styles.heading}>{page.closed}</h3>}
         {closed.map(row)}
-        {page.warning !== null && <p className={styles.warning}>{page.warning}</p>}
       </nav>
       <div className={styles.claude}>
-        {active === null && <p className={styles.empty}>Pick a session or start a new one.</p>}
+        {active === null && <p className={styles.empty}>{page.empty}</p>}
         {tabs.map((tab) => (
           <div key={tab.id} className={styles.pane} hidden={tab.id !== active?.id}>
             <ClaudePane tabId={tab.id} actions={[]} />

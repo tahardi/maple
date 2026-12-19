@@ -119,8 +119,8 @@ sessions (kind `beta`, in `beta.json`) and general sessions (kind `general`, in 
 `maple-<tabId>` tmux session, so sessions in one list run side by side, and picking one in the list only shows its
 pane. Close on a row ends that session's tmux session and records when it closed. Listed tabs are never in
 `state.json`; the list file keeps each session's tab id so a relaunch reattaches to the same tmux session. At launch
-Maple reopens every open general session, and `--reopen-beta` reopens every open Beta session. The Sessions page shows
-general sessions closed in the last seven days and forgets older ones. General sessions start in the home directory
+Maple reopens every open general session, and `--reopen-beta` reopens every open Beta session. Both pages show
+sessions closed in the last seven days and forget older ones; at launch Maple renames saved `Beta:` sessions to `Vibe:`. General sessions start in the home directory
 with no prompt. Before every Beta start or resume, `src/main/beta/betaReady.ts` creates the session's own worktrees,
 `<worktreesDir>/maple-beta-<id>` and `<worktreesDir>/dotclaude-beta-<id>` where `<id>` is the first eight characters of
 the session id, on local branch `beta-<id>` from `origin/beta`, from the `maple` and `dotclaude` repos next to

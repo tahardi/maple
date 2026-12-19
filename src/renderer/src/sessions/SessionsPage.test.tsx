@@ -22,7 +22,7 @@ const third = listedTab('tab-3', 'b-3', 'Vibe: third');
 const sessions: ListedSession[] = [
   { sessionId: 'b-3', name: 'Vibe: third', startedAt: Date.UTC(2026, 11, 19, 12), tabId: 'tab-3', closedAt: null },
   { sessionId: 'b-2', name: 'Vibe: second', startedAt: Date.UTC(2026, 11, 18, 12), tabId: 'tab-2', closedAt: null },
-  { sessionId: 'b-1', name: 'Beta: first', startedAt: Date.UTC(2026, 11, 17, 12), tabId: null, closedAt: 5 },
+  { sessionId: 'b-1', name: 'Vibe: first', startedAt: Date.UTC(2026, 11, 17, 12), tabId: null, closedAt: 5 },
 ];
 
 function setup(tabs: Partial<MapleApi['tabs']> = {}, kind: ListKind = 'beta') {
@@ -55,9 +55,9 @@ describe('SessionsPage', () => {
     expect(within(nav).getByRole('button', { name: 'New vibe' })).toBeVisible();
     expect(within(nav).getByRole('heading', { name: 'Running Vibes' })).toBeVisible();
     expect(within(nav).getByRole('heading', { name: 'Closed Vibes' })).toBeVisible();
-    expect(
-      within(nav).getByText('Changes land on the beta branch right away. Nothing here is reviewed.'),
-    ).toBeVisible();
+    const warning = within(nav).getByText('Changes land on the beta branch right away. Nothing here is reviewed.');
+    expect(warning).toBeVisible();
+    expect(warning.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   test('picking an open session shows it without resuming anything', async () => {
@@ -108,7 +108,7 @@ describe('SessionsPage', () => {
     // when
     rerender(<SessionsPage kind="beta" active={null} tabs={[second, third]} />);
     // then
-    expect(screen.getByText('Pick a session or start a new one.')).toBeVisible();
+    expect(screen.getByText('Pick a vibe or start a new one.')).toBeVisible();
     expect(screen.getAllByTestId('claude-pane').every((p) => p.closest('[hidden]') !== null)).toBe(true);
   });
 

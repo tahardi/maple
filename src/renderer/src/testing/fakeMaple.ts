@@ -139,10 +139,10 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       ),
       openList: vi.fn<(kind: ListKind, projectKey: string) => Promise<TabState | null>>(() => Promise.resolve(null)),
       startListed: vi.fn((_kind: ListKind, projectKey: string, text: string) =>
-        Promise.resolve(fakeBetaTab(projectKey, `Beta: ${text}`)),
+        Promise.resolve(fakeBetaTab(projectKey, `Vibe: ${text}`)),
       ),
       resumeListed: vi.fn((_kind: ListKind, projectKey: string, sessionId: string) =>
-        Promise.resolve({ ...fakeBetaTab(projectKey, 'Beta: resumed'), sessionId }),
+        Promise.resolve({ ...fakeBetaTab(projectKey, 'Vibe: resumed'), sessionId }),
       ),
       sessionList: vi.fn<(kind: ListKind) => Promise<SessionList>>(() =>
         Promise.resolve({ current: null, sessions: [] }),

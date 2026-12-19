@@ -35,7 +35,7 @@
 }
 
 .warning {
-  margin-top: auto;
+  margin: 0;
   font-size: var(--font-xs);
   color: var(--text-muted);
 }
