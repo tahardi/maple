@@ -36,7 +36,7 @@ export function sshArgs(remote: RemoteConfig, configDir: string): string[] {
     '-o',
     `ControlPath=${controlPath(configDir)}`,
     '-o',
-    'ControlPersist=10m',
+    'ControlPersist=4h',
     '-o',
     'ForwardX11=no',
     '-o',
