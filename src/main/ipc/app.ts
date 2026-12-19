@@ -22,6 +22,10 @@ export function registerApp({
   switchChannel,
   betaMoves,
   restartIntoBeta,
+  betaBehind,
+  mergeMain,
+  releaseBehind,
+  updateRelease,
 }: IpcDeps): void {
   let confirmed = false;
   handle('app', 'setNotifications', z.tuple([z.boolean()]), (on) => setNotifications(on));
@@ -42,11 +46,28 @@ export function registerApp({
     app.quit();
   });
   handle('app', 'betaMoves', z.tuple([]), () => betaMoves());
-  handle('app', 'restartIntoBeta', z.tuple([]), async () => {
+  const restart = async (): Promise<void> => {
     if (restartIntoBeta === null) {
       throw new Error('restarting into beta: this Maple is not a beta build');
     }
     await restartIntoBeta();
+    confirmed = true;
+    app.quit();
+  };
+  handle('app', 'restartIntoBeta', z.tuple([]), restart);
+  handle('app', 'betaBehind', z.tuple([]), () => betaBehind());
+  handle('app', 'mergeMain', z.tuple([]), async () => {
+    if (mergeMain === null) {
+      throw new Error('merging main into beta: this Maple is not a beta build');
+    }
+    await mergeMain(restart);
+  });
+  handle('app', 'releaseBehind', z.tuple([]), () => releaseBehind());
+  handle('app', 'updateRelease', z.tuple([]), async () => {
+    if (updateRelease === null) {
+      throw new Error('updating Maple: this Maple is not a release build');
+    }
+    await updateRelease();
     confirmed = true;
     app.quit();
   });

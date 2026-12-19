@@ -17,68 +17,58 @@ describe('betaBehindMain', () => {
   const notFound: Answer = { code: 1, stdout: '', stderr: 'HTTP 404: Not Found\n' };
 
   test.each([
-    { mapleLabel: '0', dotclaudeLabel: '0', maple: ok('0'), dotclaude: ok('0'), expected: [] },
-    {
-      mapleLabel: '3',
-      dotclaudeLabel: '0',
-      maple: ok('3'),
-      dotclaude: ok('0'),
-      expected: ['beta is 3 commits behind main in maple: ask a Beta session to merge main into beta'],
-    },
-    {
-      mapleLabel: '0',
-      dotclaudeLabel: '1',
-      maple: ok('0'),
-      dotclaude: ok('1'),
-      expected: ['beta is 1 commit behind main in dotclaude: ask a Beta session to merge main into beta'],
-    },
+    { mapleLabel: '0', dotclaudeLabel: '0', maple: ok('0'), dotclaude: ok('0'), behind: [0, 0], errors: [] },
+    { mapleLabel: '3', dotclaudeLabel: '0', maple: ok('3'), dotclaude: ok('0'), behind: [3, 0], errors: [] },
+    { mapleLabel: '0', dotclaudeLabel: '1', maple: ok('0'), dotclaude: ok('1'), behind: [0, 1], errors: [] },
     {
       mapleLabel: 'code 1 HTTP 404',
       dotclaudeLabel: '0',
       maple: notFound,
       dotclaude: ok('0'),
-      expected: ['checking beta against main in maple: HTTP 404: Not Found'],
+      behind: [0, 0],
+      errors: ['checking beta against main in maple: HTTP 404: Not Found'],
     },
     {
       mapleLabel: '0',
       dotclaudeLabel: 'abc',
       maple: ok('0'),
       dotclaude: ok('abc'),
-      expected: ['checking beta against main in dotclaude: reading "abc"'],
+      behind: [0, 0],
+      errors: ['checking beta against main in dotclaude: reading "abc"'],
     },
     {
       mapleLabel: 'code 127 and no stderr',
       dotclaudeLabel: '0',
       maple: { code: 127, stdout: '', stderr: '' },
       dotclaude: ok('0'),
-      expected: ['checking beta against main in maple: exiting with code 127'],
+      behind: [0, 0],
+      errors: ['checking beta against main in maple: exiting with code 127'],
     },
     {
       mapleLabel: 'a timeout',
       dotclaudeLabel: '0',
       maple: { code: 1, stdout: '', stderr: 'timing out after 10000ms' },
       dotclaude: ok('0'),
-      expected: ['checking beta against main in maple: timing out after 10000ms'],
+      behind: [0, 0],
+      errors: ['checking beta against main in maple: timing out after 10000ms'],
     },
     {
       mapleLabel: '2',
       dotclaudeLabel: 'code 1 HTTP 404',
       maple: ok('2'),
       dotclaude: notFound,
-      expected: [
-        'beta is 2 commits behind main in maple: ask a Beta session to merge main into beta',
-        'checking beta against main in dotclaude: HTTP 404: Not Found',
-      ],
+      behind: [2, 0],
+      errors: ['checking beta against main in dotclaude: HTTP 404: Not Found'],
     },
   ])(
-    'returns $expected when maple prints $mapleLabel and dotclaude prints $dotclaudeLabel',
-    async ({ maple, dotclaude, expected }) => {
+    'counts $behind behind with $errors when maple prints $mapleLabel and dotclaude prints $dotclaudeLabel',
+    async ({ maple, dotclaude, behind, errors }) => {
       // given
       const run = fakeRunner({ maple, dotclaude });
       // when
-      const warnings = await betaBehindMain(run);
+      const result = await betaBehindMain(run);
       // then
-      expect(warnings).toEqual(expected);
+      expect(result).toEqual({ behind: { maple: behind[0], dotclaude: behind[1] }, errors });
     },
   );
 

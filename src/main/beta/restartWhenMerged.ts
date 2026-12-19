@@ -1,0 +1,44 @@
+import type { EventEmitter } from 'node:events';
+import { appLogger, type Logger } from '@main/app/log/log';
+import { errorText } from '@shared/errors/errorText';
+import type { Dot } from '@shared/types/tabs/dot';
+import type { TabStatus } from '@shared/types/tabs/tabStatus';
+
+type Events = { status: [status: TabStatus, prev: Dot] };
+
+export type RestartWhenMergedDeps = {
+  status: Pick<EventEmitter<Events>, 'on' | 'off'>;
+  tabId: string;
+  merged: () => Promise<boolean>;
+  restart: () => Promise<void>;
+  logger?: Logger;
+};
+
+export function restartWhenMerged(deps: RestartWhenMergedDeps): () => void {
+  const logger = deps.logger ?? appLogger;
+  let checking = false;
+  const stop = (): void => {
+    deps.status.off('status', listener);
+  };
+  const check = async (): Promise<void> => {
+    if (await deps.merged()) {
+      stop();
+      await deps.restart();
+    }
+  };
+  function listener(s: TabStatus, prev: Dot): void {
+    if (s.tabId !== deps.tabId || prev !== 'working' || s.dot === 'working' || checking) {
+      return;
+    }
+    checking = true;
+    check()
+      .catch((err: unknown) => {
+        logger.warn('app', 'failed', { operation: 'restartWhenMerged', error: errorText(err) });
+      })
+      .finally(() => {
+        checking = false;
+      });
+  }
+  deps.status.on('status', listener);
+  return stop;
+}

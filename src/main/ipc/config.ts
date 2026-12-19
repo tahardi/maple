@@ -25,5 +25,10 @@ export function registerConfig(deps: IpcDeps): void {
     () => {
       emit(deps.window(), 'app', 'onShortcutsRequested');
     },
+    deps.mergeMain === null
+      ? null
+      : () => {
+          emit(deps.window(), 'app', 'onMergeMainRequested');
+        },
   );
 }

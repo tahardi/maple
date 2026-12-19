@@ -26,6 +26,7 @@ const { handle, loadConfig, setAppMenu } = vi.hoisted(() => ({
         setZoom: (change: ZoomChange) => Promise<void>,
         reportBug: () => void,
         showShortcuts: () => void,
+        mergeMain?: (() => void) | null,
       ) => void
     >(),
 }));
@@ -100,6 +101,10 @@ function deps(window: () => BrowserWindow | null = () => null) {
     switchChannel: () => Promise.resolve(),
     betaMoves: () => null,
     restartIntoBeta: null,
+    betaBehind: () => null,
+    mergeMain: null,
+    releaseBehind: () => null,
+    updateRelease: null,
     startReview: () => Promise.reject(new Error('opening review: not faked')),
     prs: {
       latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),
@@ -244,5 +249,29 @@ describe('registerConfig menu', () => {
     showShortcuts();
     // then
     expect(sendToWindow).toHaveBeenCalledWith('app:shortcutsRequested');
+  });
+
+  test('the menu merge main trigger tells the window', () => {
+    // given
+    vi.clearAllMocks();
+    loadConfig.mockResolvedValue(first);
+    const { win, sendToWindow } = fakeWindow(false);
+    registerConfig({ ...deps(() => win), mergeMain: () => Promise.resolve() });
+    const [[, , , , , mergeMain]] = setAppMenu.mock.calls;
+    // when
+    mergeMain?.();
+    // then
+    expect(sendToWindow).toHaveBeenCalledWith('app:mergeMainRequested');
+  });
+
+  test('leaves the merge main trigger out of the menu when this Maple is not a beta build', () => {
+    // given
+    vi.clearAllMocks();
+    loadConfig.mockResolvedValue(first);
+    // when
+    registerConfig(deps());
+    // then
+    const [[, , , , , mergeMain]] = setAppMenu.mock.calls;
+    expect(mergeMain).toBeNull();
   });
 });

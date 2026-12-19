@@ -55,8 +55,12 @@ import { createCardWorktree } from '@main/git/cardWorktree/createCardWorktree';
 import { reopenBeta } from '@main/beta/reopenBeta';
 import { restartIntoBeta } from '@main/beta/restartIntoBeta';
 import { restoreMainInstructions } from '@main/beta/restoreMainInstructions';
-import { watchBeta } from '@main/beta/watchBeta';
+import { BETA_POLL_MS, watchBeta } from '@main/beta/watchBeta';
+import { restartWhenMerged } from '@main/beta/restartWhenMerged';
+import { MERGE_MAIN_ASK } from '@main/beta/mergeMainAsk';
+import { updateRelease } from '@main/release/updateRelease';
 import type { BetaMoves } from '@shared/types/app/betaMoves';
+import type { BetaBehind } from '@shared/types/app/betaBehind';
 import type { RunCommand } from '@main/app/channel/buildBeta';
 import { parentEnv } from '@main/util/parentEnv';
 import { logUncaught } from '@main/app/log/logUncaught';
@@ -121,7 +125,7 @@ function createWindow(zoom: Zoom): Promise<void> {
   const window = new BrowserWindow({
     width: 1600,
     height: 1000,
-    title: windowTitle(process.env),
+    title: windowTitle(process.env, inVm()),
     webPreferences: webPreferences(join(import.meta.dirname, '../preload/index.cjs'), app.isPackaged),
   });
 
@@ -183,12 +187,12 @@ async function boot(): Promise<Boot> {
 async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const { state, warning, readOnly } = saved;
   const warnings: string[] = warning === null ? [] : [warning];
+  let behindMain: BetaBehind | null = null;
   if (build.channel === 'beta') {
-    const behind = await betaBehindMain(defaultRunner);
-    if (behind.length > 0) {
-      appLogger.warn('app', 'checking beta against main', { warnings: behind });
-    }
-    warnings.push(...behind);
+    const { behind, errors } = await betaBehindMain(defaultRunner);
+    behindMain = behind;
+    appLogger.info('app', 'checking beta against main', { behind, errors });
+    warnings.push(...errors);
   }
   const remote = loaded.data?.remote ?? null;
   const ssh = remote ? new SshRunner(remote, configDir()) : null;
@@ -407,6 +411,36 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         },
       )
     : () => undefined;
+  let stopMergeWatch: () => void = () => undefined;
+  let latestReleaseBehind: BetaMoves | null = null;
+  const stopRelease =
+    build.channel === 'release'
+      ? watchBeta(
+          {
+            run: defaultRunner,
+            mapleSha: build.sha,
+            dotclaudeCommit: desktop && !vm ? async () => (await instructions.readCommits()).main : null,
+            head: 'main',
+          },
+          (behind) => {
+            latestReleaseBehind = behind;
+            emit(mainWindow, 'app', 'onReleaseBehind', behind);
+          },
+        )
+      : () => undefined;
+  const behindTimer =
+    build.channel === 'beta'
+      ? setInterval(() => {
+          void betaBehindMain(defaultRunner).then(({ behind, errors }) => {
+            if (errors.length > 0) {
+              appLogger.warn('app', 'failed', { operation: 'betaBehindMain', error: errors.join('; ') });
+              return;
+            }
+            behindMain = behind;
+            emit(mainWindow, 'app', 'onBetaBehind', behind);
+          });
+        }, BETA_POLL_MS)
+      : null;
   const startQueue = new StartQueue({
     sessions,
     status,
@@ -475,6 +509,11 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     stopKeepAlive();
     stopXena();
     stopBeta();
+    stopRelease();
+    stopMergeWatch();
+    if (behindTimer !== null) {
+      clearInterval(behindTimer);
+    }
     stopAutoSync();
     stopWorktreeCleanup();
     stopPrPoller();
@@ -533,6 +572,52 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     () => store.current().zoom,
     (level) => store.patch({ zoom: level }),
   );
+  const restartBeta = betaDesktop
+    ? async () => {
+        appLogger.info('app', 'restarting into beta', { sha: build.sha });
+        try {
+          await restartIntoBeta({
+            run: defaultRunner,
+            target: instructions,
+            worktreesDir: worktreesDir(),
+            home: homedir(),
+            build: () => buildBeta(betaWorktree(worktreesDir(), homedir()), runCommand),
+            relaunch: (target) => {
+              relaunchInto(target, (t) => {
+                app.relaunch(t);
+              });
+            },
+          });
+        } catch (err) {
+          appLogger.warn('app', 'failed', { operation: 'restartIntoBeta', error: errorText(err) });
+          throw err;
+        }
+      }
+    : null;
+  const mergeMain =
+    restartBeta === null
+      ? null
+      : async (restart: () => Promise<void>): Promise<void> => {
+          const projectKey = store.current().lastProject;
+          if (projectKey === null) {
+            throw new Error('merging main into beta: no project is open');
+          }
+          appLogger.info('app', 'merging main into beta', { projectKey });
+          const tab = await beta.start(projectKey, 'Merge main', MERGE_MAIN_ASK);
+          stopMergeWatch();
+          stopMergeWatch = restartWhenMerged({
+            status,
+            tabId: tab.id,
+            merged: async () => {
+              const { behind, errors } = await betaBehindMain(defaultRunner);
+              if (errors.length > 0) {
+                throw new Error(errors.join('; '));
+              }
+              return behind.maple === 0 && behind.dotclaude === 0;
+            },
+            restart,
+          });
+        };
   registerIpc({
     window: () => mainWindow,
     worktreeFor: (tabId) => sessions.get(tabId)?.worktreePath ?? null,
@@ -610,28 +695,37 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       }
     },
     betaMoves: () => latestMoves,
-    restartIntoBeta: betaDesktop
-      ? async () => {
-          appLogger.info('app', 'restarting into beta', { sha: build.sha });
-          try {
-            await restartIntoBeta({
-              run: defaultRunner,
-              target: instructions,
-              worktreesDir: worktreesDir(),
-              home: homedir(),
-              build: () => buildBeta(betaWorktree(worktreesDir(), homedir()), runCommand),
-              relaunch: (target) => {
-                relaunchInto(target, (t) => {
-                  app.relaunch(t);
-                });
-              },
-            });
-          } catch (err) {
-            appLogger.warn('app', 'failed', { operation: 'restartIntoBeta', error: errorText(err) });
-            throw err;
+    restartIntoBeta: restartBeta,
+    betaBehind: () => behindMain,
+    mergeMain,
+    releaseBehind: () => latestReleaseBehind,
+    updateRelease:
+      build.channel === 'release'
+        ? async () => {
+            const behind = latestReleaseBehind;
+            if (behind === null) {
+              throw new Error('updating Maple: main has not been checked yet');
+            }
+            appLogger.info('app', 'updating release', { sha: build.sha, behind });
+            try {
+              await updateRelease({
+                run: runCommand,
+                read: defaultRunner,
+                home: homedir(),
+                worktreesDir: worktreesDir(),
+                behind,
+                relaunch: (target) => {
+                  relaunchInto(target, (t) => {
+                    app.relaunch(t);
+                  });
+                },
+              });
+            } catch (err) {
+              appLogger.warn('app', 'failed', { operation: 'updateRelease', error: errorText(err) });
+              throw err;
+            }
           }
-        }
-      : null,
+        : null,
   });
   app.on('before-quit', (event) => {
     quitting = !event.defaultPrevented;
