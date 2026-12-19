@@ -153,6 +153,8 @@ function setup() {
       beta: beta as unknown as BetaSessions,
       channel: () => Promise.reject(new Error('reading channel: not faked')),
       switchChannel: () => Promise.resolve(),
+      betaMoves: () => null,
+      restartIntoBeta: null,
     },
     logger,
     sessionCost,

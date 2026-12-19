@@ -7,6 +7,7 @@ import type { TabState } from '@shared/types/tabs/tabState';
 import type { XenaStatus } from '@shared/types/app/xenaStatus';
 import type { Channel } from '@shared/types/app/channel';
 import type { ChannelInfo } from '@shared/types/app/channelInfo';
+import type { BetaMoves } from '@shared/types/app/betaMoves';
 import type { PrPoller } from '@main/github/PrPoller';
 import type { SessionManager } from '@main/sessions/SessionManager';
 import type { StartQueue } from '@main/sessions/StartQueue';
@@ -57,6 +58,8 @@ export type IpcDeps = {
   beta: BetaSessions;
   channel: () => Promise<ChannelInfo>;
   switchChannel: (to: Channel) => Promise<void>;
+  betaMoves: () => BetaMoves | null;
+  restartIntoBeta: (() => Promise<void>) | null;
 };
 
 const registrars: readonly ((deps: IpcDeps) => void)[] = [

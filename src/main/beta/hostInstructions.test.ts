@@ -1,0 +1,117 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { Runner } from '@main/app/preflight';
+import { hostInstructions, INSTALL_TIMEOUT_MS } from './hostInstructions';
+
+const SHA = 'b'.repeat(40);
+
+function runner(code = 0, stderr = '') {
+  return vi.fn<Runner>(() => Promise.resolve({ code, stdout: '', stderr }));
+}
+
+describe('hostInstructions', () => {
+  let home: string;
+
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), 'maple-host-instructions-'));
+  });
+
+  afterEach(async () => {
+    await rm(home, { recursive: true, force: true });
+  });
+
+  test('installBeta fetches beta, then installs that commit from the dotclaude beta worktree', async () => {
+    // given
+    const run = runner();
+    const target = hostInstructions(run, () => '~/Documents/code/wts', home);
+    // when
+    await target.installBeta(SHA);
+    // then
+    const worktree = `${home}/Documents/code/wts/dotclaude-beta`;
+    expect(run.mock.calls).toEqual([
+      ['git', ['-C', worktree, 'fetch', 'origin', 'beta'], undefined, INSTALL_TIMEOUT_MS],
+      [
+        'bash',
+        [`${home}/Documents/code/dotclaude/install.sh`, 'desktop-instructions', worktree, SHA],
+        undefined,
+        INSTALL_TIMEOUT_MS,
+      ],
+    ]);
+  });
+
+  test('installBeta throws and skips the install when the fetch fails', async () => {
+    // given
+    const run = runner(128, 'fatal: no such remote\n');
+    const target = hostInstructions(run, () => '~/Documents/code/wts', home);
+    // when
+    const got = target.installBeta(SHA);
+    // then
+    await expect(got).rejects.toThrow('fetching dotclaude beta: fatal: no such remote');
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  test('installBeta throws when install.sh fails', async () => {
+    // given
+    const run = vi
+      .fn<Runner>()
+      .mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' })
+      .mockResolvedValueOnce({ code: 1, stdout: '', stderr: 'installing instructions: reading commit\n' });
+    const target = hostInstructions(run, () => '~/Documents/code/wts', home);
+    // when
+    const got = target.installBeta(SHA);
+    // then
+    await expect(got).rejects.toThrow(
+      'running install.sh desktop-instructions: installing instructions: reading commit',
+    );
+  });
+
+  test('restoreMain runs install.sh desktop', async () => {
+    // given
+    const run = runner();
+    const target = hostInstructions(run, () => '~/Documents/code/wts', home);
+    // when
+    await target.restoreMain();
+    // then
+    expect(run).toHaveBeenCalledWith(
+      'bash',
+      [`${home}/Documents/code/dotclaude/install.sh`, 'desktop'],
+      undefined,
+      INSTALL_TIMEOUT_MS,
+    );
+  });
+
+  test('restoreMain throws when install.sh fails', async () => {
+    // given
+    const run = runner(1, 'boom\n');
+    const target = hostInstructions(run, () => '~/Documents/code/wts', home);
+    // when
+    const got = target.restoreMain();
+    // then
+    await expect(got).rejects.toThrow('running install.sh desktop: boom');
+  });
+
+  test('readCommits reads both commit files', async () => {
+    // given
+    await mkdir(join(home, '.claude'));
+    await writeFile(join(home, '.claude/instructions-commit'), `${SHA}\n`);
+    await writeFile(join(home, '.claude/dotclaude-commit'), `${'c'.repeat(40)}\n`);
+    const target = hostInstructions(runner(), () => '~/Documents/code/wts', home);
+    // when
+    const got = await target.readCommits();
+    // then
+    expect(got).toEqual({ instructions: SHA, main: 'c'.repeat(40) });
+  });
+
+  test('readCommits gives null for a missing file', async () => {
+    // given
+    await mkdir(join(home, '.claude'));
+    await writeFile(join(home, '.claude/dotclaude-commit'), `${SHA}\n`);
+    const target = hostInstructions(runner(), () => '~/Documents/code/wts', home);
+    // when
+    const got = await target.readCommits();
+    // then
+    expect(got).toEqual({ instructions: null, main: SHA });
+  });
+});

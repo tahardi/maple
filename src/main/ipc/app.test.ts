@@ -15,6 +15,8 @@ import { fakeRunner } from '@main/testing/fakeRunner';
 import type { BetaSessions } from '@main/beta/BetaSessions';
 import type { Channel } from '@shared/types/app/channel';
 import type { ChannelInfo } from '@shared/types/app/channelInfo';
+import type { BetaMoves } from '@shared/types/app/betaMoves';
+import type { IpcDeps } from './index';
 
 const CHANNEL: ChannelInfo = {
   channel: 'release',
@@ -84,6 +86,7 @@ function setup(
   kept: KeptTab[] = [],
   xenaStatus: XenaStatus | null = null,
   switchChannel: (to: Channel) => Promise<void> = () => Promise.resolve(),
+  beta: Partial<Pick<IpcDeps, 'betaMoves' | 'restartIntoBeta'>> = {},
 ) {
   const sendToWindow = vi.fn();
   const discardKept = vi.fn();
@@ -136,6 +139,9 @@ function setup(
     home: '/home/dev',
     channel: () => Promise.resolve(CHANNEL),
     switchChannel: switchSpy,
+    betaMoves: () => null,
+    restartIntoBeta: null,
+    ...beta,
   });
   const beforeQuit = appOn.mock.calls.find(([name]) => name === 'before-quit')?.[1];
   const confirmQuit = on.mock.calls.find(([name]) => name === 'app:confirmQuit')?.[1];
@@ -407,5 +413,59 @@ describe('registerApp', () => {
     await expect(got).rejects.toThrow('building beta: boom');
     expect(quit).not.toHaveBeenCalled();
     expect(requestQuit().preventDefault).toHaveBeenCalledOnce();
+  });
+
+  test('app:betaMoves returns the latest counts', async () => {
+    // given
+    const moves: BetaMoves = { maple: 3, dotclaude: 1 };
+    setup({}, [], 'MPL', {}, [], null, undefined, { betaMoves: () => moves });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:betaMoves');
+    // when
+    const got = await call?.[1]({} as IpcMainInvokeEvent);
+    // then
+    expect(got).toEqual(moves);
+  });
+
+  test('app:restartIntoBeta restarts then quits without asking', async () => {
+    // given
+    const restart = vi.fn(() => Promise.resolve());
+    const { requestQuit, sendToWindow } = setup({ t1: 'working' }, [], 'MPL', {}, [], null, undefined, {
+      restartIntoBeta: restart,
+    });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    // when
+    await call?.[1]({} as IpcMainInvokeEvent);
+    const event = requestQuit();
+    // then
+    expect(restart).toHaveBeenCalledOnce();
+    expect(quit).toHaveBeenCalledOnce();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(sendToWindow).not.toHaveBeenCalled();
+  });
+
+  test('app:restartIntoBeta leaves Maple running when the restart fails', async () => {
+    // given
+    const restart = () => Promise.reject(new Error('building beta: syntax error'));
+    const { requestQuit } = setup({ t1: 'working' }, [], 'MPL', {}, [], null, undefined, {
+      restartIntoBeta: restart,
+    });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    // when
+    const got = call?.[1]({} as IpcMainInvokeEvent);
+    // then
+    await expect(got).rejects.toThrow('building beta: syntax error');
+    expect(quit).not.toHaveBeenCalled();
+    expect(requestQuit().preventDefault).toHaveBeenCalledOnce();
+  });
+
+  test('app:restartIntoBeta refuses outside beta', async () => {
+    // given
+    setup();
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    // when
+    const got = Promise.resolve().then(() => call?.[1]({} as IpcMainInvokeEvent));
+    // then
+    await expect(got).rejects.toThrow('restarting into beta: this Maple is not a beta build');
+    expect(quit).not.toHaveBeenCalled();
   });
 });

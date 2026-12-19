@@ -49,6 +49,8 @@ function setup() {
     beta: {} as BetaSessions,
     channel: () => Promise.reject(new Error('reading channel: not faked')),
     switchChannel: () => Promise.resolve(),
+    betaMoves: () => null,
+    restartIntoBeta: null,
     startReview: () => Promise.reject(new Error('opening review: not faked')),
     prs: {
       latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),
