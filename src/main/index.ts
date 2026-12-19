@@ -173,7 +173,11 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const { state, warning, readOnly } = saved;
   const warnings: string[] = warning === null ? [] : [warning];
   if (build.channel === 'beta') {
-    warnings.push(...(await betaBehindMain(defaultRunner)));
+    const behind = await betaBehindMain(defaultRunner);
+    if (behind.length > 0) {
+      appLogger.warn('app', 'checking beta against main', { warnings: behind });
+    }
+    warnings.push(...behind);
   }
   const remote = loaded.data?.remote ?? null;
   const ssh = remote ? new SshRunner(remote, configDir()) : null;

@@ -12,7 +12,8 @@ async function checkRepo(run: Runner, repo: string): Promise<string | null> {
     TIMEOUT_MS,
   );
   if (result.code !== 0) {
-    return `checking beta against main in ${name}: ${result.stderr.trim()}`;
+    const reason = result.stderr.trim() || `exiting with code ${String(result.code)}`;
+    return `checking beta against main in ${name}: ${reason}`;
   }
   const text = result.stdout.trim();
   if (!/^\d+$/.test(text)) {
