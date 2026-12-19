@@ -45,6 +45,15 @@ describe('anchorholdVaults', () => {
     expect(vaults.saveVault).toBeNull();
   });
 
+  test('has no default save vault when its path matches no listed vault', async () => {
+    // given
+    const run = runner(JSON.stringify({ ...status, vault: '/v/elsewhere' }));
+    // when
+    const vaults = await anchorholdVaults(run);
+    // then
+    expect(vaults.saveVault).toBeNull();
+  });
+
   test.each<{ name: string; run: Runner; error: string }>([
     {
       name: 'anchorhold is missing',
@@ -64,6 +73,11 @@ describe('anchorholdVaults', () => {
         'digits, and hyphens',
     },
     {
+      name: 'anchorhold fails with nothing on stderr',
+      run: runner('', 2),
+      error: 'reading vaults: anchorhold status failed: exit code 2',
+    },
+    {
       name: 'anchorhold prints no json',
       run: runner('not json'),
       error: 'reading vaults: anchorhold status printed unreadable output',
@@ -71,6 +85,11 @@ describe('anchorholdVaults', () => {
     {
       name: 'a vault name has a slash',
       run: runner(JSON.stringify({ vault: null, vaults: [{ ...status.vaults[0], name: 'a/b' }] })),
+      error: 'reading vaults: anchorhold status printed unreadable output',
+    },
+    {
+      name: 'a vault path is relative',
+      run: runner(JSON.stringify({ vault: null, vaults: [{ ...status.vaults[0], path: 'v/personal' }] })),
       error: 'reading vaults: anchorhold status printed unreadable output',
     },
     {

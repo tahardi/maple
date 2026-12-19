@@ -1963,6 +1963,27 @@ describe('CardTab', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  test('shows an empty vault as a top-level folder in the vault view', async () => {
+    // given
+    const list = vi.fn(() =>
+      Promise.resolve({
+        vaults: [
+          { name: 'personal', shared: false, save: true },
+          { name: 'infra', shared: false, save: false },
+        ],
+        notes: [{ path: 'personal/Inbox.md', modifiedAt: new Date().toISOString() }],
+      }),
+    );
+    fakeMaple({ vault: { list } });
+    render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    const tree = within(screen.getByTestId('tree-slot'));
+    // when
+    await userEvent.click(await tree.findByRole('button', { name: 'All files' }));
+    // then
+    expect(await tree.findByText('infra')).toBeInTheDocument();
+    expect(tree.getByText('personal')).toBeInTheDocument();
+  });
+
   test('shows why the vaults cannot be read in the vault view', async () => {
     // given
     const list = vi.fn(() =>

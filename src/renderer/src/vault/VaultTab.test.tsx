@@ -793,6 +793,21 @@ describe('VaultTab', () => {
     expect(rename).not.toHaveBeenCalled();
   });
 
+  test('shows why a note cannot move to another vault and keeps it in place', async () => {
+    // given
+    const rename = vi.fn(() => Promise.reject(new Error('renaming note: notes cannot move between vaults')));
+    fakeVault({ rename });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    await screen.findByText('Inbox.md');
+    // when
+    dragOnto('Inbox.md', row('tech'));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('renaming note: notes cannot move between vaults');
+    expect(rename).toHaveBeenCalledWith('personal/Inbox.md', 'tech/Inbox.md');
+    expect(screen.getByText('Inbox.md')).toBeInTheDocument();
+  });
+
   test('shows why moving a note failed', async () => {
     // given
     const rename = vi.fn(() => Promise.reject(new Error('renaming note: a note with that name already exists')));

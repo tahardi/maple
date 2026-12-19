@@ -295,16 +295,20 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const vmLoad = new VmLoad({ runner });
   let stopQueue: () => void = () => undefined;
   let stopLoad: () => void = () => undefined;
+  const readVaults = () =>
+    reloadVaults().catch((err: unknown) => {
+      appLogger.warn('vault', 'failed', { operation: 'reloadVaults', error: errorText(err) });
+    });
   const gate = createConfigGate(
     loaded.data,
     async ({ worktreesDir }) => {
-      await reloadVaults().catch(() => undefined);
+      await readVaults();
       await restoreTabs(state, sessions, (key) => findWorktrees(runner, worktreesDir, key));
       stopLoad = vmLoad.start();
       stopQueue = startQueue.start();
     },
     async ({ worktreesDir }) => {
-      await reloadVaults().catch(() => undefined);
+      await readVaults();
       await restoreTabs({ ...state, tabs: sessions.keptTabs().map((k) => k.tab) }, sessions, (key) =>
         findWorktrees(runner, worktreesDir, key),
       );

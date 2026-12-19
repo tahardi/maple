@@ -226,7 +226,7 @@ export function CardTab({ tab }: { tab: TabState }) {
             <FileTree
               key="vault"
               nodes={buildTree(
-                vault.notes.map((note) => note.path),
+                [...vault.vaults.map((v) => `${v.name}/`), ...vault.notes.map((note) => note.path)],
                 recent,
                 vaultChangedOnly,
               )}

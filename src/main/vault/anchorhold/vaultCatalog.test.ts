@@ -63,6 +63,17 @@ describe('vaultCatalog', () => {
     expect(run).toHaveBeenCalledTimes(2);
   });
 
+  test('currentVaults reads anchorhold when nothing has been read yet', async () => {
+    // given
+    const catalog = await fresh();
+    const run = runner(printed(ok));
+    // when
+    const vaults = await catalog.currentVaults(run);
+    // then
+    expect(vaults.saveVault).toBe('personal');
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   test('saveVaultDir returns the path of the default save vault', async () => {
     // given
     const catalog = await fresh();
@@ -82,6 +93,14 @@ describe('vaultCatalog', () => {
     {
       name: 'after a failed read',
       read: (c) => c.reloadVaults(runner(missing)).catch(() => undefined),
+      error: notInstalled,
+    },
+    {
+      name: 'after a good read and then a failed one',
+      read: async (c) => {
+        await c.reloadVaults(runner(printed(ok)));
+        await c.reloadVaults(runner(missing)).catch(() => undefined);
+      },
       error: notInstalled,
     },
     {
