@@ -100,7 +100,10 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const closed = list.sessions.filter((s) => tabOf(s) === undefined);
   const row = (session: ListedSession) => {
     const tab = tabOf(session);
-    const name = session.name;
+    const name =
+      page.prefix !== null && session.name.startsWith(`${page.prefix} `)
+        ? session.name.slice(page.prefix.length + 1)
+        : session.name;
     const dot = dotOf(session);
     return (
       <div key={session.sessionId} className={styles.session} data-open={tab !== undefined} data-dot={dot ?? undefined}>

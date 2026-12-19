@@ -45,12 +45,12 @@ describe('SessionsPage', () => {
     // when
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     // then
-    const current = await within(nav).findByRole('button', { name: 'Vibe: second' });
+    const current = await within(nav).findByRole('button', { name: 'second' });
     expect(current).toHaveAttribute('aria-current', 'true');
     const names = within(nav)
-      .getAllByRole('button', { name: /^Vibe:/ })
+      .getAllByRole('button', { name: /^(third|second|first)$/ })
       .map((b) => b.firstChild?.textContent);
-    expect(names).toEqual(['Vibe: third', 'Vibe: second', 'Vibe: first']);
+    expect(names).toEqual(['third', 'second', 'first']);
     expect(current).toHaveAccessibleDescription(new Date(sessions[1].startedAt).toLocaleDateString());
     expect(within(nav).getByRole('button', { name: 'New vibe' })).toBeVisible();
     expect(within(nav).getByRole('heading', { name: 'Running Vibes' })).toBeVisible();
@@ -75,7 +75,7 @@ describe('SessionsPage', () => {
     // given
     const { activate, resumeListed } = setup();
     // when
-    await userEvent.click(await screen.findByRole('button', { name: /^Vibe: third/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^third/ }));
     // then
     expect(activate).toHaveBeenCalledWith('tab-3');
     expect(resumeListed).not.toHaveBeenCalled();
@@ -85,7 +85,7 @@ describe('SessionsPage', () => {
     // given
     const { activate, resumeListed } = setup();
     // when
-    await userEvent.click(await screen.findByRole('button', { name: /^Vibe: first/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^first/ }));
     // then
     expect(resumeListed).toHaveBeenCalledWith('beta', 'BEAR', 'b-1');
     await waitFor(() => {
@@ -97,10 +97,10 @@ describe('SessionsPage', () => {
     // given
     const { closeTab } = setup();
     // when
-    await userEvent.click(await screen.findByRole('button', { name: 'Close Vibe: third' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Close third' }));
     // then
     expect(closeTab).toHaveBeenCalledWith('tab-3', false);
-    expect(screen.queryByRole('button', { name: 'Close Vibe: first' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close first' })).not.toBeInTheDocument();
   });
 
   test('Close shows Closing… while it runs and the error when it fails', async () => {
@@ -114,14 +114,14 @@ describe('SessionsPage', () => {
         }),
     );
     // when
-    await userEvent.click(await screen.findByRole('button', { name: 'Close Vibe: third' }));
-    const closing = screen.getByRole('button', { name: 'Close Vibe: third' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Close third' }));
+    const closing = screen.getByRole('button', { name: 'Close third' });
     fail(new Error('closing tab: tmux is gone'));
     // then
     expect(closing).toHaveTextContent('Closing…');
     expect(closing).toBeDisabled();
     expect(await screen.findByText('closing tab: tmux is gone')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Close Vibe: third' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Close third' })).toBeEnabled();
   });
 
   test('an open session shows its status as a dot before its name', async () => {
@@ -133,13 +133,13 @@ describe('SessionsPage', () => {
       useMaple.setState({ statuses: { 'tab-3': { ...base, tabId: 'tab-3', dot: 'working' } } });
     });
     // then
-    const third = await screen.findByRole('button', { name: /^Vibe: third/ });
-    const first = screen.getByRole('button', { name: /^Vibe: first/ });
+    const third = await screen.findByRole('button', { name: /^third/ });
+    const first = screen.getByRole('button', { name: /^first/ });
     const row = third.parentElement;
     expect(row).not.toBeNull();
     expect(within(row ?? document.body).getByRole('img', { name: 'Working' })).toBeInTheDocument();
     expect(within(first.parentElement ?? document.body).queryByRole('img')).not.toBeInTheDocument();
-    const second = screen.getByRole('button', { name: 'Vibe: second' });
+    const second = screen.getByRole('button', { name: 'second' });
     expect(within(second.parentElement ?? document.body).queryByRole('img')).not.toBeInTheDocument();
     expect(third).toHaveAccessibleDescription(new Date(sessions[0].startedAt).toLocaleDateString());
     expect(first).toHaveAccessibleDescription(new Date(sessions[2].startedAt).toLocaleDateString());
@@ -230,21 +230,21 @@ describe('SessionsPage', () => {
     // given
     setup({ resumeListed: vi.fn(() => Promise.reject(new Error('resuming Beta session: no VM'))) });
     // when
-    await userEvent.click(await screen.findByRole('button', { name: /^Vibe: first/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^first/ }));
     // then
     expect(await screen.findByText('resuming Beta session: no VM')).toBeVisible();
-    expect(screen.getByRole('button', { name: /^Vibe: first/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^first/ })).toBeEnabled();
   });
 
   test('the rows are disabled and the picked one says Opening… while a resume runs', async () => {
     // given
     setup({ resumeListed: vi.fn(() => new Promise<never>(() => undefined)) });
     // when
-    await userEvent.click(await screen.findByRole('button', { name: /^Vibe: first/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^first/ }));
     // then
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     expect(within(nav).getByRole('button', { name: /Opening…/ })).toBeDisabled();
-    expect(within(nav).getByRole('button', { name: /^Vibe: second/ })).toBeDisabled();
+    expect(within(nav).getByRole('button', { name: /^second/ })).toBeDisabled();
   });
 
   test('a failed start shows the error', async () => {
@@ -260,7 +260,7 @@ describe('SessionsPage', () => {
   test('refetches the list when the open sessions change', async () => {
     // given
     const { sessionList, rerender } = setup();
-    await screen.findByRole('button', { name: /^Vibe: first/ });
+    await screen.findByRole('button', { name: /^first/ });
     // when
     rerender(<SessionsPage kind="beta" active={second} tabs={[second]} />);
     // then
