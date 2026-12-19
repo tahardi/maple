@@ -4,5 +4,5 @@ export function tabLabel(tab: Pick<TabState, 'kind' | 'cardKey'>): string {
   if (tab.cardKey !== null) {
     return tab.cardKey;
   }
-  return { vault: 'Vault', planner: 'Planner', card: 'Planner', beta: 'Beta' }[tab.kind];
+  return { vault: 'Vault', planner: 'Planner', card: 'Planner', beta: 'Vibe' }[tab.kind];
 }

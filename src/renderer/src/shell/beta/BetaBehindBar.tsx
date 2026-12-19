@@ -8,7 +8,7 @@ import { commitCounts } from './commitCounts';
 type Merge = 'idle' | 'starting' | 'started';
 
 function sentence(b: BetaBehind): string {
-  return `Beta is ${commitCounts(b)} behind main.`;
+  return `Vibemode is ${commitCounts(b)} behind main.`;
 }
 
 export function BetaBehindBar() {
@@ -83,7 +83,7 @@ export function BetaBehindBar() {
             setDismissedAt(total);
           }}
         >
-          A Beta session is merging main into beta. Maple restarts into beta when it finishes.
+          A Vibemode session is merging main into Vibemode. Maple restarts into Vibemode when it finishes.
         </Notice>
       )}
       {error !== null && <Notice tone="danger">{errorText(error)}</Notice>}

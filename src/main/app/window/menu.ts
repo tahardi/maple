@@ -19,7 +19,7 @@ export function setAppMenu(
         label: 'File',
         submenu: [
           { label: 'Reload config', accelerator: 'Ctrl+Shift+R', click: () => void reloadConfig() },
-          ...(mergeMain === null ? [] : [{ label: 'Merge main into beta', click: mergeMain }]),
+          ...(mergeMain === null ? [] : [{ label: 'Merge main into Vibemode', click: mergeMain }]),
           { type: 'separator' },
           { role: 'quit' },
         ],

@@ -40,7 +40,7 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Beta', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Vibe', 'BEAR-1', 'BEAR-2']);
     const inbox = screen.getByRole('button', { name: /^Inbox/ });
     expect(within(screen.getByRole('tablist')).queryByRole('button', { name: /^Inbox/ })).not.toBeInTheDocument();
     expect(inbox.compareDocumentPosition(screen.getByRole('button', { name: /^Project/ }))).toBe(
@@ -55,7 +55,7 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Beta', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Vibe', 'BEAR-1', 'BEAR-2']);
   });
 
   test('Beta with no session opens the new session dialog and Start activates the new tab', async () => {
@@ -67,7 +67,7 @@ describe('TabBar', () => {
     useMaple.setState({ activate });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Beta' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
     const dialog = await screen.findByRole('dialog', { name: 'New Beta session' });
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Session name' }), 'fix tabs{Enter}');
     // then
@@ -86,7 +86,7 @@ describe('TabBar', () => {
     fakeMaple({ tabs: { startBeta } });
     useMaple.setState({ activate });
     render(<TabBar />);
-    await userEvent.click(screen.getByRole('tab', { name: 'Beta' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
     const dialog = await screen.findByRole('dialog', { name: 'New Beta session' });
     // when
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Session name' }), 'x{Enter}');
@@ -104,7 +104,7 @@ describe('TabBar', () => {
     useMaple.setState({ activate });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Beta' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent('resuming beta session: x is not a Beta session');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -119,7 +119,7 @@ describe('TabBar', () => {
     useMaple.setState({ activate });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Beta' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
     // then
     await waitFor(() => {
       expect(activate).toHaveBeenCalledWith('b1');
@@ -135,7 +135,7 @@ describe('TabBar', () => {
     useMaple.setState({ activate, tabs: [...useMaple.getState().tabs, tab('b1', 'DIG', 'beta', null)] });
     render(<TabBar />);
     // when
-    await userEvent.click(screen.getByRole('tab', { name: 'Beta' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Vibe' }));
     // then
     expect(activate).toHaveBeenCalledWith('b1');
     expect(openBeta).not.toHaveBeenCalled();
@@ -170,7 +170,7 @@ describe('TabBar', () => {
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     // then
-    expect(labels).toEqual(['Home', 'Vault', 'Beta', 'BEAR-1', 'BEAR-2']);
+    expect(labels).toEqual(['Home', 'Vault', 'Vibe', 'BEAR-1', 'BEAR-2']);
   });
 
   test('clicking Vault opens the project vault tab and activates it', async () => {
@@ -225,8 +225,8 @@ describe('TabBar', () => {
   });
 
   test.each([
-    { vault: 'set', config: VAULT_CONFIG, pinned: ['Home', 'Vault', 'Beta'] },
-    { vault: 'unset', config: FAKE_CONFIG, pinned: ['Home', 'Beta'] },
+    { vault: 'set', config: VAULT_CONFIG, pinned: ['Home', 'Vault', 'Vibe'] },
+    { vault: 'unset', config: FAKE_CONFIG, pinned: ['Home', 'Vibe'] },
   ])('with the vault $vault, pinned tabs sit before the divider and card tabs after it', ({ config, pinned }) => {
     // given
     useMaple.setState({ config });
