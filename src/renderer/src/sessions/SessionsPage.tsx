@@ -3,11 +3,13 @@ import { DOT_LABELS } from '@shared/status/dots';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import type { ListedSession } from '@shared/types/sessionList/listedSession';
 import type { SessionList } from '@shared/types/sessionList/sessionList';
+import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { useEffect, useState } from 'react';
 import { ClaudePane } from '@renderer/claude/ClaudePane';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
+import tabStyles from '@renderer/shell/tabs/TabBar.module.css';
 import { useMaple } from '@renderer/store';
 import { LIST_PAGES } from './listPages';
 import { SessionNameForm } from './SessionNameForm';
@@ -90,22 +92,26 @@ export function SessionsPage({ kind, active, tabs }: Props) {
       run(window.maple.tabs.resumeListed(kind, projectKey, session.sessionId), session.sessionId);
     }
   };
-  const hint = (session: ListedSession) => {
-    const date = new Date(session.startedAt).toLocaleDateString();
+  const dotOf = (session: ListedSession): Dot | null => {
     const tab = tabOf(session);
-    const dot = tab === undefined || !Object.hasOwn(statuses, tab.id) ? null : statuses[tab.id].dot;
-    return dot === null ? date : `${DOT_LABELS[dot]} · ${date}`;
+    return tab === undefined || !Object.hasOwn(statuses, tab.id) ? null : statuses[tab.id].dot;
   };
   const open = list.sessions.filter((s) => tabOf(s) !== undefined);
   const closed = list.sessions.filter((s) => tabOf(s) === undefined);
   const row = (session: ListedSession) => {
     const tab = tabOf(session);
-    const name = session.name.replace(/^Beta: /, 'Vibe: ');
+    const name = session.name;
+    const dot = dotOf(session);
     return (
-      <div key={session.sessionId} className={styles.session} data-open={tab !== undefined}>
+      <div key={session.sessionId} className={styles.session} data-open={tab !== undefined} data-dot={dot ?? undefined}>
+        {dot !== null && (
+          <span className={styles.dot}>
+            <span role="img" className={tabStyles.dot} data-dot={dot} aria-label={DOT_LABELS[dot]} />
+          </span>
+        )}
         <Button
           label={name}
-          hint={hint(session)}
+          detail={new Date(session.startedAt).toLocaleDateString()}
           current={session.sessionId === active?.sessionId}
           disabled={busy}
           busy={opening === session.sessionId}
@@ -132,14 +138,17 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   };
 
   return (
-    <div className={styles.tab} data-testid={`${kind}-page`}>
+    <div className={styles.tab} data-testid={`${kind}-page`} data-kind={kind}>
       <nav aria-label={page.nav} className={styles.sessions}>
-        <Button
-          label={page.start}
-          onClick={() => {
-            setNaming(true);
-          }}
-        />
+        <div className={styles.start}>
+          <Button
+            label={page.start}
+            onClick={() => {
+              setNaming(true);
+            }}
+          />
+        </div>
+        {page.warning !== null && <p className={styles.warning}>{page.warning}</p>}
         {naming && (
           <SessionNameForm
             prefix={page.prefix}
@@ -164,13 +173,13 @@ export function SessionsPage({ kind, active, tabs }: Props) {
             {error}
           </Notice>
         )}
+        {open.length > 0 && <h3 className={styles.heading}>{page.running}</h3>}
         {open.map(row)}
         {closed.length > 0 && <h3 className={styles.heading}>{page.closed}</h3>}
         {closed.map(row)}
-        {page.warning !== null && <p className={styles.warning}>{page.warning}</p>}
       </nav>
       <div className={styles.claude}>
-        {active === null && <p className={styles.empty}>Pick a session or start a new one.</p>}
+        {active === null && <p className={styles.empty}>{page.empty}</p>}
         {tabs.map((tab) => (
           <div key={tab.id} className={styles.pane} hidden={tab.id !== active?.id}>
             <ClaudePane tabId={tab.id} actions={[]} />
