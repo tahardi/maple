@@ -13,6 +13,17 @@ import { registerApp } from './app';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { fakeRunner } from '@main/testing/fakeRunner';
 import type { BetaSessions } from '@main/beta/BetaSessions';
+import type { Channel } from '@shared/types/app/channel';
+import type { ChannelInfo } from '@shared/types/app/channelInfo';
+
+const CHANNEL: ChannelInfo = {
+  channel: 'release',
+  version: '0.1.0',
+  sha: 'abc1234',
+  built: '2026-12-19T10:00:00.000Z',
+  switchable: true,
+  reason: null,
+};
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 type QuitEvent = { preventDefault: () => void };
@@ -72,12 +83,14 @@ function setup(
   seen: Record<string, Dot> = {},
   kept: KeptTab[] = [],
   xenaStatus: XenaStatus | null = null,
+  switchChannel: (to: Channel) => Promise<void> = () => Promise.resolve(),
 ) {
   const sendToWindow = vi.fn();
   const discardKept = vi.fn();
   const setNotifications = vi.fn(() => Promise.resolve());
   const setLastProject = vi.fn(() => Promise.resolve());
   const setSeen = vi.fn(() => Promise.resolve());
+  const switchSpy = vi.fn(switchChannel);
   const statuses = Object.entries(dots).map(([tabId, dot]) => ({
     tabId,
     dot,
@@ -121,6 +134,8 @@ function setup(
     reviewsDir: '/tmp/maple/reviews',
     runner: fakeRunner(),
     home: '/home/dev',
+    channel: () => Promise.resolve(CHANNEL),
+    switchChannel: switchSpy,
   });
   const beforeQuit = appOn.mock.calls.find(([name]) => name === 'before-quit')?.[1];
   const confirmQuit = on.mock.calls.find(([name]) => name === 'app:confirmQuit')?.[1];
@@ -132,7 +147,16 @@ function setup(
     beforeQuit(event);
     return event;
   };
-  return { sendToWindow, setNotifications, setLastProject, setSeen, requestQuit, confirmQuit, discardKept };
+  return {
+    sendToWindow,
+    setNotifications,
+    setLastProject,
+    setSeen,
+    requestQuit,
+    confirmQuit,
+    discardKept,
+    switchSpy,
+  };
 }
 
 describe('registerApp', () => {
@@ -336,5 +360,52 @@ describe('registerApp', () => {
     // then
     expect(event.preventDefault).toHaveBeenCalledOnce();
     expect(sendToWindow).toHaveBeenCalledTimes(2);
+  });
+  test('app:channel returns the channel info', async () => {
+    // given
+    setup();
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:channel');
+    // when
+    const got = await call?.[1]({} as IpcMainInvokeEvent);
+    // then
+    expect(got).toEqual(CHANNEL);
+  });
+
+  test('app:switchChannel switches, then quits without asking about working cards', async () => {
+    // given
+    const { switchSpy, requestQuit, sendToWindow } = setup({ t1: 'working' });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:switchChannel');
+    // when
+    await call?.[1]({} as IpcMainInvokeEvent, 'beta');
+    const event = requestQuit();
+    // then
+    expect(switchSpy).toHaveBeenCalledWith('beta');
+    expect(quit).toHaveBeenCalledOnce();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(sendToWindow).not.toHaveBeenCalled();
+  });
+
+  test('app:switchChannel rejects an unknown channel', async () => {
+    // given
+    const { switchSpy } = setup();
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:switchChannel');
+    // when
+    const got = Promise.resolve().then(() => call?.[1]({} as IpcMainInvokeEvent, 'nightly'));
+    // then
+    await expect(got).rejects.toThrow('handling app:switchChannel: arguments are invalid');
+    expect(switchSpy).not.toHaveBeenCalled();
+  });
+
+  test('a failed switch does not quit', async () => {
+    // given
+    const failing = () => Promise.reject(new Error('building beta: boom'));
+    const { requestQuit } = setup({ t1: 'working' }, [], 'MPL', {}, [], null, failing);
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:switchChannel');
+    // when
+    const got = call?.[1]({} as IpcMainInvokeEvent, 'beta');
+    // then
+    await expect(got).rejects.toThrow('building beta: boom');
+    expect(quit).not.toHaveBeenCalled();
+    expect(requestQuit().preventDefault).toHaveBeenCalledOnce();
   });
 });

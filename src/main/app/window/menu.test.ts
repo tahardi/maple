@@ -23,7 +23,7 @@ vi.mock('@main/app/buildInfo', async (importOriginal) => ({
   readBuildInfo: vi.fn(() => Promise.resolve(BUILD)),
 }));
 
-const BUILD = { sha: 'abc1234', date: '2026-11-11T10:00:00.000Z' };
+const BUILD = { sha: 'abc1234', date: '2026-11-11T10:00:00.000Z', channel: 'release' as const };
 
 function menuItems(): MenuItemConstructorOptions[] {
   const template = buildFromTemplate.mock.calls[0]?.[0] ?? [];

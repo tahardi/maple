@@ -1,5 +1,6 @@
 import { access, mkdir, open, readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Channel } from '@shared/types/app/channel';
 import type { QueuedCard } from '@shared/types/queue/queueState';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
@@ -26,6 +27,7 @@ export type SavedState = {
   lastProject: string | null;
   seen: Record<string, Dot>;
   queue: QueuedCard[];
+  channel: Channel;
 };
 
 function dropLearningTabs(tabs: unknown): unknown {
@@ -60,6 +62,7 @@ const stateSchema = z.object({
   lastProject: z.string().nullable().default(null),
   seen: z.record(z.string(), dotSchema).catch({}),
   queue: z.array(z.object({ projectKey: z.string(), cardKey: z.string() })).default([]),
+  channel: z.enum(['release', 'beta']).catch('release'),
 });
 
 function emptyState(): SavedState {
@@ -72,6 +75,7 @@ function emptyState(): SavedState {
     lastProject: null,
     seen: {},
     queue: [],
+    channel: 'release',
   };
 }
 
