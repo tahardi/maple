@@ -255,6 +255,36 @@ describe('useMaple', () => {
     expect(useMaple.getState().activeTabId).toBeNull();
   });
 
+  test('tabs:changed stays on the sessions page when its shown session closes', async () => {
+    // given
+    const general = { ...tab('gen-1', 'BEAR'), kind: 'general' as const };
+    const { events } = setup([tab('bear-1', 'BEAR'), general]);
+    await useMaple.getState().init();
+    useMaple.getState().activate('gen-1');
+    // when
+    events.tabsChanged([tab('bear-1', 'BEAR')]);
+    // then
+    expect(useMaple.getState().activeTabId).toBeNull();
+    expect(useMaple.getState().page).toBe('general');
+  });
+
+  test('openPage shows a sessions page with no tab and activating a tab leaves it', async () => {
+    // given
+    const general = { ...tab('gen-1', 'BEAR'), kind: 'general' as const };
+    const { setActive } = setup([tab('bear-1', 'BEAR'), general]);
+    await useMaple.getState().init();
+    // when
+    useMaple.getState().openPage('beta');
+    const opened = { ...useMaple.getState() };
+    useMaple.getState().activate('gen-1');
+    // then
+    expect(opened.page).toBe('beta');
+    expect(opened.activeTabId).toBeNull();
+    expect(setActive).toHaveBeenCalledWith(null);
+    expect(useMaple.getState().page).toBeNull();
+    expect(useMaple.getState().pageTabs).toEqual({ general: 'gen-1' });
+  });
+
   test('tabs:changed keeps the active tab when it is still open', async () => {
     // given
     const { events } = setup();
