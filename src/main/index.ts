@@ -86,6 +86,7 @@ import { loadState, saveState } from '@main/app/state/state';
 import { betaReady } from '@main/beta/betaReady';
 import { ListedSessions } from '@main/sessionList/ListedSessions';
 import { EMPTY_LIST, loadSessionList, type SessionListFile } from '@main/sessionList/sessionListFile';
+import { renameBetaSessions } from '@main/sessionList/renameBetaSessions';
 import { createStateStore } from '@main/app/state/stateStore';
 import { createConfigGate } from '@main/app/config/configGate';
 import { StartQueue } from '@main/sessions/StartQueue';
@@ -360,7 +361,6 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       warnings.push(errorText(err));
       return EMPTY_LIST;
     });
-  const betaList = await loadList('beta.json');
   const beta = new ListedSessions({
     kind: 'beta',
     file: 'beta.json',
@@ -370,10 +370,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     keepMs: KEEP_CLOSED_MS,
     sessions,
     dir: configDir(),
-    initial: {
-      ...betaList,
-      sessions: betaList.sessions.map((s) => ({ ...s, name: s.name.replace(/^Beta: /, 'Vibe: ') })),
-    },
+    initial: renameBetaSessions(await loadList('beta.json')),
     uuid: randomUUID,
     now: Date.now,
   });

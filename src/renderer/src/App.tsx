@@ -80,8 +80,6 @@ export function App() {
           </ul>
         </Notice>
       )}
-      <BetaBehindBar />
-      <ReleaseBehindBar />
       <BetaMovedBar />
       <BetaBehindBar />
       <ReleaseBehindBar />

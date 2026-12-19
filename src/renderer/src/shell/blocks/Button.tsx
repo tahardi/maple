@@ -40,9 +40,10 @@ export function Button(props: ButtonProps) {
     fix,
   } = props;
   const id = useId();
+  const labelId = useId();
   const detailId = useId();
   const note = reason ?? hint ?? null;
-  const described = [note === null ? null : id, detail == null ? null : detailId].filter((d) => d !== null);
+  const describedBy = [note === null ? null : id, detail == null ? null : detailId].filter((x) => x !== null).join(' ');
   return (
     <>
       <button
@@ -50,15 +51,16 @@ export function Button(props: ButtonProps) {
         onClick={onClick}
         disabled={disabled === true || busy === true}
         aria-label={ariaLabel}
+        aria-labelledby={detail == null || ariaLabel !== undefined ? undefined : labelId}
         aria-busy={busy === true ? true : undefined}
         aria-pressed={pressed}
         aria-current={current === true ? 'true' : undefined}
         aria-haspopup={haspopup}
         aria-expanded={expanded}
-        aria-describedby={described.length === 0 ? undefined : described.join(' ')}
+        aria-describedby={describedBy === '' ? undefined : describedBy}
         data-variant={variant}
       >
-        {busy === true ? (busyLabel ?? label) : label}
+        <span id={labelId}>{busy === true ? (busyLabel ?? label) : label}</span>
         {detail != null && (
           <span id={detailId} className={styles.detail}>
             {detail}

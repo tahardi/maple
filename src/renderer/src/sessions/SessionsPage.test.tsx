@@ -2,25 +2,14 @@ import type { MapleApi } from '@shared/api/mapleApi';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import type { ListedSession } from '@shared/types/sessionList/listedSession';
 import type { TabState } from '@shared/types/tabs/tabState';
-import type { TabStatus } from '@shared/types/tabs/tabStatus';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PaneAction } from '@renderer/claude/ClaudePane';
 import { useMaple } from '@renderer/store';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { SessionsPage } from './SessionsPage';
 
 vi.mock('@renderer/claude/ClaudePane', () => ({
-  ClaudePane: ({ tabId, actions }: { tabId: string; actions: readonly PaneAction[] }) => (
-    <div data-testid="claude-pane">
-      {tabId}
-      {actions.map((a) => (
-        <button key={a.label} type="button" onClick={a.onClick}>
-          {a.label}
-        </button>
-      ))}
-    </div>
-  ),
+  ClaudePane: ({ tabId }: { tabId: string }) => <div data-testid="claude-pane">{tabId}</div>,
 }));
 
 function listedTab(id: string, sessionId: string, name: string, kind: ListKind = 'beta'): TabState {
@@ -56,13 +45,13 @@ describe('SessionsPage', () => {
     // when
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     // then
-    const current = await within(nav).findByRole('button', { name: /^Vibe: second/ });
+    const current = await within(nav).findByRole('button', { name: 'Vibe: second' });
     expect(current).toHaveAttribute('aria-current', 'true');
-    expect(current).toHaveAccessibleDescription('12/18/2026');
     const names = within(nav)
       .getAllByRole('button', { name: /^Vibe:/ })
       .map((b) => b.firstChild?.textContent);
     expect(names).toEqual(['Vibe: third', 'Vibe: second', 'Vibe: first']);
+    expect(current).toHaveAccessibleDescription(new Date(sessions[1].startedAt).toLocaleDateString());
     expect(within(nav).getByRole('button', { name: 'New vibe' })).toBeVisible();
     expect(within(nav).getByRole('heading', { name: 'Running Vibes' })).toBeVisible();
     expect(within(nav).getByRole('heading', { name: 'Closed Vibes' })).toBeVisible();
@@ -71,59 +60,15 @@ describe('SessionsPage', () => {
     expect(warning.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  test('an open session shows its status as a dot before its name', async () => {
-    // given
-    setup();
-    const status: TabStatus = {
-      tabId: 'tab-3',
-      dot: 'working',
-      sessionAlive: true,
-      exitCode: null,
-      resumeFailed: false,
-      sync: null,
-    };
-    useMaple.setState({ statuses: { 'tab-3': status } });
-    // when
-    const row = (await screen.findByRole('button', { name: /^Vibe: third/ })).parentElement;
-    // then
-    expect(row).not.toBeNull();
-    expect(within(row as HTMLElement).getByRole('img', { name: 'Working' })).toBeVisible();
-    expect(screen.getByRole('button', { name: /^Vibe: third/ })).toHaveAccessibleDescription('12/19/2026');
-  });
-
-  test('Promote at the foot of the list runs /promote in the vibe being viewed', async () => {
-    // given
-    const sendPrompt = vi.fn();
-    setup();
-    window.maple.session.sendPrompt = sendPrompt;
-    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
-    // when
-    await userEvent.click(within(nav).getByRole('button', { name: 'Promote' }));
-    // then
-    expect(sendPrompt).toHaveBeenCalledWith('tab-2', '/promote');
-    expect(
-      within(nav).getByText('Groups beta work not yet on main by feature and files cards for the ones you pick.'),
-    ).toBeVisible();
-    expect(screen.getAllByTestId('claude-pane').every((p) => within(p).queryByRole('button') === null)).toBe(true);
-  });
-
-  test('Promote is disabled with a reason when no vibe is shown', () => {
+  test('with every session closed there is no Running heading', async () => {
     // given
     const { rerender } = setup();
     // when
-    rerender(<SessionsPage kind="beta" active={null} tabs={[second, third]} />);
+    rerender(<SessionsPage kind="beta" active={null} tabs={[]} />);
     // then
-    expect(screen.getByRole('button', { name: 'Promote' })).toBeDisabled();
-    expect(screen.getByText('Open a vibe to promote from it.')).toBeVisible();
-  });
-
-  test('the general page has no Promote button', () => {
-    // given
-    setup({}, 'general');
-    // when
-    const promote = screen.queryByRole('button', { name: 'Promote' });
-    // then
-    expect(promote).not.toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
+    expect(await within(nav).findByRole('heading', { name: 'Closed Vibes' })).toBeVisible();
+    expect(within(nav).queryByRole('heading', { name: 'Running Vibes' })).not.toBeInTheDocument();
   });
 
   test('picking an open session shows it without resuming anything', async () => {
@@ -179,16 +124,35 @@ describe('SessionsPage', () => {
     expect(screen.getByRole('button', { name: 'Close Vibe: third' })).toBeEnabled();
   });
 
+  test('an open session shows its status as a dot before its name', async () => {
+    // given
+    const base = { sessionAlive: true, exitCode: null, resumeFailed: false, sync: null };
+    setup();
+    // when
+    act(() => {
+      useMaple.setState({ statuses: { 'tab-3': { ...base, tabId: 'tab-3', dot: 'working' } } });
+    });
+    // then
+    const third = await screen.findByRole('button', { name: /^Vibe: third/ });
+    const first = screen.getByRole('button', { name: /^Vibe: first/ });
+    const row = third.parentElement;
+    expect(row).not.toBeNull();
+    expect(within(row ?? document.body).getByRole('img', { name: 'Working' })).toBeInTheDocument();
+    expect(within(first.parentElement ?? document.body).queryByRole('img')).not.toBeInTheDocument();
+    const second = screen.getByRole('button', { name: 'Vibe: second' });
+    expect(within(second.parentElement ?? document.body).queryByRole('img')).not.toBeInTheDocument();
+    expect(third).toHaveAccessibleDescription(new Date(sessions[0].startedAt).toLocaleDateString());
+    expect(first).toHaveAccessibleDescription(new Date(sessions[2].startedAt).toLocaleDateString());
+  });
+
   test('keeps a pane for every open session and shows only the active one', () => {
     // given
     setup();
     // when
     const panes = screen.getAllByTestId('claude-pane');
     // then
-    expect(panes.map((p) => p.firstChild?.textContent)).toEqual(['tab-2', 'tab-3']);
-    expect(panes.filter((p) => p.closest('[hidden]') === null).map((p) => p.firstChild?.textContent)).toEqual([
-      'tab-2',
-    ]);
+    expect(panes.map((p) => p.textContent)).toEqual(['tab-2', 'tab-3']);
+    expect(panes.filter((p) => p.closest('[hidden]') === null).map((p) => p.textContent)).toEqual(['tab-2']);
   });
 
   test('with no active session asks to pick or start one', () => {
@@ -219,15 +183,47 @@ describe('SessionsPage', () => {
   test('the general page names sessions Session:, heads Running and Closed Sessions, and says what they are', async () => {
     // given
     setup({}, 'general');
-    // when
     const nav = screen.getByRole('navigation', { name: 'General sessions' });
+    // when
     await userEvent.click(within(nav).getByRole('button', { name: 'New session' }));
     // then
-    expect(await within(nav).findByRole('heading', { name: 'Closed Sessions' })).toBeVisible();
-    expect(within(nav).getByRole('heading', { name: 'Running Sessions' })).toBeVisible();
+    expect(await within(nav).findByRole('heading', { name: 'Running Sessions' })).toBeVisible();
+    expect(within(nav).getByRole('heading', { name: 'Closed Sessions' })).toBeVisible();
     expect(within(nav).getByText('Session:')).toBeVisible();
     expect(within(nav).queryByText(/beta branch/)).not.toBeInTheDocument();
     expect(within(nav).getByText('Claude sessions in your home folder, not tied to a card or repo.')).toBeVisible();
+  });
+
+  test('Promote at the foot of the list runs /promote in the vibe being viewed', async () => {
+    // given
+    setup();
+    const sendPrompt = vi.fn();
+    window.maple.session.sendPrompt = sendPrompt;
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
+    // when
+    await userEvent.click(within(nav).getByRole('button', { name: 'Promote' }));
+    // then
+    expect(sendPrompt).toHaveBeenCalledWith('tab-2', '/promote');
+    expect(
+      within(nav).getByText('Groups beta work not yet on main by feature and files cards for the ones you pick.'),
+    ).toBeVisible();
+  });
+
+  test('Promote is disabled with a reason when no vibe is shown', () => {
+    // given
+    const { rerender } = setup();
+    // when
+    rerender(<SessionsPage kind="beta" active={null} tabs={[second, third]} />);
+    // then
+    expect(screen.getByRole('button', { name: 'Promote' })).toBeDisabled();
+    expect(screen.getByText('Open a vibe to promote from it.')).toBeVisible();
+  });
+
+  test('the general page has no Promote button', () => {
+    // when
+    setup({}, 'general');
+    // then
+    expect(screen.queryByRole('button', { name: 'Promote' })).not.toBeInTheDocument();
   });
 
   test('a failed resume shows the error and leaves the rows enabled', async () => {

@@ -6,8 +6,8 @@ type ListPage = {
   warning: string | null;
   running: string;
   closed: string;
-  start: string;
   empty: string;
+  start: string;
 };
 
 export const LIST_PAGES: Record<ListKind, ListPage> = {
@@ -17,8 +17,8 @@ export const LIST_PAGES: Record<ListKind, ListPage> = {
     warning: 'Changes land on the beta branch right away. Nothing here is reviewed.',
     running: 'Running Vibes',
     closed: 'Closed Vibes',
-    start: 'New vibe',
     empty: 'Pick a vibe or start a new one.',
+    start: 'New vibe',
   },
   general: {
     nav: 'General sessions',
@@ -26,7 +26,7 @@ export const LIST_PAGES: Record<ListKind, ListPage> = {
     warning: 'Claude sessions in your home folder, not tied to a card or repo.',
     running: 'Running Sessions',
     closed: 'Closed Sessions',
-    start: 'New session',
     empty: 'Pick a session or start a new one.',
+    start: 'New session',
   },
 };

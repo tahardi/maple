@@ -242,7 +242,7 @@ describe('TabBar', () => {
     const pinned = screen.getByRole('tab', { name: 'Vaults' });
     expect(pinned.querySelector('[data-dot]')).toBeNull();
     expect(pinned).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByRole('button', { name: 'Close Vault' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close Vaults' })).not.toBeInTheDocument();
   });
 
   test.each([

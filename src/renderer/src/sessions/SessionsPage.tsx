@@ -3,6 +3,7 @@ import { DOT_LABELS } from '@shared/status/dots';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import type { ListedSession } from '@shared/types/sessionList/listedSession';
 import type { SessionList } from '@shared/types/sessionList/sessionList';
+import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { useEffect, useState } from 'react';
 import { ClaudePane } from '@renderer/claude/ClaudePane';
@@ -91,7 +92,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
       run(window.maple.tabs.resumeListed(kind, projectKey, session.sessionId), session.sessionId);
     }
   };
-  const dotOf = (session: ListedSession) => {
+  const dotOf = (session: ListedSession): Dot | null => {
     const tab = tabOf(session);
     return tab === undefined || !Object.hasOwn(statuses, tab.id) ? null : statuses[tab.id].dot;
   };
@@ -99,10 +100,15 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const closed = list.sessions.filter((s) => tabOf(s) === undefined);
   const row = (session: ListedSession) => {
     const tab = tabOf(session);
-    const { name } = session;
+    const name = session.name;
     const dot = dotOf(session);
     return (
-      <div key={session.sessionId} className={styles.session} data-open={tab !== undefined} data-dot={dot !== null}>
+      <div key={session.sessionId} className={styles.session} data-open={tab !== undefined} data-dot={dot ?? undefined}>
+        {dot !== null && (
+          <span className={styles.dot}>
+            <span role="img" className={tabStyles.dot} data-dot={dot} aria-label={DOT_LABELS[dot]} />
+          </span>
+        )}
         <Button
           label={name}
           detail={new Date(session.startedAt).toLocaleDateString()}
@@ -114,11 +120,6 @@ export function SessionsPage({ kind, active, tabs }: Props) {
             pick(session);
           }}
         />
-        {dot !== null && (
-          <span className={styles.dot}>
-            <span role="img" className={tabStyles.dot} data-dot={dot} aria-label={DOT_LABELS[dot]} />
-          </span>
-        )}
         {tab !== undefined && (
           <span className={styles.close}>
             <Button
@@ -137,7 +138,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   };
 
   return (
-    <div className={styles.tab} data-kind={kind} data-testid={`${kind}-page`}>
+    <div className={styles.tab} data-testid={`${kind}-page`} data-kind={kind}>
       <nav aria-label={page.nav} className={styles.sessions}>
         <div className={styles.start}>
           <Button
