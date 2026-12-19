@@ -1,9 +1,63 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useMaple } from '@renderer/store';
 import { card } from '../testing/sprintFixture';
 import { CardTile } from './CardTile';
 
 describe('CardTile', () => {
+  beforeEach(() => {
+    useMaple.setState(useMaple.getInitialState(), true);
+  });
+
+  test.each([
+    ['open tab', 'DIG-44', 'Needs you'],
+    ['other card', 'DIG-45', null],
+  ])('shows the session dot for a card with an %s', (_case, cardKey, label) => {
+    // given
+    useMaple.setState({
+      tabs: [
+        {
+          id: 'tab-1',
+          projectKey: 'DIG',
+          kind: 'card',
+          cardKey,
+          sessionId: 's-1',
+          worktreePath: null,
+          worktreePaths: [],
+        },
+      ],
+      statuses: {
+        'tab-1': {
+          tabId: 'tab-1',
+          dot: 'waiting',
+          sessionAlive: true,
+          exitCode: null,
+          resumeFailed: false,
+          sync: null,
+        },
+      },
+    });
+    // when
+    render(
+      <CardTile
+        card={card('DIG-44', 'In Progress')}
+        selected={false}
+        onSelect={vi.fn()}
+        onToggle={null}
+        onStart={null}
+        starting={false}
+        queued={[]}
+      />,
+    );
+    // then
+    const dot = screen.queryByRole('img');
+    if (label === null) {
+      expect(dot).not.toBeInTheDocument();
+    } else {
+      expect(dot).toHaveAccessibleName(label);
+    }
+  });
+
   test('shows labels as neutral badges', () => {
     // given
     // when

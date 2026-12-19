@@ -1,8 +1,11 @@
+import { DOT_LABELS } from '@shared/status/dots';
 import type { Card } from '@shared/types/jira/card';
 import { EpicLozenge } from './EpicLozenge';
 import { Badge } from '@renderer/shell/blocks/Badge';
 import { Button } from '@renderer/shell/blocks/Button';
 import { QueueControls } from '@renderer/home/startQueue/QueueControls';
+import tabStyles from '@renderer/shell/tabs/TabBar.module.css';
+import { useMaple } from '@renderer/store';
 import styles from './CardTile.module.css';
 
 type Props = {
@@ -17,6 +20,8 @@ type Props = {
 
 export function CardTile({ card, selected, onSelect, onToggle, onStart, starting, queued }: Props) {
   const place = queued.indexOf(card.key);
+  const tabId = useMaple((s) => s.tabs.find((t) => t.kind === 'card' && t.cardKey === card.key)?.id);
+  const dot = useMaple((s) => (tabId !== undefined && Object.hasOwn(s.statuses, tabId) ? s.statuses[tabId].dot : null));
   const blockers = card.blockedBy.filter((b) => b.status !== 'Done').map((b) => b.key);
 
   const tile = (
@@ -29,7 +34,10 @@ export function CardTile({ card, selected, onSelect, onToggle, onStart, starting
         onSelect(card.key);
       }}
     >
-      <span className={styles.key}>{card.key}</span>
+      <span className={styles.key}>
+        {dot !== null && <span role="img" className={tabStyles.dot} data-dot={dot} aria-label={DOT_LABELS[dot]} />}
+        {card.key}
+      </span>
       <span>{card.summary}</span>
       <span className={styles.meta}>
         {card.epic && <EpicLozenge epic={card.epic} />}
