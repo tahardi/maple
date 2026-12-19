@@ -180,6 +180,38 @@ describe('SessionsPage', () => {
     expect(within(nav).getByText('Claude sessions in your home folder, not tied to a card or repo.')).toBeVisible();
   });
 
+  test('Promote at the foot of the list runs /promote in the vibe being viewed', async () => {
+    // given
+    setup();
+    const sendPrompt = vi.fn();
+    window.maple.session.sendPrompt = sendPrompt;
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
+    // when
+    await userEvent.click(within(nav).getByRole('button', { name: 'Promote' }));
+    // then
+    expect(sendPrompt).toHaveBeenCalledWith('tab-2', '/promote');
+    expect(
+      within(nav).getByText('Groups beta work not yet on main by feature and files cards for the ones you pick.'),
+    ).toBeVisible();
+  });
+
+  test('Promote is disabled with a reason when no vibe is shown', () => {
+    // given
+    const { rerender } = setup();
+    // when
+    rerender(<SessionsPage kind="beta" active={null} tabs={[second, third]} />);
+    // then
+    expect(screen.getByRole('button', { name: 'Promote' })).toBeDisabled();
+    expect(screen.getByText('Open a vibe to promote from it.')).toBeVisible();
+  });
+
+  test('the general page has no Promote button', () => {
+    // when
+    setup({}, 'general');
+    // then
+    expect(screen.queryByRole('button', { name: 'Promote' })).not.toBeInTheDocument();
+  });
+
   test('a failed resume shows the error and leaves the rows enabled', async () => {
     // given
     setup({ resumeListed: vi.fn(() => Promise.reject(new Error('resuming Beta session: no VM'))) });
