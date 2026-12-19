@@ -150,4 +150,13 @@ describe('Button', () => {
     expect(button).not.toHaveAccessibleDescription();
     expect(button.nextSibling).toBeNull();
   });
+
+  test('shows a detail on its own line inside the button as its description', () => {
+    // when
+    render(<Button label="Vibe: x" onClick={vi.fn()} detail="Idle · 12/19/2026" />);
+    // then
+    const button = screen.getByRole('button', { name: /^Vibe: x/ });
+    expect(button).toHaveTextContent('Idle · 12/19/2026');
+    expect(button).toHaveAccessibleDescription('Idle · 12/19/2026');
+  });
 });

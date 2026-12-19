@@ -7,3 +7,10 @@
   color: var(--text-muted);
   font-style: italic;
 }
+
+.detail {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  font-style: italic;
+}

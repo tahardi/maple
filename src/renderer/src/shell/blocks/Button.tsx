@@ -16,6 +16,7 @@ type ButtonProps = {
   busyLabel?: string;
   reason?: string | null;
   hint?: string | null;
+  detail?: string | null;
   fix?: { label: string; onClick: () => void } | null;
 };
 
@@ -35,10 +36,13 @@ export function Button(props: ButtonProps) {
     busyLabel,
     reason,
     hint,
+    detail,
     fix,
   } = props;
   const id = useId();
+  const detailId = useId();
   const note = reason ?? hint ?? null;
+  const describedBy = [note === null ? null : id, detail == null ? null : detailId].filter((x) => x !== null).join(' ');
   return (
     <>
       <button
@@ -51,10 +55,15 @@ export function Button(props: ButtonProps) {
         aria-current={current === true ? 'true' : undefined}
         aria-haspopup={haspopup}
         aria-expanded={expanded}
-        aria-describedby={note === null ? undefined : id}
+        aria-describedby={describedBy === '' ? undefined : describedBy}
         data-variant={variant}
       >
         {busy === true ? (busyLabel ?? label) : label}
+        {detail != null && (
+          <span id={detailId} className={styles.detail}>
+            {detail}
+          </span>
+        )}
       </button>
       {note !== null && (
         <span id={id} className={styles.reason} data-kind={reason == null ? 'hint' : undefined}>
