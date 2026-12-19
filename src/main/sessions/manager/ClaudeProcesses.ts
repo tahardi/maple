@@ -47,6 +47,7 @@ function tmuxName(tabId: string): string {
 
 export class ClaudeProcesses extends EventEmitter<Events> {
   private readonly processes = new Map<string, Process>();
+  private readonly sizes = new Map<string, { cols: number; rows: number }>();
   private readonly log: Logger;
 
   constructor(private readonly deps: Omit<SessionDeps, 'save' | 'closedSessions' | 'uuid'>) {
@@ -93,7 +94,8 @@ export class ClaudeProcesses extends EventEmitter<Events> {
       ...(tab.kind === 'card' && { MAPLE_REVIEWS_DIR: hooks?.reviewsDir ?? vmReviewsDir(this.deps.home) }),
     };
     const command = ['tmux', ...tmuxArgs(tmuxName(tab.id), this.deps.tmuxConf, cwd, env, ['claude', ...args])];
-    const pty = this.deps.runner.spawnPty(command, { cwd, env: {}, cols: 120, rows: 40 });
+    const size = this.sizes.get(tab.id) ?? { cols: 120, rows: 40 };
+    const pty = this.deps.runner.spawnPty(command, { cwd, env: {}, ...size });
     proc.pty = pty;
     proc.alive = true;
     proc.launchedAt = Date.now();
@@ -136,6 +138,7 @@ export class ClaudeProcesses extends EventEmitter<Events> {
 
   resize(tabId: string, cols: number, rows: number): void {
     if (cols >= 1 && rows >= 1) {
+      this.sizes.set(tabId, { cols, rows });
       this.live(tabId)?.pty?.resize(cols, rows);
     }
   }
