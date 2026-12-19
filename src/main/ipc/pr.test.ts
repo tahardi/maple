@@ -142,6 +142,8 @@ function register(
       restartIntoBeta: null,
       betaBehind: () => null,
       mergeMain: null,
+      releaseBehind: () => null,
+      updateRelease: null,
       prs: { latest: latestPr, search: searchPr, refresh: refreshPrs },
       jira: new Promise<never>(() => undefined),
       jiraCreds: new Promise<never>(() => undefined),

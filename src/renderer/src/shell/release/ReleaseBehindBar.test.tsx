@@ -1,0 +1,93 @@
+import type { BetaMoves } from '@shared/types/app/betaMoves';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { fakeMaple } from '@renderer/testing/fakeMaple';
+import { ReleaseBehindBar } from './ReleaseBehindBar';
+
+function setup(behind: BetaMoves | null, updateRelease = vi.fn(() => Promise.resolve())) {
+  let push: (b: BetaMoves) => void = () => undefined;
+  const onReleaseBehind = vi.fn((cb: (b: BetaMoves) => void) => {
+    push = cb;
+    return () => undefined;
+  });
+  fakeMaple({ app: { releaseBehind: vi.fn(() => Promise.resolve(behind)), onReleaseBehind, updateRelease } });
+  render(<ReleaseBehindBar />);
+  return {
+    updateRelease,
+    push: (b: BetaMoves) => {
+      act(() => {
+        push(b);
+      });
+    },
+  };
+}
+
+const updateButton = () => screen.findByRole('button', { name: 'Update and restart' });
+
+describe('ReleaseBehindBar', () => {
+  test.each<BetaMoves | null>([null, { maple: 0, dotclaude: 0 }])(
+    'shows nothing while Maple is up to date',
+    async (b) => {
+      // given
+      setup(b);
+      // when
+      await act(() => Promise.resolve());
+      // then
+      expect(screen.queryByRole('button', { name: 'Update and restart' })).not.toBeInTheDocument();
+    },
+  );
+
+  test.each([
+    { behind: { maple: 3, dotclaude: 0 }, text: 'Maple is 3 Maple commits behind main.' },
+    { behind: { maple: 1, dotclaude: 2 }, text: 'Maple is 1 Maple commit and 2 dotclaude commits behind main.' },
+    { behind: { maple: 0, dotclaude: 1 }, text: 'Maple is 1 dotclaude commit behind main.' },
+  ])('names $text', async ({ behind, text }) => {
+    // when
+    setup(behind);
+    // then
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  test('shows the bar when a later check finds Maple behind main', async () => {
+    // given
+    const { push } = setup({ maple: 0, dotclaude: 0 });
+    await act(() => Promise.resolve());
+    // when
+    push({ maple: 0, dotclaude: 2 });
+    // then
+    expect(await screen.findByText('Maple is 2 dotclaude commits behind main.')).toBeInTheDocument();
+  });
+
+  test('Update and restart asks Maple to update', async () => {
+    // given
+    const { updateRelease } = setup({ maple: 2, dotclaude: 0 });
+    // when
+    await userEvent.click(await updateButton());
+    // then
+    expect(updateRelease).toHaveBeenCalledOnce();
+  });
+
+  test('shows a dismissed bar again when main moves further ahead', async () => {
+    // given
+    const { push } = setup({ maple: 2, dotclaude: 0 });
+    await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('button', { name: 'Update and restart' })).not.toBeInTheDocument();
+    // when
+    push({ maple: 3, dotclaude: 0 });
+    // then
+    expect(await screen.findByText('Maple is 3 Maple commits behind main.')).toBeInTheDocument();
+  });
+
+  test('shows why the update failed', async () => {
+    // given
+    setup(
+      { maple: 2, dotclaude: 0 },
+      vi.fn(() => Promise.reject(new Error('updating Maple: the checkout has uncommitted changes'))),
+    );
+    // when
+    await userEvent.click(await updateButton());
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('updating Maple: the checkout has uncommitted changes');
+    expect(screen.getByRole('button', { name: 'Update and restart' })).toBeEnabled();
+  });
+});

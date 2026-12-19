@@ -16,6 +16,7 @@ import { KeptTabs } from '@renderer/shell/kept/KeptTabs';
 import { BetaStatusBar } from '@renderer/shell/channel/BetaStatusBar';
 import { BetaMovedBar } from '@renderer/shell/beta/BetaMovedBar';
 import { BetaBehindBar } from '@renderer/shell/beta/BetaBehindBar';
+import { ReleaseBehindBar } from '@renderer/shell/release/ReleaseBehindBar';
 import { useMaple } from './store';
 
 const RELOAD_HINT = 'Fix ~/.config/maple/config.json, then Reload config (Ctrl+Shift+R)';
@@ -80,6 +81,7 @@ export function App() {
         </Notice>
       )}
       <BetaBehindBar />
+      <ReleaseBehindBar />
       <BetaMovedBar />
       <KeptTabs />
       <TabBar />

@@ -64,6 +64,8 @@ export type IpcDeps = {
   restartIntoBeta: (() => Promise<void>) | null;
   betaBehind: () => BetaBehind | null;
   mergeMain: ((restart: () => Promise<void>) => Promise<void>) | null;
+  releaseBehind: () => BetaMoves | null;
+  updateRelease: (() => Promise<void>) | null;
 };
 
 const registrars: readonly ((deps: IpcDeps) => void)[] = [

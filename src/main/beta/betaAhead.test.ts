@@ -22,6 +22,21 @@ describe('betaAhead', () => {
     );
   });
 
+  test('compares the base with the head it is given', async () => {
+    // given
+    const run = runner({ code: 1, stderr: 'HTTP 404\n' });
+    // when
+    const got = betaAhead(run, MAPLE_REPO, 'abc123', 'main');
+    // then
+    await expect(got).rejects.toThrow('comparing tahardi/maple main: HTTP 404');
+    expect(run).toHaveBeenCalledWith(
+      'gh',
+      ['api', 'repos/tahardi/maple/compare/abc123...main', '--jq', '.ahead_by'],
+      undefined,
+      BETA_GH_TIMEOUT_MS,
+    );
+  });
+
   test.each([
     { stdout: '3\n', ahead: 3 },
     { stdout: '0\n', ahead: 0 },

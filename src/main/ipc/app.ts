@@ -24,6 +24,8 @@ export function registerApp({
   restartIntoBeta,
   betaBehind,
   mergeMain,
+  releaseBehind,
+  updateRelease,
 }: IpcDeps): void {
   let confirmed = false;
   handle('app', 'setNotifications', z.tuple([z.boolean()]), (on) => setNotifications(on));
@@ -59,6 +61,15 @@ export function registerApp({
       throw new Error('merging main into beta: this Maple is not a beta build');
     }
     await mergeMain(restart);
+  });
+  handle('app', 'releaseBehind', z.tuple([]), () => releaseBehind());
+  handle('app', 'updateRelease', z.tuple([]), async () => {
+    if (updateRelease === null) {
+      throw new Error('updating Maple: this Maple is not a release build');
+    }
+    await updateRelease();
+    confirmed = true;
+    app.quit();
   });
   on('app', 'confirmQuit', z.tuple([]), () => {
     confirmed = true;

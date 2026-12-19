@@ -162,6 +162,8 @@ function setup() {
       restartIntoBeta: null,
       betaBehind: () => null,
       mergeMain: null,
+      releaseBehind: () => null,
+      updateRelease: null,
     },
     logger,
     sessionCost,

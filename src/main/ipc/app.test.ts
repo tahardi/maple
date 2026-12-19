@@ -86,7 +86,9 @@ function setup(
   kept: KeptTab[] = [],
   xenaStatus: XenaStatus | null = null,
   switchChannel: (to: Channel) => Promise<void> = () => Promise.resolve(),
-  beta: Partial<Pick<IpcDeps, 'betaMoves' | 'restartIntoBeta' | 'betaBehind' | 'mergeMain'>> = {},
+  beta: Partial<
+    Pick<IpcDeps, 'betaMoves' | 'restartIntoBeta' | 'betaBehind' | 'mergeMain' | 'releaseBehind' | 'updateRelease'>
+  > = {},
 ) {
   const sendToWindow = vi.fn();
   const discardKept = vi.fn();
@@ -143,6 +145,8 @@ function setup(
     restartIntoBeta: null,
     betaBehind: () => null,
     mergeMain: null,
+    releaseBehind: () => null,
+    updateRelease: null,
     ...beta,
   });
   const beforeQuit = appOn.mock.calls.find(([name]) => name === 'before-quit')?.[1];
@@ -512,5 +516,50 @@ describe('registerApp', () => {
     const got = Promise.resolve().then(() => call?.[1]({} as IpcMainInvokeEvent));
     // then
     await expect(got).rejects.toThrow('merging main into beta: this Maple is not a beta build');
+  });
+
+  test('app:updateRelease updates, then quits without asking', async () => {
+    // given
+    const update = vi.fn(() => Promise.resolve());
+    const { requestQuit } = setup({ t1: 'working' }, [], 'MPL', {}, [], null, undefined, { updateRelease: update });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:updateRelease');
+    // when
+    await call?.[1]({} as IpcMainInvokeEvent);
+    // then
+    expect(update).toHaveBeenCalledOnce();
+    expect(quit).toHaveBeenCalledOnce();
+    expect(requestQuit().preventDefault).not.toHaveBeenCalled();
+  });
+
+  test('app:updateRelease leaves Maple running when the update fails', async () => {
+    // given
+    const update = () => Promise.reject(new Error('updating Maple: installing: build failed'));
+    setup({}, [], 'MPL', {}, [], null, undefined, { updateRelease: update });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:updateRelease');
+    // when
+    const got = call?.[1]({} as IpcMainInvokeEvent);
+    // then
+    await expect(got).rejects.toThrow('updating Maple: installing: build failed');
+    expect(quit).not.toHaveBeenCalled();
+  });
+
+  test('app:updateRelease refuses outside release', async () => {
+    // given
+    setup();
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:updateRelease');
+    // when
+    const got = Promise.resolve().then(() => call?.[1]({} as IpcMainInvokeEvent));
+    // then
+    await expect(got).rejects.toThrow('updating Maple: this Maple is not a release build');
+  });
+
+  test('app:releaseBehind returns the latest counts', async () => {
+    // given
+    setup({}, [], 'MPL', {}, [], null, undefined, { releaseBehind: () => ({ maple: 1, dotclaude: 2 }) });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:releaseBehind');
+    // when
+    const got = await call?.[1]({} as IpcMainInvokeEvent);
+    // then
+    expect(got).toEqual({ maple: 1, dotclaude: 2 });
   });
 });

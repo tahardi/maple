@@ -7,6 +7,8 @@ const COUNTS: Record<string, string> = {
   'repos/tahardi/maple/compare/abc123...beta': '3\n',
   'repos/tahardi/dotclaude/compare/def456...beta': '2\n',
   'repos/tahardi/dotclaude/compare/main...beta': '5\n',
+  'repos/tahardi/maple/compare/abc123...main': '4\n',
+  'repos/tahardi/dotclaude/compare/def456...main': '1\n',
 };
 
 function runner() {
@@ -38,6 +40,18 @@ describe('watchBeta', () => {
     expect(first).toBe(1);
     expect(onMoves).toHaveBeenCalledTimes(2);
     expect(onMoves).toHaveBeenLastCalledWith({ maple: 3, dotclaude: 2 });
+    stop();
+  });
+
+  test('compares with the head it is given', async () => {
+    // given
+    const run = runner();
+    const onMoves = vi.fn();
+    // when
+    const stop = watchBeta({ run, mapleSha: 'abc123', dotclaudeCommit: installed, head: 'main' }, onMoves);
+    await vi.advanceTimersByTimeAsync(0);
+    // then
+    expect(onMoves).toHaveBeenCalledWith({ maple: 4, dotclaude: 1 });
     stop();
   });
 

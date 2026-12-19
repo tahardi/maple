@@ -61,6 +61,7 @@ import type { BetaBehind } from '@shared/types/app/betaBehind';
 import { restartWhenMerged } from '@main/beta/restartWhenMerged';
 import { MAPLE_REPO } from '@main/beta/betaRepos';
 import { betaTip } from '@main/beta/betaTip';
+import { updateRelease } from '@main/release/updateRelease';
 import { MERGE_MAIN_ASK } from '@main/beta/mergeMainAsk';
 import type { RunCommand } from '@main/app/channel/buildBeta';
 import { parentEnv } from '@main/util/parentEnv';
@@ -437,6 +438,22 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         },
       )
     : () => undefined;
+  let latestReleaseBehind: BetaMoves | null = null;
+  const stopRelease =
+    build.channel === 'release'
+      ? watchBeta(
+          {
+            run: defaultRunner,
+            mapleSha: build.sha,
+            dotclaudeCommit: desktop ? async () => (await instructions.readCommits()).main : null,
+            head: 'main',
+          },
+          (b) => {
+            latestReleaseBehind = b;
+            emit(mainWindow, 'app', 'onReleaseBehind', b);
+          },
+        )
+      : () => undefined;
   const behindTimer =
     build.channel === 'beta'
       ? setInterval(() => {
@@ -518,6 +535,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     stopKeepAlive();
     stopXena();
     stopBeta();
+    stopRelease();
     clearInterval(behindTimer ?? undefined);
     stopAutoSync();
     stopWorktreeCleanup();
@@ -712,6 +730,34 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     restartIntoBeta: restartBeta,
     betaBehind: () => behindMain,
     mergeMain,
+    releaseBehind: () => latestReleaseBehind,
+    updateRelease:
+      build.channel === 'release'
+        ? async () => {
+            const behind = latestReleaseBehind;
+            if (behind === null) {
+              throw new Error('updating Maple: main has not been checked yet');
+            }
+            appLogger.info('app', 'updating release', { sha: build.sha, behind });
+            try {
+              await updateRelease({
+                run: runCommand,
+                read: defaultRunner,
+                home: homedir(),
+                worktreesDir: worktreesDir(),
+                behind,
+                relaunch: (target) => {
+                  relaunchInto(target, (t) => {
+                    app.relaunch(t);
+                  });
+                },
+              });
+            } catch (err) {
+              appLogger.warn('app', 'failed', { operation: 'updateRelease', error: errorText(err) });
+              throw err;
+            }
+          }
+        : null,
   });
   app.on('before-quit', (event) => {
     quitting = !event.defaultPrevented;

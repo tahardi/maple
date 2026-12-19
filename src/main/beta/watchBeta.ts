@@ -11,16 +11,17 @@ export type WatchBetaDeps = {
   run: Runner;
   mapleSha: string;
   dotclaudeCommit: (() => Promise<string | null>) | null;
+  head?: string;
   logger?: Logger;
 };
 
 async function check(deps: WatchBetaDeps): Promise<BetaMoves> {
-  const { run, mapleSha, dotclaudeCommit } = deps;
-  const maple = mapleSha === 'unknown' ? Promise.resolve(0) : betaAhead(run, MAPLE_REPO, mapleSha);
+  const { run, mapleSha, dotclaudeCommit, head } = deps;
+  const maple = mapleSha === 'unknown' ? Promise.resolve(0) : betaAhead(run, MAPLE_REPO, mapleSha, head);
   const dotclaude =
     dotclaudeCommit === null
       ? Promise.resolve(0)
-      : dotclaudeCommit().then((base) => betaAhead(run, DOTCLAUDE_REPO, base ?? 'main'));
+      : dotclaudeCommit().then((base) => betaAhead(run, DOTCLAUDE_REPO, base ?? 'main', head));
   const [m, d] = await Promise.all([maple, dotclaude]);
   return { maple: m, dotclaude: d };
 }
