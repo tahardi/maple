@@ -98,6 +98,30 @@ describe('hookCommand', () => {
       want: { error: 'rate_limit', errorDetails: 'limit reached, resets 3pm' },
     },
     {
+      name: 'cuts a long message of emoji to 500 characters Maple still accepts',
+      event: 'StopFailure' as const,
+      payload: { error: 'rate_limit', error_details: '😀'.repeat(600) },
+      want: { error: 'rate_limit', errorDetails: '😀'.repeat(500) },
+    },
+    {
+      name: 'cuts a long last message to 500 characters',
+      event: 'StopFailure' as const,
+      payload: { error: 'rate_limit', error_details: 7, last_assistant_message: 'y'.repeat(600) },
+      want: { error: 'rate_limit', errorDetails: 'y'.repeat(500) },
+    },
+    {
+      name: 'leaves the message empty when the failure has none',
+      event: 'StopFailure' as const,
+      payload: { error: 'rate_limit' },
+      want: { error: 'rate_limit', errorDetails: null },
+    },
+    {
+      name: 'leaves out the message when the error type is not text',
+      event: 'StopFailure' as const,
+      payload: { error: 429, error_details: 'Too Many Requests', last_assistant_message: 'API Error' },
+      want: { error: null, errorDetails: null },
+    },
+    {
       name: 'leaves out the reply of a turn that did not fail',
       event: 'Stop' as const,
       payload: { last_assistant_message: 'All done.' },
