@@ -75,8 +75,8 @@ const palette = [
   ['--space-3', '12px'],
   ['--space-4', '16px'],
   ['--space-6', '24px'],
-  ['--radius-sm', '4px'],
-  ['--radius-md', '6px'],
+  ['--radius-sm', '6px'],
+  ['--radius-md', '10px'],
   ['--radius-full', '999px'],
   ['--z-menu', '100'],
   ['--z-dialog', '200'],
@@ -418,6 +418,20 @@ describe('theme', () => {
     expect(selectors.filter((selector) => !css.includes(selector))).toEqual([]);
   });
 
+  test('a button is filled with a soft edge and roomy padding', () => {
+    // given
+    const css = theme;
+
+    // when
+    const button = /:where\(button\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+
+    // then
+    expect(button).toMatch(/background:\s*var\(--surface\)/);
+    expect(button).toMatch(/border:\s*1px solid var\(--divider\)/);
+    expect(button).toMatch(/border-radius:\s*var\(--radius-md\)/);
+    expect(button).toMatch(/padding:\s*var\(--space-1\) var\(--space-3\)/);
+  });
+
   test('a disabled button drops its fill and colored border', () => {
     // given
     const css = theme;
@@ -427,7 +441,7 @@ describe('theme', () => {
 
     // then
     expect(disabled).toMatch(/background:\s*transparent/);
-    expect(disabled).toMatch(/border-color:\s*var\(--border\)/);
+    expect(disabled).toMatch(/border-color:\s*var\(--divider\)/);
   });
 
   test('filled buttons change on hover', () => {
