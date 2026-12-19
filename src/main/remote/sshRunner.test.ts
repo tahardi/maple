@@ -47,7 +47,7 @@ const BASE = [
   '-o',
   'ControlPath=/run/u/maple-ssh-%C',
   '-o',
-  'ControlPersist=10m',
+  'ControlPersist=4h',
   '-o',
   'ForwardX11=no',
   '-o',
@@ -253,6 +253,24 @@ describe('SshRunner', () => {
     } finally {
       stop();
     }
+  });
+
+  test('stop closes the shared connection', async () => {
+    // given
+    const spawn = fakeSpawn(fakeChild('', 0));
+    // when
+    await runner(spawn).stop();
+    // then
+    expect(spawn).toHaveBeenCalledWith('ssh', [...BASE, '-O', 'exit', TARGET]);
+  });
+
+  test('stop resolves when the connection is already gone', async () => {
+    // given
+    const spawn = fakeSpawn(fakeChild('', 255, 'Control socket connect: No such file or directory'));
+    // when
+    const stopping = runner(spawn).stop();
+    // then
+    await expect(stopping).resolves.toBeUndefined();
   });
 });
 

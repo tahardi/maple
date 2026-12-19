@@ -466,6 +466,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     sessions.killAll();
     terminals.closeAll();
     stopHooks();
+    void ssh?.stop();
     void recorder.drain().then(() => {
       app.exit(0);
     });
