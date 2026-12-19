@@ -11,14 +11,16 @@ import { worktreeClaudePaths } from './worktreeClaudePaths';
 
 type Hooks = { hooks: Record<string, { matcher?: string; hooks: { type: string; command: string }[] }[]> };
 
-const EVENTS: HookEvent['event'][] = ['UserPromptSubmit', 'Stop', 'SessionStart', 'Notification'];
+const EVENTS: HookEvent['event'][] = ['UserPromptSubmit', 'Stop', 'SessionStart', 'Notification', 'StopFailure'];
 
 function jqCommand(event: string): string {
   return (
     `/usr/bin/jq -c --arg tabId "$MAPLE_TAB_ID" --arg event ${event} ` +
     `'{tabId:$tabId,event:$event,notificationType:((.notification_type|strings)//null),` +
     `backgroundTasks:[(.background_tasks//[])[].type|strings],crons:((.session_crons//[])|length),` +
-    `sessionId:((.session_id|strings)//null),source:((.source|strings)//null)}' ` +
+    `sessionId:((.session_id|strings)//null),source:((.source|strings)//null),error:((.error|strings)//null),` +
+    `errorDetails:(if (.error|type)=="string" then ` +
+    `(((.error_details|strings)//(.last_assistant_message|strings)|.[0:500])//null) else null end)}' ` +
     `>> "\${MAPLE_HOOKS_FILE:-/dev/null}"`
   );
 }
@@ -77,7 +79,41 @@ describe('hookCommand', () => {
       crons: 0,
       sessionId: null,
       source: null,
+      error: null,
+      errorDetails: null,
     });
+  });
+
+  test.each([
+    {
+      name: 'keeps the failure type and message, cut to 500 characters',
+      event: 'StopFailure' as const,
+      payload: { error: 'rate_limit', error_details: 'x'.repeat(600), last_assistant_message: 'API Error' },
+      want: { error: 'rate_limit', errorDetails: 'x'.repeat(500) },
+    },
+    {
+      name: 'falls back to the last message when the failure has no details',
+      event: 'StopFailure' as const,
+      payload: { error: 'rate_limit', last_assistant_message: 'limit reached, resets 3pm' },
+      want: { error: 'rate_limit', errorDetails: 'limit reached, resets 3pm' },
+    },
+    {
+      name: 'leaves out the reply of a turn that did not fail',
+      event: 'Stop' as const,
+      payload: { last_assistant_message: 'All done.' },
+      want: { error: null, errorDetails: null },
+    },
+  ])('$name', async ({ event, payload, want }) => {
+    // given
+    const path = join(dir, 'hooks.jsonl');
+    const env = { ...process.env, MAPLE_TAB_ID: 'tab-1', MAPLE_HOOKS_FILE: path };
+
+    // when
+    execFileSync('sh', ['-c', hookCommand(event)], { env, input: JSON.stringify(payload) });
+
+    // then
+    const line = JSON.parse(await readFile(path, 'utf8')) as unknown;
+    expect(eventSchema.parse(line)).toMatchObject({ event, ...want });
   });
 
   test('the commands append valid event lines', async () => {
@@ -108,6 +144,8 @@ describe('hookCommand', () => {
         crons: 1,
         sessionId: '0f8c2b1e-4d5a-4b6c-8e7f-9a0b1c2d3e4f',
         source: 'resume',
+        error: null,
+        errorDetails: null,
       })),
     );
   });
@@ -130,15 +168,22 @@ describe('writeHooksFile', () => {
     await rm(wts, { recursive: true, force: true });
   });
 
-  test('writes the four hooks and the sandbox block', async () => {
+  test('writes the five hooks and the sandbox block', async () => {
     // when
     writeHooksFile(file, ['/f'], '/e/hooks.jsonl', wts);
 
     // then
     const parsed = JSON.parse(await readFile(file, 'utf8')) as Hooks & { sandbox: unknown };
-    expect(Object.keys(parsed.hooks).sort()).toEqual(['Notification', 'SessionStart', 'Stop', 'UserPromptSubmit']);
+    expect(Object.keys(parsed.hooks).sort()).toEqual([
+      'Notification',
+      'SessionStart',
+      'Stop',
+      'StopFailure',
+      'UserPromptSubmit',
+    ]);
     expect(parsed.hooks.Notification[0].matcher).toBe('permission_prompt');
     expect(parsed.hooks.SessionStart[0].matcher).toBeUndefined();
+    expect(parsed.hooks.StopFailure[0].matcher).toBeUndefined();
     expect(parsed.sandbox).toHaveProperty('enabled', true);
   });
 
