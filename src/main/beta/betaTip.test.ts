@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import type { Runner } from '@main/app/preflight';
 import { betaTip } from './betaTip';
-import { BETA_GH_TIMEOUT_MS, DOTCLAUDE_REPO } from './betaRepos';
+import { BETA_GH_TIMEOUT_MS, DOTCLAUDE_REPO, MAPLE_REPO } from './betaRepos';
 
 const SHA = 'a'.repeat(40);
 
@@ -20,6 +20,21 @@ describe('betaTip', () => {
     expect(run).toHaveBeenCalledWith(
       'gh',
       ['api', 'repos/tahardi/dotclaude/commits/beta', '--jq', '.sha'],
+      undefined,
+      BETA_GH_TIMEOUT_MS,
+    );
+  });
+
+  test('reads another branch tip when asked', async () => {
+    // given
+    const run = runner({ code: 0, stdout: `${SHA}\n` });
+    // when
+    const got = await betaTip(run, MAPLE_REPO, 'main');
+    // then
+    expect(got).toBe(SHA);
+    expect(run).toHaveBeenCalledWith(
+      'gh',
+      ['api', 'repos/tahardi/maple/commits/main', '--jq', '.sha'],
       undefined,
       BETA_GH_TIMEOUT_MS,
     );

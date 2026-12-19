@@ -58,6 +58,8 @@ import { restoreMainInstructions } from '@main/beta/restoreMainInstructions';
 import { BETA_POLL_MS, watchBeta } from '@main/beta/watchBeta';
 import { restartWhenMerged } from '@main/beta/restartWhenMerged';
 import { MERGE_MAIN_ASK } from '@main/beta/mergeMainAsk';
+import { MAPLE_REPO } from '@main/beta/betaRepos';
+import { betaTip } from '@main/beta/betaTip';
 import { updateRelease } from '@main/release/updateRelease';
 import type { BetaMoves } from '@shared/types/app/betaMoves';
 import type { BetaBehind } from '@shared/types/app/betaBehind';
@@ -628,7 +630,11 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
             throw new Error('merging main into beta: no project is open');
           }
           appLogger.info('app', 'merging main into beta', { projectKey });
-          const tab = await beta.start(projectKey, 'Merge main', MERGE_MAIN_ASK);
+          const main = await betaTip(defaultRunner, MAPLE_REPO, 'main').then(
+            (sha) => `Merge main ${sha.slice(0, 7)}`,
+            () => 'Merge main',
+          );
+          const tab = await beta.start(projectKey, main, MERGE_MAIN_ASK);
           stopMergeWatch();
           stopMergeWatch = restartWhenMerged({
             status,
