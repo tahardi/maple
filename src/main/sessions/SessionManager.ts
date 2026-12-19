@@ -4,6 +4,8 @@ import { reviewPrompt } from '@shared/prompts/reviewPrompt';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { KeptTab } from '@shared/types/tabs/keptTab';
 import type { TabState } from '@shared/types/tabs/tabState';
+import type { ListKind } from '@shared/types/sessionList/listKind';
+import { isListed } from '@shared/sessionList/isListed';
 import { appLogger, type Logger } from '@main/app/log/log';
 import type { DesktopHooks } from './hooks/desktopHooks';
 import type { Runner } from '@main/remote/runner';
@@ -109,9 +111,10 @@ export class SessionManager extends EventEmitter<Events> {
     return this.open(projectKey, 'vault', null, resumeId, null, tabId);
   }
 
-  async switchBeta(
+  async openListed(
     projectKey: string,
     tabId: string,
+    kind: ListKind,
     next: { sessionId: string; name: string; resume: boolean; prompt: string | null },
   ): Promise<TabState> {
     const old = this.tabs.get(tabId);
@@ -124,7 +127,7 @@ export class SessionManager extends EventEmitter<Events> {
     const tab: TabState = {
       id: tabId,
       projectKey,
-      kind: 'beta',
+      kind,
       cardKey: null,
       sessionId: next.sessionId,
       name: next.name,
@@ -148,17 +151,13 @@ export class SessionManager extends EventEmitter<Events> {
     return tab;
   }
 
-  betaTab(): TabState | null {
-    return this.tabs.list().find((tab) => tab.kind === 'beta') ?? null;
-  }
-
   resume(tabId: string): void {
     this.processes.launch(this.tabs.require(tabId), { resume: true, prompt: null });
   }
 
   async startFresh(tabId: string): Promise<void> {
-    if (this.tabs.require(tabId).kind === 'beta') {
-      throw new Error('starting fresh: start a new Beta session from New session in the Beta tab');
+    if (isListed(this.tabs.require(tabId).kind)) {
+      throw new Error('starting fresh: start a new session from New session instead');
     }
     await this.processes.kill(tabId);
     const tab = { ...this.tabs.require(tabId), sessionId: this.deps.uuid() };

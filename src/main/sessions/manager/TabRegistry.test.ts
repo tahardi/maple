@@ -187,12 +187,13 @@ describe('TabRegistry', () => {
     expect(closedSessions).toEqual({ 'DIG-1': 'old' });
   });
 
-  test('snapshot leaves beta tabs out', () => {
+  test('snapshot leaves beta and general tabs out', () => {
     // given
     const registry = new TabRegistry({});
     const card = tab('t1', 'card', 'DIG-44');
     registry.add(card);
     registry.add(tab('b1', 'beta', null));
+    registry.add(tab('g1', 'general', null));
     // when
     const snapshot = registry.snapshot();
     // then
