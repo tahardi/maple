@@ -1,6 +1,6 @@
 # Maple
 
-Personal agentic IDE for running Jira cards with Claude. Built with Electron, React, and TypeScript.
+A personal agentic IDE for running Jira cards with Claude. Built with Electron, React, and TypeScript.
 
 ## Requirements
 
