@@ -216,7 +216,7 @@ export class StatusEngine extends EventEmitter<Events> {
       return;
     }
     if (tab.kind === 'planner' || tab.cardKey === null) {
-      this.apply(tabId, { type: 'stop', kind: 'planner', cardStatus: null, prs: [] });
+      this.apply(tabId, { type: 'stop', kind: tab.kind, cardStatus: null, prs: [] });
       return;
     }
     let input: DotInput | null;

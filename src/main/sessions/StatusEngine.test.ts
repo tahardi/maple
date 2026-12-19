@@ -1201,15 +1201,19 @@ describe('StatusEngine', () => {
     expect(prFor).not.toHaveBeenCalled();
   });
 
-  test('a Stop hook for a planner tab emits idle without fetching', () => {
+  test.each([
+    { kind: 'planner', dot: 'idle' },
+    { kind: 'beta', dot: 'waiting' },
+    { kind: 'general', dot: 'waiting' },
+  ] as const)('a Stop hook for a $kind tab emits $dot without fetching', ({ kind, dot }) => {
     // given
-    const planner: TabState = { ...cardTab, kind: 'planner', cardKey: null, worktreePath: null };
-    const { sessions, engine, emitted, getCard, prFor } = setup({ tab: planner });
+    const tab: TabState = { ...cardTab, kind, cardKey: null, worktreePath: null };
+    const { sessions, engine, emitted, getCard, prFor } = setup({ tab });
     sessions.emit('spawn', 't1', true);
     // when
     engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
     // then
-    expect(emitted.at(-1)?.dot).toBe('idle');
+    expect(emitted.at(-1)?.dot).toBe(dot);
     expect(getCard).not.toHaveBeenCalled();
     expect(prFor).not.toHaveBeenCalled();
   });
