@@ -75,6 +75,15 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Comment' })).toHaveAccessibleDescription('Select lines to comment on');
   });
 
+  test('shows a detail on its own line inside the button as its description', () => {
+    // when
+    render(<Button label="Vibe: x" onClick={vi.fn()} detail="Idle · 12/19/2026" />);
+    // then
+    const button = screen.getByRole('button', { name: /^Vibe: x/ });
+    expect(button).toContainElement(screen.getByText('Idle · 12/19/2026'));
+    expect(button).toHaveAccessibleDescription('Idle · 12/19/2026');
+  });
+
   test('a fix button runs the fix', async () => {
     // given
     const fix = vi.fn();

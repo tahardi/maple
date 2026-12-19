@@ -47,9 +47,10 @@ describe('SessionsPage', () => {
     // then
     const current = await within(nav).findByRole('button', { name: /^Vibe: second/ });
     expect(current).toHaveAttribute('aria-current', 'true');
+    expect(current).toHaveAccessibleDescription('12/18/2026');
     const names = within(nav)
       .getAllByRole('button', { name: /^Vibe:/ })
-      .map((b) => b.textContent);
+      .map((b) => b.firstChild?.textContent);
     expect(names).toEqual(['Vibe: third', 'Vibe: second', 'Vibe: first']);
     expect(within(nav).getByRole('button', { name: 'New vibe' })).toBeVisible();
     expect(within(nav).getByRole('heading', { name: 'Closed' })).toBeVisible();

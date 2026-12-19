@@ -90,7 +90,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
       <div key={session.sessionId} className={styles.session} data-open={tab !== undefined}>
         <Button
           label={name}
-          hint={hint(session)}
+          detail={hint(session)}
           current={session.sessionId === active?.sessionId}
           disabled={busy}
           busy={opening === session.sessionId}
