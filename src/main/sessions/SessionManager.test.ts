@@ -277,6 +277,17 @@ describe('SessionManager', () => {
     expect(save).toHaveBeenLastCalledWith([fresh], {});
   });
 
+  test('startFresh starts the new pty at the last size the window sent', async () => {
+    // given
+    const { manager, ptys } = setup();
+    const tab = manager.startCard('DIG', 'DIG-44');
+    manager.resize(tab.id, 200, 60);
+    // when
+    await manager.startFresh(tab.id);
+    // then
+    expect(ptys[1].options).toMatchObject({ cols: 200, rows: 60 });
+  });
+
   test('startFresh on a planner tab spawns a new session without a prompt', async () => {
     // given
     const { manager, ptys } = setup();
