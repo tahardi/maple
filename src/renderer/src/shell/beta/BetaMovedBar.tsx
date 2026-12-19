@@ -13,7 +13,7 @@ function sentence(m: BetaMoves): string {
     ...(m.maple > 0 ? [commits(m.maple, 'Maple')] : []),
     ...(m.dotclaude > 0 ? [commits(m.dotclaude, 'dotclaude')] : []),
   ];
-  return `Beta has ${parts.join(' and ')}.`;
+  return `Vibemode has ${parts.join(' and ')}.`;
 }
 
 export function BetaMovedBar() {
@@ -53,10 +53,10 @@ export function BetaMovedBar() {
       <Notice tone="info">
         {sentence(moves)}{' '}
         <Button
-          label="Restart into beta"
+          label="Restart into Vibemode"
           variant="primary"
           busy={restarting}
-          busyLabel="Restarting into beta…"
+          busyLabel="Restarting into Vibemode…"
           onClick={restart}
         />
       </Notice>

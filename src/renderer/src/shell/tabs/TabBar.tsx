@@ -87,7 +87,7 @@ export function TabBar() {
     {
       key: 'beta',
       id: null,
-      label: 'Beta',
+      label: 'Vibemode',
       dot: betaTab ? dotOf(betaTab.id) : undefined,
       sync: null,
       selected: betaTab !== undefined && betaTab.id === activeTabId,
@@ -169,7 +169,7 @@ export function TabBar() {
       <ChannelMenu />
       {naming && (
         <Dialog
-          title="New Beta session"
+          title="New Vibemode session"
           onClose={() => {
             setNaming(false);
           }}

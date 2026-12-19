@@ -15,7 +15,7 @@ function sentence(b: BetaBehind): string {
     ...(b.maple > 0 ? [commits(b.maple, 'Maple')] : []),
     ...(b.dotclaude > 0 ? [commits(b.dotclaude, 'dotclaude')] : []),
   ];
-  return `Beta is ${parts.join(' and ')} behind main.`;
+  return `Vibemode is ${parts.join(' and ')} behind main.`;
 }
 
 export function BetaBehindBar() {
@@ -81,7 +81,7 @@ export function BetaBehindBar() {
             setDismissed(true);
           }}
         >
-          A Beta session is merging main into beta. Maple restarts into beta when it finishes.
+          A Vibemode session is merging main into Vibemode. Maple restarts into Vibemode when it finishes.
         </Notice>
       )}
       {error !== null && <Notice tone="danger">{errorText(error)}</Notice>}

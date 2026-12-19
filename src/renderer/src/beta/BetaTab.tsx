@@ -54,7 +54,7 @@ export function BetaTab({ tab }: { tab: TabState }) {
 
   return (
     <div className={styles.tab} data-testid="beta-tab">
-      <nav aria-label="Beta sessions" className={styles.sessions}>
+      <nav aria-label="Vibemode sessions" className={styles.sessions}>
         <Button
           label="New session"
           onClick={() => {

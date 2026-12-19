@@ -8,8 +8,8 @@ export function BetaStatusBar() {
   }
   return (
     <div role="status" className={styles.bar}>
-      Running beta {info.sha}, built {new Date(info.built).toLocaleString()}. Unreviewed code runs on this desktop with
-      your full access.
+      Running Vibemode {info.sha}, built {new Date(info.built).toLocaleString()}. Unreviewed code runs on this desktop
+      with your full access.
     </div>
   );
 }

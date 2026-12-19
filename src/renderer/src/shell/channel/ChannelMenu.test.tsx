@@ -6,7 +6,7 @@ import { fakeMaple, RELEASE_CHANNEL } from '@renderer/testing/fakeMaple';
 import { ChannelMenu } from './ChannelMenu';
 
 const BETA: ChannelInfo = { ...RELEASE_CHANNEL, channel: 'beta' };
-const WARNING = "Beta runs unreviewed code on this desktop with your full access. Xena's walls don't cover it.";
+const WARNING = "Vibemode runs unreviewed code on this desktop with your full access. Xena's walls don't cover it.";
 
 function setup(info: ChannelInfo, switchChannel = vi.fn(() => Promise.resolve())) {
   const channel = vi.fn(() => Promise.resolve(info));
@@ -17,7 +17,7 @@ function setup(info: ChannelInfo, switchChannel = vi.fn(() => Promise.resolve())
   return { switchChannel, channel };
 }
 
-const trigger = () => screen.getByRole('button', { name: /^(Release|Beta)/ });
+const trigger = () => screen.getByRole('button', { name: /^(Release|Vibemode)/ });
 
 describe('ChannelMenu', () => {
   test('labels the button Release 0.1.0 on a release build', () => {
@@ -27,11 +27,11 @@ describe('ChannelMenu', () => {
     expect(trigger()).toHaveTextContent('Release 0.1.0');
   });
 
-  test('labels the button Beta · abc1234 on a beta build', () => {
+  test('labels the button Vibemode · abc1234 on a beta build', () => {
     // when
     setup(BETA);
     // then
-    expect(trigger()).toHaveTextContent('Beta · abc1234');
+    expect(trigger()).toHaveTextContent('Vibemode · abc1234');
   });
 
   test('shows the beta warning as text in the open menu', async () => {
@@ -60,14 +60,14 @@ describe('ChannelMenu', () => {
     const { switchChannel } = setup(RELEASE_CHANNEL);
     await userEvent.click(trigger());
     // when
-    await userEvent.click(screen.getByRole('menuitemradio', { name: /Beta/ }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /Vibemode/ }));
     // then
-    const dialog = screen.getByRole('dialog', { name: 'Switch to beta' });
+    const dialog = screen.getByRole('dialog', { name: 'Switch to Vibemode' });
     expect(dialog).toHaveTextContent(
-      "Maple closes and reopens as beta after building it. Sessions keep running in this machine's tmux " +
-        'server and come back. Beta runs unreviewed code on this desktop with your full access.',
+      "Maple closes and reopens as Vibemode after building it. Sessions keep running in this machine's tmux " +
+        'server and come back. Vibemode runs unreviewed code on this desktop with your full access.',
     );
-    expect(within(dialog).getByRole('button', { name: 'Build and switch to beta' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Build and switch to Vibemode' })).toBeInTheDocument();
     expect(switchChannel).not.toHaveBeenCalled();
   });
 
@@ -84,7 +84,7 @@ describe('ChannelMenu', () => {
   });
 
   test.each([
-    { from: RELEASE_CHANNEL, pick: /Beta/, confirm: 'Build and switch to beta', want: 'beta' },
+    { from: RELEASE_CHANNEL, pick: /Vibemode/, confirm: 'Build and switch to Vibemode', want: 'beta' },
     { from: BETA, pick: /Release/, confirm: 'Switch to release', want: 'release' },
   ])('confirming switches to $want', async ({ from, pick, confirm, want }) => {
     // given
@@ -101,7 +101,7 @@ describe('ChannelMenu', () => {
     // given
     const { switchChannel } = setup(RELEASE_CHANNEL);
     await userEvent.click(trigger());
-    await userEvent.click(screen.getByRole('menuitemradio', { name: /Beta/ }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /Vibemode/ }));
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     // then
@@ -133,7 +133,7 @@ describe('ChannelMenu', () => {
     expect(screen.queryByText('No release installed. Run make install.')).not.toBeInTheDocument();
   });
 
-  test('shows Building beta… while the switch runs and the error when it fails', async () => {
+  test('shows Building Vibemode… while the switch runs and the error when it fails', async () => {
     // given
     let fail: (err: Error) => void = () => undefined;
     const switchChannel = vi.fn(
@@ -144,10 +144,10 @@ describe('ChannelMenu', () => {
     );
     setup(RELEASE_CHANNEL, switchChannel);
     await userEvent.click(trigger());
-    await userEvent.click(screen.getByRole('menuitemradio', { name: /Beta/ }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /Vibemode/ }));
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Build and switch to beta' }));
-    const building = screen.getByRole('button', { name: 'Building beta…' });
+    await userEvent.click(screen.getByRole('button', { name: 'Build and switch to Vibemode' }));
+    const building = screen.getByRole('button', { name: 'Building Vibemode…' });
     fail(new Error('building beta: make: *** [build] Error 2'));
     // then
     expect(building).toBeDisabled();

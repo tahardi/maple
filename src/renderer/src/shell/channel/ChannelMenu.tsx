@@ -9,12 +9,12 @@ import { useMenuKeys } from '@renderer/shell/menu/useMenuKeys';
 import { errorText } from '@shared/errors/errorText';
 import styles from './ChannelMenu.module.css';
 
-const WARNING = "Beta runs unreviewed code on this desktop with your full access. Xena's walls don't cover it.";
+const WARNING = "Vibemode runs unreviewed code on this desktop with your full access. Xena's walls don't cover it.";
 const SESSIONS = "Sessions keep running in this machine's tmux server and come back.";
 
 const ITEMS: readonly { channel: Channel; name: string; detail: string }[] = [
   { channel: 'release', name: 'Release', detail: 'Reviewed and installed with make install' },
-  { channel: 'beta', name: 'Beta', detail: 'Unreviewed, built from the beta branch' },
+  { channel: 'beta', name: 'Vibemode', detail: 'Unreviewed, built from the beta branch' },
 ];
 
 const CONFIRM = {
@@ -25,12 +25,12 @@ const CONFIRM = {
     busyLabel: 'Switching to release…',
   },
   beta: {
-    title: 'Switch to beta',
+    title: 'Switch to Vibemode',
     body:
-      `Maple closes and reopens as beta after building it. ${SESSIONS} ` +
-      'Beta runs unreviewed code on this desktop with your full access.',
-    confirmLabel: 'Build and switch to beta',
-    busyLabel: 'Building beta…',
+      `Maple closes and reopens as Vibemode after building it. ${SESSIONS} ` +
+      'Vibemode runs unreviewed code on this desktop with your full access.',
+    confirmLabel: 'Build and switch to Vibemode',
+    busyLabel: 'Building Vibemode…',
   },
 } as const;
 
@@ -52,7 +52,7 @@ export function ChannelMenu() {
   if (info === null) {
     return null;
   }
-  const label = info.channel === 'beta' ? `Beta · ${info.sha}` : `Release ${info.version}`;
+  const label = info.channel === 'beta' ? `Vibemode · ${info.sha}` : `Release ${info.version}`;
   const switchTo = (to: Channel) => {
     setConfirming(null);
     setSwitching(to);

@@ -39,7 +39,7 @@ describe('BetaTab', () => {
     // given
     setup();
     // when
-    const nav = screen.getByRole('navigation', { name: 'Beta sessions' });
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     // then
     const current = await within(nav).findByRole('button', { name: /Beta: second/ });
     expect(current).toHaveAttribute('aria-current', 'true');
@@ -84,7 +84,7 @@ describe('BetaTab', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Beta: first/ }));
     // then
     expect(await screen.findByText('resuming beta session: no VM')).toBeVisible();
-    const nav = screen.getByRole('navigation', { name: 'Beta sessions' });
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     expect(within(nav).getByRole('button', { name: 'Beta: first' })).toBeEnabled();
     expect(within(nav).getByRole('button', { name: 'Beta: second' })).toBeEnabled();
   });
@@ -97,7 +97,7 @@ describe('BetaTab', () => {
     // when
     await userEvent.type(screen.getByRole('textbox', { name: 'Session name' }), 'third{Enter}');
     // then
-    const nav = screen.getByRole('navigation', { name: 'Beta sessions' });
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     expect(within(nav).getByRole('button', { name: 'Beta: first' })).toBeDisabled();
     expect(within(nav).getByRole('button', { name: 'Beta: second' })).toBeDisabled();
   });
@@ -108,7 +108,7 @@ describe('BetaTab', () => {
     // when
     await userEvent.click(await screen.findByRole('button', { name: /Beta: first/ }));
     // then
-    const nav = screen.getByRole('navigation', { name: 'Beta sessions' });
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     expect(within(nav).getByRole('button', { name: /Opening…/ })).toBeDisabled();
     expect(within(nav).getByRole('button', { name: /Beta: second/ })).toBeDisabled();
   });
