@@ -1,0 +1,179 @@
+import type { MapleApi } from '@shared/api/mapleApi';
+import type { ListKind } from '@shared/types/sessionList/listKind';
+import type { ListedSession } from '@shared/types/sessionList/listedSession';
+import type { TabState } from '@shared/types/tabs/tabState';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useMaple } from '@renderer/store';
+import { fakeMaple } from '@renderer/testing/fakeMaple';
+import { SessionsPage } from './SessionsPage';
+
+vi.mock('@renderer/claude/ClaudePane', () => ({
+  ClaudePane: ({ tabId }: { tabId: string }) => <div data-testid="claude-pane">{tabId}</div>,
+}));
+
+function listedTab(id: string, sessionId: string, name: string, kind: ListKind = 'beta'): TabState {
+  return { id, projectKey: 'BEAR', kind, cardKey: null, sessionId, name, worktreePath: null, worktreePaths: [] };
+}
+
+const second = listedTab('tab-2', 'b-2', 'Beta: second');
+const third = listedTab('tab-3', 'b-3', 'Beta: third');
+
+const sessions: ListedSession[] = [
+  { sessionId: 'b-3', name: 'Beta: third', startedAt: Date.UTC(2026, 11, 19, 12), tabId: 'tab-3', closedAt: null },
+  { sessionId: 'b-2', name: 'Beta: second', startedAt: Date.UTC(2026, 11, 18, 12), tabId: 'tab-2', closedAt: null },
+  { sessionId: 'b-1', name: 'Beta: first', startedAt: Date.UTC(2026, 11, 17, 12), tabId: null, closedAt: 5 },
+];
+
+function setup(tabs: Partial<MapleApi['tabs']> = {}, kind: ListKind = 'beta') {
+  const sessionList = vi.fn(() => Promise.resolve({ current: 'b-2', sessions }));
+  const startListed = vi.fn(() => Promise.resolve(listedTab('tab-4', 'b-4', 'Beta: fourth')));
+  const resumeListed = vi.fn(() => Promise.resolve(listedTab('tab-1', 'b-1', 'Beta: first')));
+  fakeMaple({ tabs: { sessionList, startListed, resumeListed, ...tabs } });
+  const activate = vi.fn();
+  const closeTab = vi.fn(() => Promise.resolve());
+  useMaple.setState(useMaple.getInitialState(), true);
+  useMaple.setState({ projectKey: 'BEAR', activate, closeTab });
+  const { rerender } = render(<SessionsPage kind={kind} active={second} tabs={[second, third]} />);
+  return { sessionList, startListed, resumeListed, activate, closeTab, rerender };
+}
+
+describe('SessionsPage', () => {
+  test('lists open sessions first, then closed ones, with the shown one marked', async () => {
+    // given
+    setup();
+    // when
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
+    // then
+    const current = await within(nav).findByRole('button', { name: /^Beta: second/ });
+    expect(current).toHaveAttribute('aria-current', 'true');
+    const names = within(nav)
+      .getAllByRole('button', { name: /^Beta:/ })
+      .map((b) => b.textContent);
+    expect(names).toEqual(['Beta: third', 'Beta: second', 'Beta: first']);
+    expect(within(nav).getByRole('heading', { name: 'Closed' })).toBeVisible();
+    expect(
+      within(nav).getByText('Changes land on the beta branch right away. Nothing here is reviewed.'),
+    ).toBeVisible();
+  });
+
+  test('picking an open session shows it without resuming anything', async () => {
+    // given
+    const { activate, resumeListed } = setup();
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: /^Beta: third/ }));
+    // then
+    expect(activate).toHaveBeenCalledWith('tab-3');
+    expect(resumeListed).not.toHaveBeenCalled();
+  });
+
+  test('picking a closed session resumes it and shows its tab', async () => {
+    // given
+    const { activate, resumeListed } = setup();
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: /^Beta: first/ }));
+    // then
+    expect(resumeListed).toHaveBeenCalledWith('beta', 'BEAR', 'b-1');
+    await waitFor(() => {
+      expect(activate).toHaveBeenCalledWith('tab-1');
+    });
+  });
+
+  test('Close closes only that session', async () => {
+    // given
+    const { closeTab } = setup();
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Close Beta: third' }));
+    // then
+    expect(closeTab).toHaveBeenCalledWith('tab-3', false);
+    expect(screen.queryByRole('button', { name: 'Close Beta: first' })).not.toBeInTheDocument();
+  });
+
+  test('keeps a pane for every open session and shows only the active one', () => {
+    // given
+    setup();
+    // when
+    const panes = screen.getAllByTestId('claude-pane');
+    // then
+    expect(panes.map((p) => p.textContent)).toEqual(['tab-2', 'tab-3']);
+    expect(panes.filter((p) => p.closest('[hidden]') === null).map((p) => p.textContent)).toEqual(['tab-2']);
+  });
+
+  test('with no active session asks to pick or start one', () => {
+    // given
+    const { rerender } = setup();
+    // when
+    rerender(<SessionsPage kind="beta" active={null} tabs={[second, third]} />);
+    // then
+    expect(screen.getByText('Pick a session or start a new one.')).toBeVisible();
+    expect(screen.getAllByTestId('claude-pane').every((p) => p.closest('[hidden]') !== null)).toBe(true);
+  });
+
+  test('New session starts a session in this list and shows it', async () => {
+    // given
+    const { startListed, activate } = setup({}, 'general');
+    await screen.findByRole('button', { name: /^Beta: first/ });
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'New session' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Session name' }), 'ideas{Enter}');
+    // then
+    expect(startListed).toHaveBeenCalledWith('general', 'BEAR', 'ideas');
+    await waitFor(() => {
+      expect(activate).toHaveBeenCalledWith('tab-4');
+    });
+    expect(screen.queryByRole('textbox', { name: 'Session name' })).not.toBeInTheDocument();
+  });
+
+  test('the general page has no prefix, no warning, and a seven day closed heading', async () => {
+    // given
+    setup({}, 'general');
+    // when
+    const nav = screen.getByRole('navigation', { name: 'General sessions' });
+    // then
+    expect(await within(nav).findByRole('heading', { name: 'Closed in the last 7 days' })).toBeVisible();
+    expect(within(nav).queryByText(/beta branch/)).not.toBeInTheDocument();
+  });
+
+  test('a failed resume shows the error and leaves the rows enabled', async () => {
+    // given
+    setup({ resumeListed: vi.fn(() => Promise.reject(new Error('resuming Beta session: no VM'))) });
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: /^Beta: first/ }));
+    // then
+    expect(await screen.findByText('resuming Beta session: no VM')).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Beta: first/ })).toBeEnabled();
+  });
+
+  test('the rows are disabled and the picked one says Opening… while a resume runs', async () => {
+    // given
+    setup({ resumeListed: vi.fn(() => new Promise<never>(() => undefined)) });
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: /^Beta: first/ }));
+    // then
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
+    expect(within(nav).getByRole('button', { name: /Opening…/ })).toBeDisabled();
+    expect(within(nav).getByRole('button', { name: /^Beta: second/ })).toBeDisabled();
+  });
+
+  test('a failed start shows the error', async () => {
+    // given
+    setup({ startListed: vi.fn(() => Promise.reject(new Error('starting session: no VM'))) });
+    await userEvent.click(screen.getByRole('button', { name: 'New session' }));
+    // when
+    await userEvent.type(screen.getByRole('textbox', { name: 'Session name' }), 'x{Enter}');
+    // then
+    expect(await screen.findByText('starting session: no VM')).toBeVisible();
+  });
+
+  test('refetches the list when the open sessions change', async () => {
+    // given
+    const { sessionList, rerender } = setup();
+    await screen.findByRole('button', { name: /^Beta: first/ });
+    // when
+    rerender(<SessionsPage kind="beta" active={second} tabs={[second]} />);
+    // then
+    await waitFor(() => {
+      expect(sessionList).toHaveBeenCalledTimes(2);
+    });
+  });
+});

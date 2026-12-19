@@ -46,3 +46,29 @@
   min-width: 0;
   min-height: 0;
 }
+
+.session > button + button {
+  align-self: flex-end;
+}
+
+.heading {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.empty {
+  margin: auto;
+  color: var(--text-muted);
+}
+
+.pane[hidden] {
+  display: none;
+}

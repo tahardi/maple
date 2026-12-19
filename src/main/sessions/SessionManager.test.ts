@@ -795,11 +795,16 @@ describe('SessionManager', () => {
   test('startFresh on a beta tab throws and spawns nothing', async () => {
     // given
     const { manager, spawnFn } = setup();
-    await manager.switchBeta('DIG', 'beta-tab', { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: null });
+    await manager.openListed('DIG', 'beta-tab', 'beta', {
+      sessionId: 'b-1',
+      name: 'Beta: x',
+      resume: false,
+      prompt: null,
+    });
     // when
     const fresh = manager.startFresh('beta-tab');
     // then
-    await expect(fresh).rejects.toThrow('starting fresh: start a new Beta session from New session in the Beta tab');
+    await expect(fresh).rejects.toThrow('starting fresh: start a new session from New session instead');
     expect(spawnFn).toHaveBeenCalledTimes(1);
     expect(manager.get('beta-tab')?.sessionId).toBe('b-1');
   });
@@ -1302,12 +1307,12 @@ describe('SessionManager', () => {
     );
   });
 
-  test('switchBeta opens one beta tab with the given id, name, and prompt', async () => {
+  test('openListed opens one beta tab with the given id, name, and prompt', async () => {
     // given
     const { manager, ptys, endTmux } = setup();
     const next = { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: '/beta a b Beta: x' };
     // when
-    const tab = await manager.switchBeta('DIG', 'beta-tab', next);
+    const tab = await manager.openListed('DIG', 'beta-tab', 'beta', next);
     // then
     expect(tab).toEqual({
       id: 'beta-tab',
@@ -1319,64 +1324,83 @@ describe('SessionManager', () => {
       worktreePath: null,
       worktreePaths: [],
     });
-    expect(manager.betaTab()).toEqual(tab);
+    expect(manager.list()).toEqual([tab]);
     expect(ptys).toHaveLength(1);
     expect(ptys[0].args.slice(-5)).toEqual(['--name', 'Beta: x', '--session-id', 'b-1', '/beta a b Beta: x']);
     expect(endTmux).not.toHaveBeenCalled();
   });
 
-  test('switchBeta to another session kills the old one and resumes the new one in the same tab', async () => {
+  test('openListed of a second session runs it in its own tab and leaves the first running', async () => {
     // given
     const { manager, ptys, endTmux } = setup();
-    await manager.switchBeta('DIG', 'beta-tab', { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: null });
+    const first = await manager.openListed('DIG', 'tab-1', 'beta', {
+      sessionId: 'b-1',
+      name: 'Beta: x',
+      resume: false,
+      prompt: null,
+    });
     // when
-    const tab = await manager.switchBeta('DIG', 'beta-tab', {
+    const second = await manager.openListed('DIG', 'tab-2', 'beta', {
       sessionId: 'b-2',
       name: 'Beta: y',
       resume: true,
       prompt: null,
     });
     // then
-    expect(endTmux).toHaveBeenCalledTimes(1);
-    expect(endTmux).toHaveBeenCalledWith('maple-beta-tab');
-    expect(tab).toMatchObject({ id: 'beta-tab', sessionId: 'b-2', name: 'Beta: y' });
-    expect(ptys[1].args.slice(-2)).toEqual(['--resume', 'b-2']);
-    expect(manager.list()).toEqual([tab]);
+    expect(endTmux).not.toHaveBeenCalled();
+    expect(ptys[0].killed).toBe(false);
+    expect(manager.isAlive('tab-1')).toBe(true);
+    expect(manager.list()).toEqual([first, second]);
   });
 
-  test('switchBeta to the live current session spawns nothing', async () => {
+  test('openListed of a general session starts it in the home directory', async () => {
+    // given
+    const { manager, ptys } = setup();
+    // when
+    const tab = await manager.openListed('DIG', 'gen-tab', 'general', {
+      sessionId: 'g-1',
+      name: 'ideas',
+      resume: false,
+      prompt: null,
+    });
+    // then
+    expect(tab.kind).toBe('general');
+    expect(ptys[0].options.cwd).toBe('/home/dev');
+  });
+
+  test('openListed to the live current session spawns nothing', async () => {
     // given
     const { manager, spawnFn } = setup();
     const next = { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: null };
-    const first = await manager.switchBeta('DIG', 'beta-tab', next);
+    const first = await manager.openListed('DIG', 'beta-tab', 'beta', next);
     // when
-    const again = await manager.switchBeta('DIG', 'beta-tab', { ...next, resume: true });
+    const again = await manager.openListed('DIG', 'beta-tab', 'beta', { ...next, resume: true });
     // then
     expect(again).toEqual(first);
     expect(spawnFn).toHaveBeenCalledTimes(1);
   });
 
-  test('switchBeta finds the beta tab opened in another project', async () => {
+  test('openListed finds the beta tab opened in another project', async () => {
     // given
     const { manager, spawnFn } = setup();
     const next = { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: null };
-    const dig = await manager.switchBeta('DIG', 'beta-tab', next);
+    const dig = await manager.openListed('DIG', 'beta-tab', 'beta', next);
     // when
-    const halo = await manager.switchBeta('HALO', 'beta-tab', { ...next, resume: true });
+    const halo = await manager.openListed('HALO', 'beta-tab', 'beta', { ...next, resume: true });
     // then
     expect(halo).toEqual(dig);
     expect(manager.list()).toHaveLength(1);
     expect(spawnFn).toHaveBeenCalledTimes(1);
   });
 
-  test('switchBeta drops a new beta tab when its launch fails', async () => {
+  test('openListed drops a new beta tab when its launch fails', async () => {
     // given
     const { manager, spawnFn } = setup();
     vi.mocked(spawnFn).mockImplementationOnce(() => {
       throw new Error('starting session: spawn failed');
     });
     // when
-    const run = manager.switchBeta('DIG', 'beta-tab', {
+    const run = manager.openListed('DIG', 'beta-tab', 'beta', {
       sessionId: 'b-1',
       name: 'Beta: x',
       resume: false,
@@ -1385,6 +1409,5 @@ describe('SessionManager', () => {
     // then
     await expect(run).rejects.toThrow('starting session: spawn failed');
     expect(manager.list()).toEqual([]);
-    expect(manager.betaTab()).toBeNull();
   });
 });

@@ -9,7 +9,7 @@ import type { Terminals } from '@main/sessions/Terminals';
 import { registerTerminal } from './terminal';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { fakeRunner } from '@main/testing/fakeRunner';
-import type { BetaSessions } from '@main/beta/BetaSessions';
+import type { IpcDeps as ListsDeps } from './index';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 type Listener = (event: IpcMainEvent, ...args: unknown[]) => void;
@@ -72,7 +72,7 @@ function setup(tabs: TabState[] = [tab]) {
       setSeen: () => Promise.resolve(),
       seen: () => Promise.resolve({}),
       startQueue: new EventEmitter() as StartQueue,
-      beta: {} as BetaSessions,
+      lists: {} as ListsDeps['lists'],
       channel: () => Promise.reject(new Error('reading channel: not faked')),
       switchChannel: () => Promise.resolve(),
       betaMoves: () => null,

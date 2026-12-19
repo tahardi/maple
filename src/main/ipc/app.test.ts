@@ -12,7 +12,7 @@ import type { Terminals } from '@main/sessions/Terminals';
 import { registerApp } from './app';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { fakeRunner } from '@main/testing/fakeRunner';
-import type { BetaSessions } from '@main/beta/BetaSessions';
+import type { IpcDeps as ListsDeps } from './index';
 import type { Channel } from '@shared/types/app/channel';
 import type { ChannelInfo } from '@shared/types/app/channelInfo';
 import type { BetaMoves } from '@shared/types/app/betaMoves';
@@ -124,7 +124,7 @@ function setup(
     setSeen,
     seen: () => Promise.resolve(seen),
     startQueue: new EventEmitter() as StartQueue,
-    beta: {} as BetaSessions,
+    lists: {} as ListsDeps['lists'],
     startReview: () => Promise.reject(new Error('opening review: not faked')),
     prs: {
       latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),

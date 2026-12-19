@@ -26,7 +26,8 @@ import { registerRepo } from './repo';
 import { registerReviews } from './reviews';
 import { registerSession } from './session';
 import { registerTabs } from './tabs';
-import type { BetaSessions } from '@main/beta/BetaSessions';
+import type { ListedSessions } from '@main/sessionList/ListedSessions';
+import type { ListKind } from '@shared/types/sessionList/listKind';
 import { registerTerminal } from './terminal';
 import { registerVault } from './vault';
 
@@ -56,7 +57,7 @@ export type IpcDeps = {
   reviewsDir: string;
   runner: Runner;
   home: string;
-  beta: BetaSessions;
+  lists: Record<ListKind, ListedSessions>;
   channel: () => Promise<ChannelInfo>;
   switchChannel: (to: Channel) => Promise<void>;
   betaMoves: () => BetaMoves | null;

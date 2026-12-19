@@ -12,7 +12,7 @@ import type { TabState } from '@shared/types/tabs/tabState';
 import { LocalRunner } from '@main/remote/localRunner';
 import type { Runner } from '@main/remote/runner';
 import { registerReviews } from './reviews';
-import type { BetaSessions } from '@main/beta/BetaSessions';
+import type { IpcDeps as ListsDeps } from './index';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
@@ -61,7 +61,7 @@ function register(reviewsDir: string, runner: Runner = new LocalRunner()) {
       setSeen: () => Promise.resolve(),
       seen: () => Promise.resolve({}),
       startQueue: new EventEmitter() as StartQueue,
-      beta: {} as BetaSessions,
+      lists: {} as ListsDeps['lists'],
       channel: () => Promise.reject(new Error('reading channel: not faked')),
       switchChannel: () => Promise.resolve(),
       betaMoves: () => null,

@@ -427,8 +427,22 @@ describe('App', () => {
       useMaple.getState().activate('b1');
     });
     // then
-    expect(await screen.findByTestId('beta-tab')).toBeVisible();
+    expect(await screen.findByTestId('beta-page')).toBeVisible();
     expect(screen.getByTestId('home')).not.toBeVisible();
+  });
+
+  test('shows the general sessions page with no session open', async () => {
+    // given
+    render(<App />);
+    await screen.findByTestId('home');
+    // when
+    act(() => {
+      useMaple.getState().openPage('general');
+    });
+    // then
+    expect(await screen.findByTestId('general-page')).toBeVisible();
+    expect(screen.getByTestId('home')).not.toBeVisible();
+    expect(screen.getByTestId('beta-page')).not.toBeVisible();
   });
 
   test('keeps Home mounted while a vault tab is active', async () => {
