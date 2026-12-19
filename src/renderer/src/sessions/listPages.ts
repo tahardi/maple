@@ -23,7 +23,7 @@ export const LIST_PAGES: Record<ListKind, ListPage> = {
   general: {
     nav: 'General sessions',
     prefix: 'Session:',
-    warning: null,
+    warning: 'Claude sessions in your home folder, not tied to a card or repo.',
     running: 'Running Sessions',
     closed: 'Closed Sessions',
     start: 'New session',

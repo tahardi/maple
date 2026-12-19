@@ -195,7 +195,7 @@ describe('SessionsPage', () => {
     expect(screen.queryByRole('textbox', { name: 'Session name' })).not.toBeInTheDocument();
   });
 
-  test('the general page names sessions Session:, heads Running and Closed Sessions, and has no warning', async () => {
+  test('the general page names sessions Session:, heads Running and Closed Sessions, and says what they are', async () => {
     // given
     setup({}, 'general');
     // when
@@ -206,6 +206,7 @@ describe('SessionsPage', () => {
     expect(within(nav).getByRole('heading', { name: 'Running Sessions' })).toBeVisible();
     expect(within(nav).getByText('Session:')).toBeVisible();
     expect(within(nav).queryByText(/beta branch/)).not.toBeInTheDocument();
+    expect(within(nav).getByText('Claude sessions in your home folder, not tied to a card or repo.')).toBeVisible();
   });
 
   test('a failed resume shows the error and leaves the rows enabled', async () => {
