@@ -33,14 +33,14 @@ describe('BetaMovedBar', () => {
       // when
       await act(() => Promise.resolve());
       // then
-      expect(screen.queryByRole('button', { name: 'Restart into beta' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Restart into Vibemode' })).not.toBeInTheDocument();
     },
   );
 
   test.each([
-    { moves: { maple: 3, dotclaude: 0 }, text: 'Beta has 3 new Maple commits.' },
-    { moves: { maple: 1, dotclaude: 2 }, text: 'Beta has 1 new Maple commit and 2 new dotclaude commits.' },
-    { moves: { maple: 0, dotclaude: 1 }, text: 'Beta has 1 new dotclaude commit.' },
+    { moves: { maple: 3, dotclaude: 0 }, text: 'Vibemode has 3 new Maple commits.' },
+    { moves: { maple: 1, dotclaude: 2 }, text: 'Vibemode has 1 new Maple commit and 2 new dotclaude commits.' },
+    { moves: { maple: 0, dotclaude: 1 }, text: 'Vibemode has 1 new dotclaude commit.' },
   ])('names $text', async ({ moves, text }) => {
     // when
     setup(moves);
@@ -55,10 +55,10 @@ describe('BetaMovedBar', () => {
     // when
     push({ maple: 2, dotclaude: 0 });
     // then
-    expect(await screen.findByText('Beta has 2 new Maple commits.')).toBeInTheDocument();
+    expect(await screen.findByText('Vibemode has 2 new Maple commits.')).toBeInTheDocument();
   });
 
-  test('Restart into beta shows it is busy while restarting', async () => {
+  test('Restart into Vibemode shows it is busy while restarting', async () => {
     // given
     const { restartIntoBeta } = setup(
       { maple: 1, dotclaude: 0 },
@@ -68,7 +68,7 @@ describe('BetaMovedBar', () => {
     await userEvent.click(await restart());
     // then
     expect(restartIntoBeta).toHaveBeenCalledOnce();
-    expect(await restart()).toHaveTextContent('Restarting into beta…');
+    expect(await restart()).toHaveTextContent('Restarting into Vibemode…');
     expect(await restart()).toBeDisabled();
   });
 

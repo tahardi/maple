@@ -5,14 +5,14 @@ import { ConfirmDialog } from '@renderer/shell/ConfirmDialog';
 import { Inbox } from '@renderer/shell/Inbox';
 import { ProjectMenu } from '@renderer/shell/ProjectMenu';
 import { Notice } from '@renderer/shell/blocks/Notice';
-import { Dialog } from '@renderer/shell/blocks/Dialog';
-import { BetaNameForm } from '@renderer/beta/BetaNameForm';
 import { ChannelMenu } from '@renderer/shell/channel/ChannelMenu';
 import styles from './TabBar.module.css';
 import { tabLabel } from './tabLabel';
 import { useTabKeys } from './useTabKeys';
 import { errorText } from '@shared/errors/errorText';
 import { DOT_LABELS } from '@shared/status/dots';
+import type { ListKind } from '@shared/types/sessionList/listKind';
+import { shownPage } from './shownPage';
 
 const SYNC_LABELS = { queued: 'Sync queued', syncing: 'Syncing with main' } as const;
 
@@ -28,11 +28,13 @@ export function TabBar() {
   const cancelClose = useMaple((s) => s.cancelClose);
   const vaultDir = useMaple((s) => s.config?.data?.vaultDir ?? null);
   const [pinnedError, setPinnedError] = useState<string | null>(null);
-  const [naming, setNaming] = useState(false);
-  const [starting, setStarting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const page = useMaple((s) => s.page);
+  const pageTabs = useMaple((s) => s.pageTabs);
+  const openPage = useMaple((s) => s.openPage);
   const cardTabs = tabs.filter((t) => t.projectKey === projectKey && t.kind === 'card');
   const vaultTab = tabs.find((t) => t.projectKey === projectKey && t.kind === 'vault');
-  const betaTab = tabs.find((t) => t.kind === 'beta');
+  const shown = shownPage(tabs, activeTabId, page);
   const dotOf = (id: string) => (Object.hasOwn(statuses, id) ? statuses[id].dot : undefined);
   const syncOf = (id: string) => (Object.hasOwn(statuses, id) ? statuses[id].sync : null);
   const openPinned = (existing: TabState | undefined, open: (projectKey: string) => Promise<TabState | null>) => {
@@ -46,9 +48,7 @@ export function TabBar() {
     }
     open(projectKey).then(
       (tab) => {
-        if (tab === null) {
-          setNaming(true);
-        } else {
+        if (tab !== null) {
           activate(tab.id);
         }
       },
@@ -57,6 +57,28 @@ export function TabBar() {
       },
     );
   };
+  const listItem = (kind: ListKind, label: string) => {
+    const ofKind = tabs.filter((t) => t.kind === kind);
+    const last = ofKind.find((t) => t.id === pageTabs[kind]) ?? ofKind.at(0);
+    return {
+      key: kind,
+      id: null,
+      label,
+      dot: undefined,
+      sync: null,
+      selected: shown === kind,
+      onClick: () => {
+        openPinned(last, (key) =>
+          window.maple.tabs.openList(kind, key).then((tab) => {
+            if (tab === null) {
+              openPage(kind);
+            }
+            return tab;
+          }),
+        );
+      },
+    };
+  };
   const pinned = [
     {
       key: 'home',
@@ -64,7 +86,7 @@ export function TabBar() {
       label: 'Home',
       dot: undefined,
       sync: null,
-      selected: activeTabId === null,
+      selected: activeTabId === null && page === null,
       onClick: () => {
         activate(null);
       },
@@ -84,36 +106,9 @@ export function TabBar() {
             },
           },
         ]),
-    {
-      key: 'beta',
-      id: null,
-      label: 'Beta',
-      dot: betaTab ? dotOf(betaTab.id) : undefined,
-      sync: null,
-      selected: betaTab !== undefined && betaTab.id === activeTabId,
-      onClick: () => {
-        openPinned(betaTab, (key) => window.maple.tabs.openBeta(key));
-      },
-    },
+    listItem('general', 'Sessions'),
+    listItem('beta', 'Vibe'),
   ];
-  const startBeta = (text: string) => {
-    if (projectKey === null) {
-      return;
-    }
-    setStarting(true);
-    window.maple.tabs.startBeta(projectKey, text).then(
-      (tab) => {
-        setStarting(false);
-        setNaming(false);
-        activate(tab.id);
-      },
-      (err: unknown) => {
-        setStarting(false);
-        setNaming(false);
-        setPinnedError(errorText(err));
-      },
-    );
-  };
   const cardItems = cardTabs.map((t) => ({
     key: t.id,
     id: t.id,
@@ -167,29 +162,27 @@ export function TabBar() {
       </div>
       {pinnedError !== null && <Notice tone="danger">{pinnedError}</Notice>}
       <ChannelMenu />
-      {naming && (
-        <Dialog
-          title="New Beta session"
-          onClose={() => {
-            setNaming(false);
-          }}
-        >
-          <BetaNameForm
-            busy={starting}
-            onStart={startBeta}
-            onCancel={() => {
-              setNaming(false);
-            }}
-          />
-        </Dialog>
-      )}
       {closing && (
         <ConfirmDialog
           title="Close tab"
-          body={`${tabLabel(closing)} is still working. Close anyway?`}
+          body={`${closing.name ?? tabLabel(closing)} is still working. Close anyway?`}
           confirmLabel="Close"
           danger
-          onConfirm={() => void closeTab(closing.id, true)}
+          busy={confirming}
+          busyLabel="Closing…"
+          onConfirm={() => {
+            setConfirming(true);
+            setPinnedError(null);
+            closeTab(closing.id, true).then(
+              () => {
+                setConfirming(false);
+              },
+              (err: unknown) => {
+                setConfirming(false);
+                setPinnedError(errorText(err));
+              },
+            );
+          }}
           onCancel={cancelClose}
         />
       )}

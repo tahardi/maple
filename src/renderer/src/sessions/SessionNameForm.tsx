@@ -1,10 +1,10 @@
 import { useId, useState } from 'react';
 import { Button } from '@renderer/shell/blocks/Button';
-import styles from './BetaNameForm.module.css';
+import styles from './SessionNameForm.module.css';
 
-type Props = { busy: boolean; onStart: (text: string) => void; onCancel: () => void };
+type Props = { prefix: string | null; busy: boolean; onStart: (text: string) => void; onCancel: () => void };
 
-export function BetaNameForm({ busy, onStart, onCancel }: Props) {
+export function SessionNameForm({ prefix, busy, onStart, onCancel }: Props) {
   const [text, setText] = useState('');
   const labelId = useId();
   const trimmed = text.trim();
@@ -21,7 +21,7 @@ export function BetaNameForm({ busy, onStart, onCancel }: Props) {
     >
       <p id={labelId}>Name the new session</p>
       <div className={styles.name}>
-        <span>Beta:</span>
+        {prefix !== null && <span>{prefix}</span>}
         <input
           aria-label="Session name"
           placeholder="Type a name first"

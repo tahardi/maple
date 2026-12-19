@@ -190,6 +190,9 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     if (tab.kind === 'beta') {
       return betaPaths(this.deps.config().worktreesDir, this.deps.home).cwd;
     }
+    if (tab.kind === 'general') {
+      return this.deps.home;
+    }
     if (tab.kind === 'card' || tab.kind === 'planner') {
       return project.plannerDir;
     }

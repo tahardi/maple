@@ -50,9 +50,9 @@ describe('BetaBehindBar', () => {
   );
 
   test.each([
-    { behind: { maple: 3, dotclaude: 0 }, text: 'Beta is 3 Maple commits behind main.' },
-    { behind: { maple: 1, dotclaude: 2 }, text: 'Beta is 1 Maple commit and 2 dotclaude commits behind main.' },
-    { behind: { maple: 0, dotclaude: 1 }, text: 'Beta is 1 dotclaude commit behind main.' },
+    { behind: { maple: 3, dotclaude: 0 }, text: 'Vibemode is 3 Maple commits behind main.' },
+    { behind: { maple: 1, dotclaude: 2 }, text: 'Vibemode is 1 Maple commit and 2 dotclaude commits behind main.' },
+    { behind: { maple: 0, dotclaude: 1 }, text: 'Vibemode is 1 dotclaude commit behind main.' },
   ])('names $text', async ({ behind, text }) => {
     // when
     setup(behind);
@@ -68,7 +68,9 @@ describe('BetaBehindBar', () => {
     // then
     expect(mergeMain).toHaveBeenCalledOnce();
     expect(
-      await screen.findByText('A Beta session is merging main into beta. Maple restarts into beta when it finishes.'),
+      await screen.findByText(
+        'A Vibemode session is merging main into Vibemode. Maple restarts into Vibemode when it finishes.',
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Merge main' })).not.toBeInTheDocument();
   });
@@ -90,7 +92,7 @@ describe('BetaBehindBar', () => {
     // when
     push({ maple: 1, dotclaude: 0 });
     // then
-    expect(await screen.findByText('Beta is 1 Maple commit behind main.')).toBeInTheDocument();
+    expect(await screen.findByText('Vibemode is 1 Maple commit behind main.')).toBeInTheDocument();
   });
 
   test('shows a dismissed bar again when main moves further ahead', async () => {
@@ -102,7 +104,7 @@ describe('BetaBehindBar', () => {
     // when
     push({ maple: 3, dotclaude: 0 });
     // then
-    expect(await screen.findByText('Beta is 3 Maple commits behind main.')).toBeInTheDocument();
+    expect(await screen.findByText('Vibemode is 3 Maple commits behind main.')).toBeInTheDocument();
   });
 
   test.each([
@@ -127,7 +129,9 @@ describe('BetaBehindBar', () => {
     // then
     expect(mergeMain).toHaveBeenCalledOnce();
     expect(
-      await screen.findByText('A Beta session is merging main into beta. Maple restarts into beta when it finishes.'),
+      await screen.findByText(
+        'A Vibemode session is merging main into Vibemode. Maple restarts into Vibemode when it finishes.',
+      ),
     ).toBeInTheDocument();
   });
 

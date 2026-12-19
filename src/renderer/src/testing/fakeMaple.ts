@@ -4,7 +4,8 @@ import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { PrInfo } from '@shared/types/github/prInfo';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
 import type { TabState } from '@shared/types/tabs/tabState';
-import type { BetaList } from '@shared/types/beta/betaList';
+import type { SessionList } from '@shared/types/sessionList/sessionList';
+import type { ListKind } from '@shared/types/sessionList/listKind';
 import type { ChannelInfo } from '@shared/types/app/channelInfo';
 import { vi } from 'vitest';
 
@@ -136,12 +137,16 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
           worktreePaths: [],
         }),
       ),
-      openBeta: vi.fn<(projectKey: string) => Promise<TabState | null>>(() => Promise.resolve(null)),
-      startBeta: vi.fn((projectKey: string, text: string) => Promise.resolve(fakeBetaTab(projectKey, `Beta: ${text}`))),
-      resumeBeta: vi.fn((projectKey: string, sessionId: string) =>
-        Promise.resolve({ ...fakeBetaTab(projectKey, 'Beta: resumed'), sessionId }),
+      openList: vi.fn<(kind: ListKind, projectKey: string) => Promise<TabState | null>>(() => Promise.resolve(null)),
+      startListed: vi.fn((_kind: ListKind, projectKey: string, text: string) =>
+        Promise.resolve(fakeBetaTab(projectKey, `Vibe: ${text}`)),
       ),
-      betaSessions: vi.fn<() => Promise<BetaList>>(() => Promise.resolve({ current: null, sessions: [] })),
+      resumeListed: vi.fn((_kind: ListKind, projectKey: string, sessionId: string) =>
+        Promise.resolve({ ...fakeBetaTab(projectKey, 'Vibe: resumed'), sessionId }),
+      ),
+      sessionList: vi.fn<(kind: ListKind) => Promise<SessionList>>(() =>
+        Promise.resolve({ current: null, sessions: [] }),
+      ),
       close: vi.fn(() => Promise.resolve({ closed: true, needsConfirm: false })),
       resume: vi.fn(() => Promise.resolve()),
       startFresh: vi.fn(() => Promise.resolve()),

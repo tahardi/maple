@@ -170,7 +170,7 @@ describe('setAppMenu', () => {
     expect(labels).toContain('Keyboard shortcuts');
   });
 
-  test('File > Merge main into beta asks for the merge on a beta build', () => {
+  test('File > Merge main into Vibemode asks for the merge on a beta build', () => {
     // given
     const mergeMain = vi.fn();
     setAppMenu(
@@ -183,15 +183,15 @@ describe('setAppMenu', () => {
     );
     const file = buildFromTemplate.mock.calls[0]?.[0].find((top) => top.label === 'File');
     const labels = Array.isArray(file?.submenu) ? file.submenu.map((entry) => entry.label) : [];
-    const item = menuItems().find((entry) => entry.label === 'Merge main into beta');
+    const item = menuItems().find((entry) => entry.label === 'Merge main into Vibemode');
     // when
     item?.click?.({} as never, undefined, {});
     // then
-    expect(labels).toContain('Merge main into beta');
+    expect(labels).toContain('Merge main into Vibemode');
     expect(mergeMain).toHaveBeenCalledOnce();
   });
 
-  test('leaves out Merge main into beta on a release build', () => {
+  test('leaves out Merge main into Vibemode on a release build', () => {
     // when
     setAppMenu(
       () => Promise.resolve(),
@@ -202,7 +202,7 @@ describe('setAppMenu', () => {
       null,
     );
     // then
-    expect(menuItems().map((entry) => entry.label)).not.toContain('Merge main into beta');
+    expect(menuItems().map((entry) => entry.label)).not.toContain('Merge main into Vibemode');
   });
 
   test('Help > About Maple shows the version, commit, and build date', async () => {

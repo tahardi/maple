@@ -48,4 +48,17 @@ describe('adjacentTab', () => {
     expect(fromVault).toBe('b1');
     expect(fromBeta).toBe('t1');
   });
+
+  test('cycles through general tabs before the beta tab', () => {
+    // given
+    const tabs = [...TABS, tab('b1', 'DIG', 'beta'), tab('g1', 'DIG', 'general')];
+    // when
+    const fromVault = adjacentTab(tabs, 'BEAR', 'v1', 1);
+    const fromGeneral = adjacentTab(tabs, 'BEAR', 'g1', 1);
+    const fromBeta = adjacentTab(tabs, 'BEAR', 'b1', 1);
+    // then
+    expect(fromVault).toBe('g1');
+    expect(fromGeneral).toBe('b1');
+    expect(fromBeta).toBe('t1');
+  });
 });

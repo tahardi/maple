@@ -8,7 +8,7 @@ import type { Terminals } from '@main/sessions/Terminals';
 import { registerRepo } from './repo';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { fakeRunner } from '@main/testing/fakeRunner';
-import type { BetaSessions } from '@main/beta/BetaSessions';
+import type { IpcDeps as ListsDeps } from './index';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
@@ -75,7 +75,7 @@ function invoke(channel: string, ...args: unknown[]): unknown {
       setSeen: () => Promise.resolve(),
       seen: () => Promise.resolve({}),
       startQueue: new EventEmitter() as StartQueue,
-      beta: {} as BetaSessions,
+      lists: {} as ListsDeps['lists'],
       channel: () => Promise.reject(new Error('reading channel: not faked')),
       switchChannel: () => Promise.resolve(),
       betaMoves: () => null,

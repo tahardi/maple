@@ -8,6 +8,8 @@ import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { KeptTab } from '@shared/types/tabs/keptTab';
 import type { TabState } from '@shared/types/tabs/tabState';
+import type { ListKind } from '@shared/types/sessionList/listKind';
+import { isListed } from '@shared/sessionList/isListed';
 import type { TabStatus } from '@shared/types/tabs/tabStatus';
 import { create } from 'zustand';
 import type { VaultMove } from '@renderer/vault/path/vaultMove';
@@ -25,6 +27,8 @@ type MapleState = {
   since: Record<string, number>;
   seen: Record<string, Dot>;
   activeTabId: string | null;
+  page: ListKind | null;
+  pageTabs: Partial<Record<ListKind, string>>;
   confirmClose: string | null;
   lastActive: Record<string, string | null>;
   drafts: Record<string, Record<string, Draft>>;
@@ -33,6 +37,7 @@ type MapleState = {
   refreshChannel: () => void;
   selectProject: (key: string, tabId?: string | null) => void;
   activate: (tabId: string | null) => void;
+  openPage: (kind: ListKind) => void;
   markSeen: (tabIds: readonly string[]) => void;
   setTabs: (tabs: TabState[]) => void;
   setStatus: (s: TabStatus) => void;
@@ -46,8 +51,11 @@ type MapleState = {
 
 let unsubscribes: Unsubscribe[] = [];
 
-function inView(tab: TabState, projectKey: string | null, activeTabId: string | null): boolean {
-  return activeTabId === null ? tab.kind === 'planner' && tab.projectKey === projectKey : tab.id === activeTabId;
+function inView(tab: TabState, projectKey: string | null, activeTabId: string | null, page: ListKind | null): boolean {
+  if (activeTabId === null) {
+    return page === null && tab.kind === 'planner' && tab.projectKey === projectKey;
+  }
+  return tab.id === activeTabId;
 }
 
 function saveSeen(seen: Record<string, Dot>): void {
@@ -80,6 +88,8 @@ export const useMaple = create<MapleState>()((set, get) => ({
   since: {},
   seen: {},
   activeTabId: null,
+  page: null,
+  pageTabs: {},
   confirmClose: null,
   lastActive: {},
   drafts: {},
@@ -176,13 +186,21 @@ export const useMaple = create<MapleState>()((set, get) => ({
   },
 
   activate(tabId) {
-    const { projectKey, lastActive, tabs, markSeen } = get();
+    const { projectKey, lastActive, tabs, markSeen, pageTabs } = get();
+    const kind = tabs.find((t) => t.id === tabId)?.kind;
     set({
       activeTabId: tabId,
+      page: null,
+      pageTabs: kind !== undefined && isListed(kind) ? { ...pageTabs, [kind]: tabId } : pageTabs,
       lastActive: projectKey === null ? lastActive : { ...lastActive, [projectKey]: tabId },
     });
-    markSeen(tabs.filter((t) => inView(t, projectKey, tabId)).map((t) => t.id));
+    markSeen(tabs.filter((t) => inView(t, projectKey, tabId, null)).map((t) => t.id));
     window.maple.tabs.setActive(tabId);
+  },
+
+  openPage(kind) {
+    set({ activeTabId: null, page: kind });
+    window.maple.tabs.setActive(null);
   },
 
   markSeen(tabIds) {
@@ -199,15 +217,20 @@ export const useMaple = create<MapleState>()((set, get) => ({
   },
 
   setTabs(tabs) {
-    const { activeTabId } = get();
-    set({ tabs, activeTabId: tabs.some((t) => t.id === activeTabId) ? activeTabId : null });
+    const { activeTabId, page } = get();
+    if (tabs.some((t) => t.id === activeTabId)) {
+      set({ tabs });
+      return;
+    }
+    const kind = get().tabs.find((t) => t.id === activeTabId)?.kind;
+    set({ tabs, activeTabId: null, page: kind !== undefined && isListed(kind) ? kind : page });
   },
 
   setStatus(s) {
-    const { statuses, since, seen, tabs, projectKey, activeTabId } = get();
+    const { statuses, since, seen, tabs, projectKey, activeTabId, page } = get();
     const changed = !Object.hasOwn(statuses, s.tabId) || statuses[s.tabId].dot !== s.dot;
     const now = Date.now();
-    const viewed = tabs.some((t) => t.id === s.tabId && inView(t, projectKey, activeTabId));
+    const viewed = tabs.some((t) => t.id === s.tabId && inView(t, projectKey, activeTabId, page));
     let nextSeen = seen;
     if (changed && viewed && s.dot !== 'idle') {
       nextSeen = { ...seen, [s.tabId]: s.dot };

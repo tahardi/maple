@@ -6,7 +6,7 @@ import { errorText } from '@shared/errors/errorText';
 import { commitCounts } from './commitCounts';
 
 function sentence(m: BetaMoves): string {
-  return `Beta has ${commitCounts(m, 'new')}.`;
+  return `Vibemode has ${commitCounts(m, 'new')}.`;
 }
 
 export function BetaMovedBar() {
@@ -46,10 +46,10 @@ export function BetaMovedBar() {
       <Notice tone="info">
         {sentence(moves)}{' '}
         <Button
-          label="Restart into beta"
+          label="Restart into Vibemode"
           variant="primary"
           busy={restarting}
-          busyLabel="Restarting into beta…"
+          busyLabel="Restarting into Vibemode…"
           onClick={restart}
         />
       </Notice>

@@ -1,3 +1,4 @@
+import { isListed } from '@shared/sessionList/isListed';
 import type { KeptTab } from '@shared/types/tabs/keptTab';
 import type { TabState } from '@shared/types/tabs/tabState';
 
@@ -89,7 +90,7 @@ export class TabRegistry {
   }
 
   snapshot(): { tabs: TabState[]; closedSessions: Record<string, string> } {
-    const open = this.list().filter((tab) => tab.kind !== 'beta');
+    const open = this.list().filter((tab) => !isListed(tab.kind));
     return { tabs: [...open, ...this.kept.map((k) => k.tab)], closedSessions: { ...this.closed } };
   }
 
