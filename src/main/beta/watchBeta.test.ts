@@ -43,7 +43,7 @@ describe('watchBeta', () => {
     stop();
   });
 
-  test('compares with the head it is given', async () => {
+  test('compares the base with the head it is given', async () => {
     // given
     const run = runner();
     const onMoves = vi.fn();

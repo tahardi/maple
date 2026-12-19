@@ -24,9 +24,9 @@ async function checkRepo(run: Runner, repo: string): Promise<number | string> {
 
 export async function betaBehindMain(run: Runner): Promise<{ behind: BetaBehind; errors: string[] }> {
   const [maple, dotclaude] = await Promise.all([checkRepo(run, 'tahardi/maple'), checkRepo(run, 'tahardi/dotclaude')]);
-  const count = (r: number | string) => (typeof r === 'number' ? r : 0);
+  const count = (result: number | string): number => (typeof result === 'number' ? result : 0);
   return {
     behind: { maple: count(maple), dotclaude: count(dotclaude) },
-    errors: [maple, dotclaude].filter((r) => typeof r === 'string'),
+    errors: [maple, dotclaude].filter((result) => typeof result === 'string'),
   };
 }

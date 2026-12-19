@@ -26,6 +26,7 @@ const { handle, loadConfig, setAppMenu } = vi.hoisted(() => ({
         setZoom: (change: ZoomChange) => Promise<void>,
         reportBug: () => void,
         showShortcuts: () => void,
+        mergeMain?: (() => void) | null,
       ) => void
     >(),
 }));
@@ -248,5 +249,29 @@ describe('registerConfig menu', () => {
     showShortcuts();
     // then
     expect(sendToWindow).toHaveBeenCalledWith('app:shortcutsRequested');
+  });
+
+  test('the menu merge main trigger tells the window', () => {
+    // given
+    vi.clearAllMocks();
+    loadConfig.mockResolvedValue(first);
+    const { win, sendToWindow } = fakeWindow(false);
+    registerConfig({ ...deps(() => win), mergeMain: () => Promise.resolve() });
+    const [[, , , , , mergeMain]] = setAppMenu.mock.calls;
+    // when
+    mergeMain?.();
+    // then
+    expect(sendToWindow).toHaveBeenCalledWith('app:mergeMainRequested');
+  });
+
+  test('leaves the merge main trigger out of the menu when this Maple is not a beta build', () => {
+    // given
+    vi.clearAllMocks();
+    loadConfig.mockResolvedValue(first);
+    // when
+    registerConfig(deps());
+    // then
+    const [[, , , , , mergeMain]] = setAppMenu.mock.calls;
+    expect(mergeMain).toBeNull();
   });
 });

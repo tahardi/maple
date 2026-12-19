@@ -252,11 +252,11 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       restartIntoBeta: vi.fn(() => Promise.resolve()),
       betaBehind: vi.fn(() => Promise.resolve(null)),
       onBetaBehind: vi.fn(unsubscribe),
+      mergeMain: vi.fn(() => Promise.resolve()),
+      onMergeMainRequested: vi.fn(unsubscribe),
       releaseBehind: vi.fn(() => Promise.resolve(null)),
       onReleaseBehind: vi.fn(unsubscribe),
       updateRelease: vi.fn(() => Promise.resolve()),
-      mergeMain: vi.fn(() => Promise.resolve()),
-      onMergeMainRequested: vi.fn(unsubscribe),
       ...overrides.app,
     },
   };

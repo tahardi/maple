@@ -30,7 +30,11 @@ async function pullMain(deps: UpdateReleaseDeps, name: string, repo: string): Pr
     undefined,
     GIT_TIMEOUT_MS,
   );
-  if (status.code !== 0 || status.stdout.trim() !== '') {
+  if (status.code !== 0) {
+    const reason = status.stderr.trim() || `exiting with code ${String(status.code)}`;
+    throw new Error(`updating ${name}: checking for changes: ${reason}`);
+  }
+  if (status.stdout.trim() !== '') {
     throw new Error(`updating ${name}: the checkout has uncommitted changes`);
   }
   await step(deps, name, 'pulling main', 'git', ['-C', repo, 'pull', '--ff-only', 'origin', 'main'], GIT_TIMEOUT_MS);

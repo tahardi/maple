@@ -1,21 +1,14 @@
 import type { BetaBehind } from '@shared/types/app/betaBehind';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import { errorText } from '@shared/errors/errorText';
+import { commitCounts } from './commitCounts';
 
 type Merge = 'idle' | 'starting' | 'started';
 
-function commits(n: number, repo: string): string {
-  return `${String(n)} ${repo} ${n === 1 ? 'commit' : 'commits'}`;
-}
-
 function sentence(b: BetaBehind): string {
-  const parts = [
-    ...(b.maple > 0 ? [commits(b.maple, 'Maple')] : []),
-    ...(b.dotclaude > 0 ? [commits(b.dotclaude, 'dotclaude')] : []),
-  ];
-  return `Vibemode is ${parts.join(' and ')} behind main.`;
+  return `Vibemode is ${commitCounts(b)} behind main.`;
 }
 
 export function BetaBehindBar() {
@@ -23,8 +16,13 @@ export function BetaBehindBar() {
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   const [merge, setMerge] = useState<Merge>('idle');
   const [error, setError] = useState<unknown>(null);
+  const merging = useRef(false);
 
   const start = () => {
+    if (merging.current) {
+      return;
+    }
+    merging.current = true;
     setMerge('starting');
     setError(null);
     window.maple.app.mergeMain().then(
@@ -32,6 +30,7 @@ export function BetaBehindBar() {
         setMerge('started');
       },
       (err: unknown) => {
+        merging.current = false;
         setMerge('idle');
         setError(err);
       },

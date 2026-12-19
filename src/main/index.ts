@@ -130,7 +130,7 @@ function createWindow(zoom: Zoom): Promise<void> {
   const window = new BrowserWindow({
     width: 1600,
     height: 1000,
-    title: windowTitle(process.env),
+    title: windowTitle(process.env, inVm()),
     webPreferences: webPreferences(join(import.meta.dirname, '../preload/index.cjs'), app.isPackaged),
   });
 
@@ -194,10 +194,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const warnings: string[] = warning === null ? [] : [warning];
   let behindMain: BetaBehind | null = null;
   if (build.channel === 'beta') {
-    const checked = await betaBehindMain(defaultRunner);
-    behindMain = checked.behind;
-    appLogger.info('app', 'checking beta against main', { behind: checked.behind, errors: checked.errors });
-    warnings.push(...checked.errors);
+    const { behind, errors } = await betaBehindMain(defaultRunner);
+    behindMain = behind;
+    appLogger.info('app', 'checking beta against main', { behind, errors });
+    warnings.push(...errors);
   }
   const remote = loaded.data?.remote ?? null;
   const ssh = remote ? new SshRunner(remote, configDir()) : null;
@@ -438,6 +438,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         },
       )
     : () => undefined;
+  let stopMergeWatch: () => void = () => undefined;
   let latestReleaseBehind: BetaMoves | null = null;
   const stopRelease =
     build.channel === 'release'
@@ -445,12 +446,12 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
           {
             run: defaultRunner,
             mapleSha: build.sha,
-            dotclaudeCommit: desktop ? async () => (await instructions.readCommits()).main : null,
+            dotclaudeCommit: desktop && !vm ? async () => (await instructions.readCommits()).main : null,
             head: 'main',
           },
-          (b) => {
-            latestReleaseBehind = b;
-            emit(mainWindow, 'app', 'onReleaseBehind', b);
+          (behind) => {
+            latestReleaseBehind = behind;
+            emit(mainWindow, 'app', 'onReleaseBehind', behind);
           },
         )
       : () => undefined;
@@ -459,7 +460,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       ? setInterval(() => {
           void betaBehindMain(defaultRunner).then(({ behind, errors }) => {
             if (errors.length > 0) {
-              appLogger.warn('app', 'failed', { operation: 'betaBehindMain', errors });
+              appLogger.warn('app', 'failed', { operation: 'betaBehindMain', error: errors.join('; ') });
               return;
             }
             behindMain = behind;
@@ -536,7 +537,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     stopXena();
     stopBeta();
     stopRelease();
-    clearInterval(behindTimer ?? undefined);
+    stopMergeWatch();
+    if (behindTimer !== null) {
+      clearInterval(behindTimer);
+    }
     stopAutoSync();
     stopWorktreeCleanup();
     stopPrPoller();
@@ -621,7 +625,6 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         }
       }
     : null;
-  let stopMergeWatch: () => void = () => undefined;
   const mergeMain =
     restartBeta === null
       ? null
@@ -645,7 +648,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
               if (errors.length > 0) {
                 throw new Error(errors.join('; '));
               }
-              return behind.maple + behind.dotclaude === 0;
+              return behind.maple === 0 && behind.dotclaude === 0;
             },
             restart,
           });

@@ -476,6 +476,31 @@ describe('ClaudeProcesses', () => {
     expect(ptys[1].options).toMatchObject({ cols: 200, rows: 60 });
   });
 
+  test('launch after kill keeps the last size the window sent', async () => {
+    // given
+    const { processes, ptys } = setup();
+    processes.launch(tab('card'), { resume: false, prompt: null });
+    processes.resize('t1', 200, 60);
+    await processes.kill('t1');
+    // when
+    processes.launch(tab('card'), { resume: false, prompt: null });
+    // then
+    expect(ptys[1].options).toMatchObject({ cols: 200, rows: 60 });
+  });
+
+  test('launch after forget starts the new pty at the default size', async () => {
+    // given
+    const { processes, ptys } = setup();
+    processes.launch(tab('card'), { resume: false, prompt: null });
+    processes.resize('t1', 200, 60);
+    await processes.kill('t1');
+    processes.forget('t1');
+    // when
+    processes.launch(tab('card'), { resume: false, prompt: null });
+    // then
+    expect(ptys[1].options).toMatchObject({ cols: 120, rows: 40 });
+  });
+
   test('resize ignores sizes below 1', () => {
     // given
     const { processes, ptys } = setup();

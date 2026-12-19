@@ -107,6 +107,19 @@ describe('BetaBehindBar', () => {
     expect(await screen.findByText('Vibemode is 3 Maple commits behind main.')).toBeInTheDocument();
   });
 
+  test.each([
+    { state: 'starting', mergeMain: () => vi.fn(() => new Promise<void>(() => undefined)) },
+    { state: 'running', mergeMain: () => vi.fn(() => Promise.resolve()) },
+  ])('the menu does not start a second merge while one is $state', async ({ mergeMain }) => {
+    // given
+    const { mergeMain: merge, request } = setup({ maple: 2, dotclaude: 0 }, mergeMain());
+    await userEvent.click(await mergeButton());
+    // when
+    request();
+    // then
+    expect(merge).toHaveBeenCalledOnce();
+  });
+
   test('the menu starts the merge even after Dismiss', async () => {
     // given
     const { mergeMain, request } = setup({ maple: 2, dotclaude: 0 });

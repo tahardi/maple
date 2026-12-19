@@ -83,6 +83,8 @@ export function App() {
       <BetaBehindBar />
       <ReleaseBehindBar />
       <BetaMovedBar />
+      <BetaBehindBar />
+      <ReleaseBehindBar />
       <KeptTabs />
       <TabBar />
       {cardTabs.map((tab) => (

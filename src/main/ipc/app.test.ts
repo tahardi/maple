@@ -475,7 +475,7 @@ describe('registerApp', () => {
     expect(quit).not.toHaveBeenCalled();
   });
 
-  test('app:betaBehind returns the startup counts', async () => {
+  test('app:betaBehind returns the latest counts', async () => {
     // given
     setup({}, [], 'MPL', {}, [], null, undefined, { betaBehind: () => ({ maple: 2, dotclaude: 0 }) });
     const call = handle.mock.calls.find(([channel]) => channel === 'app:betaBehind');

@@ -174,6 +174,7 @@ export class SessionManager extends EventEmitter<Events> {
     }
     this.worktrees.stop(tabId);
     await this.processes.kill(tabId);
+    this.processes.forget(tabId);
     this.tabs.close(tabId);
     this.changed();
   }
