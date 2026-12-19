@@ -158,7 +158,21 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         {active === null && <p className={styles.empty}>{page.empty}</p>}
         {tabs.map((tab) => (
           <div key={tab.id} className={styles.pane} hidden={tab.id !== active?.id}>
-            <ClaudePane tabId={tab.id} actions={[]} />
+            <ClaudePane
+              tabId={tab.id}
+              actions={
+                kind === 'beta'
+                  ? [
+                      {
+                        label: 'Promote',
+                        onClick: () => {
+                          window.maple.session.sendPrompt(tab.id, '/promote');
+                        },
+                      },
+                    ]
+                  : []
+              }
+            />
           </div>
         ))}
       </div>

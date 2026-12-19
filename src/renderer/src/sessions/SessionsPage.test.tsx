@@ -5,12 +5,22 @@ import type { TabState } from '@shared/types/tabs/tabState';
 import type { TabStatus } from '@shared/types/tabs/tabStatus';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { PaneAction } from '@renderer/claude/ClaudePane';
 import { useMaple } from '@renderer/store';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { SessionsPage } from './SessionsPage';
 
 vi.mock('@renderer/claude/ClaudePane', () => ({
-  ClaudePane: ({ tabId }: { tabId: string }) => <div data-testid="claude-pane">{tabId}</div>,
+  ClaudePane: ({ tabId, actions }: { tabId: string; actions: readonly PaneAction[] }) => (
+    <div data-testid="claude-pane">
+      {tabId}
+      {actions.map((a) => (
+        <button key={a.label} type="button" onClick={a.onClick}>
+          {a.label}
+        </button>
+      ))}
+    </div>
+  ),
 }));
 
 function listedTab(id: string, sessionId: string, name: string, kind: ListKind = 'beta'): TabState {
@@ -81,6 +91,28 @@ describe('SessionsPage', () => {
     expect(screen.getByRole('button', { name: /^Vibe: third/ })).toHaveAccessibleDescription('12/19/2026');
   });
 
+  test('Promote runs /promote in the vibe being viewed', async () => {
+    // given
+    const sendPrompt = vi.fn();
+    setup();
+    window.maple.session.sendPrompt = sendPrompt;
+    const pane = screen.getAllByTestId('claude-pane').find((p) => p.closest('[hidden]') === null);
+    expect(pane).toBeDefined();
+    // when
+    await userEvent.click(within(pane as HTMLElement).getByRole('button', { name: 'Promote' }));
+    // then
+    expect(sendPrompt).toHaveBeenCalledWith('tab-2', '/promote');
+  });
+
+  test('the general page has no Promote button', () => {
+    // given
+    setup({}, 'general');
+    // when
+    const promote = screen.queryByRole('button', { name: 'Promote' });
+    // then
+    expect(promote).not.toBeInTheDocument();
+  });
+
   test('picking an open session shows it without resuming anything', async () => {
     // given
     const { activate, resumeListed } = setup();
@@ -119,8 +151,10 @@ describe('SessionsPage', () => {
     // when
     const panes = screen.getAllByTestId('claude-pane');
     // then
-    expect(panes.map((p) => p.textContent)).toEqual(['tab-2', 'tab-3']);
-    expect(panes.filter((p) => p.closest('[hidden]') === null).map((p) => p.textContent)).toEqual(['tab-2']);
+    expect(panes.map((p) => p.firstChild?.textContent)).toEqual(['tab-2', 'tab-3']);
+    expect(panes.filter((p) => p.closest('[hidden]') === null).map((p) => p.firstChild?.textContent)).toEqual([
+      'tab-2',
+    ]);
   });
 
   test('with no active session asks to pick or start one', () => {

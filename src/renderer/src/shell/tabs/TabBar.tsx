@@ -12,7 +12,6 @@ import { useTabKeys } from './useTabKeys';
 import { errorText } from '@shared/errors/errorText';
 import { DOT_LABELS } from '@shared/status/dots';
 import type { ListKind } from '@shared/types/sessionList/listKind';
-import { pageDot } from './pageDot';
 import { shownPage } from './shownPage';
 
 const SYNC_LABELS = { queued: 'Sync queued', syncing: 'Syncing with main' } as const;
@@ -64,7 +63,7 @@ export function TabBar() {
       key: kind,
       id: null,
       label,
-      dot: pageDot(ofKind.map((t) => dotOf(t.id))),
+      dot: undefined,
       sync: null,
       selected: shown === kind,
       onClick: () => {

@@ -88,21 +88,21 @@ describe('TabBar', () => {
     expect(screen.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'false');
   });
 
-  test('Vibe shows the dot of the beta session that most needs you', () => {
+  test.each(['Vibes', 'Sessions'])('%s shows no dot, since it holds many sessions', (name) => {
     // given
     const base = { sessionAlive: true, exitCode: null, resumeFailed: false, sync: null };
     useMaple.setState({
-      tabs: [...useMaple.getState().tabs, tab('b1', 'BEAR', 'beta', null), tab('b2', 'BEAR', 'beta', null)],
+      tabs: [...useMaple.getState().tabs, tab('b1', 'BEAR', 'beta', null), tab('g1', 'BEAR', 'general', null)],
       statuses: {
-        b1: { ...base, tabId: 'b1', dot: 'working' },
-        b2: { ...base, tabId: 'b2', dot: 'waiting' },
+        b1: { ...base, tabId: 'b1', dot: 'waiting' },
+        g1: { ...base, tabId: 'g1', dot: 'waiting' },
       },
     });
     render(<TabBar />);
     // when
-    const vibe = screen.getByRole('tab', { name: /Vibe/ });
+    const pinned = screen.getByRole('tab', { name });
     // then
-    expect(within(vibe).getByRole('img')).toHaveAccessibleName('Needs you');
+    expect(within(pinned).queryByRole('img')).not.toBeInTheDocument();
   });
 
   test('a failed Beta open shows the error', async () => {
