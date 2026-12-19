@@ -1,0 +1,76 @@
+import type { Channel } from '@shared/types/app/channel';
+import type { ChannelInfo } from '@shared/types/app/channelInfo';
+import type { BuildInfo } from '@main/app/buildInfo';
+import { betaTarget, betaWorktree, releaseTarget, type LaunchTarget } from './channelTargets';
+
+type SwitchDeps = {
+  current: Channel;
+  home: string;
+  worktreesDir: string | null;
+  desktop: boolean;
+  exists: (path: string) => Promise<boolean>;
+  build: (dir: string) => Promise<void>;
+  save: (channel: Channel) => Promise<void>;
+  relaunch: (target: LaunchTarget) => void;
+};
+
+type InfoDeps = {
+  build: BuildInfo;
+  version: string;
+  home: string;
+  worktreesDir: string | null;
+  desktop: boolean;
+  exists: (path: string) => Promise<boolean>;
+};
+
+export async function switchChannel(to: Channel, deps: SwitchDeps): Promise<void> {
+  if (to === deps.current) {
+    throw new Error(`switching channel: already running ${to}`);
+  }
+  if (to === 'release') {
+    const target = releaseTarget(deps.home);
+    if (!(await deps.exists(target.execPath))) {
+      throw new Error(`switching to release: no release at ${target.execPath}; run make install`);
+    }
+    await deps.save('release');
+    deps.relaunch(target);
+    return;
+  }
+  if (!deps.desktop) {
+    throw new Error('switching to beta: beta runs only in Maple (H) in 1.0');
+  }
+  if (deps.worktreesDir === null) {
+    throw new Error('switching to beta: the config is not loaded');
+  }
+  await deps.build(betaWorktree(deps.worktreesDir, deps.home));
+  await deps.save('beta');
+  deps.relaunch(betaTarget(deps.worktreesDir, deps.home));
+}
+
+async function betaReason(deps: InfoDeps): Promise<string | null> {
+  if (!deps.desktop) {
+    return 'Beta runs only in Maple (H) in 1.0.';
+  }
+  if (deps.worktreesDir === null) {
+    return 'Beta needs a loaded config to find its worktree.';
+  }
+  const dir = betaWorktree(deps.worktreesDir, deps.home);
+  return (await deps.exists(dir)) ? null : `No beta worktree at ${dir}. Run make beta beta_dir=${dir} once.`;
+}
+
+async function releaseReason(deps: InfoDeps): Promise<string | null> {
+  return (await deps.exists(releaseTarget(deps.home).execPath)) ? null : 'No release installed. Run make install.';
+}
+
+export async function channelInfo(deps: InfoDeps): Promise<ChannelInfo> {
+  const { build, version } = deps;
+  const reason = build.channel === 'beta' ? await releaseReason(deps) : await betaReason(deps);
+  return {
+    channel: build.channel,
+    version,
+    sha: build.sha,
+    built: build.date,
+    switchable: reason === null,
+    reason,
+  };
+}

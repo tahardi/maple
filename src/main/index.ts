@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, dialog, Notification } from 'electron';
@@ -37,7 +40,13 @@ import { vaultWatcher } from '@main/vault/vaultWatcher';
 import { emit } from '@main/ipc/emit';
 import { jiraEnvPath, readCreds } from '@main/jira/readCreds';
 import { appLogger, setLogSecrets, startLogging } from '@main/app/log/log';
-import { readBuildInfo } from '@main/app/buildInfo';
+import { readBuildInfo, type BuildInfo } from '@main/app/buildInfo';
+import { startupTarget } from '@main/app/channel/startupTarget';
+import { channelInfo, switchChannel } from '@main/app/channel/switchChannel';
+import { buildBeta } from '@main/app/channel/buildBeta';
+import { rememberChannel } from '@main/app/channel/rememberChannel';
+import type { RunCommand } from '@main/app/channel/buildBeta';
+import { parentEnv } from '@main/util/parentEnv';
 import { logUncaught } from '@main/app/log/logUncaught';
 import { askDeleteToday } from '@main/events/askDeleteToday';
 import { eventLog, startEventLog } from '@main/events/eventLog';
@@ -77,6 +86,23 @@ import { SshRunner, type ConnectHooks } from '@main/remote/sshRunner';
 import { errorText } from '@shared/errors/errorText';
 
 let mainWindow: BrowserWindow | null = null;
+
+const runCommand: RunCommand = (cmd, args, timeoutMs) =>
+  new Promise((resolve) => {
+    const opts = { env: parentEnv(), timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 };
+    execFile(cmd, args, opts, (err, _out, stderr) => {
+      if (err === null) {
+        resolve({ code: 0, stderr });
+        return;
+      }
+      const timedOut = err.killed === true;
+      resolve({
+        code: typeof err.code === 'number' ? err.code : null,
+        stderr: timedOut ? `${stderr}\ntiming out after ${String(timeoutMs / 1000)}s` : stderr || errorText(err),
+      });
+    });
+  });
+
 let quitting = false;
 
 function createWindow(zoom: Zoom): Promise<void> {
@@ -118,16 +144,32 @@ function createWindow(zoom: Zoom): Promise<void> {
   return rendererUrl ? window.loadURL(rendererUrl) : window.loadFile(indexFile);
 }
 
-async function start(): Promise<Zoom> {
+type Boot = {
+  build: BuildInfo;
+  loaded: Awaited<ReturnType<typeof loadConfig>>;
+  saved: Awaited<ReturnType<typeof loadState>>;
+};
+
+async function boot(): Promise<Boot> {
   startLogging(!app.isPackaged);
   const build = await readBuildInfo(import.meta.dirname);
-  appLogger.info('app', 'started', { version: app.getVersion(), sha: build.sha, built: build.date });
+  appLogger.info('app', 'started', {
+    version: app.getVersion(),
+    sha: build.sha,
+    built: build.date,
+    channel: build.channel,
+  });
   logUncaught();
   process.on('uncaughtException', (err) => {
     dialog.showErrorBox('A JavaScript error occurred in the main process', err.stack ?? err.message);
   });
   const loaded = await loadConfig();
-  const { state, warning, readOnly } = await loadState(configDir(), loaded.data?.stateBackups ?? STATE_BACKUPS);
+  const saved = await loadState(configDir(), loaded.data?.stateBackups ?? STATE_BACKUPS);
+  return { build, loaded, saved };
+}
+
+async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
+  const { state, warning, readOnly } = saved;
   const warnings: string[] = warning === null ? [] : [warning];
   const remote = loaded.data?.remote ?? null;
   const ssh = remote ? new SshRunner(remote, configDir()) : null;
@@ -248,6 +290,11 @@ async function start(): Promise<Zoom> {
     () => undefined,
   );
   const store = createStateStore(state, saveState, readOnly);
+  rememberChannel(build.channel, state.channel, process.argv, (channel) => store.patch({ channel })).catch(
+    (err: unknown) => {
+      appLogger.warn('app', 'failed', { operation: 'rememberChannel', error: errorText(err) });
+    },
+  );
   const requireConfig = (): MapleConfig => {
     const current = config();
     if (!current) {
@@ -464,6 +511,35 @@ async function start(): Promise<Zoom> {
     runner,
     home,
     beta,
+    channel: () =>
+      channelInfo({
+        build,
+        version: app.getVersion(),
+        home: homedir(),
+        worktreesDir: config()?.worktreesDir ?? null,
+        desktop,
+        exists: (path) => Promise.resolve(existsSync(path)),
+      }),
+    switchChannel: async (to) => {
+      appLogger.info('app', 'switching channel', { from: build.channel, to });
+      try {
+        await switchChannel(to, {
+          current: build.channel,
+          home: homedir(),
+          worktreesDir: config()?.worktreesDir ?? null,
+          desktop,
+          exists: (path) => Promise.resolve(existsSync(path)),
+          build: (dir) => buildBeta(dir, runCommand),
+          save: (channel) => store.patch({ channel }),
+          relaunch: (target) => {
+            app.relaunch(target);
+          },
+        });
+      } catch (err) {
+        appLogger.warn('app', 'failed', { operation: 'switchChannel', error: errorText(err) });
+        throw err;
+      }
+    },
   });
   app.on('before-quit', (event) => {
     quitting = !event.defaultPrevented;
@@ -482,7 +558,22 @@ if (claimInstance(app)) {
   void app
     .whenReady()
     .then(async () => {
-      const zoom = await start();
+      const booted = await boot();
+      const target = startupTarget(
+        booted.build.channel,
+        booted.saved.state.channel,
+        process.argv,
+        booted.loaded.data?.worktreesDir ?? null,
+        homedir(),
+        existsSync,
+      );
+      if (target) {
+        appLogger.info('app', 'opening the saved beta channel', { execPath: target.execPath });
+        app.relaunch(target);
+        app.exit(0);
+        return;
+      }
+      const zoom = await start(booted);
       await createWindow(zoom);
       app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) {

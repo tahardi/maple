@@ -11,6 +11,7 @@ import { ShortcutSheet } from './shell/shortcuts/ShortcutSheet';
 import { TabErrorBoundary } from './shell/TabErrorBoundary';
 import { TabBar } from '@renderer/shell/tabs/TabBar';
 import { KeptTabs } from '@renderer/shell/kept/KeptTabs';
+import { BetaStatusBar } from '@renderer/shell/channel/BetaStatusBar';
 import { useMaple } from './store';
 
 const RELOAD_HINT = 'Fix ~/.config/maple/config.json, then Reload config (Ctrl+Shift+R)';
@@ -25,6 +26,7 @@ export function App() {
   const projectKey = useMaple((s) => s.projectKey);
   const tabs = useMaple((s) => s.tabs);
   const activeTabId = useMaple((s) => s.activeTabId);
+  const channel = useMaple((s) => s.channel?.channel ?? 'release');
   const [visited, setVisited] = useState<readonly string[]>([]);
 
   if (projectKey !== null && !visited.includes(projectKey)) {
@@ -43,7 +45,7 @@ export function App() {
   const errors = [...problems.map((p) => p.message), ...(configError === null ? [] : [configError, RELOAD_HINT])];
 
   return (
-    <div className={styles.app}>
+    <div className={styles.app} data-channel={channel}>
       {xenaStatus?.red === true && (
         <Notice tone="danger">
           <ul>
@@ -101,6 +103,7 @@ export function App() {
           </TabErrorBoundary>
         </div>
       ))}
+      <BetaStatusBar />
       <QuitGuard />
       <ShortcutSheet />
       <ReportLauncher />

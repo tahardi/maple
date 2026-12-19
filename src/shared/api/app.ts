@@ -3,6 +3,8 @@ import type { Unsubscribe } from '../types/app/unsubscribe';
 import type { Dot } from '../types/tabs/dot';
 import type { KeptTab } from '../types/tabs/keptTab';
 import type { XenaStatus } from '../types/app/xenaStatus';
+import type { Channel } from '../types/app/channel';
+import type { ChannelInfo } from '../types/app/channelInfo';
 
 export type AppApi = {
   setNotifications(on: boolean): Promise<void>;
@@ -19,6 +21,8 @@ export type AppApi = {
   confirmQuit(): void;
   onReportRequested(cb: () => void): Unsubscribe;
   onShortcutsRequested(cb: () => void): Unsubscribe;
+  channel(): Promise<ChannelInfo>;
+  switchChannel(to: Channel): Promise<void>;
 };
 
 export const APP_CHANNELS = {
@@ -36,4 +40,6 @@ export const APP_CHANNELS = {
   confirmQuit: 'send',
   onReportRequested: 'event',
   onShortcutsRequested: 'event',
+  channel: 'invoke',
+  switchChannel: 'invoke',
 } as const satisfies { [M in keyof AppApi]: ChannelKind };

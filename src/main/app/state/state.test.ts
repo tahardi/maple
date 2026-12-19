@@ -45,6 +45,7 @@ const emptyState: SavedState = {
   lastProject: null,
   seen: {},
   queue: [],
+  channel: 'release',
 };
 
 const savedState: SavedState = {
@@ -66,6 +67,7 @@ const savedState: SavedState = {
   lastProject: 'MPL',
   seen: { 'tab-1': 'waiting' },
   queue: [{ projectKey: 'DIG', cardKey: 'DIG-45' }],
+  channel: 'release',
 };
 
 function keptWarning(dir: string): string {
@@ -208,6 +210,33 @@ describe('state', () => {
     const result = await loadState(dir);
     // then
     expect(result).toEqual({ state: { ...savedState, seen: {} }, warning: null, readOnly: false });
+  });
+
+  test('defaults the channel to release when state.json has none', async () => {
+    // given
+    await writeFile(join(dir, 'state.json'), JSON.stringify({ ...savedState, channel: undefined }));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state.channel).toBe('release');
+  });
+
+  test('reads an unknown channel as release', async () => {
+    // given
+    await writeFile(join(dir, 'state.json'), JSON.stringify({ ...savedState, channel: 'nightly' }));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state.channel).toBe('release');
+  });
+
+  test('keeps a saved beta channel', async () => {
+    // given
+    await saveState({ ...savedState, channel: 'beta' }, dir);
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state.channel).toBe('beta');
   });
 
   test('drops seen entries for tabs that are not saved', async () => {
@@ -359,6 +388,20 @@ describe('state', () => {
     expect(await readFile(join(dir, 'state.json'), 'utf8')).toBe(content);
     expect(await readdir(dir)).not.toContain('state.json.corrupt');
     expect(await readdir(dir)).not.toContain('state.json.1');
+  });
+
+  test.each([
+    { saved: 'beta', want: 'beta' },
+    { saved: undefined, want: 'release' },
+    { saved: 'nightly', want: 'release' },
+  ])('reads a newer state.json with channel $saved as $want', async ({ saved, want }) => {
+    // given
+    await writeFile(join(dir, 'state.json'), JSON.stringify({ ...savedState, version: 3, channel: saved }));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state).toEqual({ ...emptyState, channel: want });
+    expect(result.readOnly).toBe(true);
   });
 
   test('loads a state.json with no version', async () => {

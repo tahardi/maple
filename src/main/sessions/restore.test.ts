@@ -9,7 +9,17 @@ function savedTab(kind: TabState['kind'], projectKey: string, cardKey: string | 
 }
 
 function saved(tabs: TabState[]): SavedState {
-  return { version: 2, tabs, closedSessions: {}, notifications: null, zoom: 0, lastProject: null, seen: {}, queue: [] };
+  return {
+    version: 2,
+    tabs,
+    closedSessions: {},
+    notifications: null,
+    zoom: 0,
+    lastProject: null,
+    seen: {},
+    queue: [],
+    channel: 'release',
+  };
 }
 
 function fakeSessions(projects: string[]) {

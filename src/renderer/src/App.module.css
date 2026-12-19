@@ -4,6 +4,10 @@
   height: 100vh;
 }
 
+.app[data-channel='beta'] {
+  border-top: 3px solid var(--warning);
+}
+
 .slot {
   flex: 1;
   min-height: 0;

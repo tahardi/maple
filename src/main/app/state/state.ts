@@ -1,5 +1,6 @@
 import { access, mkdir, open, readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Channel } from '@shared/types/app/channel';
 import type { QueuedCard } from '@shared/types/queue/queueState';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
@@ -26,6 +27,7 @@ export type SavedState = {
   lastProject: string | null;
   seen: Record<string, Dot>;
   queue: QueuedCard[];
+  channel: Channel;
 };
 
 function dropLearningTabs(tabs: unknown): unknown {
@@ -36,6 +38,8 @@ function dropLearningTabs(tabs: unknown): unknown {
     (tab: unknown) => !(typeof tab === 'object' && tab !== null && 'kind' in tab && tab.kind === 'learning'),
   );
 }
+
+const channelSchema = z.enum(['release', 'beta']).catch('release');
 
 const stateSchema = z.object({
   version: z.literal(2),
@@ -60,6 +64,7 @@ const stateSchema = z.object({
   lastProject: z.string().nullable().default(null),
   seen: z.record(z.string(), dotSchema).catch({}),
   queue: z.array(z.object({ projectKey: z.string(), cardKey: z.string() })).default([]),
+  channel: channelSchema,
 });
 
 function emptyState(): SavedState {
@@ -72,6 +77,7 @@ function emptyState(): SavedState {
     lastProject: null,
     seen: {},
     queue: [],
+    channel: 'release',
   };
 }
 
@@ -93,12 +99,14 @@ export async function loadState(
   const path = join(dir, 'state.json');
   let state: SavedState;
   try {
-    const upgraded = upgrade(JSON.parse(await readFile(path, 'utf8')), STATE_VERSION, stateUpgrades);
+    const raw: unknown = JSON.parse(await readFile(path, 'utf8'));
+    const upgraded = upgrade(raw, STATE_VERSION, stateUpgrades);
     if (upgraded.newer) {
       const warning =
         `reading state: ${path} is from a newer Maple (version ${String(upgraded.version)}, ` +
         `this build reads up to ${String(STATE_VERSION)}), starting with no tabs and not saving until Maple is updated`;
-      return { state: emptyState(), warning, readOnly: true };
+      const channel = z.object({ channel: channelSchema }).catch({ channel: 'release' }).parse(raw).channel;
+      return { state: { ...emptyState(), channel }, warning, readOnly: true };
     }
     const parsed = stateSchema.parse(upgraded.raw);
     const tabIds = new Set(parsed.tabs.map((t) => t.id));

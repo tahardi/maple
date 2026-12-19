@@ -5,9 +5,19 @@ import type { PrInfo } from '@shared/types/github/prInfo';
 import type { SessionCost } from '@shared/types/tabs/sessionCost';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { BetaList } from '@shared/types/beta/betaList';
+import type { ChannelInfo } from '@shared/types/app/channelInfo';
 import { vi } from 'vitest';
 
 type FakeOverrides = { [A in keyof MapleApi]?: Partial<MapleApi[A]> };
+
+export const RELEASE_CHANNEL: ChannelInfo = {
+  channel: 'release',
+  version: '0.1.0',
+  sha: 'abc1234',
+  built: '2026-12-19T10:00:00.000Z',
+  switchable: true,
+  reason: null,
+};
 
 export const FAKE_CONFIG: Fetched<MapleConfig> = {
   data: {
@@ -230,6 +240,8 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       confirmQuit: vi.fn(),
       onReportRequested: vi.fn(unsubscribe),
       onShortcutsRequested: vi.fn(unsubscribe),
+      channel: vi.fn(() => Promise.resolve(RELEASE_CHANNEL)),
+      switchChannel: vi.fn(() => Promise.resolve()),
       ...overrides.app,
     },
   };

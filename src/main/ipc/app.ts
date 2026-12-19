@@ -18,6 +18,8 @@ export function registerApp({
   sessions,
   status,
   window,
+  channel,
+  switchChannel,
 }: IpcDeps): void {
   let confirmed = false;
   handle('app', 'setNotifications', z.tuple([z.boolean()]), (on) => setNotifications(on));
@@ -30,6 +32,12 @@ export function registerApp({
   handle('app', 'kept', z.tuple([]), () => sessions.keptTabs());
   handle('app', 'discardKept', z.tuple([tabIdArg]), (tabId) => {
     sessions.discardKept(tabId);
+  });
+  handle('app', 'channel', z.tuple([]), () => channel());
+  handle('app', 'switchChannel', z.tuple([z.enum(['release', 'beta'])]), async (to) => {
+    await switchChannel(to);
+    confirmed = true;
+    app.quit();
   });
   on('app', 'confirmQuit', z.tuple([]), () => {
     confirmed = true;

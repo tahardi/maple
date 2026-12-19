@@ -5,6 +5,8 @@ import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { XenaStatus } from '@shared/types/app/xenaStatus';
+import type { Channel } from '@shared/types/app/channel';
+import type { ChannelInfo } from '@shared/types/app/channelInfo';
 import type { PrPoller } from '@main/github/PrPoller';
 import type { SessionManager } from '@main/sessions/SessionManager';
 import type { StartQueue } from '@main/sessions/StartQueue';
@@ -53,6 +55,8 @@ export type IpcDeps = {
   runner: Runner;
   home: string;
   beta: BetaSessions;
+  channel: () => Promise<ChannelInfo>;
+  switchChannel: (to: Channel) => Promise<void>;
 };
 
 const registrars: readonly ((deps: IpcDeps) => void)[] = [

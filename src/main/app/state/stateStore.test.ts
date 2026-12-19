@@ -11,6 +11,7 @@ const initial: SavedState = {
   lastProject: null,
   seen: {},
   queue: [],
+  channel: 'release',
 };
 
 function fakeSave() {

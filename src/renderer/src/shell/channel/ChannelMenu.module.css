@@ -1,0 +1,64 @@
+.channel {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+}
+
+.channel[data-channel='beta'] > button {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border: 1px solid var(--warning);
+}
+
+.panel,
+.error {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: var(--z-menu);
+  width: 24em;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover:not(:disabled),
+.row[aria-checked='true'] {
+  background: var(--surface-hover);
+}
+
+.row:disabled {
+  cursor: default;
+  color: var(--text-muted);
+}
+
+.detail,
+.reason {
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+
+.reason {
+  margin: 0 0 var(--space-1);
+  padding: 0 var(--space-2);
+}

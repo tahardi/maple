@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './App';
 import { useMaple } from './store';
-import { fakeMaple } from './testing/fakeMaple';
+import { fakeMaple, RELEASE_CHANNEL } from './testing/fakeMaple';
 
 vi.mock('./claude/ClaudePane', () => ({
   ClaudePane: () => <div data-testid="claude-pane" />,
@@ -200,6 +200,17 @@ describe('App', () => {
     // then
     expect(await screen.findByText('No active sprint')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  test('marks the window with a beta stripe on a beta build', async () => {
+    // given
+    fakeMaple({ app: { channel: () => Promise.resolve({ ...RELEASE_CHANNEL, channel: 'beta' }) } });
+    // when
+    const { container } = render(<App />);
+    // then
+    await waitFor(() => {
+      expect(container.firstElementChild).toHaveAttribute('data-channel', 'beta');
+    });
   });
 
   test('shows Home when warnings fail to load', async () => {
