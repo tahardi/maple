@@ -342,6 +342,7 @@ describe('theme', () => {
     // then
     expect(paths).toEqual([
       './App.module.css',
+      './sessions/SessionsPage.module.css',
       './shell/blocks/Badge.module.css',
       './shell/blocks/Notice.module.css',
       './shell/channel/BetaStatusBar.module.css',

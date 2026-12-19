@@ -109,14 +109,16 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   };
 
   return (
-    <div className={styles.tab} data-testid={`${kind}-page`}>
+    <div className={styles.tab} data-kind={kind} data-testid={`${kind}-page`}>
       <nav aria-label={page.nav} className={styles.sessions}>
-        <Button
-          label={page.start}
-          onClick={() => {
-            setNaming(true);
-          }}
-        />
+        <div className={styles.start}>
+          <Button
+            label={page.start}
+            onClick={() => {
+              setNaming(true);
+            }}
+          />
+        </div>
         {naming && (
           <SessionNameForm
             prefix={page.prefix}
