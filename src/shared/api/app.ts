@@ -29,6 +29,7 @@ export type AppApi = {
   onBetaMoves(cb: (m: BetaMoves) => void): Unsubscribe;
   restartIntoBeta(): Promise<void>;
   betaBehind(): Promise<BetaBehind | null>;
+  onBetaBehind(cb: (b: BetaBehind) => void): Unsubscribe;
   mergeMain(): Promise<void>;
   onMergeMainRequested(cb: () => void): Unsubscribe;
 };
@@ -54,6 +55,7 @@ export const APP_CHANNELS = {
   onBetaMoves: 'event',
   restartIntoBeta: 'invoke',
   betaBehind: 'invoke',
+  onBetaBehind: 'event',
   mergeMain: 'invoke',
   onMergeMainRequested: 'event',
 } as const satisfies { [M in keyof AppApi]: ChannelKind };

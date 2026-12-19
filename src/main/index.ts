@@ -55,7 +55,7 @@ import { createCardWorktree } from '@main/git/cardWorktree/createCardWorktree';
 import { reopenBeta } from '@main/beta/reopenBeta';
 import { restartIntoBeta } from '@main/beta/restartIntoBeta';
 import { restoreMainInstructions } from '@main/beta/restoreMainInstructions';
-import { watchBeta } from '@main/beta/watchBeta';
+import { BETA_POLL_MS, watchBeta } from '@main/beta/watchBeta';
 import type { BetaMoves } from '@shared/types/app/betaMoves';
 import type { BetaBehind } from '@shared/types/app/betaBehind';
 import { restartWhenMerged } from '@main/beta/restartWhenMerged';
@@ -437,6 +437,19 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         },
       )
     : () => undefined;
+  const behindTimer =
+    build.channel === 'beta'
+      ? setInterval(() => {
+          void betaBehindMain(defaultRunner).then(({ behind, errors }) => {
+            if (errors.length > 0) {
+              appLogger.warn('app', 'failed', { operation: 'betaBehindMain', errors });
+              return;
+            }
+            behindMain = behind;
+            emit(mainWindow, 'app', 'onBetaBehind', behind);
+          });
+        }, BETA_POLL_MS)
+      : null;
   const startQueue = new StartQueue({
     sessions,
     status,
@@ -505,6 +518,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     stopKeepAlive();
     stopXena();
     stopBeta();
+    clearInterval(behindTimer ?? undefined);
     stopAutoSync();
     stopWorktreeCleanup();
     stopPrPoller();

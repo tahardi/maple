@@ -6,17 +6,29 @@ import { BetaBehindBar } from './BetaBehindBar';
 
 function setup(behind: BetaBehind | null, mergeMain = vi.fn(() => Promise.resolve())) {
   let request: () => void = () => undefined;
+  let push: (b: BetaBehind) => void = () => undefined;
+  const onBetaBehind = vi.fn((cb: (b: BetaBehind) => void) => {
+    push = cb;
+    return () => undefined;
+  });
   const onMergeMainRequested = vi.fn((cb: () => void) => {
     request = cb;
     return () => undefined;
   });
-  fakeMaple({ app: { betaBehind: vi.fn(() => Promise.resolve(behind)), mergeMain, onMergeMainRequested } });
+  fakeMaple({
+    app: { betaBehind: vi.fn(() => Promise.resolve(behind)), onBetaBehind, mergeMain, onMergeMainRequested },
+  });
   render(<BetaBehindBar />);
   return {
     mergeMain,
     request: () => {
       act(() => {
         request();
+      });
+    },
+    push: (b: BetaBehind) => {
+      act(() => {
+        push(b);
       });
     },
   };
@@ -71,6 +83,28 @@ describe('BetaBehindBar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     // then
     expect(screen.queryByRole('button', { name: 'Merge main' })).not.toBeInTheDocument();
+  });
+
+  test('shows the bar when a later check finds beta behind main', async () => {
+    // given
+    const { push } = setup({ maple: 0, dotclaude: 0 });
+    await act(() => Promise.resolve());
+    // when
+    push({ maple: 1, dotclaude: 0 });
+    // then
+    expect(await screen.findByText('Vibemode is 1 Maple commit behind main.')).toBeInTheDocument();
+  });
+
+  test('shows a dismissed bar again when main moves further ahead', async () => {
+    // given
+    const { push } = setup({ maple: 2, dotclaude: 0 });
+    await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
+    push({ maple: 2, dotclaude: 0 });
+    expect(screen.queryByRole('button', { name: 'Merge main' })).not.toBeInTheDocument();
+    // when
+    push({ maple: 3, dotclaude: 0 });
+    // then
+    expect(await screen.findByText('Vibemode is 3 Maple commits behind main.')).toBeInTheDocument();
   });
 
   test('the menu starts the merge even after Dismiss', async () => {

@@ -20,7 +20,7 @@ function sentence(b: BetaBehind): string {
 
 export function BetaBehindBar() {
   const [behind, setBehind] = useState<BetaBehind | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   const [merge, setMerge] = useState<Merge>('idle');
   const [error, setError] = useState<unknown>(null);
 
@@ -41,18 +41,21 @@ export function BetaBehindBar() {
   useEffect(() => {
     let live = true;
     void window.maple.app.betaBehind().then((b) => {
-      if (live) {
-        setBehind(b);
+      if (live && b !== null) {
+        setBehind((prev) => prev ?? b);
       }
     });
+    const offBehind = window.maple.app.onBetaBehind(setBehind);
     const off = window.maple.app.onMergeMainRequested(start);
     return () => {
       live = false;
+      offBehind();
       off();
     };
   }, []);
 
-  const showBar = merge !== 'started' && behind !== null && behind.maple + behind.dotclaude > 0 && !dismissed;
+  const total = behind === null ? 0 : behind.maple + behind.dotclaude;
+  const showBar = merge !== 'started' && behind !== null && total > 0 && (dismissedAt === null || total > dismissedAt);
 
   return (
     <>
@@ -60,7 +63,7 @@ export function BetaBehindBar() {
         <Notice
           tone="warning"
           onDismiss={() => {
-            setDismissed(true);
+            setDismissedAt(total);
           }}
         >
           {sentence(behind)}{' '}
@@ -78,7 +81,7 @@ export function BetaBehindBar() {
           tone="info"
           onDismiss={() => {
             setMerge('idle');
-            setDismissed(true);
+            setDismissedAt(total);
           }}
         >
           A Vibemode session is merging main into Vibemode. Maple restarts into Vibemode when it finishes.
