@@ -44,8 +44,17 @@ import { readBuildInfo, type BuildInfo } from '@main/app/buildInfo';
 import { startupTarget } from '@main/app/channel/startupTarget';
 import { channelInfo, switchChannel } from '@main/app/channel/switchChannel';
 import { buildBeta } from '@main/app/channel/buildBeta';
+import { relaunchInto } from '@main/app/channel/relaunchInto';
 import { rememberChannel } from '@main/app/channel/rememberChannel';
 import { betaBehindMain } from '@main/app/channel/betaBehindMain';
+import { betaWorktree } from '@main/app/channel/channelTargets';
+import { hostInstructions } from '@main/beta/hostInstructions';
+import { createCardWorktree } from '@main/git/cardWorktree/createCardWorktree';
+import { reopenBeta } from '@main/beta/reopenBeta';
+import { restartIntoBeta } from '@main/beta/restartIntoBeta';
+import { restoreMainInstructions } from '@main/beta/restoreMainInstructions';
+import { watchBeta } from '@main/beta/watchBeta';
+import type { BetaMoves } from '@shared/types/app/betaMoves';
 import type { RunCommand } from '@main/app/channel/buildBeta';
 import { parentEnv } from '@main/util/parentEnv';
 import { logUncaught } from '@main/app/log/logUncaught';
@@ -365,6 +374,24 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     }
     return current.worktreesDir;
   };
+  const instructions = hostInstructions(defaultRunner, worktreesDir, homedir(), (plan) =>
+    createCardWorktree(runner, plan, 'origin/beta'),
+  );
+  let latestMoves: BetaMoves | null = null;
+  const betaDesktop = build.channel === 'beta' && desktop;
+  const stopBeta = betaDesktop
+    ? watchBeta(
+        {
+          run: defaultRunner,
+          mapleSha: build.sha,
+          dotclaudeCommit: async () => (await instructions.readCommits()).instructions,
+        },
+        (m) => {
+          latestMoves = m;
+          emit(mainWindow, 'app', 'onBetaMoves', m);
+        },
+      )
+    : () => undefined;
   const startQueue = new StartQueue({
     sessions,
     status,
@@ -432,6 +459,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     stopLoad();
     stopKeepAlive();
     stopXena();
+    stopBeta();
     stopAutoSync();
     stopWorktreeCleanup();
     stopPrPoller();
@@ -443,6 +471,16 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     });
   });
   await gate.start();
+  if (build.channel === 'release' && desktop && config() !== null) {
+    await restoreMainInstructions(instructions).catch((err: unknown) => {
+      appLogger.warn('app', 'failed', { operation: 'restoreMainInstructions', error: errorText(err) });
+      warnings.push(errorText(err));
+    });
+  }
+  await reopenBeta(process.argv, store.current().lastProject, (key) => beta.open(key)).catch((err: unknown) => {
+    appLogger.warn('app', 'failed', { operation: 'reopenBeta', error: errorText(err) });
+    warnings.push(errorText(err));
+  });
   if (warning !== null) {
     appLogger.warn('restore', 'loading state', { warning });
   }
@@ -540,7 +578,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
           build: (dir) => buildBeta(dir, runCommand),
           save: (channel) => store.patch({ channel }),
           relaunch: (target) => {
-            app.relaunch(target);
+            relaunchInto(target, (t) => {
+              app.relaunch(t);
+            });
           },
         });
       } catch (err) {
@@ -548,6 +588,29 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         throw err;
       }
     },
+    betaMoves: () => latestMoves,
+    restartIntoBeta: betaDesktop
+      ? async () => {
+          appLogger.info('app', 'restarting into beta', { sha: build.sha });
+          try {
+            await restartIntoBeta({
+              run: defaultRunner,
+              target: instructions,
+              worktreesDir: worktreesDir(),
+              home: homedir(),
+              build: () => buildBeta(betaWorktree(worktreesDir(), homedir()), runCommand),
+              relaunch: (target) => {
+                relaunchInto(target, (t) => {
+                  app.relaunch(t);
+                });
+              },
+            });
+          } catch (err) {
+            appLogger.warn('app', 'failed', { operation: 'restartIntoBeta', error: errorText(err) });
+            throw err;
+          }
+        }
+      : null,
   });
   app.on('before-quit', (event) => {
     quitting = !event.defaultPrevented;
@@ -577,7 +640,9 @@ if (claimInstance(app)) {
       );
       if (target) {
         appLogger.info('app', 'opening the saved beta channel', { execPath: target.execPath });
-        app.relaunch(target);
+        relaunchInto(target, (t) => {
+          app.relaunch(t);
+        });
         app.exit(0);
         return;
       }
