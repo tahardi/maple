@@ -25,6 +25,7 @@ type ListDeps = {
 
 export class ListedSessions {
   private file: SessionListFile;
+  private saving: Promise<void> = Promise.resolve();
   private readonly log: Logger;
 
   constructor(private readonly deps: ListDeps) {
@@ -75,7 +76,7 @@ export class ListedSessions {
       closedAt: null,
     };
     const tab = await this.launch(projectKey, session, tabId, false, prompt);
-    await this.save(session.sessionId, [session, ...this.file.sessions]);
+    await this.save((file) => ({ current: session.sessionId, sessions: [session, ...file.sessions] }));
     return tab;
   }
 
@@ -88,10 +89,10 @@ export class ListedSessions {
     const tabId = session.tabId ?? this.deps.uuid();
     const tab = await this.launch(projectKey, session, tabId, true, null);
     const opened = { ...session, tabId, closedAt: null };
-    await this.save(
-      sessionId,
-      this.file.sessions.map((s) => (s.sessionId === sessionId ? opened : s)),
-    );
+    await this.save((file) => ({
+      current: sessionId,
+      sessions: file.sessions.map((s) => (s.sessionId === sessionId ? opened : s)),
+    }));
     return tab;
   }
 
@@ -100,10 +101,10 @@ export class ListedSessions {
       return;
     }
     const now = this.deps.now();
-    await this.save(
-      this.file.current,
-      this.file.sessions.map((s) => (s.tabId === tabId ? { ...s, tabId: null, closedAt: now } : s)),
-    );
+    await this.save((file) => ({
+      current: file.current,
+      sessions: file.sessions.map((s) => (s.tabId === tabId ? { ...s, tabId: null, closedAt: now } : s)),
+    }));
   }
 
   private launch(
@@ -130,9 +131,14 @@ export class ListedSessions {
     return sessions.filter((s) => s.closedAt === null || s.closedAt >= since);
   }
 
-  private async save(current: string | null, sessions: readonly ListedSession[]): Promise<void> {
-    const next: SessionListFile = { version: 1, current, sessions: this.kept(sessions) };
-    await saveSessionList(this.deps.file, next, this.deps.dir);
-    this.file = next;
+  private save(change: (file: SessionList) => SessionList): Promise<void> {
+    const run = this.saving.then(async () => {
+      const { current, sessions } = change(this.file);
+      const next: SessionListFile = { version: 1, current, sessions: this.kept(sessions) };
+      await saveSessionList(this.deps.file, next, this.deps.dir);
+      this.file = next;
+    });
+    this.saving = run.catch(() => undefined);
+    return run;
   }
 }

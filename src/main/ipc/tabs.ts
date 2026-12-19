@@ -9,6 +9,7 @@ import { emit } from './emit';
 import { cleanupReview } from '@main/git/reviewWorktree/cleanupReview';
 import { closeNeedsConfirm } from '@main/sessions/closeNeedsConfirm';
 import { cardKeyArg, projectKeyArg, tabIdArg } from './args';
+import { errorText } from '@shared/errors/errorText';
 import { handle } from './handle';
 import { on } from './on';
 import { SESSION_ID } from '@main/sessions/transcripts/transcripts';
@@ -67,7 +68,9 @@ export function registerTabs(
     await sessions.close(tabId);
     terminals.closeTab(tabId);
     for (const list of Object.values(lists)) {
-      await list.closed(tabId);
+      await list.closed(tabId).catch((err: unknown) => {
+        logger.warn('session', 'failed', { operation: 'recording a closed session', tabId, error: errorText(err) });
+      });
     }
     if (tab?.review === true && tab.cardKey !== null) {
       void cleanupReview(runner, tab.cardKey, tab.worktreePaths, logger);

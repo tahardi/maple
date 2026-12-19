@@ -38,6 +38,7 @@ function setup(dir: string, initial: SessionListFile = EMPTY_LIST, keepMs: numbe
   const ready = vi.fn((s: { sessionId: string; name: string }, ask: string | null) =>
     Promise.resolve(`/beta ${s.name}${ask ?? ''}`),
   );
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const list = new ListedSessions({
     kind: 'beta',
     file: 'beta.json',
@@ -50,12 +51,12 @@ function setup(dir: string, initial: SessionListFile = EMPTY_LIST, keepMs: numbe
     initial,
     uuid: () => `uuid-${String(++n)}`,
     now: () => clock,
-    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    logger,
   });
   const tick = (ms: number) => {
     clock += ms;
   };
-  return { list, openListed, ready, tick };
+  return { list, openListed, ready, tick, logger };
 }
 
 describe('ListedSessions', () => {
@@ -101,6 +102,17 @@ describe('ListedSessions', () => {
     // then
     expect(first.id).not.toBe(second.id);
     expect(list.list().sessions.every((s) => s.tabId !== null)).toBe(true);
+  });
+
+  test('two starts at once both end up in the saved file', async () => {
+    // given
+    const { list } = setup(dir);
+    // when
+    await Promise.all([list.start('DIG', 'first'), list.start('DIG', 'second')]);
+    // then
+    const saved = await loadSessionList('beta.json', dir);
+    expect(saved.sessions.map((s) => s.name).toSorted()).toEqual(['Beta: first', 'Beta: second']);
+    expect(list.list().sessions).toHaveLength(2);
   });
 
   test('resume of an open session reuses its tab and marks it current', async () => {
@@ -151,6 +163,22 @@ describe('ListedSessions', () => {
     expect(tab?.id).toBe('tab-a');
   });
 
+  test('open skips and logs a session that fails to reopen', async () => {
+    // given
+    const sessions = [session('b', 'tab-b', 2), session('a', 'tab-a', 1)];
+    const { list, openListed, logger } = setup(dir, { ...EMPTY_LIST, current: 'a', sessions });
+    openListed.mockRejectedValueOnce(new Error('starting session: spawn failed'));
+    // when
+    const tab = await list.open('DIG');
+    // then
+    expect(tab?.id).toBe('tab-a');
+    expect(logger.warn).toHaveBeenCalledWith('session', 'failed', {
+      operation: 'reopening Beta session',
+      sessionId: 'b',
+      error: 'starting session: spawn failed',
+    });
+  });
+
   test('open with no open session returns null and starts nothing', async () => {
     // given
     const { list, openListed } = setup(dir, { ...EMPTY_LIST, sessions: [session('a', null, 1, 2)] });
@@ -193,5 +221,18 @@ describe('ListedSessions', () => {
     await expect(start).rejects.toThrow('starting session: spawn failed');
     expect(await loadSessionList('beta.json', dir)).toEqual(EMPTY_LIST);
     expect(list.list()).toEqual({ current: 'old', sessions: [old] });
+  });
+
+  test('resume that fails to launch leaves the file unchanged', async () => {
+    // given
+    const closed = session('a', null, 1, 5);
+    const { list, openListed } = setup(dir, { ...EMPTY_LIST, sessions: [closed] });
+    openListed.mockRejectedValueOnce(new Error('starting session: spawn failed'));
+    // when
+    const resume = list.resume('DIG', 'a');
+    // then
+    await expect(resume).rejects.toThrow('starting session: spawn failed');
+    expect(await loadSessionList('beta.json', dir)).toEqual(EMPTY_LIST);
+    expect(list.list()).toEqual({ current: null, sessions: [closed] });
   });
 });
