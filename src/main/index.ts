@@ -346,7 +346,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     kind: 'beta',
     file: 'beta.json',
     label: 'Beta',
-    name: (text) => `Beta: ${text}`,
+    name: (text) => `Vibe: ${text}`,
     ready: betaReady({ runner, config: requireConfig, home }),
     keepMs: null,
     sessions,

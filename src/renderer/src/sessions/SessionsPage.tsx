@@ -85,10 +85,11 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const closed = list.sessions.filter((s) => tabOf(s) === undefined);
   const row = (session: ListedSession) => {
     const tab = tabOf(session);
+    const name = session.name.replace(/^Beta: /, 'Vibe: ');
     return (
-      <div key={session.sessionId} className={styles.session}>
+      <div key={session.sessionId} className={styles.session} data-open={tab !== undefined}>
         <Button
-          label={session.name}
+          label={name}
           hint={hint(session)}
           current={session.sessionId === active?.sessionId}
           disabled={busy}
@@ -99,7 +100,9 @@ export function SessionsPage({ kind, active, tabs }: Props) {
           }}
         />
         {tab !== undefined && (
-          <Button label="Close" ariaLabel={`Close ${session.name}`} onClick={() => void closeTab(tab.id, false)} />
+          <span className={styles.close}>
+            <Button label="Close" ariaLabel={`Close ${name}`} onClick={() => void closeTab(tab.id, false)} />
+          </span>
         )}
       </div>
     );
@@ -109,7 +112,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
     <div className={styles.tab} data-testid={`${kind}-page`}>
       <nav aria-label={page.nav} className={styles.sessions}>
         <Button
-          label="New session"
+          label={page.start}
           onClick={() => {
             setNaming(true);
           }}

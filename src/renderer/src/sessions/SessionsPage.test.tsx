@@ -16,19 +16,19 @@ function listedTab(id: string, sessionId: string, name: string, kind: ListKind =
   return { id, projectKey: 'BEAR', kind, cardKey: null, sessionId, name, worktreePath: null, worktreePaths: [] };
 }
 
-const second = listedTab('tab-2', 'b-2', 'Beta: second');
-const third = listedTab('tab-3', 'b-3', 'Beta: third');
+const second = listedTab('tab-2', 'b-2', 'Vibe: second');
+const third = listedTab('tab-3', 'b-3', 'Vibe: third');
 
 const sessions: ListedSession[] = [
-  { sessionId: 'b-3', name: 'Beta: third', startedAt: Date.UTC(2026, 11, 19, 12), tabId: 'tab-3', closedAt: null },
-  { sessionId: 'b-2', name: 'Beta: second', startedAt: Date.UTC(2026, 11, 18, 12), tabId: 'tab-2', closedAt: null },
+  { sessionId: 'b-3', name: 'Vibe: third', startedAt: Date.UTC(2026, 11, 19, 12), tabId: 'tab-3', closedAt: null },
+  { sessionId: 'b-2', name: 'Vibe: second', startedAt: Date.UTC(2026, 11, 18, 12), tabId: 'tab-2', closedAt: null },
   { sessionId: 'b-1', name: 'Beta: first', startedAt: Date.UTC(2026, 11, 17, 12), tabId: null, closedAt: 5 },
 ];
 
 function setup(tabs: Partial<MapleApi['tabs']> = {}, kind: ListKind = 'beta') {
   const sessionList = vi.fn(() => Promise.resolve({ current: 'b-2', sessions }));
-  const startListed = vi.fn(() => Promise.resolve(listedTab('tab-4', 'b-4', 'Beta: fourth')));
-  const resumeListed = vi.fn(() => Promise.resolve(listedTab('tab-1', 'b-1', 'Beta: first')));
+  const startListed = vi.fn(() => Promise.resolve(listedTab('tab-4', 'b-4', 'Vibe: fourth')));
+  const resumeListed = vi.fn(() => Promise.resolve(listedTab('tab-1', 'b-1', 'Vibe: first')));
   fakeMaple({ tabs: { sessionList, startListed, resumeListed, ...tabs } });
   const activate = vi.fn();
   const closeTab = vi.fn(() => Promise.resolve());
@@ -45,12 +45,13 @@ describe('SessionsPage', () => {
     // when
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     // then
-    const current = await within(nav).findByRole('button', { name: /^Beta: second/ });
+    const current = await within(nav).findByRole('button', { name: /^Vibe: second/ });
     expect(current).toHaveAttribute('aria-current', 'true');
     const names = within(nav)
-      .getAllByRole('button', { name: /^Beta:/ })
+      .getAllByRole('button', { name: /^Vibe:/ })
       .map((b) => b.textContent);
-    expect(names).toEqual(['Beta: third', 'Beta: second', 'Beta: first']);
+    expect(names).toEqual(['Vibe: third', 'Vibe: second', 'Vibe: first']);
+    expect(within(nav).getByRole('button', { name: 'New vibe' })).toBeVisible();
     expect(within(nav).getByRole('heading', { name: 'Closed' })).toBeVisible();
     expect(
       within(nav).getByText('Changes land on the beta branch right away. Nothing here is reviewed.'),
@@ -61,7 +62,7 @@ describe('SessionsPage', () => {
     // given
     const { activate, resumeListed } = setup();
     // when
-    await userEvent.click(await screen.findByRole('button', { name: /^Beta: third/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Vibe: third/ }));
     // then
     expect(activate).toHaveBeenCalledWith('tab-3');
     expect(resumeListed).not.toHaveBeenCalled();
@@ -71,7 +72,7 @@ describe('SessionsPage', () => {
     // given
     const { activate, resumeListed } = setup();
     // when
-    await userEvent.click(await screen.findByRole('button', { name: /^Beta: first/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Vibe: first/ }));
     // then
     expect(resumeListed).toHaveBeenCalledWith('beta', 'BEAR', 'b-1');
     await waitFor(() => {
@@ -83,10 +84,10 @@ describe('SessionsPage', () => {
     // given
     const { closeTab } = setup();
     // when
-    await userEvent.click(await screen.findByRole('button', { name: 'Close Beta: third' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Close Vibe: third' }));
     // then
     expect(closeTab).toHaveBeenCalledWith('tab-3', false);
-    expect(screen.queryByRole('button', { name: 'Close Beta: first' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close Vibe: first' })).not.toBeInTheDocument();
   });
 
   test('keeps a pane for every open session and shows only the active one', () => {
@@ -112,7 +113,7 @@ describe('SessionsPage', () => {
   test('New session starts a session in this list and shows it', async () => {
     // given
     const { startListed, activate } = setup({}, 'general');
-    await screen.findByRole('button', { name: /^Beta: first/ });
+    await screen.findByRole('button', { name: /^Vibe: first/ });
     // when
     await userEvent.click(screen.getByRole('button', { name: 'New session' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Session name' }), 'ideas{Enter}');
@@ -138,27 +139,27 @@ describe('SessionsPage', () => {
     // given
     setup({ resumeListed: vi.fn(() => Promise.reject(new Error('resuming Beta session: no VM'))) });
     // when
-    await userEvent.click(await screen.findByRole('button', { name: /^Beta: first/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Vibe: first/ }));
     // then
     expect(await screen.findByText('resuming Beta session: no VM')).toBeVisible();
-    expect(screen.getByRole('button', { name: /^Beta: first/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Vibe: first/ })).toBeEnabled();
   });
 
   test('the rows are disabled and the picked one says Opening… while a resume runs', async () => {
     // given
     setup({ resumeListed: vi.fn(() => new Promise<never>(() => undefined)) });
     // when
-    await userEvent.click(await screen.findByRole('button', { name: /^Beta: first/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Vibe: first/ }));
     // then
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     expect(within(nav).getByRole('button', { name: /Opening…/ })).toBeDisabled();
-    expect(within(nav).getByRole('button', { name: /^Beta: second/ })).toBeDisabled();
+    expect(within(nav).getByRole('button', { name: /^Vibe: second/ })).toBeDisabled();
   });
 
   test('a failed start shows the error', async () => {
     // given
     setup({ startListed: vi.fn(() => Promise.reject(new Error('starting session: no VM'))) });
-    await userEvent.click(screen.getByRole('button', { name: 'New session' }));
+    await userEvent.click(screen.getByRole('button', { name: 'New vibe' }));
     // when
     await userEvent.type(screen.getByRole('textbox', { name: 'Session name' }), 'x{Enter}');
     // then
@@ -168,7 +169,7 @@ describe('SessionsPage', () => {
   test('refetches the list when the open sessions change', async () => {
     // given
     const { sessionList, rerender } = setup();
-    await screen.findByRole('button', { name: /^Beta: first/ });
+    await screen.findByRole('button', { name: /^Vibe: first/ });
     // when
     rerender(<SessionsPage kind="beta" active={second} tabs={[second]} />);
     // then

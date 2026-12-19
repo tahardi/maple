@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { SessionNameForm } from './SessionNameForm';
 import styles from './SessionNameForm.module.css';
 
-function setup(busy = false, prefix: string | null = 'Beta:') {
+function setup(busy = false, prefix: string | null = 'Vibe:') {
   const onStart = vi.fn();
   const onCancel = vi.fn();
   render(<SessionNameForm prefix={prefix} busy={busy} onStart={onStart} onCancel={onCancel} />);
@@ -11,11 +11,11 @@ function setup(busy = false, prefix: string | null = 'Beta:') {
 }
 
 describe('SessionNameForm', () => {
-  test('shows the fixed Beta: prefix before the name box', () => {
+  test('shows the fixed Vibe: prefix before the name box', () => {
     // given
     setup();
     // when
-    const prefix = screen.getByText('Beta:');
+    const prefix = screen.getByText('Vibe:');
     // then
     expect(screen.getByText('Name the new session')).toBeInTheDocument();
     expect(prefix.compareDocumentPosition(screen.getByRole('textbox', { name: 'Session name' }))).toBe(
@@ -28,7 +28,7 @@ describe('SessionNameForm', () => {
     // given
     setup(false, null);
     // when
-    const prefix = screen.queryByText('Beta:');
+    const prefix = screen.queryByText('Vibe:');
     // then
     expect(prefix).not.toBeInTheDocument();
   });

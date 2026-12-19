@@ -19,6 +19,7 @@
 }
 
 .session {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -47,8 +48,19 @@
   min-height: 0;
 }
 
-.session > button + button {
-  align-self: flex-end;
+.session[data-open='true'] > button {
+  padding-right: calc(var(--space-6) * 2 + var(--space-4));
+}
+
+.close {
+  position: absolute;
+  top: 2px;
+  right: var(--space-1);
+}
+
+.close button {
+  padding: 0 var(--space-1);
+  font-size: var(--font-xs);
 }
 
 .heading {
