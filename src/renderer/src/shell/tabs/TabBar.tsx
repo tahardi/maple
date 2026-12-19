@@ -164,7 +164,7 @@ export function TabBar() {
       {closing && (
         <ConfirmDialog
           title="Close tab"
-          body={`${tabLabel(closing)} is still working. Close anyway?`}
+          body={`${closing.name ?? tabLabel(closing)} is still working. Close anyway?`}
           confirmLabel="Close"
           danger
           onConfirm={() => void closeTab(closing.id, true)}

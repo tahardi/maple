@@ -632,7 +632,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
           appLogger.info('app', 'merging main into beta', { projectKey });
           const main = await betaTip(defaultRunner, MAPLE_REPO, 'main').then(
             (sha) => `Merge main ${sha.slice(0, 7)}`,
-            () => 'Merge main',
+            (err: unknown) => {
+              appLogger.warn('app', 'failed', { operation: 'readMainTip', error: errorText(err) });
+              return 'Merge main';
+            },
           );
           const tab = await beta.start(projectKey, main, MERGE_MAIN_ASK);
           stopMergeWatch();

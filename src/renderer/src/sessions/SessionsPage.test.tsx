@@ -2,7 +2,7 @@ import type { MapleApi } from '@shared/api/mapleApi';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import type { ListedSession } from '@shared/types/sessionList/listedSession';
 import type { TabState } from '@shared/types/tabs/tabState';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
@@ -88,6 +88,42 @@ describe('SessionsPage', () => {
     // then
     expect(closeTab).toHaveBeenCalledWith('tab-3', false);
     expect(screen.queryByRole('button', { name: 'Close Vibe: first' })).not.toBeInTheDocument();
+  });
+
+  test('Close shows Closing… while it runs and the error when it fails', async () => {
+    // given
+    let fail: (err: Error) => void = () => undefined;
+    const { closeTab } = setup();
+    closeTab.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Close Vibe: third' }));
+    const closing = screen.getByRole('button', { name: 'Close Vibe: third' });
+    fail(new Error('closing tab: tmux is gone'));
+    // then
+    expect(closing).toHaveTextContent('Closing…');
+    expect(closing).toBeDisabled();
+    expect(await screen.findByText('closing tab: tmux is gone')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Close Vibe: third' })).toBeEnabled();
+  });
+
+  test('each row shows its status and start date, and a closed row its date alone', async () => {
+    // given
+    const base = { sessionAlive: true, exitCode: null, resumeFailed: false, sync: null };
+    setup();
+    // when
+    act(() => {
+      useMaple.setState({ statuses: { 'tab-3': { ...base, tabId: 'tab-3', dot: 'waiting' } } });
+    });
+    // then
+    const third = await screen.findByRole('button', { name: /^Vibe: third/ });
+    const first = screen.getByRole('button', { name: /^Vibe: first/ });
+    expect(third).toHaveAccessibleDescription(`Needs you · ${new Date(sessions[0].startedAt).toLocaleDateString()}`);
+    expect(first).toHaveAccessibleDescription(new Date(sessions[2].startedAt).toLocaleDateString());
   });
 
   test('keeps a pane for every open session and shows only the active one', () => {

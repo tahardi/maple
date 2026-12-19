@@ -275,6 +275,16 @@ describe('TabBar', () => {
     expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveAttribute('data-variant', 'danger');
   });
 
+  test('the Close tab confirm names the listed session that will end', () => {
+    // given
+    const vibe = { ...tab('b1', 'BEAR', 'beta', null), name: 'Vibe: one' };
+    useMaple.setState({ tabs: [...useMaple.getState().tabs, vibe], confirmClose: 'b1' });
+    // when
+    render(<TabBar />);
+    // then
+    expect(screen.getByRole('dialog')).toHaveTextContent('Vibe: one is still working. Close anyway?');
+  });
+
   test('clicking Vault again clears the failure', async () => {
     // given
     const openVault = vi
