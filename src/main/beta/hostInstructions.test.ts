@@ -104,6 +104,45 @@ describe('hostInstructions', () => {
     expect(got).toEqual({ instructions: SHA, main: 'c'.repeat(40) });
   });
 
+  test('takes install.sh and the beta worktree from the configured worktrees folder', async () => {
+    // given
+    const run = runner();
+    const target = hostInstructions(run, () => '/srv/code/wts', home);
+    // when
+    await target.installBeta(SHA);
+    await target.restoreMain();
+    // then
+    expect(run.mock.calls.map(([cmd, args]) => [cmd, ...args])).toEqual([
+      ['git', '-C', '/srv/code/wts/dotclaude-beta', 'fetch', 'origin', 'beta'],
+      ['bash', '/srv/code/dotclaude/install.sh', 'desktop-instructions', '/srv/code/wts/dotclaude-beta', SHA],
+      ['bash', '/srv/code/dotclaude/install.sh', 'desktop'],
+    ]);
+  });
+
+  test.each([
+    { name: 'an empty file', text: '\n' },
+    { name: 'a file that is not a sha', text: 'main/../../x\n' },
+  ])('readCommits gives null for $name', async ({ text }) => {
+    // given
+    await mkdir(join(home, '.claude'));
+    await writeFile(join(home, '.claude/instructions-commit'), text);
+    const target = hostInstructions(runner(), () => '~/Documents/code/wts', home);
+    // when
+    const got = await target.readCommits();
+    // then
+    expect(got.instructions).toBeNull();
+  });
+
+  test('readCommits throws when a commit file cannot be read', async () => {
+    // given
+    await mkdir(join(home, '.claude/instructions-commit'), { recursive: true });
+    const target = hostInstructions(runner(), () => '~/Documents/code/wts', home);
+    // when
+    const got = target.readCommits();
+    // then
+    await expect(got).rejects.toThrow('EISDIR');
+  });
+
   test('readCommits gives null for a missing file', async () => {
     // given
     await mkdir(join(home, '.claude'));

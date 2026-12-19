@@ -42,4 +42,16 @@ describe('betaTip', () => {
     // then
     await expect(got).rejects.toThrow('reading tahardi/dotclaude beta tip: empty answer');
   });
+
+  test.each(['abc123\n', `${'A'.repeat(40)}\n`, '--upload-pack=x\n', `${SHA} extra\n`])(
+    'throws on output that is not a sha: %j',
+    async (stdout) => {
+      // given
+      const run = runner({ code: 0, stdout });
+      // when
+      const got = betaTip(run, DOTCLAUDE_REPO);
+      // then
+      await expect(got).rejects.toThrow('reading tahardi/dotclaude beta tip: unreadable sha');
+    },
+  );
 });

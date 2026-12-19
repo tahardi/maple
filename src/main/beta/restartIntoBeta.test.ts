@@ -13,12 +13,13 @@ function setup(over: { install?: () => Promise<void>; build?: () => Promise<void
     order.push(`gh ${args[1]}`);
     return Promise.resolve({ code: 0, stdout: `${SHA}\n`, stderr: '' });
   });
+  const installBeta = vi.fn((sha: string) => {
+    order.push(`install ${sha}`);
+    return (over.install ?? (() => Promise.resolve()))();
+  });
   const target: InstructionsTarget = {
     readCommits: () => Promise.resolve({ instructions: null, main: null }),
-    installBeta: vi.fn((sha: string) => {
-      order.push(`install ${sha}`);
-      return (over.install ?? (() => Promise.resolve()))();
-    }),
+    installBeta,
     restoreMain: () => Promise.resolve(),
   };
   const build = vi.fn(() => {
@@ -29,7 +30,7 @@ function setup(over: { install?: () => Promise<void>; build?: () => Promise<void
     order.push('relaunch');
   });
   const deps = { run, target, worktreesDir: '~/Documents/code/wts', home: '/h', build, relaunch };
-  return { deps, order, build, relaunch };
+  return { deps, order, build, relaunch, installBeta };
 }
 
 describe('restartIntoBeta', () => {
@@ -42,6 +43,19 @@ describe('restartIntoBeta', () => {
     expect(order).toEqual(['gh repos/tahardi/dotclaude/commits/beta', `install ${SHA}`, 'build', 'relaunch']);
     const target = betaTarget('~/Documents/code/wts', '/h');
     expect(relaunch).toHaveBeenCalledWith({ ...target, args: [...target.args, REOPEN_BETA_FLAG] });
+  });
+
+  test('does not install, build or relaunch when reading the beta tip fails', async () => {
+    // given
+    const { deps, build, relaunch, installBeta } = setup();
+    deps.run.mockResolvedValue({ code: 1, stdout: '', stderr: 'HTTP 404' });
+    // when
+    const got = restartIntoBeta(deps);
+    // then
+    await expect(got).rejects.toThrow('reading tahardi/dotclaude beta tip: HTTP 404');
+    expect(installBeta).not.toHaveBeenCalled();
+    expect(build).not.toHaveBeenCalled();
+    expect(relaunch).not.toHaveBeenCalled();
   });
 
   test('does not build or relaunch when the dotclaude install fails', async () => {

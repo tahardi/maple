@@ -115,6 +115,26 @@ describe('watchBeta', () => {
     stop();
   });
 
+  test('logs and keeps polling after reading the dotclaude commit fails', async () => {
+    // given
+    const warn = vi.spyOn(appLogger, 'warn').mockImplementation(() => undefined);
+    const dotclaudeCommit = vi
+      .fn<() => Promise<string | null>>()
+      .mockRejectedValueOnce(new Error('EISDIR'))
+      .mockResolvedValue('def456');
+    const onMoves = vi.fn();
+    // when
+    const stop = watchBeta({ run: runner(), mapleSha: 'abc123', dotclaudeCommit }, onMoves);
+    await vi.advanceTimersByTimeAsync(0);
+    const afterFailure = onMoves.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(BETA_POLL_MS);
+    // then
+    expect(afterFailure).toBe(0);
+    expect(warn).toHaveBeenCalledWith('app', 'failed', { operation: 'watchBeta', error: 'EISDIR' });
+    expect(onMoves).toHaveBeenCalledWith({ maple: 3, dotclaude: 2 });
+    stop();
+  });
+
   test('the stop function ends polling', async () => {
     // given
     const run = runner();

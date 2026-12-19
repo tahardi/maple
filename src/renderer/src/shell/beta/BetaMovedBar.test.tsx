@@ -72,19 +72,32 @@ describe('BetaMovedBar', () => {
     expect(await restart()).toBeDisabled();
   });
 
-  test('a failed restart shows the error and lets Taylor try again', async () => {
+  test('a failed restart shows the error and frees the button', async () => {
+    // given
+    setup(
+      { maple: 1, dotclaude: 0 },
+      vi.fn(() => Promise.reject(new Error('building beta: syntax error'))),
+    );
+    // when
+    await userEvent.click(await restart());
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('building beta: syntax error');
+    expect(await restart()).toBeEnabled();
+  });
+
+  test('Taylor can try again after a failed restart', async () => {
     // given
     const failing = vi
       .fn<() => Promise<void>>()
       .mockRejectedValueOnce(new Error('building beta: syntax error'))
       .mockResolvedValue(undefined);
     setup({ maple: 1, dotclaude: 0 }, failing);
+    await userEvent.click(await restart());
+    await screen.findByRole('alert');
     // when
     await userEvent.click(await restart());
     // then
-    expect(await screen.findByRole('alert')).toHaveTextContent('building beta: syntax error');
-    expect(await restart()).toBeEnabled();
-    await userEvent.click(await restart());
     expect(failing).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
