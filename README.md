@@ -82,7 +82,7 @@ The SSH master socket lives in `$XDG_RUNTIME_DIR`, so its path stays inside the 
 
 `make beta` fetches `origin/beta` into `~/Documents/code/wts/maple-beta`, builds it, and opens it the way the Maple (H) launcher does: with the config in `~/.config/maple` and its sessions on this machine, so it shows your usual tabs and sessions. Quit Maple (H) first: beta and the installed Maple share that config dir, and only one Maple runs per config dir.
 
-The installed Maple is untouched, and the Maple (H) launcher still opens it. Beta runs the beta worktree's own Electron on its build, with no packaging step, and About shows the beta commit. Dependencies reinstall only when `package-lock.json` changed, so later runs start sooner.
+The installed Maple is untouched. Beta runs the beta worktree's own Electron on its build, with no packaging step, and About shows the beta commit. Dependencies reinstall only when `package-lock.json` changed, so later runs start sooner.
 
 Beta runs unreviewed code on the desktop, outside the VM. Beta's commits come from Claude sessions that never went through a card or review, and `make beta` runs beta's own Makefile, npm scripts, and Maple with your desktop's files, Jira and GitHub credentials, and SSH agent. That stays true until beta moves into the VM. Nobody commits in `~/Documents/code/wts/maple-beta`: each run resets it to `origin/beta` and drops any edits there.
 
@@ -98,6 +98,14 @@ make beta \
 ```
 
 To open beta the way Maple (VM) does, pass `beta_config_dir=$HOME/.config/maple-vm beta_env=`.
+
+### Release and beta
+
+The menu at the right end of the tab bar shows which Maple is running: `Release <version>`, or a yellow `Beta · <commit>`. Pick the other one to switch. Picking Beta builds beta with `make beta-build`, then Maple closes and reopens as beta with the same tabs; if the build fails, the release keeps running and shows the error. Picking Release reopens the installed release without building anything. Sessions keep running in tmux and come back after the switch. Beta marks the window with a yellow stripe across the top and a yellow bar at the bottom that says beta runs unreviewed code.
+
+Maple remembers the choice in `state.json`. When the release starts and the saved choice is beta, it reopens straight into the last beta build without rebuilding. If beta won't start, right-click the Maple (H) or Maple (VM) launcher and choose Open Release: it starts the release with `--release`, which skips that redirect.
+
+Beta and the release share `state.json`, a known risk for now. If beta adds a state field, the release drops it the next time it saves. If beta raises the state format version, the release opens with no tabs until you switch back to beta.
 
 ## Tests
 

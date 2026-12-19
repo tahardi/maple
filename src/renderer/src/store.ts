@@ -3,6 +3,7 @@ import type { Fetched } from '@shared/types/app/fetched';
 import type { PreflightProblem } from '@shared/types/app/preflightProblem';
 import type { Unsubscribe } from '@shared/types/app/unsubscribe';
 import type { XenaStatus } from '@shared/types/app/xenaStatus';
+import type { ChannelInfo } from '@shared/types/app/channelInfo';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { KeptTab } from '@shared/types/tabs/keptTab';
@@ -16,6 +17,7 @@ type MapleState = {
   problems: PreflightProblem[];
   warnings: string[];
   xenaStatus: XenaStatus | null;
+  channel: ChannelInfo | null;
   keptTabs: KeptTab[];
   projectKey: string | null;
   tabs: TabState[];
@@ -69,6 +71,7 @@ export const useMaple = create<MapleState>()((set, get) => ({
   problems: [],
   warnings: [],
   xenaStatus: null,
+  channel: null,
   keptTabs: [],
   projectKey: null,
   tabs: [],
@@ -112,17 +115,19 @@ export const useMaple = create<MapleState>()((set, get) => ({
         set({ xenaStatus });
       }),
     ];
-    const [config, problems, warnings, xenaStatus, tabs, statuses, lastProject, seen, keptTabs] = await Promise.all([
-      maple.config.get(),
-      maple.preflight.run(),
-      maple.app.warnings().catch((): string[] => []),
-      maple.app.xenaStatus().catch(() => null),
-      maple.tabs.list().catch((): TabState[] => []),
-      maple.tabs.statuses().catch((): TabStatus[] => []),
-      maple.app.lastProject().catch(() => null),
-      maple.app.seen().catch((): Record<string, Dot> => ({})),
-      maple.app.kept().catch((): KeptTab[] => []),
-    ]);
+    const [config, problems, warnings, xenaStatus, tabs, statuses, lastProject, seen, keptTabs, channel] =
+      await Promise.all([
+        maple.config.get(),
+        maple.preflight.run(),
+        maple.app.warnings().catch((): string[] => []),
+        maple.app.xenaStatus().catch(() => null),
+        maple.tabs.list().catch((): TabState[] => []),
+        maple.tabs.statuses().catch((): TabStatus[] => []),
+        maple.app.lastProject().catch(() => null),
+        maple.app.seen().catch((): Record<string, Dot> => ({})),
+        maple.app.kept().catch((): KeptTab[] => []),
+        maple.app.channel().catch(() => null),
+      ]);
     const keys = config.data?.projects.map((p) => p.jiraKey) ?? [];
     const live = get();
     const current = { ...Object.fromEntries(statuses.map((s) => [s.tabId, s])), ...live.statuses };
@@ -135,6 +140,7 @@ export const useMaple = create<MapleState>()((set, get) => ({
       warnings,
       xenaStatus: get().xenaStatus ?? xenaStatus,
       keptTabs,
+      channel,
       tabs,
       statuses: current,
       since: { ...Object.fromEntries(statuses.map((s) => [s.tabId, Date.now()])), ...live.since },

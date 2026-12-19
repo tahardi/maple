@@ -1,0 +1,139 @@
+import type { Channel } from '@shared/types/app/channel';
+import { useCallback, useRef, useState } from 'react';
+import { useMaple } from '@renderer/store';
+import { ConfirmDialog } from '@renderer/shell/ConfirmDialog';
+import { Button } from '@renderer/shell/blocks/Button';
+import { Notice } from '@renderer/shell/blocks/Notice';
+import { useDismiss } from '@renderer/shell/menu/useDismiss';
+import { useMenuKeys } from '@renderer/shell/menu/useMenuKeys';
+import { errorText } from '@shared/errors/errorText';
+import styles from './ChannelMenu.module.css';
+
+const WARNING = "Beta runs unreviewed code on this desktop with your full access. Xena's walls don't cover it.";
+const SESSIONS = "Sessions keep running in this machine's tmux server and come back.";
+
+const ITEMS: readonly { channel: Channel; name: string; detail: string }[] = [
+  { channel: 'release', name: 'Release', detail: 'Reviewed and installed with make install' },
+  { channel: 'beta', name: 'Beta', detail: 'Unreviewed, built from the beta branch' },
+];
+
+const CONFIRM = {
+  release: {
+    title: 'Switch to release',
+    body: `Maple closes and reopens as the installed release. ${SESSIONS}`,
+    confirmLabel: 'Switch to release',
+    busyLabel: 'Switching to release…',
+  },
+  beta: {
+    title: 'Switch to beta',
+    body:
+      `Maple closes and reopens as beta after building it. ${SESSIONS} ` +
+      'Beta runs unreviewed code on this desktop with your full access.',
+    confirmLabel: 'Build and switch to beta',
+    busyLabel: 'Building beta…',
+  },
+} as const;
+
+export function ChannelMenu() {
+  const info = useMaple((s) => s.channel);
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState<Channel | null>(null);
+  const [switching, setSwitching] = useState<Channel | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => {
+    setOpen(false);
+  }, []);
+  useDismiss(root, open, close);
+  const onKeyDown = useMenuKeys(menu, open);
+
+  if (info === null) {
+    return null;
+  }
+  const label = info.channel === 'beta' ? `Beta · ${info.sha}` : `Release ${info.version}`;
+  const switchTo = (to: Channel) => {
+    setConfirming(null);
+    setSwitching(to);
+    setError(null);
+    window.maple.app.switchChannel(to).catch((err: unknown) => {
+      setSwitching(null);
+      setError(errorText(err));
+    });
+  };
+
+  return (
+    <div ref={root} className={styles.channel} data-channel={info.channel}>
+      <Button
+        label={label}
+        haspopup="menu"
+        expanded={open}
+        busy={switching !== null}
+        busyLabel={switching === null ? undefined : CONFIRM[switching].busyLabel}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      />
+      {open && (
+        <div ref={menu} role="menu" className={styles.panel} onKeyDown={onKeyDown}>
+          {ITEMS.map((item) => {
+            const current = item.channel === info.channel;
+            const unavailable = !current && !info.switchable;
+            const reasonId = `channel-reason-${item.channel}`;
+            return (
+              <div key={item.channel}>
+                <button
+                  role="menuitemradio"
+                  aria-checked={current}
+                  disabled={unavailable}
+                  aria-describedby={unavailable ? reasonId : undefined}
+                  className={styles.row}
+                  onClick={() => {
+                    close();
+                    if (!current) {
+                      setConfirming(item.channel);
+                    }
+                  }}
+                >
+                  <span>{item.name}</span>
+                  <span className={styles.detail}>{item.detail}</span>
+                </button>
+                {unavailable && info.reason !== null && (
+                  <p id={reasonId} className={styles.reason}>
+                    {info.reason}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+          <Notice tone="warning">{WARNING}</Notice>
+        </div>
+      )}
+      {error !== null && (
+        <div className={styles.error}>
+          <Notice
+            tone="danger"
+            onDismiss={() => {
+              setError(null);
+            }}
+          >
+            {error}
+          </Notice>
+        </div>
+      )}
+      {confirming !== null && (
+        <ConfirmDialog
+          title={CONFIRM[confirming].title}
+          body={CONFIRM[confirming].body}
+          confirmLabel={CONFIRM[confirming].confirmLabel}
+          onConfirm={() => {
+            switchTo(confirming);
+          }}
+          onCancel={() => {
+            setConfirming(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}

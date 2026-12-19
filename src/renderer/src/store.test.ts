@@ -1,6 +1,7 @@
 import type { MapleApi } from '@shared/api/mapleApi';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { XenaStatus } from '@shared/types/app/xenaStatus';
+import type { ChannelInfo } from '@shared/types/app/channelInfo';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { KeptTab } from '@shared/types/tabs/keptTab';
 import type { TabState } from '@shared/types/tabs/tabState';
@@ -26,6 +27,15 @@ const status = (tabId: string, dot: TabStatus['dot']): TabStatus => ({
   resumeFailed: false,
   sync: null,
 });
+
+const BETA: ChannelInfo = {
+  channel: 'beta',
+  version: '0.1.0',
+  sha: 'abc1234',
+  built: '2026-12-19T10:00:00.000Z',
+  switchable: true,
+  reason: null,
+};
 
 const keptTab = (id: string, reason: string): KeptTab => ({ tab: tab(id, 'DIG'), reason });
 
@@ -337,6 +347,22 @@ describe('useMaple', () => {
     await loading;
     // then
     expect(useMaple.getState().xenaStatus).toEqual(pushed);
+  });
+
+  test.each<{ name: string; channel: () => Promise<ChannelInfo>; want: ChannelInfo | null }>([
+    { name: 'the channel info', channel: () => Promise.resolve(BETA), want: BETA },
+    {
+      name: 'null when reading it fails',
+      channel: () => Promise.reject(new Error('reading channel: boom')),
+      want: null,
+    },
+  ])('init loads $name', async ({ channel, want }) => {
+    // given
+    setup(undefined, { channel });
+    // when
+    await useMaple.getState().init();
+    // then
+    expect(useMaple.getState().channel).toEqual(want);
   });
 
   test('init loads the kept tabs', async () => {

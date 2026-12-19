@@ -7,6 +7,7 @@ import { ProjectMenu } from '@renderer/shell/ProjectMenu';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import { Dialog } from '@renderer/shell/blocks/Dialog';
 import { BetaNameForm } from '@renderer/beta/BetaNameForm';
+import { ChannelMenu } from '@renderer/shell/channel/ChannelMenu';
 import styles from './TabBar.module.css';
 import { tabLabel } from './tabLabel';
 import { useTabKeys } from './useTabKeys';
@@ -165,6 +166,7 @@ export function TabBar() {
         {cardItems.map(renderItem)}
       </div>
       {pinnedError !== null && <Notice tone="danger">{pinnedError}</Notice>}
+      <ChannelMenu />
       {naming && (
         <Dialog
           title="New Beta session"

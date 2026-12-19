@@ -129,6 +129,11 @@ define launcher
     'StartupWMClass=maple' \
     'Terminal=false' \
     'Categories=Development;' \
+    'Actions=open-release;' \
+    '' \
+    '[Desktop Action open-release]' \
+    'Name=Open Release' \
+    'Exec=$(login_shell) -ic "$(3) exec $(app_dir)/maple --ozone-platform=x11 --release"' \
     > $(apps_dir)/$(1).desktop
 endef
 
