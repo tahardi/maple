@@ -87,7 +87,7 @@ export function TabBar() {
     {
       key: 'beta',
       id: null,
-      label: 'Vibemode',
+      label: 'Vibe',
       dot: betaTab ? dotOf(betaTab.id) : undefined,
       sync: null,
       selected: betaTab !== undefined && betaTab.id === activeTabId,

@@ -129,7 +129,7 @@ describe('notifyTab', () => {
       name: 'a beta tab',
       tab: { ...cardTab, kind: 'beta', cardKey: null, name: 'Beta: fix tabs' },
       title: 'Beta: fix tabs needs you',
-      body: 'Vibemode',
+      body: 'Vibe',
     },
   ])('shows a notification for $name', ({ tab, title, body = 'Dig Days' }) => {
     // given

@@ -52,7 +52,7 @@ export function ChannelMenu() {
   if (info === null) {
     return null;
   }
-  const label = info.channel === 'beta' ? `Vibemode · ${info.sha}` : `Release ${info.version}`;
+  const label = info.channel === 'beta' ? `Vibe · ${info.sha}` : `Release ${info.version}`;
   const switchTo = (to: Channel) => {
     setConfirming(null);
     setSwitching(to);

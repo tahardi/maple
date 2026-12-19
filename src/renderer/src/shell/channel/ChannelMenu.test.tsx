@@ -17,7 +17,7 @@ function setup(info: ChannelInfo, switchChannel = vi.fn(() => Promise.resolve())
   return { switchChannel, channel };
 }
 
-const trigger = () => screen.getByRole('button', { name: /^(Release|Vibemode)/ });
+const trigger = () => screen.getByRole('button', { name: /^(Release|Vibe)/ });
 
 describe('ChannelMenu', () => {
   test('labels the button Release 0.1.0 on a release build', () => {
@@ -27,11 +27,11 @@ describe('ChannelMenu', () => {
     expect(trigger()).toHaveTextContent('Release 0.1.0');
   });
 
-  test('labels the button Vibemode · abc1234 on a beta build', () => {
+  test('labels the button Vibe · abc1234 on a beta build', () => {
     // when
     setup(BETA);
     // then
-    expect(trigger()).toHaveTextContent('Vibemode · abc1234');
+    expect(trigger()).toHaveTextContent('Vibe · abc1234');
   });
 
   test('shows the beta warning as text in the open menu', async () => {
