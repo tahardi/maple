@@ -86,6 +86,7 @@ import { loadState, saveState } from '@main/app/state/state';
 import { betaReady } from '@main/beta/betaReady';
 import { ListedSessions } from '@main/sessionList/ListedSessions';
 import { EMPTY_LIST, loadSessionList, type SessionListFile } from '@main/sessionList/sessionListFile';
+import { renameBetaSessions } from '@main/sessionList/renameBetaSessions';
 import { createStateStore } from '@main/app/state/stateStore';
 import { createConfigGate } from '@main/app/config/configGate';
 import { StartQueue } from '@main/sessions/StartQueue';
@@ -106,7 +107,7 @@ import { errorText } from '@shared/errors/errorText';
 
 let mainWindow: BrowserWindow | null = null;
 
-const GENERAL_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+const KEEP_CLOSED_MS = 7 * 24 * 60 * 60 * 1000;
 
 const runCommand: RunCommand = (cmd, args, timeoutMs) =>
   new Promise((resolve) => {
@@ -366,10 +367,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     label: 'Beta',
     name: (text) => `Vibe: ${text}`,
     ready: betaReady({ runner, config: requireConfig, home }),
-    keepMs: null,
+    keepMs: KEEP_CLOSED_MS,
     sessions,
     dir: configDir(),
-    initial: await loadList('beta.json'),
+    initial: renameBetaSessions(await loadList('beta.json')),
     uuid: randomUUID,
     now: Date.now,
   });
@@ -377,9 +378,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     kind: 'general',
     file: 'sessions.json',
     label: 'general',
-    name: (text) => text,
+    name: (text) => `Session: ${text}`,
     ready: () => Promise.resolve(null),
-    keepMs: GENERAL_KEEP_MS,
+    keepMs: KEEP_CLOSED_MS,
     sessions,
     dir: configDir(),
     initial: await loadList('sessions.json'),

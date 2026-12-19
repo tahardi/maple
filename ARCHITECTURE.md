@@ -113,16 +113,16 @@ fetch run a command. When one fails, the rest are still created, and the session
 under `/card KEY` in its first message. A failure to read the card is only logged. The session then enters the worktree
 with Claude Code's worktree tool, which makes its git metadata writable.
 
-**Listed sessions.** The Vibe and Sessions pinned pages each list Claude sessions that belong to no card: Beta
+**Listed sessions.** The Vibes and Sessions pinned pages each list Claude sessions that belong to no card: Beta
 sessions (kind `beta`, in `beta.json`) and general sessions (kind `general`, in `sessions.json`).
 `src/main/sessionList/ListedSessions.ts` keeps each list. Every open session in a list has its own tab id, tab, and
 `maple-<tabId>` tmux session, so sessions in one list run side by side, and picking one in the list only shows its
 pane. Close on a row ends that session's tmux session and records when it closed. Listed tabs are never in
 `state.json`; the list file keeps each session's tab id so a relaunch reattaches to the same tmux session. At launch
-Maple reopens every open general session, and `--reopen-beta` reopens every open Beta session. The Sessions page shows
-general sessions closed in the last seven days and forgets older ones. Saved `Beta:` names show as `Vibe:` in the list.
-General sessions start in the home directory with no prompt. Before every Beta start or resume,
-`src/main/beta/betaReady.ts` creates the session's own worktrees, `<worktreesDir>/maple-beta-<id>` and
+Maple reopens every open general session, and `--reopen-beta` reopens every open Beta session. Both pages show sessions
+closed in the last seven days and forget older ones. At launch Maple renames saved `Beta:` sessions to `Vibe:`.
+New general sessions are named `Session: <text>` and start in the home directory with no prompt. Before every Beta
+start or resume, `src/main/beta/betaReady.ts` creates the session's own worktrees, `<worktreesDir>/maple-beta-<id>` and
 `<worktreesDir>/dotclaude-beta-<id>` where `<id>` is the first eight characters of the session id, on local branch
 `beta-<id>` from `origin/beta`, from the `maple` and `dotclaude` repos next to `worktreesDir`. Beta sessions run on the
 host desktop in 1.0, the same machine as `make beta`, whose build worktree `<worktreesDir>/maple-beta` is detached and
@@ -296,7 +296,7 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 
 - **Auto-sync**: Maple's check that the active card tab's open PR conflicts with main, after which it asks Claude to
   merge main. See sync state.
-- **Beta session**: a listed session on the Vibe page that changes Maple and dotclaude on the `beta` branch with
+- **Beta session**: a listed session on the Vibes page that changes Maple and dotclaude on the `beta` branch with
   no card or PR. Beta sessions are named `Vibe: …`.
 - **Card**: a Jira issue, such as `MPL-277`. A card tab runs one Claude session for one card.
 - **Channel**: which Maple build runs, `release` or `beta`, stamped into `build.json` at build time from

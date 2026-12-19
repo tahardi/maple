@@ -75,8 +75,8 @@ const palette = [
   ['--space-3', '12px'],
   ['--space-4', '16px'],
   ['--space-6', '24px'],
-  ['--radius-sm', '4px'],
-  ['--radius-md', '6px'],
+  ['--radius-sm', '6px'],
+  ['--radius-md', '10px'],
   ['--radius-full', '999px'],
   ['--z-menu', '100'],
   ['--z-dialog', '200'],
@@ -342,6 +342,7 @@ describe('theme', () => {
     // then
     expect(paths).toEqual([
       './App.module.css',
+      './sessions/SessionsPage.module.css',
       './shell/blocks/Badge.module.css',
       './shell/blocks/Notice.module.css',
       './shell/channel/BetaStatusBar.module.css',
@@ -426,7 +427,21 @@ describe('theme', () => {
 
     // then
     expect(disabled).toMatch(/background:\s*transparent/);
-    expect(disabled).toMatch(/border-color:\s*var\(--border\)/);
+    expect(disabled).toMatch(/border-color:\s*var\(--divider\)/);
+  });
+
+  test('a button is filled with a soft edge and roomy padding', () => {
+    // given
+    const css = theme;
+
+    // when
+    const button = /:where\(button\)\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+
+    // then
+    expect(button).toContain('background: var(--surface)');
+    expect(button).toContain('border: 1px solid var(--divider)');
+    expect(button).toContain('border-radius: var(--radius-md)');
+    expect(button).toContain('padding: var(--space-1) var(--space-3)');
   });
 
   test('filled buttons change on hover', () => {

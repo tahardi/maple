@@ -41,6 +41,7 @@
 .active {
   background: var(--bg);
   color: var(--text-strong);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
 }
 .dot {
   position: relative;
