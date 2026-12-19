@@ -608,7 +608,7 @@ describe('registerTabs', () => {
     expect(got).toEqual({ closed: true, needsConfirm: false });
     expect(general.closed).toHaveBeenCalledWith('t1');
     expect(logger.warn).toHaveBeenCalledWith('session', 'failed', {
-      operation: 'recording a closed session',
+      operation: 'recordClosedSession',
       tabId: 't1',
       error: 'writing sessions: disk full',
     });

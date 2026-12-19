@@ -28,6 +28,7 @@ export function TabBar() {
   const cancelClose = useMaple((s) => s.cancelClose);
   const vaultDir = useMaple((s) => s.config?.data?.vaultDir ?? null);
   const [pinnedError, setPinnedError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const page = useMaple((s) => s.page);
   const pageTabs = useMaple((s) => s.pageTabs);
   const openPage = useMaple((s) => s.openPage);
@@ -167,7 +168,21 @@ export function TabBar() {
           body={`${closing.name ?? tabLabel(closing)} is still working. Close anyway?`}
           confirmLabel="Close"
           danger
-          onConfirm={() => void closeTab(closing.id, true)}
+          busy={confirming}
+          busyLabel="Closing…"
+          onConfirm={() => {
+            setConfirming(true);
+            setPinnedError(null);
+            closeTab(closing.id, true).then(
+              () => {
+                setConfirming(false);
+              },
+              (err: unknown) => {
+                setConfirming(false);
+                setPinnedError(errorText(err));
+              },
+            );
+          }}
           onCancel={cancelClose}
         />
       )}

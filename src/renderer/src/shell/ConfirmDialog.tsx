@@ -6,11 +6,22 @@ type ConfirmDialogProps = {
   body: string;
   confirmLabel: string;
   danger?: boolean;
+  busy?: boolean;
+  busyLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
-export function ConfirmDialog({ title, body, confirmLabel, danger, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  title,
+  body,
+  confirmLabel,
+  danger,
+  busy,
+  busyLabel,
+  onConfirm,
+  onCancel,
+}: ConfirmDialogProps) {
   return (
     <Dialog title={title} onClose={onCancel}>
       <p className={styles.body}>{body}</p>
@@ -18,8 +29,8 @@ export function ConfirmDialog({ title, body, confirmLabel, danger, onConfirm, on
         <button onClick={onCancel} data-autofocus>
           Cancel
         </button>
-        <button onClick={onConfirm} data-variant={danger === true ? 'danger' : 'primary'}>
-          {confirmLabel}
+        <button onClick={onConfirm} disabled={busy === true} data-variant={danger === true ? 'danger' : 'primary'}>
+          {busy === true ? (busyLabel ?? confirmLabel) : confirmLabel}
         </button>
       </div>
     </Dialog>

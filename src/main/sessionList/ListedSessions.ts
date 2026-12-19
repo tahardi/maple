@@ -97,14 +97,15 @@ export class ListedSessions {
   }
 
   async closed(tabId: string): Promise<void> {
-    if (!this.file.sessions.some((s) => s.tabId === tabId)) {
-      return;
-    }
     const now = this.deps.now();
-    await this.save((file) => ({
-      current: file.current,
-      sessions: file.sessions.map((s) => (s.tabId === tabId ? { ...s, tabId: null, closedAt: now } : s)),
-    }));
+    await this.save((file) =>
+      file.sessions.some((s) => s.tabId === tabId)
+        ? {
+            current: file.current,
+            sessions: file.sessions.map((s) => (s.tabId === tabId ? { ...s, tabId: null, closedAt: now } : s)),
+          }
+        : null,
+    );
   }
 
   private launch(
@@ -131,9 +132,13 @@ export class ListedSessions {
     return sessions.filter((s) => s.closedAt === null || s.closedAt >= since);
   }
 
-  private save(change: (file: SessionList) => SessionList): Promise<void> {
+  private save(change: (file: SessionList) => SessionList | null): Promise<void> {
     const run = this.saving.then(async () => {
-      const { current, sessions } = change(this.file);
+      const changed = change(this.file);
+      if (changed === null) {
+        return;
+      }
+      const { current, sessions } = changed;
       const next: SessionListFile = { version: 1, current, sessions: this.kept(sessions) };
       await saveSessionList(this.deps.file, next, this.deps.dir);
       this.file = next;

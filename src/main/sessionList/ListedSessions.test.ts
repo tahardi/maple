@@ -199,6 +199,30 @@ describe('ListedSessions', () => {
     expect((await loadSessionList('beta.json', dir)).sessions[0]).toEqual(session('a', null, 1, 10 * DAY));
   });
 
+  test('closed while its start is still saving still marks the session closed', async () => {
+    // given
+    let launched: (tab: TabState) => void = () => undefined;
+    const { list, openListed } = setup(dir);
+    openListed.mockImplementationOnce(
+      () =>
+        new Promise<TabState>((resolve) => {
+          launched = resolve;
+        }),
+    );
+    const start = list.start('DIG', 'x');
+    await vi.waitFor(() => {
+      expect(openListed).toHaveBeenCalled();
+    });
+    // when
+    launched(listedTab('uuid-1', 'beta', { sessionId: 'uuid-2', name: 'Beta: x', resume: false, prompt: null }));
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.all([start, list.closed('uuid-1')]);
+    // then
+    const saved = await loadSessionList('beta.json', dir);
+    expect(saved.sessions.map((s) => [s.sessionId, s.tabId, s.closedAt])).toEqual([['uuid-2', null, 10 * DAY]]);
+  });
+
   test('a keep window hides and drops sessions closed before it', async () => {
     // given
     const sessions = [session('new', null, 3, 9 * DAY), session('old', null, 1, 2 * DAY), session('a', 'tab', 0)];

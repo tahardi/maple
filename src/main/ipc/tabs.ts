@@ -69,7 +69,7 @@ export function registerTabs(
     terminals.closeTab(tabId);
     for (const list of Object.values(lists)) {
       await list.closed(tabId).catch((err: unknown) => {
-        logger.warn('session', 'failed', { operation: 'recording a closed session', tabId, error: errorText(err) });
+        logger.warn('session', 'failed', { operation: 'recordClosedSession', tabId, error: errorText(err) });
       });
     }
     if (tab?.review === true && tab.cardKey !== null) {
