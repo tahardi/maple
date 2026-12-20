@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import log from 'electron-log/node';
@@ -143,14 +143,18 @@ describe('logFailure', () => {
 type PackageLookup = { dependencies: { externalApi: { getAppPackageJson: () => unknown } } };
 
 describe('startLogging', () => {
-  afterEach(() => {
+  let dir = '';
+
+  afterEach(async () => {
+    log.transports.file.level = false;
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
+    await rm(dir, { recursive: true, force: true });
   });
 
   test('writes main.log when no package.json names the app', async () => {
     // given
-    const dir = await mkdtemp(join(tmpdir(), 'maple-log-'));
+    dir = await mkdtemp(join(tmpdir(), 'maple-log-'));
     vi.stubEnv('MAPLE_CONFIG_DIR', dir);
     const lookup = (log as unknown as PackageLookup).dependencies.externalApi;
     vi.spyOn(lookup, 'getAppPackageJson').mockReturnValue(undefined);
