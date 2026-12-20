@@ -1,4 +1,4 @@
-import type { FieldSpec } from './fieldSpec';
+import type { FieldSpec } from './fields/fieldSpec';
 
 export type SettingGroup = { title: string; about: string; fields: readonly FieldSpec[] };
 

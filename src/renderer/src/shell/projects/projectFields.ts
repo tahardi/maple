@@ -1,4 +1,4 @@
-import type { FieldSpec } from '../settings/fieldSpec';
+import type { FieldSpec } from '../settings/fields/fieldSpec';
 
 export const PROJECT_FIELDS: readonly FieldSpec[] = [
   { key: 'name', label: 'Name', kind: 'text', placeholder: 'Anchorhold' },

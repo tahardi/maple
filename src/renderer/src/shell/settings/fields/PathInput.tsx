@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
-import { Button } from '../blocks/Button';
-import styles from './SettingsDialog.module.css';
+import { Button } from '../../blocks/Button';
+import styles from '../SettingsDialog.module.css';
 
 type PathInputProps = {
   id: string;

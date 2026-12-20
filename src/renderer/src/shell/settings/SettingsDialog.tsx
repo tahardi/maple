@@ -1,12 +1,13 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@shared/errors/errorText';
 import { DEFAULT_ACTIONS } from '@shared/prompts/defaultActions';
-import { Badge } from '../blocks/Badge';
 import { Button } from '../blocks/Button';
 import { Dialog } from '../blocks/Dialog';
 import { Notice } from '../blocks/Notice';
-import { ListEditor } from './ListEditor';
-import { RecordFields } from './RecordFields';
+import { AnchorholdSettings } from './anchorhold/AnchorholdSettings';
+import { ListEditor } from './fields/ListEditor';
+import { SettingsGroup } from './SettingsGroup';
+import { RecordFields } from './fields/RecordFields';
 import { ACTION_FIELDS, REMOTE_FIELDS, SETTING_GROUPS, TRANSCRIBER_FIELDS } from './settingGroups';
 import styles from './SettingsDialog.module.css';
 
@@ -24,50 +25,56 @@ function without(raw: Raw, key: string): Raw {
   return Object.fromEntries(Object.entries(raw).filter(([k]) => k !== key));
 }
 
-function Group({
-  title,
-  about,
-  sensitive,
-  children,
-}: {
-  title: string;
-  about: ReactNode;
-  sensitive?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <section className={styles.group}>
-      <h3>
-        {title} {sensitive === true && <Badge tone="warning">Asks for your password</Badge>}
-      </h3>
-      <p className={styles.note}>{about}</p>
-      {children}
-    </section>
-  );
-}
-
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [draft, setDraft] = useState<Raw | null>(null);
+  const [anchorhold, setAnchorhold] = useState<Raw | null>(null);
+  const [anchorholdError, setAnchorholdError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reindexing, setReindexing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const loaded = useRef({ maple: '', anchorhold: '' });
 
   useEffect(() => {
     void window.maple.config.raw().then((result) => {
+      loaded.current.maple = JSON.stringify(result.raw);
       setDraft(result.raw);
       setError(result.error);
     });
+    void window.maple.config.anchorhold().then((result) => {
+      loaded.current.anchorhold = JSON.stringify(result.raw);
+      setAnchorhold(result.raw);
+      setAnchorholdError(result.error);
+    });
   }, []);
 
-  const save = async (next: Raw) => {
+  const saveAll = async (maple: Raw) => {
+    if (JSON.stringify(maple) !== loaded.current.maple) {
+      const failed = await window.maple.config.save(maple);
+      if (failed !== null) {
+        return failed;
+      }
+      loaded.current.maple = JSON.stringify(maple);
+    }
+    if (anchorhold !== null && JSON.stringify(anchorhold) !== loaded.current.anchorhold) {
+      const saved = await window.maple.config.saveAnchorhold(anchorhold);
+      if (saved.error !== null) {
+        return saved.error;
+      }
+      loaded.current.anchorhold = JSON.stringify(anchorhold);
+      if (saved.reindex) {
+        setReindexing(true);
+        return null;
+      }
+    }
+    onClose();
+    return null;
+  };
+
+  const save = async (maple: Raw) => {
     setError(null);
     setSaving(true);
     try {
-      const failed = await window.maple.config.save(next);
-      if (failed === null) {
-        onClose();
-      } else {
-        setError(failed);
-      }
+      setError(await saveAll(maple));
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -93,12 +100,15 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         >
           <div className={styles.scroll}>
             {SETTING_GROUPS.map((group) => (
-              <Group key={group.title} title={group.title} about={group.about}>
+              <SettingsGroup key={group.title} title={group.title} about={group.about}>
                 <RecordFields record={draft} fields={group.fields} onChange={setDraft} />
-              </Group>
+              </SettingsGroup>
             ))}
-            <Group title="Projects" about="Add and remove projects under File > Projects…, or Manage projects… in the project menu." />
-            <Group
+            <SettingsGroup
+              title="Projects"
+              about="Add and remove projects under File > Projects…, or Manage projects… in the project menu."
+            />
+            <SettingsGroup
               title="Card buttons"
               about={
                 <>
@@ -116,11 +126,11 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   setDraft({ ...draft, actions });
                 }}
               />
-            </Group>
-            <Group
+            </SettingsGroup>
+            <SettingsGroup
               title="Dictation"
               about="Programs that turn your voice into text. Each one runs whisper-cli with a model file."
-              sensitive
+              badge="Asks for your password"
             >
               <ListEditor
                 items={records(draft.transcribers)}
@@ -131,11 +141,11 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   setDraft({ ...draft, transcribers });
                 }}
               />
-            </Group>
-            <Group
+            </SettingsGroup>
+            <SettingsGroup
               title="VM connection"
               about="Where Maple runs Claude sessions. Leave it empty only when Maple runs them on this computer. Applies after restart."
-              sensitive
+              badge="Asks for your password"
             >
               <RecordFields
                 record={isRecord(draft.remote) ? draft.remote : {}}
@@ -144,12 +154,26 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   setDraft(Object.keys(remote).length === 0 ? without(draft, 'remote') : { ...draft, remote });
                 }}
               />
-            </Group>
+            </SettingsGroup>
+            {anchorhold !== null ? (
+              <AnchorholdSettings settings={anchorhold} onChange={setAnchorhold} />
+            ) : (
+              anchorholdError !== null && (
+                <SettingsGroup title="Anchorhold" about="Maple could not read Anchorhold's settings.">
+                  <Notice tone="warning">{anchorholdError}</Notice>
+                </SettingsGroup>
+              )
+            )}
           </div>
           {error !== null && <Notice tone="danger">{error}</Notice>}
+          {reindexing && (
+            <Notice tone="info">
+              Saved. Anchorhold is re-indexing in the background; new notes show up as it goes.
+            </Notice>
+          )}
           <div className={styles.buttons}>
             <button type="button" onClick={onClose}>
-              Cancel
+              {reindexing ? 'Close' : 'Cancel'}
             </button>
             <Button label="Save and reload" type="submit" variant="primary" busy={saving} busyLabel="Saving…" />
           </div>

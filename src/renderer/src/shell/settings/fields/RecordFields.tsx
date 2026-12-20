@@ -1,6 +1,6 @@
 import type { FieldSpec } from './fieldSpec';
 import { FieldInput } from './FieldInput';
-import styles from './SettingsDialog.module.css';
+import styles from '../SettingsDialog.module.css';
 
 type Raw = Record<string, unknown>;
 

@@ -1,0 +1,87 @@
+import { describe, expect, test, vi } from 'vitest';
+import type { AnchorholdExec } from './anchorholdExec';
+import { readAnchorholdSettings, saveAnchorholdSettings } from './anchorholdSettings';
+
+const current = {
+  vaults: [{ name: 'personal', path: '~/p', shared: false, recall: true }],
+  search: { default_limit: 8 },
+};
+
+function fakeExec(set: { code: number; stdout: string; stderr: string }) {
+  return vi.fn<AnchorholdExec>((args) =>
+    Promise.resolve(args[1] === 'show' ? { code: 0, stdout: JSON.stringify(current), stderr: '' } : set),
+  );
+}
+
+const saved = { code: 0, stdout: '{"saved": "/c/config.yaml", "reindex": true}', stderr: '' };
+
+describe('readAnchorholdSettings', () => {
+  test.each([
+    {
+      name: 'the settings',
+      result: { code: 0, stdout: JSON.stringify(current), stderr: '' },
+      want: { raw: current, error: null },
+    },
+    {
+      name: 'the last error line',
+      result: { code: 2, stdout: '', stderr: 'warning\nreading config: bad\n' },
+      want: { raw: null, error: 'reading Anchorhold settings: reading config: bad' },
+    },
+    {
+      name: 'a missing anchorhold',
+      result: { code: 127, stdout: '', stderr: '' },
+      want: { raw: null, error: "reading Anchorhold settings: anchorhold is not installed or not on Maple's PATH" },
+    },
+  ])('returns $name', async ({ result, want }) => {
+    // given
+    const exec = vi.fn<AnchorholdExec>(() => Promise.resolve(result));
+    // when
+    const read = await readAnchorholdSettings(exec);
+    // then
+    expect(read).toEqual(want);
+    expect(exec).toHaveBeenCalledWith(['config', 'show', '--json'], null, 20_000);
+  });
+});
+
+describe('saveAnchorholdSettings', () => {
+  test('saves a safe change without asking and reports the re-index', async () => {
+    // given
+    const exec = fakeExec(saved);
+    const authorize = vi.fn(() => Promise.resolve(true));
+    const next = { ...current, search: { default_limit: 3 } };
+    // when
+    const result = await saveAnchorholdSettings(next, authorize, exec);
+    // then
+    expect(result).toEqual({ error: null, reindex: true });
+    expect(authorize).not.toHaveBeenCalled();
+    expect(exec).toHaveBeenCalledWith(['config', 'set'], JSON.stringify(next), 20_000);
+  });
+
+  test.each([
+    { name: 'refused', allowed: false, want: { error: 'authorizing settings change: not authorized', reindex: false } },
+    { name: 'allowed', allowed: true, want: { error: null, reindex: true } },
+  ])('asks before turning shared on and saves only when $name', async ({ allowed, want }) => {
+    // given
+    const exec = fakeExec(saved);
+    const authorize = vi.fn(() => Promise.resolve(allowed));
+    const next = { ...current, vaults: [{ ...current.vaults[0], shared: true }] };
+    // when
+    const result = await saveAnchorholdSettings(next, authorize, exec);
+    // then
+    expect(authorize).toHaveBeenCalledWith(['shared turned on for personal']);
+    expect(result).toEqual(want);
+    expect(exec).toHaveBeenCalledTimes(allowed ? 2 : 1);
+  });
+
+  test('returns the reason anchorhold refused the settings', async () => {
+    // given
+    const exec = fakeExec({ code: 2, stdout: '', stderr: "saving config: vault 'a' overlaps vault 'b'\n" });
+    // when
+    const result = await saveAnchorholdSettings(current, () => Promise.resolve(true), exec);
+    // then
+    expect(result).toEqual({
+      error: "saving Anchorhold settings: saving config: vault 'a' overlaps vault 'b'",
+      reindex: false,
+    });
+  });
+});

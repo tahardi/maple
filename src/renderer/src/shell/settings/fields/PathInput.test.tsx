@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { fakeMaple } from '../../testing/fakeMaple';
+import { fakeMaple } from '../../../testing/fakeMaple';
 import { PathInput } from './PathInput';
 
 function Harness({ start }: { start: string }) {

@@ -97,6 +97,8 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       reload: vi.fn(() => Promise.resolve(FAKE_CONFIG)),
       raw: vi.fn(() => Promise.resolve({ raw: {}, error: null })),
       save: vi.fn(() => Promise.resolve(null)),
+      anchorhold: vi.fn(() => Promise.resolve({ raw: null, error: 'reading Anchorhold settings: not faked' })),
+      saveAnchorhold: vi.fn(() => Promise.resolve({ error: null, reindex: false })),
       pathChoices: vi.fn(() => Promise.resolve([])),
       pickPath: vi.fn(() => Promise.resolve(null)),
       onChanged: vi.fn(unsubscribe),

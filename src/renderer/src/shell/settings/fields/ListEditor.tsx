@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Button } from '../blocks/Button';
+import { Button } from '../../blocks/Button';
 import type { FieldSpec } from './fieldSpec';
 import { RecordFields } from './RecordFields';
-import styles from './SettingsDialog.module.css';
+import styles from '../SettingsDialog.module.css';
 
 type Raw = Record<string, unknown>;
 

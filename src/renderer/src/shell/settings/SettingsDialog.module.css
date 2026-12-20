@@ -79,9 +79,7 @@
 
 .field input:focus-visible,
 .field textarea:focus-visible {
-  outline: none;
   border-color: var(--accent-strong);
-  box-shadow: 0 0 0 2px rgb(79 163 224 / 25%);
 }
 
 .path {

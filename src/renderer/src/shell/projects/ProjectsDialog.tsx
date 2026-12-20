@@ -5,7 +5,7 @@ import { Button } from '../blocks/Button';
 import { Dialog } from '../blocks/Dialog';
 import { Notice } from '../blocks/Notice';
 import { ConfirmDialog } from '../ConfirmDialog';
-import { RecordFields } from '../settings/RecordFields';
+import { RecordFields } from '../settings/fields/RecordFields';
 import styles from '../settings/SettingsDialog.module.css';
 import { PROJECT_FIELDS, REQUIRED_FIELDS } from './projectFields';
 

@@ -4,6 +4,13 @@ import { readRawConfig, saveConfig } from '@main/app/config/saveConfig';
 import { polkitAuthorize } from '@main/app/config/polkitAuthorize';
 import { pathChoices } from '@main/app/config/pathChoices';
 import { pickPath } from '@main/app/config/pickPath';
+import { appLogger } from '@main/app/log/log';
+import { reloadVaults } from '@main/vault/anchorhold/vaultCatalog';
+import { anchorholdExec } from '@main/vault/anchorhold/settings/anchorholdExec';
+import { readAnchorholdSettings, saveAnchorholdSettings } from '@main/vault/anchorhold/settings/anchorholdSettings';
+import { errorText } from '@shared/errors/errorText';
+
+const INDEX_TIMEOUT_MS = 30 * 60_000;
 import { z } from 'zod';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
@@ -44,6 +51,31 @@ export function registerConfig(deps: IpcDeps): void {
   handle('config', 'get', z.tuple([]), () => currentConfig() ?? reloadConfig());
   handle('config', 'reload', z.tuple([]), reload);
   handle('config', 'raw', z.tuple([]), () => readRawConfig());
+  const refreshVaults = async () => {
+    await reloadVaults().catch((err: unknown) => {
+      appLogger.warn('vault', 'failed', { operation: 'reloadVaults', error: errorText(err) });
+    });
+    emit(deps.window(), 'vault', 'onChanged');
+  };
+  const reindex = async () => {
+    appLogger.info('vault', 'reindexing after settings change');
+    const result = await anchorholdExec(['index', '--quiet'], null, INDEX_TIMEOUT_MS);
+    if (result.code !== 0) {
+      appLogger.warn('vault', 'failed', { operation: 'reindex', error: result.stderr.trim() });
+    }
+    await refreshVaults();
+  };
+  handle('config', 'anchorhold', z.tuple([]), () => readAnchorholdSettings());
+  handle('config', 'saveAnchorhold', z.tuple([z.record(z.string(), z.unknown())]), async (raw) => {
+    const saved = await saveAnchorholdSettings(raw, polkitAuthorize);
+    if (saved.error === null) {
+      await refreshVaults();
+      if (saved.reindex) {
+        void reindex();
+      }
+    }
+    return saved;
+  });
   handle('config', 'pathChoices', z.tuple([z.string().max(4096)]), (text) => pathChoices(text));
   handle('config', 'pickPath', z.tuple([z.enum(['file', 'folder']), z.string().max(4096)]), (kind, start) =>
     pickPath(deps.window(), kind, start),

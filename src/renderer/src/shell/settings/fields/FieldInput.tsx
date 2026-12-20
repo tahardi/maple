@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import type { FieldSpec } from './fieldSpec';
 import { PathInput } from './PathInput';
-import styles from './SettingsDialog.module.css';
+import styles from '../SettingsDialog.module.css';
 
 function format(value: unknown): string {
   if (Array.isArray(value)) {
