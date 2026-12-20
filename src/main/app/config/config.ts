@@ -106,17 +106,17 @@ const configSchema = z
       }
       return;
     }
-    if (!isVmPath(config.worktreesDir)) {
+    if (!isHomeOrAbsolute(config.worktreesDir)) {
       ctx.addIssue({ code: 'custom', path: ['worktreesDir'], message: VM_PATH_MESSAGE });
     }
     config.projects.forEach((project, i) => {
-      if (!isVmPath(project.plannerDir)) {
+      if (!isHomeOrAbsolute(project.plannerDir)) {
         ctx.addIssue({ code: 'custom', path: ['projects', i, 'plannerDir'], message: VM_PATH_MESSAGE });
       }
     });
   });
 
-function isVmPath(p: string): boolean {
+function isHomeOrAbsolute(p: string): boolean {
   return p.startsWith('/') || p.startsWith('~/');
 }
 
@@ -154,7 +154,7 @@ async function withBase(raw: unknown): Promise<unknown> {
     return raw;
   }
   const { base, ...rest } = raw;
-  if (typeof base !== 'string') {
+  if (typeof base !== 'string' || !isHomeOrAbsolute(base)) {
     throw new Error('reading config: base must be a path');
   }
   const path = expandHome(base);

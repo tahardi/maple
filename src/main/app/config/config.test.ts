@@ -600,6 +600,8 @@ describe('loadConfig', () => {
   test.each([
     { name: 'a number', base: 5 },
     { name: 'null', base: null },
+    { name: 'an empty string', base: '' },
+    { name: 'a relative path', base: 'base.json' },
   ])('refuses a base given as $name', async ({ base }) => {
     // given
     await writeFile(join(dir, 'config.json'), JSON.stringify({ ...vmConfig, base, remote: vmRemote }));
