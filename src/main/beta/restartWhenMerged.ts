@@ -11,6 +11,7 @@ export type RestartWhenMergedDeps = {
   tabId: string;
   merged: () => Promise<boolean>;
   restart: () => Promise<void>;
+  unmerged: () => void;
   logger?: Logger;
 };
 
@@ -24,7 +25,9 @@ export function restartWhenMerged(deps: RestartWhenMergedDeps): () => void {
     if (await deps.merged()) {
       stop();
       await deps.restart();
+      return;
     }
+    deps.unmerged();
   };
   function listener(s: TabStatus, prev: Dot): void {
     if (s.tabId !== deps.tabId || prev !== 'working' || s.dot === 'working' || checking) {
@@ -34,6 +37,7 @@ export function restartWhenMerged(deps: RestartWhenMergedDeps): () => void {
     check()
       .catch((err: unknown) => {
         logger.warn('app', 'failed', { operation: 'restartWhenMerged', error: errorText(err) });
+        deps.unmerged();
       })
       .finally(() => {
         checking = false;

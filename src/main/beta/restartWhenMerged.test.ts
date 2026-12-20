@@ -10,23 +10,41 @@ type Events = { status: [status: TabStatus, prev: Dot] };
 function setup(merged: () => Promise<boolean>, restart = vi.fn(() => Promise.resolve())) {
   const status = new EventEmitter<Events>();
   const warn = vi.fn();
+  const unmerged = vi.fn();
   const logger = { info: vi.fn(), warn } as unknown as Logger;
-  const stop = restartWhenMerged({ status, tabId: 'merge', merged, restart, logger });
+  const stop = restartWhenMerged({ status, tabId: 'merge', merged, restart, unmerged, logger });
   const send = async (tabId: string, dot: Dot, prev: Dot) => {
     status.emit('status', { tabId, dot } as TabStatus, prev);
     await new Promise((resolve) => setImmediate(resolve));
   };
-  return { status, send, restart, warn, stop };
+  return { status, send, restart, unmerged, warn, stop };
 }
 
 describe('restartWhenMerged', () => {
   test('restarts once the merge session stops working and beta has caught up', async () => {
     // given
-    const { send, restart } = setup(() => Promise.resolve(true));
+    const { send, restart, unmerged } = setup(() => Promise.resolve(true));
     // when
     await send('merge', 'waiting', 'working');
     // then
     expect(restart).toHaveBeenCalledTimes(1);
+    expect(unmerged).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { label: 'beta is still behind main', merged: () => Promise.resolve(false) },
+    {
+      label: 'the check fails',
+      merged: () => Promise.reject(new Error('checking beta against main in maple: HTTP 404: Not Found')),
+    },
+  ])('reports unmerged when $label', async ({ merged }) => {
+    // given
+    const { send, restart, unmerged } = setup(merged);
+    // when
+    await send('merge', 'waiting', 'working');
+    // then
+    expect(unmerged).toHaveBeenCalledOnce();
+    expect(restart).not.toHaveBeenCalled();
   });
 
   test('waits while beta is still behind main', async () => {
