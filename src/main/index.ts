@@ -420,7 +420,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     savedDots: state.dots,
   });
   status.on('status', () => {
-    store.patch({ dots: Object.fromEntries(status.statuses().map((s) => [s.tabId, s.dot])) }).catch((err: unknown) => {
+    store.patch({ dots: status.dots() }).catch((err: unknown) => {
       appLogger.warn('app', 'failed', { operation: 'saveDots', error: errorText(err) });
     });
   });

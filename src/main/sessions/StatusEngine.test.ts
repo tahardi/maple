@@ -1260,6 +1260,43 @@ describe('StatusEngine', () => {
     expect(engine.statuses()[0]?.dot).toBe(to);
   });
 
+  test('a resumed card tab ignores its saved dot', () => {
+    // given
+    const { sessions, engine } = setup({
+      getCard: () => new Promise<Card>(() => undefined),
+      savedDots: { t1: 'waiting' },
+    });
+    // when
+    sessions.emit('spawn', 't1', false, true);
+    // then
+    expect(engine.statuses()[0]?.dot).toBe('idle');
+  });
+
+  test('logs a restored saved dot', () => {
+    // given
+    const vibe: TabState = { ...cardTab, kind: 'beta', cardKey: null, worktreePath: null, worktreePaths: [] };
+    const { sessions, logger } = setup({ tab: vibe, savedDots: { t1: 'waiting' } });
+    // when
+    sessions.emit('spawn', 't1', false, true);
+    // then
+    expect(logger.info).toHaveBeenCalledWith('dot', 'changed', {
+      tabId: 't1',
+      from: 'idle',
+      to: 'waiting',
+      input: 'saved',
+    });
+  });
+
+  test('dots keeps saved dots of tabs that have not started', () => {
+    // given
+    const vibe: TabState = { ...cardTab, kind: 'beta', cardKey: null, worktreePath: null, worktreePaths: [] };
+    const { sessions, engine } = setup({ tab: vibe, savedDots: { t1: 'idle', t2: 'waiting' } });
+    // when
+    sessions.emit('spawn', 't1', true);
+    // then
+    expect(engine.dots()).toEqual({ t1: 'working', t2: 'waiting' });
+  });
+
   test('restores a saved dot only once', () => {
     // given
     const vibe: TabState = { ...cardTab, kind: 'beta', cardKey: null, worktreePath: null, worktreePaths: [] };

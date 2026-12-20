@@ -166,6 +166,13 @@ export class StatusEngine extends EventEmitter<Events> {
     return [...this.tabs.values()].map((t) => t.status);
   }
 
+  dots(): Record<string, Dot> {
+    return {
+      ...Object.fromEntries(this.savedDots),
+      ...Object.fromEntries(this.statuses().map((s) => [s.tabId, s.dot])),
+    };
+  }
+
   private stopped(e: HookEvent): void {
     const tasks = e.backgroundTasks ?? [];
     for (const type of unknownTasks(tasks)) {
@@ -253,6 +260,9 @@ export class StatusEngine extends EventEmitter<Events> {
     this.savedDots.delete(tabId);
     const kind = this.deps.sessions.get(tabId)?.kind;
     if (resumed && kind !== undefined && kind !== 'card' && saved !== undefined && SETTLED_DOTS.includes(saved)) {
+      if (saved !== 'idle') {
+        this.log.info('dot', 'changed', { tabId, from: 'idle', to: saved, input: 'saved' });
+      }
       return saved;
     }
     return 'idle';
