@@ -14,7 +14,7 @@ function scrollNote(scroller: HTMLElement, top: number) {
 export function NoteOverview({ text, scroller }: { text: string; scroller: HTMLElement | null }) {
   const [view, setView] = useState<View | null>(null);
   const pressed = useRef(false);
-  const copy = useMemo(() => <MarkdownText text={text} />, [text]);
+  const copy = useMemo(() => <MarkdownText text={text} reading />, [text]);
 
   useLayoutEffect(() => {
     if (scroller === null) {

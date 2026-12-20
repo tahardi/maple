@@ -493,13 +493,14 @@ describe('VaultTab', () => {
     expect(createNote).toHaveBeenCalledWith('personal/Inbox.md');
   });
 
-  test('says new items go in the default save vault until a folder is clicked', async () => {
+  test('marks the default save vault as where new items go until a folder is clicked', async () => {
     // given
     fakeVault();
     // when
     render(<VaultTab tab={vaultTab} />);
     // then
-    expect(await screen.findByText('New items go in personal')).toBeInTheDocument();
+    expect((await screen.findByText('personal')).parentElement).toHaveAttribute('aria-current', 'location');
+    expect(screen.queryByText(/New items go in/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Use default vault' })).not.toBeInTheDocument();
   });
 

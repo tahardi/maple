@@ -317,17 +317,21 @@ export function VaultTab({ tab }: { tab: TabState }) {
             />
           </div>
         </div>
-        <div className={styles.target}>
-          <span>{target === null ? 'Pick a vault folder for new items' : `New items go in ${target}`}</span>
-          {folder !== '' && (
-            <Button
-              label="Use default vault"
+        {target === null && <p className={styles.hint}>Pick a vault folder for new items</p>}
+        {folder !== '' && (
+          <div className={styles.target}>
+            <span className={styles.targetName} title={folder}>{`New items go in ${folder}`}</span>
+            <button
+              className={styles.clear}
+              aria-label="Use default vault"
               onClick={() => {
                 setFolder('');
               }}
-            />
-          )}
-        </div>
+            >
+              ×
+            </button>
+          </div>
+        )}
         {(error ?? vault.error) !== null && (
           <Notice
             tone="danger"
@@ -381,7 +385,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
                   ),
                 }
           }
-          targetFolder={folder}
+          targetFolder={target ?? ''}
           drag={drag}
           collapsedByDefault
           roomy

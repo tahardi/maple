@@ -31,12 +31,45 @@
 .target {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-3) var(--space-2);
+  margin: 0 var(--space-3) var(--space-2);
+  padding: 2px 2px 2px var(--space-3);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--accent-strong) 12%, transparent);
+  font-size: var(--font-sm);
+  color: var(--text);
+}
+
+.targetName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clear {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-lg);
+  line-height: 1;
+}
+
+.clear:hover {
+  background: var(--surface-hover);
+  color: var(--text-strong);
+}
+
+.hint {
+  margin: 0 var(--space-3) var(--space-2);
   font-size: var(--font-sm);
   color: var(--text-muted);
-  overflow-wrap: anywhere;
 }
 
 .middle {

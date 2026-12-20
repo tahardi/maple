@@ -204,7 +204,7 @@ export function NoteView({
     return (
       <div className={wrap ? `${styles.noteView} ${styles.wrapped}` : styles.noteView}>
         <div ref={setNoteScroller} className={styles.description}>
-          <MarkdownText text={shownNote.text} />
+          <MarkdownText text={shownNote.text} reading />
         </div>
         <NoteOverview text={shownNote.text} scroller={noteScroller} />
       </div>
