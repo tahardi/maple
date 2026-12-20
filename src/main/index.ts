@@ -608,6 +608,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     () => mainWindow?.webContents ?? null,
     () => store.current().zoom,
     (level) => store.patch({ zoom: level }),
+    () => {
+      const win = notes.current();
+      return win === null ? [] : [win.webContents];
+    },
   );
   const restartBeta = betaDesktop
     ? async () => {
@@ -672,7 +676,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     workAreas: () => screen.getAllDisplays().map((display) => display.workArea),
     quitting: () => quitting,
     save: (bounds) => {
-      void store.patch({ noteWindow: bounds === null ? null : { bounds } });
+      store.patch({ noteWindow: bounds === null ? null : { bounds } }).catch((err: unknown) => {
+        appLogger.warn('app', 'failed', { operation: 'saveNoteWindow', error: errorText(err) });
+      });
     },
     addNote: (win, path) => {
       emit(win, 'vault', 'onPopIn', path);

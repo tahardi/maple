@@ -9,6 +9,7 @@ export function createZoom(
   contents: () => ZoomTarget | null,
   saved: () => number,
   save: (zoom: number) => Promise<void>,
+  followers: () => readonly Pick<WebContents, 'setZoomLevel'>[] = () => [],
 ): Zoom {
   return {
     level: saved,
@@ -19,6 +20,9 @@ export function createZoom(
       }
       const zoom = zoomLevel(target.getZoomLevel(), change);
       target.setZoomLevel(zoom);
+      followers().forEach((follower) => {
+        follower.setZoomLevel(zoom);
+      });
       await save(zoom);
     },
   };
