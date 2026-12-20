@@ -71,18 +71,35 @@ describe('LimitResume', () => {
   });
 
   test.each([
-    ['a reset time under the shortest wait', 'resets at 1:15 PM'],
-    ['a reset time already past', 'Claude AI usage limit reached|1700000000'],
-  ])('waits the shortest wait for %s', (_name, details) => {
+    { name: 'a reset time under the shortest wait', details: 'resets at 1:15 PM', ms: MIN_WAIT_MS - 1, want: [] },
+    {
+      name: 'a reset time under the shortest wait',
+      details: 'resets at 1:15 PM',
+      ms: MIN_WAIT_MS,
+      want: [['a', RESUME_PROMPT]],
+    },
+    {
+      name: 'a reset time already past',
+      details: 'Claude AI usage limit reached|1700000000',
+      ms: MIN_WAIT_MS - 1,
+      want: [],
+    },
+    {
+      name: 'a reset time already past',
+      details: 'Claude AI usage limit reached|1700000000',
+      ms: MIN_WAIT_MS,
+      want: [['a', RESUME_PROMPT]],
+    },
+  ])('waits the shortest wait for $name, checked at $ms ms', ({ details, ms, want }) => {
     // given
     const { resume, sendPrompt } = setup();
     resume.hook(failure('a', details));
 
     // when
-    vi.advanceTimersByTime(MIN_WAIT_MS - 1);
+    vi.advanceTimersByTime(ms);
 
     // then
-    expect(sendPrompt).not.toHaveBeenCalled();
+    expect(sendPrompt.mock.calls).toEqual(want);
   });
 
   test('retries after the shortest wait when the message has no reset time', () => {
