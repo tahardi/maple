@@ -146,6 +146,18 @@ describe('VibemodeBar', () => {
     expect(mergeMain).toHaveBeenCalledOnce();
   });
 
+  test('the menu waits again once a new merge starts after Dismiss', async () => {
+    // given
+    const { mergeMain, request, pushPhase } = setup({ phase: 'merging', behind: { maple: 2, dotclaude: 0 } });
+    await screen.findByText(MERGING);
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    pushPhase('merging');
+    // when
+    request();
+    // then
+    expect(mergeMain).not.toHaveBeenCalled();
+  });
+
   test('shows the restart as busy when Maple restarts on its own', async () => {
     // given
     const { pushPhase, restartIntoBeta } = setup({ moves: { maple: 1, dotclaude: 0 } });
