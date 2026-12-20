@@ -141,17 +141,17 @@ describe('ClaudePane', () => {
     vi.unstubAllGlobals();
   });
 
-  test.each([
-    { focus: true, calls: 1 },
-    { focus: false, calls: 0 },
-  ])('focus=$focus puts the cursor in the terminal $calls times on open', async ({ focus, calls }) => {
+  test('each new focus request puts the cursor in the terminal, and none does not', async () => {
     // given
     fakeMaple();
-    // when
-    render(<ClaudePane tabId="t1" actions={[]} focus={focus} />);
+    const { rerender } = render(<ClaudePane tabId="t1" actions={[]} />);
     await flush();
+    expect(xterm.terminal.focus).not.toHaveBeenCalled();
+    // when
+    rerender(<ClaudePane tabId="t1" actions={[]} focusRequest={1} />);
+    rerender(<ClaudePane tabId="t1" actions={[]} focusRequest={2} />);
     // then
-    expect(xterm.terminal.focus).toHaveBeenCalledTimes(calls);
+    expect(xterm.terminal.focus).toHaveBeenCalledTimes(2);
   });
 
   test('mounting writes the backlog, then data from onData, in order', async () => {

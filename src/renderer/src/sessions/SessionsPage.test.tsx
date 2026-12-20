@@ -9,8 +9,8 @@ import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { SessionsPage } from './SessionsPage';
 
 vi.mock('@renderer/claude/ClaudePane', () => ({
-  ClaudePane: ({ tabId, focus }: { tabId: string; focus?: boolean }) => (
-    <div data-testid="claude-pane" data-focus={focus === true}>
+  ClaudePane: ({ tabId, focusRequest }: { tabId: string; focusRequest?: number }) => (
+    <div data-testid="claude-pane" data-focus={focusRequest ?? 0}>
       {tabId}
     </div>
   ),
@@ -83,6 +83,32 @@ describe('SessionsPage', () => {
     // then
     expect(activate).toHaveBeenCalledWith('tab-3');
     expect(resumeListed).not.toHaveBeenCalled();
+  });
+
+  test('picking an open session asks its pane for the cursor every time', async () => {
+    // given
+    setup();
+    const pane = () => screen.getAllByTestId('claude-pane').find((p) => p.textContent === 'tab-3');
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: /^third/ }));
+    const first = pane()?.dataset.focus;
+    await userEvent.click(screen.getByRole('button', { name: /^third/ }));
+    // then
+    expect(first).toBe('1');
+    expect(pane()?.dataset.focus).toBe('2');
+  });
+
+  test('a resumed closed session gets the cursor once its pane opens', async () => {
+    // given
+    const { rerender } = setup();
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: /^first/ }));
+    const first = listedTab('tab-1', 'b-1', 'Vibe: first');
+    rerender(<SessionsPage kind="beta" active={first} tabs={[second, third, first]} />);
+    // then
+    await waitFor(() => {
+      expect(screen.getAllByTestId('claude-pane').map((p) => p.dataset.focus)).toEqual(['0', '0', '1']);
+    });
   });
 
   test('picking a closed session resumes it and shows its tab', async () => {
@@ -196,9 +222,9 @@ describe('SessionsPage', () => {
     // then
     const panes = screen.getAllByTestId('claude-pane');
     expect(panes.map((p) => [p.textContent, p.dataset.focus])).toEqual([
-      ['tab-2', 'false'],
-      ['tab-3', 'false'],
-      ['tab-4', 'true'],
+      ['tab-2', '0'],
+      ['tab-3', '0'],
+      ['tab-4', '1'],
     ]);
   });
 
