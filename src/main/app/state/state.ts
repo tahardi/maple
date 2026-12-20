@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { backupState, STATE_BACKUPS } from './backupState';
 import { configDir } from '@main/app/config/config';
 import { dotSchema } from './dotSchema';
+import type { SavedNoteWindow } from '@main/app/window/notes/savedNoteWindow';
 import { errorText } from '@shared/errors/errorText';
 import { upgrade, type UpgradeStep } from '@main/util/upgrade';
 import { isMissing } from '@main/util/isMissing';
@@ -28,6 +29,7 @@ export type SavedState = {
   seen: Record<string, Dot>;
   queue: QueuedCard[];
   channel: Channel;
+  noteWindow: SavedNoteWindow | null;
 };
 
 function dropLearningTabs(tabs: unknown): unknown {
@@ -65,6 +67,10 @@ const stateSchema = z.object({
   seen: z.record(z.string(), dotSchema).catch({}),
   queue: z.array(z.object({ projectKey: z.string(), cardKey: z.string() })).default([]),
   channel: channelSchema,
+  noteWindow: z
+    .object({ bounds: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }) })
+    .nullable()
+    .catch(null),
 });
 
 function emptyState(): SavedState {
@@ -78,6 +84,7 @@ function emptyState(): SavedState {
     seen: {},
     queue: [],
     channel: 'release',
+    noteWindow: null,
   };
 }
 

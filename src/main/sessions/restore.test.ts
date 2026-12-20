@@ -19,6 +19,7 @@ function saved(tabs: TabState[]): SavedState {
     seen: {},
     queue: [],
     channel: 'release',
+    noteWindow: null,
   };
 }
 

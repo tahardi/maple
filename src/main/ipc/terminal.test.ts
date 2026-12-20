@@ -90,6 +90,7 @@ function setup(tabs: TabState[] = [tab]) {
       jira: new Promise<never>(() => undefined),
       jiraCreds: new Promise<never>(() => undefined),
       watchVault: () => undefined,
+      openNoteWindow: () => undefined,
       reviewsDir: '/tmp/maple/reviews',
       runner: fakeRunner(),
       home: '/home/dev',

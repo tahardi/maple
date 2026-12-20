@@ -46,6 +46,7 @@ const emptyState: SavedState = {
   seen: {},
   queue: [],
   channel: 'release',
+  noteWindow: null,
 };
 
 const savedState: SavedState = {
@@ -68,6 +69,7 @@ const savedState: SavedState = {
   seen: { 'tab-1': 'waiting' },
   queue: [{ projectKey: 'DIG', cardKey: 'DIG-45' }],
   channel: 'release',
+  noteWindow: { bounds: { x: 2600, y: 40, width: 760, height: 960 } },
 };
 
 function keptWarning(dir: string): string {
@@ -188,6 +190,16 @@ describe('state', () => {
     const result = await loadState(dir);
     // then
     expect(result.state).toEqual({ ...savedState, lastProject: null });
+  });
+
+  test('defaults noteWindow to null when missing', async () => {
+    // given
+    const withoutNoteWindow = { ...savedState, noteWindow: undefined };
+    await writeFile(join(dir, 'state.json'), JSON.stringify(withoutNoteWindow));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state).toEqual({ ...savedState, noteWindow: null });
   });
 
   test('defaults seen to empty when missing', async () => {

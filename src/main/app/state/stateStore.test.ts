@@ -12,6 +12,7 @@ const initial: SavedState = {
   seen: {},
   queue: [],
   channel: 'release',
+  noteWindow: null,
 };
 
 function fakeSave() {

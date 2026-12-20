@@ -11,6 +11,7 @@ type Props = {
   onDuplicate: () => void;
   onCopyPath: () => void;
   onOpenInObsidian: () => void;
+  onPopOut: () => void;
   onTrash: () => void;
   onDismiss: () => void;
 };
@@ -23,6 +24,7 @@ export function NoteMenu({
   onDuplicate,
   onCopyPath,
   onOpenInObsidian,
+  onPopOut,
   onTrash,
   onDismiss,
 }: Props) {
@@ -60,6 +62,9 @@ export function NoteMenu({
       </button>
       <button role="menuitem" onClick={onOpenInObsidian}>
         Open in Obsidian
+      </button>
+      <button role="menuitem" onClick={onPopOut}>
+        Open in notes window
       </button>
       <hr className={styles.divider} />
       <button role="menuitem" className={styles.danger} disabled={unsaved} aria-keyshortcuts="Delete" onClick={onTrash}>

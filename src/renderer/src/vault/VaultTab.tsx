@@ -245,6 +245,13 @@ export function VaultTab({ tab }: { tab: TabState }) {
     }, fail);
   };
 
+  const popOut = (path: string) => {
+    setMenu(null);
+    window.maple.vault.popOut(path).then(() => {
+      setError(null);
+    }, fail);
+  };
+
   const activeNote = activeFile?.startsWith(VAULT_PREFIX) ? activeFile.slice(VAULT_PREFIX.length) : null;
 
   const onTreeKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -394,6 +401,9 @@ export function VaultTab({ tab }: { tab: TabState }) {
             }}
             onOpenInObsidian={() => {
               openInObsidian(menu.path);
+            }}
+            onPopOut={() => {
+              popOut(menu.path);
             }}
             onTrash={() => {
               trash(menu.path);

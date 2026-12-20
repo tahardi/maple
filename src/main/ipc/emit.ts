@@ -21,7 +21,7 @@ const KEY_COUNTS: { [A in IpcArea]: { [M in MethodOf<A, 'event'>]: EmitKeys<A, M
   session: { onData: 1, onBatch: 1 },
   terminal: { onData: 1, onExit: 1 },
   repo: { onChanged: 1 },
-  vault: { onChanged: 0 },
+  vault: { onChanged: 0, onPopIn: 0 },
   pr: {},
   reviews: { onChanged: 0 },
   app: {

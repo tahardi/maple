@@ -1,0 +1,14 @@
+.window {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.empty {
+  margin: auto;
+  padding: var(--space-6);
+  font-size: var(--font-lg);
+  color: var(--text-muted);
+}

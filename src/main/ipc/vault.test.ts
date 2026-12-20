@@ -71,6 +71,7 @@ const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
 const win = {} as BrowserWindow;
 const watchVault = vi.fn<(dirs: readonly string[]) => void>();
+const openNoteWindow = vi.fn<(path: string) => void>();
 
 const runner = fakeRunner();
 
@@ -112,6 +113,7 @@ function register() {
       jira: new Promise<never>(() => undefined),
       jiraCreds: new Promise<never>(() => undefined),
       watchVault,
+      openNoteWindow,
       reviewsDir: '/tmp/maple/reviews',
       runner,
       home: '/home/dev',
@@ -313,6 +315,7 @@ describe('registerVault', () => {
     { channel: 'vault:renameFolder', args: ['personal/a', 'personal/b'], logged: ['personal/a', 'personal/b'] },
     { channel: 'vault:duplicate', args: ['personal/a.md'], logged: ['personal/a.md'] },
     { channel: 'vault:openInObsidian', args: ['personal/a.md'], logged: ['personal/a.md'] },
+    { channel: 'vault:popOut', args: ['personal/a.md'], logged: ['personal/a.md'] },
   ])('$channel rejects and logs when the vaults cannot be read', async ({ channel, args, logged }) => {
     // given
     const error = "reading vaults: anchorhold is not installed or not on Maple's PATH";
@@ -332,6 +335,7 @@ describe('registerVault', () => {
     { channel: 'vault:rename', args: ['Inbox.md', 'personal/b.md'] },
     { channel: 'vault:duplicate', args: ['Inbox.md'] },
     { channel: 'vault:openInObsidian', args: ['Inbox.md'] },
+    { channel: 'vault:popOut', args: ['Inbox.md'] },
   ])('$channel rejects a path that names no vault', async ({ channel, args }) => {
     // given
     // when
@@ -453,5 +457,12 @@ describe('registerVault', () => {
     // then
     expect(openInObsidian).toHaveBeenCalledWith('/v/personal', 'Projects/Maple/Spike.md', expect.any(Function));
     expect(openExternal).toHaveBeenCalledWith('obsidian://open?path=%2Fv%2Fpersonal%2FProjects%2FMaple%2FSpike.md');
+  });
+
+  test('vault:popOut adds the note to the notes window', async () => {
+    // when
+    await invoke('vault:popOut', 'personal/Scratch.md');
+    // then
+    expect(openNoteWindow).toHaveBeenCalledWith('personal/Scratch.md');
   });
 });

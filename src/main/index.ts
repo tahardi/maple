@@ -6,7 +6,7 @@ import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, dialog, Notification } from 'electron';
+import { app, BrowserWindow, dialog, Notification, screen } from 'electron';
 import {
   configDir,
   DEFAULT_MAX_LOAD_PER_CORE,
@@ -39,7 +39,7 @@ import { findCardPr } from '@main/review/findCardPr';
 import { startReview } from '@main/review/startReview';
 import { tapDoneSnapshots } from '@main/vault/tapDoneSnapshots';
 import { vaultWatcher } from '@main/vault/vaultWatcher';
-import { reloadVaults, saveVaultDir } from '@main/vault/anchorhold/vaultCatalog';
+import { currentVaults, reloadVaults, saveVaultDir } from '@main/vault/anchorhold/vaultCatalog';
 import { emit } from '@main/ipc/emit';
 import { jiraEnvPath, readCreds } from '@main/jira/readCreds';
 import { appLogger, setLogSecrets, startLogging } from '@main/app/log/log';
@@ -79,6 +79,7 @@ import { notifyIfNeeded, type NotifyDeps } from '@main/app/notify/notifyIfNeeded
 import { restoreTabs } from '@main/sessions/restore';
 import { reloadOnCrash } from '@main/app/window/reloadOnCrash';
 import { lockDown, webPreferences } from '@main/app/window/security';
+import { noteWindow } from '@main/app/window/notes/noteWindow';
 import { showStartupFailure } from '@main/app/startupFailure';
 import { SessionManager } from '@main/sessions/SessionManager';
 import { Terminals } from '@main/sessions/Terminals';
@@ -662,6 +663,44 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
             unmerged,
           });
         };
+  const notes = noteWindow({
+    preload: join(import.meta.dirname, '../preload/index.cjs'),
+    packaged: app.isPackaged,
+    rendererUrl: app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL,
+    indexFile: join(import.meta.dirname, '../renderer/index.html'),
+    zoomLevel: () => zoom.level(),
+    workAreas: () => screen.getAllDisplays().map((display) => display.workArea),
+    quitting: () => quitting,
+    save: (bounds) => {
+      void store.patch({ noteWindow: bounds === null ? null : { bounds } });
+    },
+    addNote: (win, path) => {
+      emit(win, 'vault', 'onPopIn', path);
+    },
+  });
+  const watchVault = vaultWatcher(() => {
+    emit(mainWindow, 'vault', 'onChanged');
+    emit(notes.current(), 'vault', 'onChanged');
+  }, appLogger);
+  const watchAllVaults = () => {
+    currentVaults().then(
+      ({ vaults }) => {
+        watchVault(vaults.filter((v) => v.exists).map((v) => v.path));
+      },
+      (err: unknown) => {
+        appLogger.warn('vault', 'failed', { operation: 'watchVault', error: errorText(err) });
+      },
+    );
+  };
+  const openNoteWindow = (path: string) => {
+    notes.open(path);
+    watchAllVaults();
+  };
+  const savedNotes = store.current().noteWindow;
+  if (savedNotes !== null) {
+    notes.restore(savedNotes.bounds);
+    watchAllVaults();
+  }
   registerIpc({
     window: () => mainWindow,
     worktreeFor: (tabId) => sessions.get(tabId)?.worktreePath ?? null,
@@ -681,9 +720,8 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     prs: prPoller,
     jira,
     jiraCreds: creds,
-    watchVault: vaultWatcher(() => {
-      emit(mainWindow, 'vault', 'onChanged');
-    }, appLogger),
+    watchVault,
+    openNoteWindow,
     reviewsDir,
     setActiveTab: (tabId) => {
       activeTabId = tabId;
