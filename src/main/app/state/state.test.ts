@@ -44,6 +44,7 @@ const emptyState: SavedState = {
   zoom: 0,
   lastProject: null,
   seen: {},
+  dots: {},
   queue: [],
   channel: 'release',
   dictation: { transcriber: null, autoSend: true },
@@ -67,6 +68,7 @@ const savedState: SavedState = {
   zoom: 1.5,
   lastProject: 'MPL',
   seen: { 'tab-1': 'waiting' },
+  dots: { 'vibe-tab': 'waiting' },
   queue: [{ projectKey: 'DIG', cardKey: 'DIG-45' }],
   channel: 'release',
   dictation: { transcriber: 'Whisper', autoSend: true },
@@ -234,6 +236,18 @@ describe('state', () => {
     const result = await loadState(dir);
     // then
     expect(result).toEqual({ state: { ...savedState, seen: {} }, warning: null, readOnly: false });
+  });
+
+  test.each([
+    { name: 'missing', dots: undefined },
+    { name: 'holding an unknown dot', dots: { 'vibe-tab': 'blue' } },
+  ])('empties dots when $name', async ({ dots }) => {
+    // given
+    await writeFile(join(dir, 'state.json'), JSON.stringify({ ...savedState, dots }));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state).toEqual({ ...savedState, dots: {} });
   });
 
   test('defaults the channel to release when state.json has none', async () => {

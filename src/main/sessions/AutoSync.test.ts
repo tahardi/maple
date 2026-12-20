@@ -76,6 +76,7 @@ function setup(overrides: Overrides = {}) {
     getCard,
     prFor,
     waitLimitMs: () => 60_000,
+    savedDots: {},
     logger,
   });
   const states: Record<string, PrInfo | null> = {};

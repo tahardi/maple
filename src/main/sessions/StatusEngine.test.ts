@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Card } from '@shared/types/jira/card';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { PrInfo } from '@shared/types/github/prInfo';
+import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { TabStatus } from '@shared/types/tabs/tabStatus';
 import type { SessionManager } from './SessionManager';
@@ -89,6 +90,7 @@ type Overrides = {
   tab?: TabState | null;
   getCard?: () => Promise<Card>;
   prFor?: (tabId: string, worktree: string) => Promise<Fetched<PrInfo>>;
+  savedDots?: Record<string, Dot>;
 };
 
 function setup(overrides: Overrides = {}) {
@@ -102,6 +104,7 @@ function setup(overrides: Overrides = {}) {
     getCard,
     prFor,
     waitLimitMs: () => WAIT_LIMIT_MS,
+    savedDots: overrides.savedDots ?? {},
     logger,
   });
   const emitted: TabStatus[] = [];
@@ -114,6 +117,36 @@ function setup(overrides: Overrides = {}) {
 describe('StatusEngine', () => {
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  test.each([
+    { name: 'restores a saved settled dot', saved: 'waiting', resumed: true, dot: 'waiting' },
+    { name: 'drops a saved working dot', saved: 'working', resumed: true, dot: 'idle' },
+    { name: 'ignores the saved dot on a fresh spawn', saved: 'waiting', resumed: false, dot: 'idle' },
+  ] as const)('a resumed vibe tab $name without notifying', ({ saved, resumed, dot }) => {
+    // given
+    const vibe: TabState = { ...cardTab, kind: 'beta', cardKey: null, worktreePath: null };
+    const { sessions, engine } = setup({ tab: vibe, savedDots: { t1: saved } });
+    const seen: [Dot, Dot][] = [];
+    engine.on('status', (s, prev) => {
+      seen.push([s.dot, prev]);
+    });
+    // when
+    sessions.emit('spawn', 't1', false, resumed);
+    // then
+    expect(seen).toEqual([[dot, dot]]);
+  });
+
+  test('restores a saved dot only once', () => {
+    // given
+    const vibe: TabState = { ...cardTab, kind: 'beta', cardKey: null, worktreePath: null };
+    const { sessions, engine } = setup({ tab: vibe, savedDots: { t1: 'waiting' } });
+    sessions.emit('spawn', 't1', false, true);
+    sessions.emit('changed', []);
+    // when
+    sessions.emit('spawn', 't1', false, true);
+    // then
+    expect(engine.statuses()[0]?.dot).toBe('idle');
   });
 
   test('a new tab has no sync state', () => {

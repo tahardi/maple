@@ -56,6 +56,7 @@ describe('registerIpc', () => {
     getCard: vi.fn(),
     prFor: vi.fn(),
     waitLimitMs: () => 60_000,
+    savedDots: {},
   });
   const deps = {
     window: () => null,
