@@ -75,6 +75,8 @@ describe('claude hooks', () => {
         crons: 0,
         sessionId: expect.any(String) as unknown,
         source: null,
+        error: null,
+        errorDetails: null,
       });
       expect(events).toContainEqual({
         tabId: 'live-1',
@@ -84,6 +86,8 @@ describe('claude hooks', () => {
         crons: 0,
         sessionId: expect.any(String) as unknown,
         source: null,
+        error: null,
+        errorDetails: null,
       });
     });
     // when
@@ -102,6 +106,8 @@ describe('claude hooks', () => {
         crons: 0,
         sessionId: expect.any(String) as unknown,
         source: null,
+        error: null,
+        errorDetails: null,
       });
       expect(events).toContainEqual({
         tabId: 'live-2',
@@ -111,6 +117,8 @@ describe('claude hooks', () => {
         crons: 0,
         sessionId: expect.any(String) as unknown,
         source: null,
+        error: null,
+        errorDetails: null,
       });
     });
   });

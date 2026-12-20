@@ -9,12 +9,14 @@ const SHORT = z.string().max(64);
 
 export const eventSchema = z.object({
   tabId: z.string().max(128),
-  event: z.enum(['Stop', 'Notification', 'UserPromptSubmit', 'SessionStart']),
+  event: z.enum(['Stop', 'Notification', 'UserPromptSubmit', 'SessionStart', 'StopFailure']),
   notificationType: SHORT.nullable(),
   backgroundTasks: z.array(SHORT).max(50).optional(),
   crons: z.number().optional(),
   sessionId: z.string().regex(SESSION_ID).nullable().optional(),
   source: SHORT.nullable().optional(),
+  error: SHORT.nullable().optional(),
+  errorDetails: z.string().max(500).nullable().optional(),
 });
 
 function parseLine(line: string): HookEvent | null {

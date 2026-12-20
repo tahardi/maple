@@ -7,7 +7,9 @@ import { worktreeClaudePaths } from './worktreeClaudePaths';
 const EVENT_FILTER =
   '{tabId:$tabId,event:$event,notificationType:((.notification_type|strings)//null),' +
   'backgroundTasks:[(.background_tasks//[])[].type|strings],crons:((.session_crons//[])|length),' +
-  'sessionId:((.session_id|strings)//null),source:((.source|strings)//null)}';
+  'sessionId:((.session_id|strings)//null),source:((.source|strings)//null),error:((.error|strings)//null),' +
+  'errorDetails:(if (.error|type)=="string" then ' +
+  '(((.error_details|strings)//(.last_assistant_message|strings)|.[0:500])//null) else null end)}';
 
 export function hookCommand(event: HookEvent['event']): string {
   const target = '"${MAPLE_HOOKS_FILE:-/dev/null}"';
@@ -29,6 +31,7 @@ export function writeHooksFile(
       UserPromptSubmit: [{ hooks: hook('UserPromptSubmit') }],
       SessionStart: [{ hooks: hook('SessionStart') }],
       Notification: [{ matcher: 'permission_prompt', hooks: hook('Notification') }],
+      StopFailure: [{ hooks: hook('StopFailure') }],
     },
     permissions: {
       deny: [
