@@ -10,6 +10,7 @@ export type RestartWhenMergedDeps = {
   status: Pick<EventEmitter<Events>, 'on' | 'off'>;
   tabId: string;
   merged: () => Promise<boolean>;
+  close: () => Promise<void>;
   restart: () => Promise<void>;
   unmerged: () => void;
   logger?: Logger;
@@ -24,6 +25,9 @@ export function restartWhenMerged(deps: RestartWhenMergedDeps): () => void {
   const check = async (): Promise<void> => {
     if (await deps.merged()) {
       stop();
+      await deps.close().catch((err: unknown) => {
+        logger.warn('app', 'failed', { operation: 'closeMergeSession', tabId: deps.tabId, error: errorText(err) });
+      });
       await deps.restart();
       return;
     }

@@ -7,18 +7,22 @@ import { restartWhenMerged } from './restartWhenMerged';
 
 type Events = { status: [status: TabStatus, prev: Dot] };
 
-function setup(merged: () => Promise<boolean>, restart = vi.fn(() => Promise.resolve())) {
+function setup(
+  merged: () => Promise<boolean>,
+  restart = vi.fn(() => Promise.resolve()),
+  close = vi.fn(() => Promise.resolve()),
+) {
   const status = new EventEmitter<Events>();
   const warn = vi.fn();
   const unmerged = vi.fn();
   const info = vi.fn();
   const logger = { info, warn } as unknown as Logger;
-  const stop = restartWhenMerged({ status, tabId: 'merge', merged, restart, unmerged, logger });
+  const stop = restartWhenMerged({ status, tabId: 'merge', merged, close, restart, unmerged, logger });
   const send = async (tabId: string, dot: Dot, prev: Dot) => {
     status.emit('status', { tabId, dot } as TabStatus, prev);
     await new Promise((resolve) => setImmediate(resolve));
   };
-  return { status, send, restart, unmerged, info, warn, stop };
+  return { status, send, restart, close, unmerged, info, warn, stop };
 }
 
 describe('restartWhenMerged', () => {
@@ -30,6 +34,49 @@ describe('restartWhenMerged', () => {
     // then
     expect(restart).toHaveBeenCalledTimes(1);
     expect(unmerged).not.toHaveBeenCalled();
+  });
+
+  test('closes the merge session before restarting once beta has caught up', async () => {
+    // given
+    const order: string[] = [];
+    const restart = vi.fn(() => {
+      order.push('restart');
+      return Promise.resolve();
+    });
+    const close = vi.fn(() => {
+      order.push('close');
+      return Promise.resolve();
+    });
+    const { send } = setup(() => Promise.resolve(true), restart, close);
+    // when
+    await send('merge', 'waiting', 'working');
+    // then
+    expect(order).toEqual(['close', 'restart']);
+  });
+
+  test('still restarts and logs when closing the merge session fails', async () => {
+    // given
+    const close = vi.fn(() => Promise.reject(new Error('closing tab merge: gone')));
+    const { send, restart, unmerged, warn } = setup(() => Promise.resolve(true), undefined, close);
+    // when
+    await send('merge', 'waiting', 'working');
+    // then
+    expect(restart).toHaveBeenCalledOnce();
+    expect(unmerged).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith('app', 'failed', {
+      operation: 'closeMergeSession',
+      tabId: 'merge',
+      error: 'closing tab merge: gone',
+    });
+  });
+
+  test('keeps the merge session open while beta is behind main', async () => {
+    // given
+    const { send, close } = setup(() => Promise.resolve(false));
+    // when
+    await send('merge', 'waiting', 'working');
+    // then
+    expect(close).not.toHaveBeenCalled();
   });
 
   test.each([

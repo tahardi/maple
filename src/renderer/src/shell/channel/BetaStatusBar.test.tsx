@@ -17,16 +17,15 @@ describe('BetaStatusBar', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  test('names the commit, build time, and the warning on a beta build', () => {
+  test.each([
+    { where: 'Maple (H)', host: true, text: 'Vibe mode: unreviewed code with your full access.' },
+    { where: 'the VM', host: false, text: 'Vibe mode: unreviewed code, inside the VM.' },
+  ])('says the code is unreviewed and what it can reach in $where', ({ host, text }) => {
     // given
-    const built = '2026-12-19T10:00:00.000Z';
-    useMaple.setState({ channel: { ...RELEASE_CHANNEL, channel: 'beta', sha: 'abc1234', built } });
+    useMaple.setState({ channel: { ...RELEASE_CHANNEL, channel: 'beta', host } });
     // when
     render(<BetaStatusBar />);
     // then
-    expect(screen.getByRole('status')).toHaveTextContent(
-      `Running in Vibe mode abc1234, built ${new Date(built).toLocaleString()}. ` +
-        'Unreviewed code runs on this desktop with your full access.',
-    );
+    expect(screen.getByRole('status').textContent).toBe(text);
   });
 });

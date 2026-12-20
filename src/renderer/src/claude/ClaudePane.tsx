@@ -16,9 +16,14 @@ export type PaneAction = {
   reason?: string;
 };
 
-type ClaudePaneProps = { tabId: string; actions: readonly PaneAction[]; approve?: ReactNode };
+type ClaudePaneProps = {
+  tabId: string;
+  actions: readonly PaneAction[];
+  approve?: ReactNode;
+  focusRequest?: number;
+};
 
-export function ClaudePane({ tabId, actions, approve }: ClaudePaneProps) {
+export function ClaudePane({ tabId, actions, approve, focusRequest = 0 }: ClaudePaneProps) {
   const host = useRef<HTMLDivElement>(null);
   const status = useMaple((s): TabStatus | undefined => s.statuses[tabId]);
   const [wheelLines, setWheelLines] = useWheelLines();
@@ -43,6 +48,11 @@ export function ClaudePane({ tabId, actions, approve }: ClaudePaneProps) {
     };
   }, [tabId]);
   const focusTerminal = useXterm(host, io);
+  useEffect(() => {
+    if (focusRequest > 0) {
+      focusTerminal();
+    }
+  }, [focusRequest, focusTerminal]);
 
   return (
     <div className={styles.pane}>

@@ -34,6 +34,7 @@ const BETA: ChannelInfo = {
   sha: 'abc1234',
   built: '2026-12-19T10:00:00.000Z',
   switchable: true,
+  host: true,
   reason: null,
 };
 

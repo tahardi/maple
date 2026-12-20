@@ -8,8 +8,7 @@ export function BetaStatusBar() {
   }
   return (
     <div role="status" className={styles.bar}>
-      Running in Vibe mode {info.sha}, built {new Date(info.built).toLocaleString()}. Unreviewed code runs on this
-      desktop with your full access.
+      {info.host ? 'Vibe mode: unreviewed code with your full access.' : 'Vibe mode: unreviewed code, inside the VM.'}
     </div>
   );
 }

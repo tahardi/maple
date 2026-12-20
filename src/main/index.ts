@@ -658,6 +658,11 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
               }
               return behind.maple === 0 && behind.dotclaude === 0;
             },
+            close: async () => {
+              await sessions.close(tab.id);
+              terminals.closeTab(tab.id);
+              await beta.closed(tab.id);
+            },
             restart,
             unmerged,
           });
