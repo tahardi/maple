@@ -6,7 +6,7 @@ import { useVault } from './useVault';
 
 const note = (path: string): VaultNote => ({ path, modifiedAt: '2026-10-22T12:00:00.000Z' });
 
-const vaults = [{ name: 'personal', shared: false, save: true }];
+const vaults = [{ name: 'personal', shared: false, recall: true, save: true }];
 
 function setup(notes: VaultNote[]) {
   const changed: { value: () => void } = { value: () => undefined };
