@@ -16,6 +16,7 @@ import { AssigneeFilter } from '@renderer/home/assignee/AssigneeFilter';
 import { useAssigneeFilter } from '@renderer/home/assignee/useAssigneeFilter';
 import { useMe } from '@renderer/home/assignee/useMe';
 import { useSprint } from './useSprint';
+import { useHomeView, type HomeView } from './useHomeView';
 import { DeleteCardsDialog } from '@renderer/home/direction/DeleteCardsDialog';
 import { saveDirection } from '@renderer/home/direction/saveDirection';
 import { useTriage } from '@renderer/home/direction/useTriage';
@@ -54,7 +55,7 @@ export function HomeTab({ projectKey }: Props) {
   const activate = useMaple((s) => s.activate);
   const direction = useMaple((s) => s.config?.data?.projects.find((p) => p.jiraKey === projectKey)?.direction ?? '');
   const home = useRef<HTMLDivElement>(null);
-  const main = useRef<HTMLDivElement>(null);
+  const homeView = useHomeView(projectKey);
   const planner = useColumnDrag(home, {
     storageKey: 'maple.split.homePlanner',
     initial: 40,
@@ -62,14 +63,6 @@ export function HomeTab({ projectKey }: Props) {
     max: 70,
     toSize: (rect, p) =>
       splitSize(rect, { x: p.clientX, y: p.clientY }, { axis: 'x', edge: 'end', unit: '%', min: 20, max: 70 }),
-  });
-  const backlogDrag = useColumnDrag(main, {
-    storageKey: 'maple.split.homeBacklog',
-    initial: 40,
-    min: 10,
-    max: 80,
-    toSize: (rect, p) =>
-      splitSize(rect, { x: p.clientX, y: p.clientY }, { axis: 'y', edge: 'end', unit: '%', min: 10, max: 80 }),
   });
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -309,14 +302,38 @@ export function HomeTab({ projectKey }: Props) {
 
   return (
     <div ref={home} className={styles.home} data-testid="home">
-      <div ref={main} className={styles.main} data-testid="board-area" onPointerDown={closeDetail}>
+      <div className={styles.main} data-testid="board-area" onPointerDown={closeDetail}>
+        <div role="group" aria-label="View" className={styles.views}>
+          {(['board', 'backlog'] as const satisfies readonly HomeView[]).map((view) => (
+            <button
+              key={view}
+              aria-pressed={homeView.view === view}
+              onClick={() => {
+                homeView.show(view);
+              }}
+            >
+              {view === 'board' ? 'Board' : 'Backlog'}
+            </button>
+          ))}
+        </div>
         {sprint === null && (
           <p role="status" className={styles.empty}>
             Loading sprint…
           </p>
         )}
         {sprint && sprint.error !== null && <Notice tone="warning">{staleMessage(sprint.fetchedAt)}</Notice>}
-        {sprint?.data ? (
+        {homeView.view === 'backlog' && backlog?.data && (
+          <Backlog
+            sprint={sprint?.data ?? null}
+            groups={backlog.data}
+            highlighted={toAccept}
+            queued={queuedKeys}
+            picked={adding}
+            onSelect={select}
+            onToggle={activeSprint ? toggleBacklog : undefined}
+          />
+        )}
+        {homeView.view === 'board' && sprint?.data ? (
           <Board
             projectKey={projectKey}
             sprint={{ ...sprint.data, cards: [...assignee.shown] }}
@@ -334,18 +351,7 @@ export function HomeTab({ projectKey }: Props) {
             filter={<AssigneeFilter pick={assignee.pick} options={assignee.options} onPick={assignee.setPick} />}
           />
         ) : (
-          sprint?.error === null && <p className={styles.empty}>No active sprint</p>
-        )}
-        {backlog?.data && (
-          <Backlog
-            groups={backlog.data}
-            highlighted={toAccept}
-            queued={queuedKeys}
-            picked={adding}
-            onSelect={select}
-            onToggle={activeSprint ? toggleBacklog : undefined}
-            drag={backlogDrag}
-          />
+          homeView.view === 'board' && sprint?.error === null && <p className={styles.empty}>No active sprint</p>
         )}
         {card && (
           <CardDetail
