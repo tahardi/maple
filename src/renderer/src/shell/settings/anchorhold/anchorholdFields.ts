@@ -30,3 +30,9 @@ export const INDEX_FIELDS: readonly FieldSpec[] = [
 export const DB_FIELDS: readonly FieldSpec[] = [
   { key: 'db', label: 'Index file', kind: 'file', placeholder: '~/.local/state/anchorhold/index.db' },
 ];
+
+export const ANCHORHOLD_SECTIONS = {
+  vaults: 'Anchorhold vaults',
+  recall: 'Anchorhold recall',
+  index: 'Anchorhold index and search',
+} as const;

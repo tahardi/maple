@@ -1,7 +1,14 @@
 import { ListEditor } from '../fields/ListEditor';
 import { RecordFields } from '../fields/RecordFields';
 import { SettingsGroup } from '../SettingsGroup';
-import { DB_FIELDS, INDEX_FIELDS, RECALL_FIELDS, SEARCH_FIELDS, VAULT_FIELDS } from './anchorholdFields';
+import {
+  ANCHORHOLD_SECTIONS,
+  DB_FIELDS,
+  INDEX_FIELDS,
+  RECALL_FIELDS,
+  SEARCH_FIELDS,
+  VAULT_FIELDS,
+} from './anchorholdFields';
 
 type Raw = Record<string, unknown>;
 
@@ -21,7 +28,7 @@ export function AnchorholdSettings({ settings, onChange }: AnchorholdSettingsPro
   return (
     <>
       <SettingsGroup
-        title="Anchorhold vaults"
+        title={ANCHORHOLD_SECTIONS.vaults}
         about="The note folders Anchorhold indexes. The first private vault is where Claude saves notes."
         badge="Adding, moving, sharing or recalling asks for your password"
       >
@@ -36,7 +43,7 @@ export function AnchorholdSettings({ settings, onChange }: AnchorholdSettingsPro
         />
       </SettingsGroup>
       <SettingsGroup
-        title="Anchorhold recall"
+        title={ANCHORHOLD_SECTIONS.recall}
         about="Notes that match what you type are read into Claude's prompts."
         badge="Turning recall on asks for your password"
       >
@@ -49,7 +56,7 @@ export function AnchorholdSettings({ settings, onChange }: AnchorholdSettingsPro
         />
       </SettingsGroup>
       <SettingsGroup
-        title="Anchorhold index and search"
+        title={ANCHORHOLD_SECTIONS.index}
         about="What Anchorhold skips, where it keeps its index, and how many results a search returns."
       >
         <RecordFields

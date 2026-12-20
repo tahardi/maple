@@ -75,3 +75,10 @@ export const REMOTE_FIELDS: readonly FieldSpec[] = [
   { key: 'knownHostsPath', label: 'Pinned host key file', kind: 'file', placeholder: '~/.config/xena/known_hosts' },
   { key: 'vaultSocket', label: 'Vault gateway socket', kind: 'file', placeholder: '~/.local/state/xena/vault.sock' },
 ];
+
+export const MAPLE_SECTIONS = {
+  projects: 'Projects',
+  buttons: 'Card buttons',
+  dictation: 'Dictation',
+  vm: 'VM connection',
+} as const;

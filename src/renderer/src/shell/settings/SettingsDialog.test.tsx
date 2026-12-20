@@ -186,4 +186,19 @@ describe('SettingsDialog', () => {
     // then
     expect(await screen.findByText('reading Anchorhold settings: boom')).toBeInTheDocument();
   });
+
+  test('jumps to a section picked in the side panel', async () => {
+    // given
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    setup();
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
+    await screen.findByRole('group', { name: 'personal' });
+    // when
+    await userEvent.click(within(nav).getByRole('button', { name: 'Anchorhold recall' }));
+    // then
+    expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById('settings-anchorhold-recall'));
+    expect(within(nav).getByRole('button', { name: 'Anchorhold recall' })).toHaveAttribute('aria-current', 'true');
+    expect(within(nav).getByRole('button', { name: 'VM connection' })).toBeInTheDocument();
+  });
 });
