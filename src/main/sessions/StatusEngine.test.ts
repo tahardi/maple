@@ -702,6 +702,30 @@ describe('StatusEngine', () => {
     expect(prFor).not.toHaveBeenCalled();
   });
 
+  test.each([
+    ['rate_limit', 'limited'],
+    ['server_error', 'working'],
+  ])('a %s failure leaves the dot %s', (error, want) => {
+    // given
+    const { sessions, engine, emitted } = setup();
+    sessions.emit('spawn', 't1', true);
+    // when
+    engine.hook({ tabId: 't1', event: 'StopFailure', notificationType: null, error, errorDetails: null });
+    // then
+    expect(emitted.at(-1)?.dot).toBe(want);
+  });
+
+  test('a prompt after a usage limit starts work again', () => {
+    // given
+    const { sessions, engine, emitted } = setup();
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'StopFailure', notificationType: null, error: 'rate_limit' });
+    // when
+    engine.hook({ tabId: 't1', event: 'UserPromptSubmit', notificationType: null });
+    // then
+    expect(emitted.at(-1)?.dot).toBe('working');
+  });
+
   test('a Stop with a background agent clears a permission wait', () => {
     // given
     const { sessions, engine, emitted, logger } = setup();
