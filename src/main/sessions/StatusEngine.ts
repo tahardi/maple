@@ -148,6 +148,14 @@ export class StatusEngine extends EventEmitter<Events> {
     this.emit('status', tracked.status, tracked.status.dot);
   }
 
+  left(tabId: string): void {
+    const tracked = this.tabs.get(tabId);
+    const kind = this.deps.sessions.get(tabId)?.kind;
+    if (tracked?.status.dot === 'waiting' && kind !== undefined && kind !== 'card') {
+      this.setDot(tracked, 'idle', { input: 'left' });
+    }
+  }
+
   asking(tabId: string): boolean {
     return this.tabs.get(tabId)?.asking ?? false;
   }

@@ -668,6 +668,25 @@ describe('StatusEngine', () => {
     expect(getCard).toHaveBeenCalledWith('DIG-44');
   });
 
+  test.each([
+    { kind: 'beta', from: 'waiting', to: 'idle' },
+    { kind: 'general', from: 'waiting', to: 'idle' },
+    { kind: 'beta', from: 'working', to: 'working' },
+    { kind: 'card', from: 'waiting', to: 'waiting' },
+  ] as const)('leaving a $kind tab that is $from leaves it $to', ({ kind, from, to }) => {
+    // given
+    const tab: TabState = { ...cardTab, kind, cardKey: kind === 'card' ? 'DIG-44' : null };
+    const { sessions, engine } = setup({ tab, savedDots: { t1: from } });
+    sessions.emit('spawn', 't1', from === 'working', true);
+    if (kind === 'card') {
+      engine.hook({ tabId: 't1', event: 'Notification', notificationType: 'permission_prompt' });
+    }
+    // when
+    engine.left('t1');
+    // then
+    expect(engine.statuses()[0]?.dot).toBe(to);
+  });
+
   test('an interrupt on a working planner tab moves it to idle without a lookup', () => {
     // given
     const planner: TabState = { ...cardTab, kind: 'planner', cardKey: null, worktreePath: null };

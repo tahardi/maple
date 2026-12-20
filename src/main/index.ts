@@ -709,6 +709,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     }, appLogger),
     reviewsDir,
     setActiveTab: (tabId) => {
+      if (activeTabId !== null && activeTabId !== tabId) {
+        status.left(activeTabId);
+      }
       activeTabId = tabId;
       autoSync.activate(tabId);
     },
