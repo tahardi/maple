@@ -59,3 +59,11 @@
 .row[aria-checked='true'] {
   background: var(--surface-hover);
 }
+
+.manage {
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
+  color: var(--text-muted);
+}

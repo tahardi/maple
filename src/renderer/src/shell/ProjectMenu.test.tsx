@@ -49,6 +49,17 @@ describe('ProjectMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
+  test('Manage projects opens the projects dialog and closes the menu', async () => {
+    // given
+    render(<ProjectMenu />);
+    await openMenu();
+    // when
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Manage projects…' }));
+    // then
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Projects' })).toBeInTheDocument();
+  });
+
   test('clicking the button again closes the menu', async () => {
     // given
     render(<ProjectMenu />);

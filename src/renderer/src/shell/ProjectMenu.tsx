@@ -5,6 +5,7 @@ import { useMaple } from '../store';
 import styles from './ProjectMenu.module.css';
 import { useDismiss } from '@renderer/shell/menu/useDismiss';
 import { useMenuKeys } from '@renderer/shell/menu/useMenuKeys';
+import { ProjectsDialog } from './projects/ProjectsDialog';
 
 export function ProjectMenu() {
   const projects = useMaple((s) => s.config?.data?.projects);
@@ -13,6 +14,7 @@ export function ProjectMenu() {
   const tabs = useMaple((s) => s.tabs);
   const statuses = useMaple((s) => s.statuses);
   const [open, setOpen] = useState(false);
+  const [managing, setManaging] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const close = useCallback(() => {
@@ -46,14 +48,12 @@ export function ProjectMenu() {
       >
         <span className={styles.label}>{current}</span>▾
       </button>
-      {open &&
-        (projects === undefined || projects.length === 0 ? (
-          <div className={styles.panel}>
+      {open && (
+        <div ref={menu} role="menu" className={styles.panel} onKeyDown={onKeyDown}>
+          {projects === undefined || projects.length === 0 ? (
             <p className={styles.empty}>No projects</p>
-          </div>
-        ) : (
-          <div ref={menu} role="menu" className={styles.panel} onKeyDown={onKeyDown}>
-            {projects.map((p) => (
+          ) : (
+            projects.map((p) => (
               <button
                 key={p.jiraKey}
                 role="menuitemradio"
@@ -66,9 +66,27 @@ export function ProjectMenu() {
               >
                 {label(p)}
               </button>
-            ))}
-          </div>
-        ))}
+            ))
+          )}
+          <button
+            role="menuitem"
+            className={`${styles.row} ${styles.manage}`}
+            onClick={() => {
+              close();
+              setManaging(true);
+            }}
+          >
+            Manage projects…
+          </button>
+        </div>
+      )}
+      {managing && (
+        <ProjectsDialog
+          onClose={() => {
+            setManaging(false);
+          }}
+        />
+      )}
     </div>
   );
 }
