@@ -13,7 +13,7 @@ const SPRINT: Sprint = {
   name: 'HALO Sprint 4',
   startDate: '2026-12-14',
   endDate: '2026-12-28',
-  cards: [card('HALO-5', 'In Progress', { epic: AUTH }), card('HALO-6', 'Done', { epic: SEARCH })],
+  cards: [card('HALO-5', 'To Do', { epic: AUTH }), card('HALO-6', 'To Do', { epic: SEARCH })],
 };
 
 const GROUPS: BacklogGroup[] = [
@@ -38,6 +38,23 @@ describe('Backlog', () => {
     expect(keysIn('HALO Sprint 4')).toEqual(['HALO-5', 'HALO-6']);
     expect(keysIn('Backlog')).toEqual(['HALO-11', 'HALO-13', 'HALO-19']);
     expect(screen.getByText('Backlog (3)')).toBeInTheDocument();
+  });
+
+  test('shows only To Do cards until other statuses are ticked', async () => {
+    // given
+    const sprint = {
+      ...SPRINT,
+      cards: [card('HALO-5', 'In Progress'), card('HALO-6', 'Done'), card('HALO-7', 'To Do')],
+    };
+    render(<Backlog sprint={sprint} groups={[]} onSelect={vi.fn()} />);
+    expect(keysIn('HALO Sprint 4')).toEqual(['HALO-7']);
+    // when
+    await userEvent.click(screen.getByRole('checkbox', { name: 'In Progress' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Done' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'To Do' }));
+    // then
+    expect(keysIn('HALO Sprint 4')).toEqual(['HALO-5', 'HALO-6']);
+    expect(screen.getByRole('checkbox', { name: 'In Review' })).not.toBeChecked();
   });
 
   test('the epic panel lists every epic with its count, named epics first', () => {
@@ -116,7 +133,7 @@ describe('Backlog', () => {
     // when
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select HALO-11' }));
     // then
-    const boxes = screen.getAllByRole<HTMLInputElement>('checkbox');
+    const boxes = within(screen.getByRole('region', { name: 'Backlog' })).getAllByRole<HTMLInputElement>('checkbox');
     expect(boxes.map((b) => [b.getAttribute('aria-label'), b.checked])).toEqual([
       ['Select HALO-11', false],
       ['Select HALO-13', true],
@@ -130,9 +147,9 @@ describe('Backlog', () => {
     // given
     render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
     // when
-    const boxes = screen.queryAllByRole('checkbox');
+    const boxes = screen.getAllByRole('checkbox').map((b) => b.closest('label')?.textContent);
     // then
-    expect(boxes).toEqual([]);
+    expect(boxes).toEqual(['To Do', 'In Progress', 'In Review', 'Done']);
   });
 
   test('a queued row shows Queued #N', () => {

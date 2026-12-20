@@ -66,11 +66,17 @@ const BLOCKED_BACKLOG = [
   },
 ];
 
-async function showBacklog(count = 2) {
+async function showEveryStatus() {
+  for (const status of ['In Progress', 'In Review', 'Done']) {
+    await userEvent.click(screen.getByRole('checkbox', { name: status }));
+  }
+}
+
+async function showBacklog() {
   await userEvent.click(
     within(await screen.findByRole('group', { name: 'View' })).getByRole('button', { name: 'Backlog' }),
   );
-  return screen.findByText(`Backlog (${String(count)})`);
+  return screen.findByRole('region', { name: 'Backlog' });
 }
 
 async function showBoard() {
@@ -186,7 +192,7 @@ describe('HomeTab', () => {
     await screen.findByRole('region', { name: 'To Do' });
     expect(screen.queryByText('Backlog (1)')).not.toBeInTheDocument();
     // when
-    await showBacklog(1);
+    await showBacklog();
     // then
     expect(screen.queryByRole('region', { name: 'To Do' })).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Epics' })).toBeInTheDocument();
@@ -667,6 +673,7 @@ describe('HomeTab', () => {
     // given
     const { emit } = acceptSetup();
     await showBacklog();
+    await showEveryStatus();
     await userEvent.click(screen.getByRole('button', { name: /^DIG-44/ }));
     emit(['DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
@@ -1091,6 +1098,7 @@ describe('HomeTab', () => {
     const { emit } = acceptSetup();
     await screen.findByTestId('claude-pane');
     await showBacklog();
+    await showEveryStatus();
     // when
     emit(['DIG-41', 'DIG-50', 'DIG-51', 'DIG-99']);
     // then
@@ -1344,6 +1352,7 @@ describe('HomeTab', () => {
     const { emit } = acceptSetup({ backlog });
     await screen.findByTestId('claude-pane');
     await showBacklog();
+    await showEveryStatus();
     emit(['DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
     // when
@@ -1407,6 +1416,7 @@ describe('HomeTab', () => {
     const { moveToSprint, sprint, backlog } = acceptSetup();
     await screen.findByTestId('claude-pane');
     await showBacklog();
+    await showEveryStatus();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-51' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
     const sprintLoads = sprint.mock.calls.length;
@@ -1551,7 +1561,7 @@ describe('HomeTab', () => {
     // when
     await showBacklog();
     // then
-    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    expect(within(screen.getByRole('region', { name: 'Backlog' })).queryAllByRole('checkbox')).toEqual([]);
   });
 
   test('clicking a backlog card opens the panel with its description', async () => {

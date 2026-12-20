@@ -1,5 +1,6 @@
 import type { BacklogGroup } from '@shared/types/jira/backlogGroup';
 import type { Card } from '@shared/types/jira/card';
+import type { JiraStatus } from '@shared/types/jira/jiraStatus';
 import type { Sprint } from '@shared/types/jira/sprint';
 import { useState } from 'react';
 import { CardRow } from './CardRow';
@@ -16,6 +17,8 @@ type Props = {
   onToggle?: (key: string) => void;
 };
 
+const STATUSES: readonly JiraStatus[] = ['To Do', 'In Progress', 'In Review', 'Done'];
+
 function epicCounts(cards: readonly Card[]): EpicCount[] {
   const counts = new Map<string, EpicCount>();
   for (const card of cards) {
@@ -30,9 +33,17 @@ function epicCounts(cards: readonly Card[]): EpicCount[] {
 
 export function Backlog({ sprint, groups, highlighted = [], queued = [], picked = [], onSelect, onToggle }: Props) {
   const [epic, setEpic] = useState<string | null>(null);
-  const sprintCards = sprint?.cards ?? [];
-  const backlogCards = groups.flatMap((g) => g.cards);
+  const [statuses, setStatuses] = useState<ReadonlySet<JiraStatus>>(new Set(['To Do']));
+  const sprintCards = (sprint?.cards ?? []).filter((c) => statuses.has(c.status));
+  const backlogCards = groups.flatMap((g) => g.cards).filter((c) => statuses.has(c.status));
   const shown = (card: Card) => epic === null || (card.epic?.key ?? NO_EPIC) === epic;
+  const toggleStatus = (status: JiraStatus) => {
+    const next = new Set(statuses);
+    if (!next.delete(status)) {
+      next.add(status);
+    }
+    setStatuses(next);
+  };
   const inSprint = sprintCards.filter(shown);
   const inBacklog = backlogCards.filter(shown);
   const row = (card: Card, toggle?: (key: string) => void) => (
@@ -56,6 +67,21 @@ export function Backlog({ sprint, groups, highlighted = [], queued = [], picked 
         onPick={setEpic}
       />
       <div className={styles.lists}>
+        <fieldset className={styles.statuses}>
+          <legend>Show</legend>
+          {STATUSES.map((status) => (
+            <label key={status} className={styles.status}>
+              <input
+                type="checkbox"
+                checked={statuses.has(status)}
+                onChange={() => {
+                  toggleStatus(status);
+                }}
+              />
+              {status}
+            </label>
+          ))}
+        </fieldset>
         {sprint && (
           <section aria-label={sprint.name} className={styles.block}>
             <h3 className={styles.heading}>
