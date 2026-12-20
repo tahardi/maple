@@ -417,6 +417,12 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       () => sessions.list(),
     ),
     waitLimitMs: () => (config()?.backgroundWaitMinutes ?? DEFAULT_WAIT_MINUTES) * 60_000,
+    savedDots: state.dots,
+  });
+  status.on('status', () => {
+    store.patch({ dots: Object.fromEntries(status.statuses().map((s) => [s.tabId, s.dot])) }).catch((err: unknown) => {
+      appLogger.warn('app', 'failed', { operation: 'saveDots', error: errorText(err) });
+    });
   });
   const worktreesDir = (): string => {
     const current = config();
@@ -686,6 +692,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     }, appLogger),
     reviewsDir,
     setActiveTab: (tabId) => {
+      if (activeTabId !== null && activeTabId !== tabId) {
+        status.left(activeTabId);
+      }
       activeTabId = tabId;
       autoSync.activate(tabId);
     },

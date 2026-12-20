@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { nextDot, type DotInput } from '@shared/status/dots';
+import { nextDot, SETTLED_DOTS, type DotInput } from '@shared/status/dots';
 import { tabWorktrees } from '@shared/worktree/tabWorktrees';
 import type { Card } from '@shared/types/jira/card';
 import type { Dot } from '@shared/types/tabs/dot';
@@ -20,6 +20,7 @@ export type StatusDeps = {
   getCard: (key: string) => Promise<Card>;
   prFor: (tabId: string, worktree: string) => Promise<Fetched<PrInfo>>;
   waitLimitMs: () => number;
+  savedDots: Record<string, Dot>;
   logger?: Logger;
 };
 
@@ -42,15 +43,17 @@ type Tracked = {
 export class StatusEngine extends EventEmitter<Events> {
   private readonly tabs = new Map<string, Tracked>();
   private readonly log: Logger;
+  private readonly savedDots: Map<string, Dot>;
 
   constructor(private readonly deps: StatusDeps) {
     super();
     this.log = deps.logger ?? appLogger;
+    this.savedDots = new Map(Object.entries(deps.savedDots));
     const { sessions } = deps;
     sessions.on('spawn', (tabId, prompted, resumed) => {
       const prev = this.tabs.get(tabId);
       clearTimeout(prev?.waitLimit);
-      const dot = prompted ? 'working' : 'idle';
+      const dot = prompted ? 'working' : this.startDot(tabId, resumed);
       const status: TabStatus = { tabId, dot, sessionAlive: true, exitCode: null, resumeFailed: false, sync: null };
       this.tabs.set(tabId, {
         status,
@@ -142,6 +145,14 @@ export class StatusEngine extends EventEmitter<Events> {
     this.emit('status', tracked.status, tracked.status.dot);
   }
 
+  left(tabId: string): void {
+    const tracked = this.tabs.get(tabId);
+    const kind = this.deps.sessions.get(tabId)?.kind;
+    if (tracked?.status.dot === 'waiting' && kind !== undefined && kind !== 'card') {
+      this.setDot(tracked, 'idle', { input: 'left' });
+    }
+  }
+
   asking(tabId: string): boolean {
     return this.tabs.get(tabId)?.asking ?? false;
   }
@@ -216,7 +227,7 @@ export class StatusEngine extends EventEmitter<Events> {
       return;
     }
     if (tab.kind === 'planner' || tab.cardKey === null) {
-      this.apply(tabId, { type: 'stop', kind: 'planner', cardStatus: null, prs: [] });
+      this.apply(tabId, { type: 'stop', kind: tab.kind, cardStatus: null, prs: [] });
       return;
     }
     let input: DotInput | null;
@@ -235,6 +246,16 @@ export class StatusEngine extends EventEmitter<Events> {
     if (tracked?.seq === seq) {
       this.setDot(tracked, input === null ? 'waiting' : nextDot(input), this.inputFields(input));
     }
+  }
+
+  private startDot(tabId: string, resumed: boolean): Dot {
+    const saved = this.savedDots.get(tabId);
+    this.savedDots.delete(tabId);
+    const kind = this.deps.sessions.get(tabId)?.kind;
+    if (resumed && kind !== undefined && kind !== 'card' && saved !== undefined && SETTLED_DOTS.includes(saved)) {
+      return saved;
+    }
+    return 'idle';
   }
 
   private async restoreDot(tabId: string, resumed: boolean): Promise<void> {

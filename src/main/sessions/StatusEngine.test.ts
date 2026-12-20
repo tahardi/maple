@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Card } from '@shared/types/jira/card';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { PrInfo } from '@shared/types/github/prInfo';
+import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { TabStatus } from '@shared/types/tabs/tabStatus';
 import type { SessionManager } from './SessionManager';
@@ -89,6 +90,7 @@ type Overrides = {
   tab?: TabState | null;
   getCard?: () => Promise<Card>;
   prFor?: (tabId: string, worktree: string) => Promise<Fetched<PrInfo>>;
+  savedDots?: Record<string, Dot>;
 };
 
 function setup(overrides: Overrides = {}) {
@@ -102,6 +104,7 @@ function setup(overrides: Overrides = {}) {
     getCard,
     prFor,
     waitLimitMs: () => WAIT_LIMIT_MS,
+    savedDots: overrides.savedDots ?? {},
     logger,
   });
   const emitted: TabStatus[] = [];
@@ -1201,17 +1204,72 @@ describe('StatusEngine', () => {
     expect(prFor).not.toHaveBeenCalled();
   });
 
-  test('a Stop hook for a planner tab emits idle without fetching', () => {
+  test.each([
+    { kind: 'planner', dot: 'idle' },
+    { kind: 'beta', dot: 'waiting' },
+    { kind: 'general', dot: 'waiting' },
+  ] as const)('a Stop hook for a $kind tab emits $dot without fetching', ({ kind, dot }) => {
     // given
-    const planner: TabState = { ...cardTab, kind: 'planner', cardKey: null, worktreePath: null };
-    const { sessions, engine, emitted, getCard, prFor } = setup({ tab: planner });
+    const tab: TabState = { ...cardTab, kind, cardKey: null, worktreePath: null };
+    const { sessions, engine, emitted, getCard, prFor } = setup({ tab });
     sessions.emit('spawn', 't1', true);
     // when
     engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
     // then
-    expect(emitted.at(-1)?.dot).toBe('idle');
+    expect(emitted.at(-1)?.dot).toBe(dot);
     expect(getCard).not.toHaveBeenCalled();
     expect(prFor).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { name: 'restores a saved settled dot', saved: 'waiting', resumed: true, want: [['waiting', 'waiting']] },
+    { name: 'drops a saved working dot', saved: 'working', resumed: true, want: [['idle', 'idle']] },
+    { name: 'ignores the saved dot on a fresh spawn', saved: 'waiting', resumed: false, want: [['idle', 'idle']] },
+  ] as const)('a resumed vibe tab $name without notifying', ({ saved, resumed, want }) => {
+    // given
+    const vibe: TabState = { ...cardTab, kind: 'beta', cardKey: null, worktreePath: null, worktreePaths: [] };
+    const { sessions, engine } = setup({ tab: vibe, savedDots: { t1: saved } });
+    const seen: [Dot, Dot][] = [];
+    engine.on('status', (s, prev) => {
+      seen.push([s.dot, prev]);
+    });
+    // when
+    sessions.emit('spawn', 't1', false, resumed);
+    // then
+    expect(seen).toEqual(want);
+  });
+
+  test.each([
+    { kind: 'beta', from: 'waiting', to: 'idle' },
+    { kind: 'general', from: 'waiting', to: 'idle' },
+    { kind: 'beta', from: 'working', to: 'working' },
+    { kind: 'card', from: 'waiting', to: 'waiting' },
+  ] as const)('leaving a $kind tab that is $from leaves it $to', ({ kind, from, to }) => {
+    // given
+    const tab: TabState =
+      kind === 'card' ? cardTab : { ...cardTab, kind, cardKey: null, worktreePath: null, worktreePaths: [] };
+    const saved: Dot = kind === 'card' ? 'idle' : from;
+    const { sessions, engine } = setup({ tab, savedDots: { t1: saved } });
+    sessions.emit('spawn', 't1', from === 'working', true);
+    if (kind === 'card') {
+      engine.hook({ tabId: 't1', event: 'Notification', notificationType: 'permission_prompt' });
+    }
+    // when
+    engine.left('t1');
+    // then
+    expect(engine.statuses()[0]?.dot).toBe(to);
+  });
+
+  test('restores a saved dot only once', () => {
+    // given
+    const vibe: TabState = { ...cardTab, kind: 'beta', cardKey: null, worktreePath: null, worktreePaths: [] };
+    const { sessions, engine } = setup({ tab: vibe, savedDots: { t1: 'waiting' } });
+    sessions.emit('spawn', 't1', false, true);
+    sessions.emit('changed', []);
+    // when
+    sessions.emit('spawn', 't1', false, true);
+    // then
+    expect(engine.statuses()[0]?.dot).toBe('idle');
   });
 
   test.each([
