@@ -142,6 +142,7 @@ describe('uiActionRecorder', () => {
   test.each([
     { channel: 'jira:moveToSprint', args: [5, ['MPL-1', 'ABC-2']] },
     { channel: 'jira:deleteCards', args: [['MPL-1', 'ABC-2']] },
+    { channel: 'jira:closeCards', args: [['MPL-1', 'ABC-2']] },
   ])('records one event per card for $channel', ({ channel, args }) => {
     // given
     const { append, record } = setup();

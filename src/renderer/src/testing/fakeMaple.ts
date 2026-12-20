@@ -117,6 +117,8 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       me: vi.fn(() => Promise.resolve(null)),
       moveToSprint: vi.fn(() => Promise.resolve()),
       deleteCards: vi.fn(() => Promise.resolve()),
+      closeCards: vi.fn(() => Promise.resolve()),
+      newCard: vi.fn(() => Promise.resolve({ key: 'FAKE-1', url: 'https://jira.example/browse/FAKE-1' })),
       report: vi.fn(() => Promise.reject(new Error('filing report: not faked'))),
       ...overrides.jira,
     },

@@ -1227,6 +1227,80 @@ describe('HomeTab', () => {
     expect(screen.getByText('DIG-50').closest('li')).not.toHaveAttribute('data-highlighted');
   });
 
+  test('New card files the card, moves it into the sprint, and asks the planner to refine it', async () => {
+    // given
+    const newCard = vi.fn(() => Promise.resolve({ key: 'DIG-80', url: 'https://jira.example/browse/DIG-80' }));
+    const moveToSprint = vi.fn(() => Promise.resolve());
+    const sendPrompt = vi.fn();
+    fakeMaple({
+      jira: {
+        sprint: () => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }),
+        newCard,
+        moveToSprint,
+      },
+      session: { sendPrompt },
+    });
+    render(<HomeTab projectKey="DIG" />);
+    await screen.findByTestId('claude-pane');
+    await screen.findByRole('region', { name: 'To Do' });
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'New card' }));
+    await userEvent.keyboard('Search the vault');
+    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
+    // then
+    await waitFor(() => {
+      expect(sendPrompt).toHaveBeenCalledWith(expect.any(String), '/refine DIG DIG-80');
+    });
+    expect(newCard).toHaveBeenCalledWith('DIG', { summary: 'Search the vault', note: '' });
+    expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-80']);
+  });
+
+  test('Close test cards moves open test cards to Done after confirming', async () => {
+    // given
+    const labels = ['test-card'];
+    const sprint = { ...SPRINT, cards: [card('DIG-41', 'To Do', { labels }), card('DIG-42', 'Done', { labels })] };
+    const closeCards = vi.fn(() => Promise.resolve());
+    fakeMaple({
+      jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }), closeCards },
+    });
+    render(<HomeTab projectKey="DIG" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Close 1 test cards…' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Move 1 to Done' }));
+    // then
+    expect(closeCards).toHaveBeenCalledWith(['DIG-41']);
+  });
+
+  test('cards refined out of the backlog can be added to the sprint in one go', async () => {
+    // given
+    const labels = ['needs-refinement'];
+    const loads = [
+      [{ epic: null, cards: [card('DIG-50', 'To Do', { labels }), card('DIG-51', 'To Do')] }],
+      [{ epic: null, cards: [card('DIG-50', 'To Do'), card('DIG-51', 'To Do')] }],
+    ];
+    const backlog = vi.fn(() =>
+      Promise.resolve({ data: (loads.length > 1 ? loads.shift() : loads[0]) ?? null, error: null, fetchedAt: null }),
+    );
+    const moveToSprint = vi.fn(() => Promise.resolve());
+    fakeMaple({
+      jira: { sprint: () => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }), backlog, moveToSprint },
+    });
+    render(<HomeTab projectKey="DIG" />);
+    await screen.findByText('Backlog (2)');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Refine' })).toBeEnabled();
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    expect(screen.queryByRole('button', { name: /refined to sprint/ })).not.toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 refined to sprint' }));
+    // then
+    expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50']);
+  });
+
   test('dropped cards are deleted after confirming and the board reloads', async () => {
     // given
     let mark: (m: TriageMark) => void = () => undefined;

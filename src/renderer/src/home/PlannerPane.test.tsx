@@ -37,6 +37,9 @@ type Options = {
   direction?: string;
   rework?: readonly string[];
   drop?: readonly string[];
+  refinedCount?: number;
+  testCount?: number;
+  newCard?: Promise<string | null>;
 };
 
 function setup(
@@ -51,6 +54,9 @@ function setup(
     direction = 'Vault search next',
     rework = [],
     drop = [],
+    refinedCount = 0,
+    testCount = 0,
+    newCard = Promise.resolve('DIG-77'),
   }: Options = {},
   planner: Promise<TabState> = Promise.resolve(PLANNER),
 ) {
@@ -72,6 +78,10 @@ function setup(
   const onAdd = vi.fn();
   const onPlan = vi.fn();
   const onDelete = vi.fn();
+  const onNewCard = vi.fn(() => newCard);
+  const onRefine = vi.fn();
+  const onAddRefined = vi.fn();
+  const onCloseTests = vi.fn();
   const { unmount } = render(
     <PlannerPane
       projectKey="DIG"
@@ -81,6 +91,12 @@ function setup(
       rework={rework}
       drop={drop}
       onDelete={onDelete}
+      onNewCard={onNewCard}
+      onRefine={onRefine}
+      refinedCount={refinedCount}
+      onAddRefined={onAddRefined}
+      testCount={testCount}
+      onCloseTests={onCloseTests}
       onBatch={onBatch}
       selected={selected}
       readyCount={readyCount}
@@ -112,6 +128,10 @@ function setup(
     onAdd,
     onPlan,
     onDelete,
+    onNewCard,
+    onRefine,
+    onAddRefined,
+    onCloseTests,
     onBatchEvent,
     emit: (keys: string[]) => {
       act(() => {
@@ -184,6 +204,71 @@ describe('PlannerPane', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
     // then
     expect(sendPrompt).toHaveBeenCalledWith('p1', refinePrompt('DIG', ['DIG-3', 'DIG-5'], 'Vault search next'));
+  });
+
+  test('New card creates the card, then refines it with the direction', async () => {
+    // given
+    const { onNewCard, sendPrompt } = setup();
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'New card' }));
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveFocus();
+    await userEvent.keyboard('Search the vault');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Card note' }), 'From Home');
+    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
+    // then
+    expect(onNewCard).toHaveBeenCalledWith({ summary: 'Search the vault', note: 'From Home' });
+    await waitFor(() => {
+      expect(sendPrompt).toHaveBeenCalledWith('p1', refinePrompt('DIG', ['DIG-77'], 'Vault search next'));
+    });
+    expect(screen.queryByRole('textbox', { name: 'Card summary' })).not.toBeInTheDocument();
+  });
+
+  test('a card that fails to create keeps the form open and refines nothing', async () => {
+    // given
+    const { sendPrompt } = setup({ newCard: Promise.resolve(null) });
+    await screen.findByTestId('claude-pane');
+    await userEvent.click(screen.getByRole('button', { name: 'New card' }));
+    await userEvent.keyboard('Search');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
+    // then
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('Search');
+    expect(sendPrompt).not.toHaveBeenCalled();
+  });
+
+  test('Create card needs a summary and says why', async () => {
+    // given
+    setup();
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'New card' }));
+    // then
+    expect(screen.getByRole('button', { name: 'Create card' })).toBeDisabled();
+    expect(screen.getByText('Give the card a summary')).toBeVisible();
+  });
+
+  test('Refine reports that a refine started', async () => {
+    // given
+    const { onRefine } = setup({ refineCount: 1 });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    // then
+    expect(onRefine).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    { name: 'Add 2 refined to sprint', options: { refinedCount: 2 }, handler: 'onAddRefined' as const },
+    { name: 'Close 3 test cards…', options: { testCount: 3 }, handler: 'onCloseTests' as const },
+  ])('$name calls its handler', async ({ name, options, handler }) => {
+    // given
+    const handlers = setup(options);
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name }));
+    // then
+    expect(handlers[handler]).toHaveBeenCalledTimes(1);
   });
 
   test('dropped cards show a delete button that asks first', async () => {
@@ -406,6 +491,7 @@ describe('PlannerPane', () => {
     // then
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Plan',
+      'New card',
       'Refine',
       'Select ready (1)',
       'Start 1 selected',
@@ -425,7 +511,7 @@ describe('PlannerPane', () => {
       within(screen.getByRole('group', { name }))
         .getAllByRole('button')
         .map((b) => b.textContent);
-    expect(buttonsIn('Plan')).toEqual(['Plan', 'Refine']);
+    expect(buttonsIn('Plan')).toEqual(['Plan', 'New card', 'Refine']);
     expect(buttonsIn('Batch')).toEqual([
       'Select ready (1)',
       'Start 1 selected',

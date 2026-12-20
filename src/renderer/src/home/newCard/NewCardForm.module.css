@@ -1,0 +1,11 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  flex-basis: 100%;
+  gap: var(--space-2);
+}
+
+.form textarea {
+  resize: vertical;
+  line-height: 1.5;
+}

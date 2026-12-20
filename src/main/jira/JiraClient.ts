@@ -59,6 +59,10 @@ const assignableSchema = z.array(
 
 const myselfSchema = z.object({ accountId: z.string() });
 
+const transitionsSchema = z.object({
+  transitions: z.array(z.object({ id: z.string(), to: z.object({ name: z.string() }) })),
+});
+
 const searchSchema = z.object({ issues: z.array(issueSchema), nextPageToken: z.string().optional() });
 
 export class JiraClient {
@@ -160,6 +164,21 @@ export class JiraClient {
         await this.send(`/rest/api/3/issue/${key}`, { method: 'DELETE' });
       } catch (err) {
         throw new Error(`deleting ${key}: ${errorText(err)}`, { cause: err });
+      }
+    }
+  }
+
+  async moveToDone(keys: readonly string[]): Promise<void> {
+    for (const key of keys) {
+      try {
+        const { transitions } = transitionsSchema.parse(await this.get(`/rest/api/3/issue/${key}/transitions`));
+        const done = transitions.find((t) => t.to.name === 'Done');
+        if (done === undefined) {
+          throw new Error('no transition to Done');
+        }
+        await this.post(`/rest/api/3/issue/${key}/transitions`, { transition: { id: done.id } });
+      } catch (err) {
+        throw new Error(`moving ${key} to Done: ${errorText(err)}`, { cause: err });
       }
     }
   }

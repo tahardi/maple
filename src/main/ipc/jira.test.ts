@@ -346,6 +346,36 @@ describe('registerJira', () => {
     expect(serialized).not.toContain(Buffer.from(`me@example.com:${TOKEN}`).toString('base64'));
   });
 
+  test('newCard files a needs-refinement task with the note as its description', async () => {
+    // given
+    const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify({ key: 'HALO-90' }))));
+    registerJira(withJira(fetchFn), logger);
+    // when
+    const filed: unknown = await handler('jira:newCard')({} as IpcMainInvokeEvent, 'HALO', {
+      summary: 'Search the vault',
+      note: 'From Home',
+    });
+    // then
+    expect(filed).toEqual({ key: 'HALO-90', url: 'https://example.atlassian.net/browse/HALO-90' });
+    const body = JSON.parse(fetchFn.mock.calls[0]?.[1]?.body as string) as {
+      fields: { summary: string; labels: string[]; project: { key: string } };
+    };
+    expect(body.fields).toMatchObject({
+      summary: 'Search the vault',
+      labels: ['needs-refinement'],
+      project: { key: 'HALO' },
+    });
+  });
+
+  test('newCard refuses an empty summary', async () => {
+    // given
+    registerJira(withJira(vi.fn<typeof fetch>()), logger);
+    // when
+    const call = async () => handler('jira:newCard')({} as IpcMainInvokeEvent, 'HALO', { summary: '  ', note: '' });
+    // then
+    await expect(call()).rejects.toThrow('handling jira:newCard: arguments are invalid');
+  });
+
   test('moveToSprint moves the cards with the startup creds', async () => {
     // given
     const fetchFn = vi.fn<typeof fetch>((input) =>

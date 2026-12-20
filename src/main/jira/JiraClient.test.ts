@@ -427,6 +427,40 @@ describe('JiraClient', () => {
     expect(vi.mocked(fetchFn).mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1);
   });
 
+  test('moveToDone takes each card through its Done transition', async () => {
+    // given
+    const transitions = {
+      transitions: [
+        { id: '11', to: { name: 'In Progress' } },
+        { id: '41', to: { name: 'Done' } },
+      ],
+    };
+    const fetchFn = vi.fn<typeof fetch>((_input, init) =>
+      Promise.resolve(
+        init?.method === 'POST' ? new Response(null, { status: 204 }) : new Response(JSON.stringify(transitions)),
+      ),
+    );
+    const client = new JiraClient(creds, fetchFn);
+    // when
+    await client.moveToDone(['HALO-20']);
+    // then
+    const post = vi.mocked(fetchFn).mock.calls.find(([, init]) => init?.method === 'POST');
+    expect(post && urlOf(post[0])).toBe(`${creds.site}/rest/api/3/issue/HALO-20/transitions`);
+    expect(post?.[1]?.body).toBe('{"transition":{"id":"41"}}');
+  });
+
+  test('moveToDone says so when a card has no way to Done', async () => {
+    // given
+    const fetchFn = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response(JSON.stringify({ transitions: [{ id: '11', to: { name: 'In Progress' } }] }))),
+    );
+    const client = new JiraClient(creds, fetchFn);
+    // when
+    const result = client.moveToDone(['HALO-20']);
+    // then
+    await expect(result).rejects.toThrow('moving HALO-20 to Done: no transition to Done');
+  });
+
   test('myself reads the account id once', async () => {
     // given
     const fetchFn = moveFetch(() => 204);

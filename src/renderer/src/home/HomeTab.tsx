@@ -19,6 +19,7 @@ import { useSprint } from './useSprint';
 import { DeleteCardsDialog } from '@renderer/home/direction/DeleteCardsDialog';
 import { saveDirection } from '@renderer/home/direction/saveDirection';
 import { useTriage } from '@renderer/home/direction/useTriage';
+import type { NewCardDraft } from '@renderer/home/newCard/NewCardForm';
 import { useStartQueue } from '@renderer/home/startQueue/useStartQueue';
 import { errorText } from '@shared/errors/errorText';
 import { othersCard } from '@shared/jira/othersCard';
@@ -78,10 +79,16 @@ export function HomeTab({ projectKey }: Props) {
   const [confirming, setConfirming] = useState<'accept' | 'acceptAndStart' | null>(null);
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(new Set());
-  const [batch, setBatch] = useState<'start' | 'accept' | 'acceptAndStart' | 'add' | null>(null);
+  const [batch, setBatch] = useState<'start' | 'accept' | 'acceptAndStart' | 'add' | 'addRefined' | null>(null);
   const [deleting, setDeleting] = useState<'review' | 'busy' | null>(null);
+  const [closingTests, setClosingTests] = useState<'review' | 'busy' | null>(null);
+  const [refined, setRefined] = useState<readonly string[]>([]);
   const backlogCards = backlog?.data?.flatMap((g) => g.cards) ?? [];
   const openCards = [...(sprint?.data?.cards ?? []), ...backlogCards].filter((c) => c.status !== 'Done');
+  const testCards = openCards.filter((c) => c.labels.includes('test-card'));
+  const refinedReady = backlogCards
+    .filter((c) => refined.includes(c.key) && c.status !== 'Done' && !c.labels.includes('needs-refinement'))
+    .map((c) => c.key);
   const triage = useTriage(
     projectKey,
     openCards.map((c) => c.key),
@@ -251,6 +258,49 @@ export function HomeTab({ projectKey }: Props) {
       refreshBacklog();
     }
   };
+  const closeTests = async () => {
+    setFailure(null);
+    setClosingTests('busy');
+    try {
+      await window.maple.jira.closeCards(testCards.map((c) => c.key));
+    } catch (err: unknown) {
+      setFailure(errorText(err));
+    } finally {
+      setClosingTests(null);
+      refreshSprint();
+      refreshBacklog();
+    }
+  };
+  const newCard = async (draft: NewCardDraft): Promise<string | null> => {
+    setFailure(null);
+    try {
+      const { key } = await window.maple.jira.newCard(projectKey, draft);
+      if (activeSprint) {
+        await window.maple.jira.moveToSprint(activeSprint.id, [key]);
+      }
+      return key;
+    } catch (err: unknown) {
+      setFailure(errorText(err));
+      return null;
+    } finally {
+      refreshSprint();
+      refreshBacklog();
+    }
+  };
+  const addRefined = async (sprintId: number) => {
+    setFailure(null);
+    setBatch('addRefined');
+    try {
+      await window.maple.jira.moveToSprint(sprintId, refinedReady);
+      setRefined((now) => now.filter((key) => !refinedReady.includes(key)));
+    } catch (err: unknown) {
+      setFailure(errorText(err));
+    } finally {
+      setBatch(null);
+      refreshSprint();
+      refreshBacklog();
+    }
+  };
   const onAddToSprint = activeSprint
     ? () => {
         setConfirmKey(detailKey);
@@ -343,6 +393,24 @@ export function HomeTab({ projectKey }: Props) {
         onDelete={() => {
           setDeleting('review');
         }}
+        onNewCard={newCard}
+        onRefine={() => {
+          setRefined(
+            triage.rework.length > 0
+              ? triage.rework
+              : openCards.filter((c) => c.labels.includes('needs-refinement')).map((c) => c.key),
+          );
+        }}
+        refinedCount={activeSprint ? refinedReady.length : 0}
+        onAddRefined={() => {
+          if (activeSprint) {
+            void addRefined(activeSprint.id);
+          }
+        }}
+        testCount={testCards.length}
+        onCloseTests={() => {
+          setClosingTests('review');
+        }}
         onBatch={onBatch}
         selected={selected}
         readyCount={ready.length}
@@ -390,6 +458,21 @@ export function HomeTab({ projectKey }: Props) {
           }}
           onCancel={() => {
             setConfirming(null);
+          }}
+        />
+      )}
+      {closingTests !== null && (
+        <ConfirmDialog
+          title="Close test cards"
+          body={`Move to Done: ${testCards.map((c) => `${c.key} ${c.summary}`).join('; ')}`}
+          confirmLabel={`Move ${String(testCards.length)} to Done`}
+          busy={closingTests === 'busy'}
+          busyLabel="Moving…"
+          onConfirm={() => {
+            void closeTests();
+          }}
+          onCancel={() => {
+            setClosingTests(null);
           }}
         />
       )}

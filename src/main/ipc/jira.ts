@@ -21,6 +21,8 @@ type Caches = { sprint: SprintCache<Sprint>; backlog: SprintCache<BacklogGroup[]
 
 const PEOPLE_TTL_MS = 600_000;
 
+const newCardArg = z.object({ summary: z.string().trim().min(1).max(255), note: z.string().max(10_000) });
+
 const reportArg = z.object({
   kind: z.enum(['bug', 'feature']),
   title: z.string().trim().min(1).max(255),
@@ -109,6 +111,41 @@ export function registerJira(deps: IpcDeps, logger: Logger = appLogger): void {
         logger.info('jira', 'deleted', { keys: keys.join(',') });
       } finally {
         caches.sprint.clear();
+        caches.backlog.clear();
+      }
+    }),
+  );
+  handle('jira', 'closeCards', z.tuple([z.array(cardKeyArg).min(1).max(50)]), (keys) =>
+    logFailure(logger, 'jira', { operation: 'jira:closeCards', count: keys.length }, async () => {
+      const { caches, client, error } = await ready;
+      if (!client) {
+        throw new Error(error);
+      }
+      try {
+        await client.moveToDone(keys);
+      } finally {
+        caches.sprint.clear();
+        caches.backlog.clear();
+      }
+    }),
+  );
+  handle('jira', 'newCard', z.tuple([projectKeyArg, newCardArg]), (projectKey, card) =>
+    logFailure(logger, 'jira', { operation: 'jira:newCard', projectKey }, async (): Promise<Filed> => {
+      const { caches, client, error } = await ready;
+      if (!client) {
+        throw new Error(error);
+      }
+      try {
+        return await client.createIssue({
+          projectKey,
+          summary: card.summary,
+          description: reportDescription(card.note, null),
+          parentKey: null,
+          labels: ['needs-refinement'],
+        });
+      } catch (err) {
+        throw new Error(`creating card: ${errorText(err)}`, { cause: err });
+      } finally {
         caches.backlog.clear();
       }
     }),
