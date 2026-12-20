@@ -46,6 +46,30 @@ Personal agentic IDE for running Jira cards with Claude. Electron main process, 
 - A disabled button gives its `reason` as visible text, never `title` - hover is easy to miss. Name an irreversible action
   for what it does and ask to confirm.
 
+## UI
+
+- Write every label, button, heading, menu item, and tab in sentence case: capitalize the first word and names
+  (Maple, Jira, Claude, Vibemode) only - never Title Case and never `text-transform: uppercase`.
+- Labels, buttons, headings, and empty states take no trailing period; full sentences of help text do.
+- A button that opens a dialog or asks for more input ends in `…`; a busy label repeats the button's verb as
+  `Verb-ing…`. A confirm dialog's title is a question.
+- One word per idea: Delete is gone for good, Remove is gone from Maple only, Move to trash is the vault's delete;
+  Cancel backs out before an action, Close leaves after one. A Vibe is a session, Vibemode is the app channel - the
+  UI never says beta.
+- A confirm for an irreversible action uses `variant="danger"` on its confirm button.
+- One meaning per color: `--accent` is the main action and a pressed or selected button, `--accent-strong` is focus,
+  links, and selection highlights, `--danger` is errors and destructive actions (and dictation listening),
+  `--warning` is caution, `--vibe` is Vibemode, `--info` is the info tone.
+- Menus, popovers, and dialogs use `--border` and `--radius-sm` (dialogs `--radius-md`); in-page cards, panels,
+  inputs, and separators use `--divider` and `--radius-md`; pills are for badges only.
+- Borderless buttons use `data-variant="ghost"` and link-looking buttons `data-variant="link"` - never restyle a
+  button locally.
+- A selected list or nav row is an `--accent-strong` tint; only tabs use the matching-background look.
+- Forms and dialogs end in a right-aligned row with Cancel first and the main button last.
+- A config change saves only when its Save button is clicked; Cancel or close with unsaved changes asks before
+  throwing them away.
+- Switch views with a segmented button group, filter with checkboxes, and pick one of many with a select.
+
 ## Electron
 
 - The renderer talks to the main process only through `window.maple` - one typed, audited IPC surface.
