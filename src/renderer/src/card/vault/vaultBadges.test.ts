@@ -15,7 +15,7 @@ describe('vaultBadges', () => {
       name: 'gives a vault with recall off a No recall badge',
       shared: false,
       recall: false,
-      want: [['v', [{ label: 'No recall', tone: 'neutral' }]]],
+      want: [['v', [{ label: 'No recall', tone: 'warning' }]]],
     },
     {
       name: 'gives a shared vault with recall off both badges, Shared first',
@@ -26,7 +26,7 @@ describe('vaultBadges', () => {
           'v',
           [
             { label: 'Shared', tone: 'warning' },
-            { label: 'No recall', tone: 'neutral' },
+            { label: 'No recall', tone: 'warning' },
           ],
         ],
       ],

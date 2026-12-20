@@ -6,7 +6,7 @@ export function vaultBadges(vaults: readonly VaultInfo[]): ReadonlyMap<string, r
   for (const vault of vaults) {
     const own: FolderBadge[] = [
       ...(vault.shared ? [{ label: 'Shared', tone: 'warning' } as const] : []),
-      ...(vault.recall ? [] : [{ label: 'No recall', tone: 'neutral' } as const]),
+      ...(vault.recall ? [] : [{ label: 'No recall', tone: 'warning' } as const]),
     ];
     if (own.length > 0) {
       badges.set(vault.name, own);
