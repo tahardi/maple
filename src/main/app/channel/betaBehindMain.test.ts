@@ -60,6 +60,25 @@ describe('betaBehindMain', () => {
       behind: [2, 0],
       errors: ['checking beta against main in dotclaude: HTTP 404: Not Found'],
     },
+    {
+      mapleLabel: 'code 1 HTTP 404',
+      dotclaudeLabel: 'code 1 HTTP 404',
+      maple: notFound,
+      dotclaude: notFound,
+      behind: [0, 0],
+      errors: ['checking beta against main in maple and dotclaude: HTTP 404: Not Found'],
+    },
+    {
+      mapleLabel: 'code 1 HTTP 404',
+      dotclaudeLabel: 'abc',
+      maple: notFound,
+      dotclaude: ok('abc'),
+      behind: [0, 0],
+      errors: [
+        'checking beta against main in maple: HTTP 404: Not Found',
+        'checking beta against main in dotclaude: reading "abc"',
+      ],
+    },
   ])(
     'counts $behind behind with $errors when maple prints $mapleLabel and dotclaude prints $dotclaudeLabel',
     async ({ maple, dotclaude, behind, errors }) => {

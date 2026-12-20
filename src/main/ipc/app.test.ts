@@ -446,7 +446,135 @@ describe('registerApp', () => {
     expect(restart).toHaveBeenCalledOnce();
     expect(quit).toHaveBeenCalledOnce();
     expect(event.preventDefault).not.toHaveBeenCalled();
-    expect(sendToWindow).not.toHaveBeenCalled();
+    expect(sendToWindow).not.toHaveBeenCalledWith('app:quitRequested', expect.anything());
+  });
+
+  test('app:betaPhase starts idle', async () => {
+    // given
+    setup();
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    // when
+    const got = await call?.[1]({} as IpcMainInvokeEvent);
+    // then
+    expect(got).toBe('idle');
+  });
+
+  test('app:restartIntoBeta tells the window Maple is restarting', async () => {
+    // given
+    const restart = () => new Promise<void>(() => undefined);
+    const { sendToWindow } = setup({}, [], 'MPL', {}, [], null, undefined, { restartIntoBeta: restart });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    const phase = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    // when
+    void call?.[1]({} as IpcMainInvokeEvent);
+    await Promise.resolve();
+    // then
+    expect(sendToWindow).toHaveBeenCalledWith('app:betaPhase', 'restarting');
+    expect(await phase?.[1]({} as IpcMainInvokeEvent)).toBe('restarting');
+  });
+
+  test('app:restartIntoBeta builds once when asked twice', async () => {
+    // given
+    let finish: () => void = () => undefined;
+    const restart = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    setup({}, [], 'MPL', {}, [], null, undefined, { restartIntoBeta: restart });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    const first = call?.[1]({} as IpcMainInvokeEvent);
+    const second = call?.[1]({} as IpcMainInvokeEvent);
+    // when
+    finish();
+    await Promise.all([first, second]);
+    // then
+    expect(restart).toHaveBeenCalledOnce();
+    expect(quit).toHaveBeenCalledOnce();
+  });
+
+  test('app:restartIntoBeta goes back to idle when the restart fails', async () => {
+    // given
+    const restart = vi.fn(() => Promise.reject(new Error('building beta: syntax error')));
+    const { sendToWindow } = setup({}, [], 'MPL', {}, [], null, undefined, { restartIntoBeta: restart });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    // when
+    const got = call?.[1]({} as IpcMainInvokeEvent);
+    // then
+    await expect(got).rejects.toThrow('building beta: syntax error');
+    expect(sendToWindow).toHaveBeenCalledWith('app:betaPhase', 'idle');
+    expect(sendToWindow).toHaveBeenCalledWith('app:betaRestartFailed', 'building beta: syntax error');
+    await expect(call?.[1]({} as IpcMainInvokeEvent)).rejects.toThrow('building beta: syntax error');
+    expect(restart).toHaveBeenCalledTimes(2);
+  });
+
+  test('app:mergeMain tells the window a merge is running', async () => {
+    // given
+    const { sendToWindow } = setup({}, [], 'MPL', {}, [], null, undefined, {
+      mergeMain: () => Promise.resolve(),
+    });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:mergeMain');
+    const phase = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    // when
+    await call?.[1]({} as IpcMainInvokeEvent);
+    // then
+    expect(sendToWindow).toHaveBeenCalledWith('app:betaPhase', 'merging');
+    expect(await phase?.[1]({} as IpcMainInvokeEvent)).toBe('merging');
+  });
+
+  test('app:mergeMain goes back to idle when the merge ends behind main', async () => {
+    // given
+    let unmerged: () => void = () => undefined;
+    const mergeMain = vi.fn((_r: () => Promise<void>, u: () => void) => {
+      unmerged = u;
+      return Promise.resolve();
+    });
+    const { sendToWindow } = setup({}, [], 'MPL', {}, [], null, undefined, { mergeMain });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:mergeMain');
+    const phase = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    await call?.[1]({} as IpcMainInvokeEvent);
+    // when
+    unmerged();
+    // then
+    expect(await phase?.[1]({} as IpcMainInvokeEvent)).toBe('idle');
+    expect(sendToWindow).toHaveBeenCalledWith('app:betaPhase', 'idle');
+  });
+
+  test('app:mergeMain keeps the restart going when the merge ends behind main during it', async () => {
+    // given
+    let unmerged: () => void = () => undefined;
+    const mergeMain = vi.fn((_r: () => Promise<void>, u: () => void) => {
+      unmerged = u;
+      return Promise.resolve();
+    });
+    setup({}, [], 'MPL', {}, [], null, undefined, {
+      mergeMain,
+      restartIntoBeta: () => new Promise<void>(() => undefined),
+    });
+    const merge = handle.mock.calls.find(([channel]) => channel === 'app:mergeMain');
+    const restart = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    const phase = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    await merge?.[1]({} as IpcMainInvokeEvent);
+    void restart?.[1]({} as IpcMainInvokeEvent);
+    // when
+    unmerged();
+    // then
+    expect(await phase?.[1]({} as IpcMainInvokeEvent)).toBe('restarting');
+  });
+
+  test('app:mergeMain stays idle when the merge cannot start', async () => {
+    // given
+    setup({}, [], 'MPL', {}, [], null, undefined, {
+      mergeMain: () => Promise.reject(new Error('merging main into beta: no project is open')),
+    });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:mergeMain');
+    const phase = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    // when
+    const got = call?.[1]({} as IpcMainInvokeEvent);
+    // then
+    await expect(got).rejects.toThrow('merging main into beta: no project is open');
+    expect(await phase?.[1]({} as IpcMainInvokeEvent)).toBe('idle');
   });
 
   test('app:restartIntoBeta leaves Maple running when the restart fails', async () => {
