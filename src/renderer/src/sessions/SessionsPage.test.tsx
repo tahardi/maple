@@ -9,7 +9,11 @@ import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { SessionsPage } from './SessionsPage';
 
 vi.mock('@renderer/claude/ClaudePane', () => ({
-  ClaudePane: ({ tabId }: { tabId: string }) => <div data-testid="claude-pane">{tabId}</div>,
+  ClaudePane: ({ tabId, focus }: { tabId: string; focus?: boolean }) => (
+    <div data-testid="claude-pane" data-focus={focus === true}>
+      {tabId}
+    </div>
+  ),
 }));
 
 function listedTab(id: string, sessionId: string, name: string, kind: ListKind = 'beta'): TabState {
@@ -178,6 +182,24 @@ describe('SessionsPage', () => {
       expect(activate).toHaveBeenCalledWith('tab-4');
     });
     expect(screen.queryByRole('textbox', { name: 'Session name' })).not.toBeInTheDocument();
+  });
+
+  test('a new session gets the cursor once its pane opens, and other panes do not', async () => {
+    // given
+    const { rerender } = setup({}, 'general');
+    await screen.findByRole('button', { name: /^Vibe: first/ });
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'New session' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Session name' }), 'ideas{Enter}');
+    const fourth = listedTab('tab-4', 'b-4', 'Session: ideas', 'general');
+    rerender(<SessionsPage kind="general" active={fourth} tabs={[second, third, fourth]} />);
+    // then
+    const panes = screen.getAllByTestId('claude-pane');
+    expect(panes.map((p) => [p.textContent, p.dataset.focus])).toEqual([
+      ['tab-2', 'false'],
+      ['tab-3', 'false'],
+      ['tab-4', 'true'],
+    ]);
   });
 
   test('the general page names sessions Session:, heads Running and Closed Sessions, and says what they are', async () => {

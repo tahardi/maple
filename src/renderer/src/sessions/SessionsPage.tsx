@@ -30,6 +30,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const [closing, setClosing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [focusId, setFocusId] = useState<string | null>(null);
   const [showMerges, setShowMerges] = useState(false);
   const openTabs = tabs.map((t) => `${t.id}:${t.sessionId}`).join(',');
 
@@ -61,6 +62,9 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         setBusy(false);
         setOpening(null);
         setNaming(false);
+        if (sessionId === null) {
+          setFocusId(tab.id);
+        }
         activate(tab.id);
       },
       (err: unknown) => {
@@ -234,7 +238,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         {active === null && <p className={styles.empty}>{page.empty}</p>}
         {tabs.map((tab) => (
           <div key={tab.id} className={styles.pane} hidden={tab.id !== active?.id}>
-            <ClaudePane tabId={tab.id} actions={[]} />
+            <ClaudePane tabId={tab.id} actions={[]} focus={tab.id === focusId} />
           </div>
         ))}
       </div>

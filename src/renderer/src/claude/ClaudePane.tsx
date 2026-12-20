@@ -27,9 +27,10 @@ type ClaudePaneProps = {
   approve?: ReactNode;
   bar?: ReactNode;
   dictateInto?: ((text: string) => void) | null;
+  focus?: boolean;
 };
 
-export function ClaudePane({ tabId, actions, approve, bar, dictateInto = null }: ClaudePaneProps) {
+export function ClaudePane({ tabId, actions, approve, bar, dictateInto = null, focus = false }: ClaudePaneProps) {
   const host = useRef<HTMLDivElement>(null);
   const status = useMaple((s): TabStatus | undefined => s.statuses[tabId]);
   const [wheelLines, setWheelLines] = useWheelLines();
@@ -54,6 +55,11 @@ export function ClaudePane({ tabId, actions, approve, bar, dictateInto = null }:
     };
   }, [tabId]);
   const focusTerminal = useXterm(host, io);
+  useEffect(() => {
+    if (focus) {
+      focusTerminal();
+    }
+  }, [focus, focusTerminal]);
   const settings = useDictationSettings();
   const dictation = useDictation(tabId, dictateInto);
   useDictationKeys(host, dictation, settings?.transcriber != null);

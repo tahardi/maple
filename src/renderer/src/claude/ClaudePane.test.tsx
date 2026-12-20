@@ -141,6 +141,19 @@ describe('ClaudePane', () => {
     vi.unstubAllGlobals();
   });
 
+  test.each([
+    { focus: true, calls: 1 },
+    { focus: false, calls: 0 },
+  ])('focus=$focus puts the cursor in the terminal $calls times on open', async ({ focus, calls }) => {
+    // given
+    fakeMaple();
+    // when
+    render(<ClaudePane tabId="t1" actions={[]} focus={focus} />);
+    await flush();
+    // then
+    expect(xterm.terminal.focus).toHaveBeenCalledTimes(calls);
+  });
+
   test('mounting writes the backlog, then data from onData, in order', async () => {
     // given
     let push: (data: string) => void = () => undefined;
