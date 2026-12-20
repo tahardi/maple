@@ -15,8 +15,7 @@ import { TabErrorBoundary } from './shell/TabErrorBoundary';
 import { TabBar } from '@renderer/shell/tabs/TabBar';
 import { KeptTabs } from '@renderer/shell/kept/KeptTabs';
 import { BetaStatusBar } from '@renderer/shell/channel/BetaStatusBar';
-import { BetaMovedBar } from '@renderer/shell/beta/BetaMovedBar';
-import { BetaBehindBar } from '@renderer/shell/beta/BetaBehindBar';
+import { VibemodeBar } from '@renderer/shell/beta/VibemodeBar';
 import { ReleaseBehindBar } from '@renderer/shell/release/ReleaseBehindBar';
 import { useMaple } from './store';
 
@@ -81,8 +80,7 @@ export function App() {
           </ul>
         </Notice>
       )}
-      <BetaMovedBar />
-      <BetaBehindBar />
+      <VibemodeBar />
       <ReleaseBehindBar />
       <KeptTabs />
       <TabBar />

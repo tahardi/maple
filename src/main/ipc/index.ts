@@ -65,7 +65,7 @@ export type IpcDeps = {
   betaMoves: () => BetaMoves | null;
   restartIntoBeta: (() => Promise<void>) | null;
   betaBehind: () => BetaBehind | null;
-  mergeMain: ((restart: () => Promise<void>) => Promise<void>) | null;
+  mergeMain: ((restart: () => Promise<void>, unmerged: () => void) => Promise<void>) | null;
   releaseBehind: () => BetaMoves | null;
   updateRelease: (() => Promise<void>) | null;
   dictation: Dictation;

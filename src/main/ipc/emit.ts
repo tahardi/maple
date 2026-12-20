@@ -32,6 +32,8 @@ const KEY_COUNTS: { [A in IpcArea]: { [M in MethodOf<A, 'event'>]: EmitKeys<A, M
     onShortcutsRequested: 0,
     onBetaMoves: 0,
     onBetaBehind: 0,
+    onBetaPhase: 0,
+    onBetaRestartFailed: 0,
     onReleaseBehind: 0,
   },
 };

@@ -1,6 +1,8 @@
 import { app } from 'electron';
 import { dotSchema } from '@main/app/state/dotSchema';
 import { z } from 'zod';
+import type { BetaPhase } from '@shared/types/app/betaPhase';
+import { errorText } from '@shared/errors/errorText';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
 import { projectKeyArg, tabIdArg } from './args';
@@ -46,13 +48,33 @@ export function registerApp({
     app.quit();
   });
   handle('app', 'betaMoves', z.tuple([]), () => betaMoves());
-  const restart = async (): Promise<void> => {
+  let phase: BetaPhase = 'idle';
+  const setPhase = (p: BetaPhase): void => {
+    phase = p;
+    emit(window(), 'app', 'onBetaPhase', p);
+  };
+  let restarting: Promise<void> | null = null;
+  const restart = (): Promise<void> => {
     if (restartIntoBeta === null) {
-      throw new Error('restarting into beta: this Maple is not a beta build');
+      return Promise.reject(new Error('restarting into beta: this Maple is not a beta build'));
     }
-    await restartIntoBeta();
-    confirmed = true;
-    app.quit();
+    if (restarting !== null) {
+      return restarting;
+    }
+    setPhase('restarting');
+    restarting = restartIntoBeta().then(
+      () => {
+        confirmed = true;
+        app.quit();
+      },
+      (err: unknown) => {
+        restarting = null;
+        setPhase('idle');
+        emit(window(), 'app', 'onBetaRestartFailed', errorText(err));
+        throw err;
+      },
+    );
+    return restarting;
   };
   handle('app', 'restartIntoBeta', z.tuple([]), restart);
   handle('app', 'betaBehind', z.tuple([]), () => betaBehind());
@@ -60,8 +82,14 @@ export function registerApp({
     if (mergeMain === null) {
       throw new Error('merging main into beta: this Maple is not a beta build');
     }
-    await mergeMain(restart);
+    await mergeMain(restart, () => {
+      if (phase === 'merging') {
+        setPhase('idle');
+      }
+    });
+    setPhase('merging');
   });
+  handle('app', 'betaPhase', z.tuple([]), () => phase);
   handle('app', 'releaseBehind', z.tuple([]), () => releaseBehind());
   handle('app', 'updateRelease', z.tuple([]), async () => {
     if (updateRelease === null) {
