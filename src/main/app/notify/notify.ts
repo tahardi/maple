@@ -3,6 +3,8 @@ import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { emit } from '@main/ipc/emit';
 
+export const shownNotifications = new Set<Notification>();
+
 export function shouldNotify(
   dot: Dot,
   prev: Dot,
@@ -19,6 +21,7 @@ export function notifyTab(window: () => BrowserWindow | null, tab: TabState, pro
   const body = tab.kind === 'beta' ? 'Vibes' : tab.kind === 'general' ? 'Sessions' : projectName;
   const notification = new Notification({ title: `${who} needs you`, body });
   notification.on('click', () => {
+    shownNotifications.delete(notification);
     const win = window();
     if (win && !win.isDestroyed()) {
       win.show();
@@ -26,5 +29,9 @@ export function notifyTab(window: () => BrowserWindow | null, tab: TabState, pro
       emit(win, 'tabs', 'onActivate', tab.id);
     }
   });
+  notification.on('close', () => {
+    shownNotifications.delete(notification);
+  });
+  shownNotifications.add(notification);
   notification.show();
 }
