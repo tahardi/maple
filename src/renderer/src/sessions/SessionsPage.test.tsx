@@ -268,4 +268,54 @@ describe('SessionsPage', () => {
       expect(sessionList).toHaveBeenCalledTimes(2);
     });
   });
+
+  test('hides closed Merge main vibes until Show Merge main is ticked', async () => {
+    // given
+    const merge: ListedSession = {
+      sessionId: 'b-0',
+      name: 'Vibe: Merge main abc1234',
+      startedAt: Date.UTC(2026, 11, 16, 12),
+      tabId: null,
+      closedAt: 4,
+    };
+    setup({ sessionList: vi.fn(() => Promise.resolve({ current: 'b-2', sessions: [...sessions, merge] })) });
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
+    await within(nav).findByRole('button', { name: /^first/ });
+    expect(within(nav).queryByRole('button', { name: /^Merge main/ })).not.toBeInTheDocument();
+    // when
+    await userEvent.click(within(nav).getByRole('checkbox', { name: 'Show Merge main (1)' }));
+    // then
+    expect(within(nav).getByRole('button', { name: /^Merge main abc1234/ })).toBeVisible();
+  });
+
+  test.each([
+    { kind: 'beta' as const, label: 'Search vibes' },
+    { kind: 'general' as const, label: 'Search sessions' },
+  ])('$label keeps only the sessions whose name matches, in any case', async ({ kind, label }) => {
+    // given
+    setup({}, kind);
+    await screen.findByRole('button', { name: /first/ });
+    // when
+    await userEvent.type(screen.getByRole('searchbox', { name: label }), 'THI');
+    // then
+    expect(screen.getByRole('button', { name: /^(Vibe: )?third/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^(Vibe: )?(first|second)/ })).not.toBeInTheDocument();
+  });
+
+  test('a search finds closed Merge main vibes too', async () => {
+    // given
+    const merge: ListedSession = {
+      sessionId: 'b-0',
+      name: 'Vibe: Merge main abc1234',
+      startedAt: Date.UTC(2026, 11, 16, 12),
+      tabId: null,
+      closedAt: 4,
+    };
+    setup({ sessionList: vi.fn(() => Promise.resolve({ current: 'b-2', sessions: [...sessions, merge] })) });
+    await screen.findByRole('button', { name: /^first/ });
+    // when
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search vibes' }), 'merge');
+    // then
+    expect(screen.getByRole('button', { name: /^Merge main abc1234/ })).toBeVisible();
+  });
 });
