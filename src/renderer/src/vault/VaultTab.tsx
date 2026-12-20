@@ -377,6 +377,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
           targetFolder={folder}
           drag={drag}
           collapsedByDefault
+          roomy
         />
         {menu !== null && (
           <NoteMenu

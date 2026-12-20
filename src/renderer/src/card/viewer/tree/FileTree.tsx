@@ -23,6 +23,7 @@ type Props = {
   targetFolder?: string;
   drag?: { start: (path: string, dir: boolean) => boolean; end: () => void; drop: (folder: string) => void };
   folderBadges?: ReadonlyMap<string, readonly FolderBadge[]>;
+  roomy?: boolean;
 };
 
 export function FileTree({
@@ -44,7 +45,9 @@ export function FileTree({
   targetFolder,
   drag,
   folderBadges,
+  roomy = false,
 }: Props) {
+  const indent = roomy ? 16 : 12;
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   const [over, setOver] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -54,7 +57,7 @@ export function FileTree({
   const boxRow = (folder: string, depth: number) =>
     nameBox?.folder === folder
       ? [
-          <li key={`${folder}/\0name-box`} className={styles.row} style={{ paddingLeft: 8 + depth * 12 }}>
+          <li key={`${folder}/\0name-box`} className={styles.row} style={{ paddingLeft: 8 + depth * indent }}>
             {nameBox.box}
           </li>,
         ]
@@ -82,7 +85,8 @@ export function FileTree({
           .filter(Boolean)
           .join(' ')}
         aria-current={node.dir && node.path === targetFolder ? 'location' : undefined}
-        style={{ paddingLeft: 8 + depth * 12 }}
+        data-depth={depth}
+        style={{ paddingLeft: 8 + depth * indent }}
         aria-expanded={node.dir ? !collapsed(node.path) : undefined}
         draggable={drag !== undefined}
         onDragStart={(e) => {
@@ -141,7 +145,7 @@ export function FileTree({
         {!node.dir && renaming?.path === node.path ? (
           renaming.box
         ) : (
-          <span className={node.dir ? styles.dir : undefined}>{node.name}</span>
+          <span className={node.dir ? styles.dir : styles.file}>{node.name}</span>
         )}
         {node.dir &&
           folderBadges?.get(node.path)?.map((badge) => (
@@ -180,7 +184,7 @@ export function FileTree({
     ]);
 
   return (
-    <div className={styles.tree}>
+    <div className={styles.tree} data-roomy={roomy || undefined}>
       {onToggle !== undefined && (
         <div className={styles.toggle}>
           <div role="group" aria-label="Files shown" data-variant="segmented">
