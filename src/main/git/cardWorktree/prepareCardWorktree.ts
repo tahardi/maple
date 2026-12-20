@@ -15,6 +15,10 @@ type PrepareDeps = {
 
 const MAX_ERROR = 500;
 
+export const NO_WORKTREE =
+  'finding no worktree command in the card: rewrite its Workflow with /refine so it has a ' +
+  '`git -C <repo> worktree add <worktree> -b <branch> --no-track origin/main` line';
+
 export function promptLine(error: string): string {
   const line = error.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ');
   return line.length > MAX_ERROR ? `…${line.slice(-MAX_ERROR)}` : line;
@@ -30,6 +34,9 @@ export function prepareCardWorktree(deps: PrepareDeps): (cardKey: string) => Pro
     } catch (err) {
       deps.logger.warn('worktree', 'failed', { operation, cardKey, error: errorText(err) });
       return [];
+    }
+    if (plans.length === 0) {
+      throw new Error(NO_WORKTREE);
     }
     const failures: string[] = [];
     for (const plan of plans) {
