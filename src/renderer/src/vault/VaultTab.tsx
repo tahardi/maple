@@ -22,10 +22,13 @@ import { RecentNotes } from './recent/RecentNotes';
 import { useRecentNotes } from './recent/useRecentNotes';
 import { QuickOpen } from '@renderer/card/viewer/quickOpen/QuickOpen';
 import { useQuickOpenKeys, type QuickOpenMode } from '@renderer/card/viewer/quickOpen/useQuickOpenKeys';
+import { folderPaths } from './path/folderPaths';
 import { inFolder } from './path/inFolder';
 import { movedPath } from './path/movedPath';
 import { parentOf } from './path/parentOf';
 import type { VaultMove } from './path/vaultMove';
+import { VaultSearch } from './search/VaultSearch';
+import { TargetFolder } from './target/TargetFolder';
 import styles from './VaultTab.module.css';
 
 export function VaultTab({ tab }: { tab: TabState }) {
@@ -68,7 +71,8 @@ export function VaultTab({ tab }: { tab: TabState }) {
   });
 
   const badges = vaultBadges(vault.vaults);
-  const target = folder === '' ? (vault.vaults.find((v) => v.save)?.name ?? null) : folder;
+  const saveVault = vault.vaults.find((v) => v.save)?.name ?? null;
+  const target = folder === '' ? saveVault : folder;
 
   const openNote = (path: string) => {
     recent.add(path);
@@ -328,20 +332,16 @@ export function VaultTab({ tab }: { tab: TabState }) {
             />
           </div>
         </div>
-        {target === null && <p className={styles.hint}>Pick a vault folder for new items</p>}
-        {folder !== '' && (
-          <div className={styles.target}>
-            <span className={styles.targetName} title={folder}>{`New items go in ${folder}`}</span>
-            <button
-              className={styles.clear}
-              onClick={() => {
-                setFolder('');
-              }}
-            >
-              Use default
-            </button>
-          </div>
-        )}
+        <TargetFolder
+          tabId={tab.id}
+          target={target}
+          saveVault={saveVault}
+          folders={folderPaths(
+            [...vault.vaults.map((v) => v.name), ...madeFolders],
+            vault.notes.map((note) => note.path),
+          )}
+          onPick={setFolder}
+        />
         {(error ?? vault.error) !== null && (
           <Notice
             tone="danger"
@@ -356,64 +356,66 @@ export function VaultTab({ tab }: { tab: TabState }) {
             {error ?? vault.error}
           </Notice>
         )}
-        <RecentNotes
-          paths={recent.recent.filter((path) => vault.notes.some((note) => note.path === path))}
-          selected={activeNote}
-          onOpen={selectNote}
-          onPopOut={popOut}
-        />
-        <FileTree
-          nodes={buildTree(
-            [
-              ...vault.vaults.map((v) => `${v.name}/`),
-              ...vault.notes.map((note) => note.path),
-              ...madeFolders.map((f) => `${f}/`),
-            ],
-            [],
-            false,
-          )}
-          selected={activeNote}
-          onSelect={selectNote}
-          onSelectFolder={setFolder}
-          folderBadges={badges}
-          onFileMenu={(path, x, y) => {
-            setMenu({ path, x, y });
-          }}
-          nameBox={nameBox}
-          renaming={
-            renaming === null
-              ? undefined
-              : {
-                  path: renaming,
-                  box: (
-                    <NameBox
-                      label={`New name for ${renaming}`}
-                      placeholder="Note name"
-                      initial={renaming.slice(renaming.lastIndexOf('/') + 1).replace(/\.md$/, '')}
-                      busy={busy}
-                      onSubmit={(name) => {
-                        rename(renaming, name);
-                      }}
-                      onCancel={() => {
-                        setRenaming(null);
-                      }}
-                    />
-                  ),
-                }
-          }
-          targetFolder={target ?? ''}
-          drag={drag}
-          collapsedByDefault
-          roomy
-          fileExtra={(path, name) => (
-            <PopOutButton
-              name={name.replace(/\.md$/, '')}
-              onClick={() => {
-                popOut(path);
-              }}
-            />
-          )}
-        />
+        <VaultSearch selected={activeNote} onOpen={selectNote} onPopOut={popOut}>
+          <RecentNotes
+            paths={recent.recent.filter((path) => vault.notes.some((note) => note.path === path))}
+            selected={activeNote}
+            onOpen={selectNote}
+            onPopOut={popOut}
+          />
+          <FileTree
+            nodes={buildTree(
+              [
+                ...vault.vaults.map((v) => `${v.name}/`),
+                ...vault.notes.map((note) => note.path),
+                ...madeFolders.map((f) => `${f}/`),
+              ],
+              [],
+              false,
+            )}
+            selected={activeNote}
+            onSelect={selectNote}
+            onSelectFolder={setFolder}
+            folderBadges={badges}
+            onFileMenu={(path, x, y) => {
+              setMenu({ path, x, y });
+            }}
+            nameBox={nameBox}
+            renaming={
+              renaming === null
+                ? undefined
+                : {
+                    path: renaming,
+                    box: (
+                      <NameBox
+                        label={`New name for ${renaming}`}
+                        placeholder="Note name"
+                        initial={renaming.slice(renaming.lastIndexOf('/') + 1).replace(/\.md$/, '')}
+                        busy={busy}
+                        onSubmit={(name) => {
+                          rename(renaming, name);
+                        }}
+                        onCancel={() => {
+                          setRenaming(null);
+                        }}
+                      />
+                    ),
+                  }
+            }
+            targetFolder={target ?? ''}
+            drag={drag}
+            collapsedByDefault
+            roomy
+            fileExtra={(path, name) => (
+              <PopOutButton
+                name={name.replace(/\.md$/, '')}
+                onClick={() => {
+                  popOut(path);
+                }}
+              />
+            )}
+          />
+        </VaultSearch>
         {menu !== null && (
           <NoteMenu
             x={menu.x}
