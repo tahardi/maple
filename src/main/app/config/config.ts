@@ -57,6 +57,15 @@ const remoteSchema = z.object({
     .default(null),
 });
 
+const transcriberSchema = z.object({
+  name: z.string().min(1),
+  kind: z.enum(['whisper-cli']),
+  command: z.string().min(1),
+  model: z.string().min(1),
+  ffmpeg: z.string().min(1).default('ffmpeg'),
+  timeoutSeconds: z.number().positive().default(120),
+});
+
 const VM_PATH_MESSAGE = 'must be an absolute or ~/ VM path when remote is set';
 
 const configSchema = z
@@ -84,6 +93,7 @@ const configSchema = z
     ),
     actions: z.array(z.object({ label: z.string(), prompt: z.string() })).default(defaultActions),
     remote: remoteSchema.nullable().default(null),
+    transcribers: z.array(transcriberSchema).default([]),
   })
   .superRefine((config, ctx) => {
     if (config.projects.length === 0) {
@@ -95,6 +105,13 @@ const configSchema = z
         ctx.addIssue({ code: 'custom', message: `duplicate jiraKey ${jiraKey}` });
       }
       seen.add(jiraKey);
+    }
+    const names = new Set<string>();
+    for (const { name } of config.transcribers) {
+      if (names.has(name)) {
+        ctx.addIssue({ code: 'custom', path: ['transcribers'], message: `duplicate transcriber name ${name}` });
+      }
+      names.add(name);
     }
     if (config.remote === null) {
       if (process.env.MAPLE_LOCAL_RUNNER !== '1') {

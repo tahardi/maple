@@ -12,6 +12,7 @@ const initial: SavedState = {
   seen: {},
   queue: [],
   channel: 'release',
+  dictation: { transcriber: null, autoSend: true },
 };
 
 function fakeSave() {

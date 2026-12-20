@@ -56,8 +56,8 @@ flowchart LR
 
 ## IPC Surface
 
-`window.maple` has eleven areas: `config`, `preflight`, `jira`, `tabs`, `session`, `terminal`, `repo`, `vault`,
-`pr`, `reviews`, and `app`. `src/shared/api/mapleApi.ts` declares them as the `MapleApi` type and the
+`window.maple` has twelve areas: `config`, `preflight`, `jira`, `tabs`, `session`, `terminal`, `repo`, `vault`,
+`pr`, `reviews`, `dictation`, and `app`. `src/shared/api/mapleApi.ts` declares them as the `MapleApi` type and the
 `IPC_CHANNELS` table. Each area has one API file in `src/shared/api/` (for example `src/shared/api/session.ts`) and
 one handler file in `src/main/ipc/` (for example `src/main/ipc/session.ts`).
 

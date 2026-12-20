@@ -20,6 +20,7 @@ const config: MapleConfig = {
     { label: 'Merge main', prompt: 'Run the "Sync with Main" steps from the /card skill for {key}.' },
   ],
   remote: null,
+  transcribers: [],
 };
 
 const pr: PrInfo = {

@@ -1,5 +1,6 @@
 import { APP_CHANNELS, type AppApi } from './app';
 import { CONFIG_CHANNELS, type ConfigApi } from './config';
+import { DICTATION_CHANNELS, type DictationApi } from './dictation';
 import { JIRA_CHANNELS, type JiraApi } from './jira';
 import { PR_CHANNELS, type PrApi } from './pr';
 import { PREFLIGHT_CHANNELS, type PreflightApi } from './preflight';
@@ -21,6 +22,7 @@ export const IPC_AREAS = [
   'vault',
   'pr',
   'reviews',
+  'dictation',
   'app',
 ] as const;
 export type IpcArea = (typeof IPC_AREAS)[number];
@@ -37,6 +39,7 @@ export interface MapleApi {
   vault: VaultApi;
   pr: PrApi;
   reviews: ReviewsApi;
+  dictation: DictationApi;
   app: AppApi;
 }
 
@@ -53,6 +56,7 @@ export const IPC_CHANNELS = {
   vault: VAULT_CHANNELS,
   pr: PR_CHANNELS,
   reviews: REVIEWS_CHANNELS,
+  dictation: DICTATION_CHANNELS,
   app: APP_CHANNELS,
 } as const satisfies { [A in IpcArea]: { [M in keyof MapleApi[A]]: ChannelKind } };
 

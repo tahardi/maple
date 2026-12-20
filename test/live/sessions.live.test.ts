@@ -86,6 +86,7 @@ describe('SessionManager with a real claude', () => {
       minFreeMegabytes: 2048,
       actions: [],
       remote: null,
+      transcribers: [],
       projects: [
         {
           name: 'Maple',

@@ -1,9 +1,11 @@
-import { app, dialog, Menu, shell } from 'electron';
+import { app, dialog, Menu, shell, type MenuItemConstructorOptions } from 'electron';
 import { logsDir } from '@main/app/log/log';
 import { aboutDetail, readBuildInfo } from '@main/app/buildInfo';
 import type { ZoomChange } from './zoom/zoom';
 
 const NOTIFICATIONS_ID = 'notifications';
+
+let notificationsOn = false;
 
 export function setAppMenu(
   reloadConfig: () => Promise<unknown>,
@@ -12,6 +14,7 @@ export function setAppMenu(
   reportBug: () => void,
   showShortcuts: () => void,
   mergeMain: (() => void) | null = null,
+  dictation: MenuItemConstructorOptions[] = [],
 ): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -45,10 +48,12 @@ export function setAppMenu(
             id: NOTIFICATIONS_ID,
             label: 'Desktop notifications',
             type: 'checkbox',
+            checked: notificationsOn,
             click: (item) => void setNotifications(item.checked),
           },
         ],
       },
+      { label: 'Dictation', submenu: dictation },
       { role: 'windowMenu' },
       {
         label: 'Help',
@@ -69,6 +74,7 @@ async function showAbout(): Promise<void> {
 }
 
 export function checkNotifications(on: boolean): void {
+  notificationsOn = on;
   const item = Menu.getApplicationMenu()?.getMenuItemById(NOTIFICATIONS_ID);
   if (item) {
     item.checked = on;

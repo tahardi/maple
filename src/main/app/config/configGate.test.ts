@@ -17,6 +17,7 @@ const config: MapleConfig = {
   projects: [],
   actions: [],
   remote: null,
+  transcribers: [],
 };
 
 describe('createConfigGate', () => {

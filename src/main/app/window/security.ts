@@ -47,8 +47,15 @@ export function lockDown(contents: WebContents, appUrl: string): void {
   };
   contents.on('will-navigate', guard);
   contents.on('will-redirect', guard);
-  contents.session.setPermissionRequestHandler((_contents, permission, callback) => {
+  contents.session.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    if (permission === 'media') {
+      const types = 'mediaTypes' in details ? (details.mediaTypes ?? []) : [];
+      callback(types.length > 0 && types.every((type) => type === 'audio'));
+      return;
+    }
     callback(ALLOWED_PERMISSIONS.has(permission));
   });
-  contents.session.setPermissionCheckHandler((_contents, permission) => ALLOWED_PERMISSIONS.has(permission));
+  contents.session.setPermissionCheckHandler((_contents, permission, _origin, details) =>
+    permission === 'media' ? details.mediaType === 'audio' : ALLOWED_PERMISSIONS.has(permission),
+  );
 }

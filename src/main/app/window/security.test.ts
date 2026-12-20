@@ -8,8 +8,15 @@ const { openExternal } = vi.hoisted(() => ({ openExternal: vi.fn(() => Promise.r
 vi.mock('electron', () => ({ shell: { openExternal } }));
 
 type OpenHandler = (details: { url: string }) => { action: string };
-type RequestHandler = (contents: unknown, permission: string, callback: (granted: boolean) => void) => void;
-type CheckHandler = (contents: unknown, permission: string) => boolean;
+type RequestDetails = { mediaTypes?: string[] };
+type CheckDetails = { mediaType?: string };
+type RequestHandler = (
+  contents: unknown,
+  permission: string,
+  callback: (granted: boolean) => void,
+  details: RequestDetails,
+) => void;
+type CheckHandler = (contents: unknown, permission: string, origin: string, details: CheckDetails) => boolean;
 
 function fakeContents() {
   let openHandler: OpenHandler = () => ({ action: 'allow' });
@@ -38,12 +45,12 @@ function fakeContents() {
       contents.emit(event, { preventDefault, url });
       return preventDefault;
     },
-    request: (permission: string) => {
+    request: (permission: string, details: RequestDetails = {}) => {
       const callback = vi.fn();
-      requestHandler(contents, permission, callback);
+      requestHandler(contents, permission, callback, details);
       return callback;
     },
-    check: (permission: string) => checkHandler(contents, permission),
+    check: (permission: string, details: CheckDetails = {}) => checkHandler(contents, permission, '', details),
   };
 }
 
@@ -126,6 +133,33 @@ describe('lockDown', () => {
     // then
     expect(callback).toHaveBeenCalledTimes(1);
     expect(callback).toHaveBeenCalledWith(allowed);
+    expect(checked).toBe(allowed);
+  });
+
+  test.each([
+    { name: 'audio', mediaTypes: ['audio'], allowed: true },
+    { name: 'video', mediaTypes: ['video'], allowed: false },
+    { name: 'audio and video', mediaTypes: ['audio', 'video'], allowed: false },
+    { name: 'no media type', mediaTypes: [], allowed: false },
+  ])('a media request for $name is granted: $allowed', ({ mediaTypes, allowed }) => {
+    // given
+    const contents = fakeContents();
+    // when
+    const callback = contents.request('media', { mediaTypes });
+    // then
+    expect(callback).toHaveBeenCalledWith(allowed);
+  });
+
+  test.each([
+    { mediaType: 'audio', allowed: true },
+    { mediaType: 'video', allowed: false },
+    { mediaType: 'unknown', allowed: false },
+  ])('a media check for $mediaType is granted: $allowed', ({ mediaType, allowed }) => {
+    // given
+    const contents = fakeContents();
+    // when
+    const checked = contents.check('media', { mediaType });
+    // then
     expect(checked).toBe(allowed);
   });
 });

@@ -46,6 +46,7 @@ const emptyState: SavedState = {
   seen: {},
   queue: [],
   channel: 'release',
+  dictation: { transcriber: null, autoSend: true },
 };
 
 const savedState: SavedState = {
@@ -68,6 +69,7 @@ const savedState: SavedState = {
   seen: { 'tab-1': 'waiting' },
   queue: [{ projectKey: 'DIG', cardKey: 'DIG-45' }],
   channel: 'release',
+  dictation: { transcriber: 'Whisper', autoSend: true },
 };
 
 function keptWarning(dir: string): string {
@@ -178,6 +180,28 @@ describe('state', () => {
     const result = await loadState(dir);
     // then
     expect(result.state.zoom).toBe(0);
+  });
+
+  test.each([
+    { name: 'missing', value: undefined },
+    { name: 'malformed', value: { transcriber: 3, autoSend: 'yes' } },
+  ])('defaults dictation when $name', async ({ value }) => {
+    // given
+    await writeFile(join(dir, 'state.json'), JSON.stringify({ ...savedState, dictation: value }));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state.dictation).toEqual({ transcriber: null, autoSend: true });
+  });
+
+  test('keeps saved dictation choices', async () => {
+    // given
+    const dictation = { transcriber: 'Whisper', autoSend: false };
+    await writeFile(join(dir, 'state.json'), JSON.stringify({ ...savedState, dictation }));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state.dictation).toEqual(dictation);
   });
 
   test('defaults lastProject to null when missing', async () => {

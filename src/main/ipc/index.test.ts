@@ -7,6 +7,7 @@ import { StatusEngine } from '@main/sessions/StatusEngine';
 import { Terminals } from '@main/sessions/Terminals';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { registerIpc } from './index';
+import type { Dictation } from '@main/dictation/Dictation';
 import { fakeRunner } from '@main/testing/fakeRunner';
 import type { IpcDeps as ListsDeps } from './index';
 
@@ -83,6 +84,7 @@ describe('registerIpc', () => {
     mergeMain: null,
     releaseBehind: () => null,
     updateRelease: null,
+    dictation: { menu: () => [], settings: vi.fn(), onChanged: vi.fn() } as unknown as Dictation,
     startReview: () => Promise.reject(new Error('opening review: not faked')),
     prs: {
       latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),
