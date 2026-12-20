@@ -15,6 +15,7 @@ export function setAppMenu(
   showShortcuts: () => void,
   mergeMain: (() => void) | null = null,
   dictation: MenuItemConstructorOptions[] = [],
+  openSettings: () => void = () => undefined,
 ): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -44,6 +45,8 @@ export function setAppMenu(
       {
         label: 'Settings',
         submenu: [
+          { label: 'Edit settings…', accelerator: 'CommandOrControl+,', click: openSettings },
+          { type: 'separator' },
           {
             id: NOTIFICATIONS_ID,
             label: 'Desktop notifications',

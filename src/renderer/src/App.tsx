@@ -9,6 +9,7 @@ import { shownPage } from './shell/tabs/shownPage';
 import { Notice } from './shell/blocks/Notice';
 import { QuitGuard } from './shell/QuitGuard';
 import { ReportLauncher } from './shell/ReportLauncher';
+import { SettingsLauncher } from './shell/settings/SettingsLauncher';
 import { ShortcutSheet } from './shell/shortcuts/ShortcutSheet';
 import { TabErrorBoundary } from './shell/TabErrorBoundary';
 import { TabBar } from '@renderer/shell/tabs/TabBar';
@@ -19,7 +20,7 @@ import { BetaBehindBar } from '@renderer/shell/beta/BetaBehindBar';
 import { ReleaseBehindBar } from '@renderer/shell/release/ReleaseBehindBar';
 import { useMaple } from './store';
 
-const RELOAD_HINT = 'Fix ~/.config/maple/config.json, then Reload config (Ctrl+Shift+R)';
+const RELOAD_HINT = 'Fix it in Settings (Ctrl+,), or edit ~/.config/maple/config.json and Reload config (Ctrl+Shift+R)';
 
 export function App() {
   const init = useMaple((s) => s.init);
@@ -121,6 +122,7 @@ export function App() {
       <QuitGuard />
       <ShortcutSheet />
       <ReportLauncher />
+      <SettingsLauncher />
     </div>
   );
 }

@@ -96,7 +96,9 @@ describe('App', () => {
     // then
     const banner = await screen.findByRole('alert');
     expect(banner).toHaveTextContent('reading config: projects must not be empty');
-    expect(banner).toHaveTextContent('Fix ~/.config/maple/config.json, then Reload config (Ctrl+Shift+R)');
+    expect(banner).toHaveTextContent(
+      'Fix it in Settings (Ctrl+,), or edit ~/.config/maple/config.json and Reload config (Ctrl+Shift+R)',
+    );
   });
 
   test('shows every preflight problem', async () => {

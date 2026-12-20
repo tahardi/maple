@@ -175,7 +175,10 @@ async function readConfig(dir: string): Promise<Fetched<MapleConfig>> {
   } catch (err) {
     return failed(`parsing config: ${errorText(err)}`);
   }
+  return parseConfig(raw, path);
+}
 
+export function parseConfig(raw: unknown, path: string): Fetched<MapleConfig> {
   let upgraded: Upgraded;
   try {
     upgraded = upgrade(raw, CONFIG_VERSION, configUpgrades);

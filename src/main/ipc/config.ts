@@ -1,5 +1,7 @@
 import { currentConfig, reloadConfig } from '@main/app/config/configCache';
 import { setAppMenu } from '@main/app/window/menu';
+import { readRawConfig, saveConfig } from '@main/app/config/saveConfig';
+import { polkitAuthorize } from '@main/app/config/polkitAuthorize';
 import { z } from 'zod';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
@@ -27,6 +29,9 @@ export function registerConfig(deps: IpcDeps): void {
             emit(deps.window(), 'app', 'onMergeMainRequested');
           },
       deps.dictation.menu(toggleDictation),
+      () => {
+        emit(deps.window(), 'config', 'onSettingsRequested');
+      },
     );
   };
   const reload = async () => {
@@ -39,6 +44,14 @@ export function registerConfig(deps: IpcDeps): void {
   };
   handle('config', 'get', z.tuple([]), () => currentConfig() ?? reloadConfig());
   handle('config', 'reload', z.tuple([]), reload);
+  handle('config', 'raw', z.tuple([]), () => readRawConfig());
+  handle('config', 'save', z.tuple([z.record(z.string(), z.unknown())]), async (raw) => {
+    const error = await saveConfig(raw, polkitAuthorize);
+    if (error === null) {
+      await reload();
+    }
+    return error;
+  });
   buildMenu();
   deps.dictation.onChanged(buildMenu);
 }
