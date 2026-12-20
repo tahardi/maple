@@ -633,7 +633,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const mergeMain =
     restartBeta === null
       ? null
-      : async (restart: () => Promise<void>): Promise<void> => {
+      : async (restart: () => Promise<void>, unmerged: () => void): Promise<void> => {
           const projectKey = store.current().lastProject;
           if (projectKey === null) {
             throw new Error('merging main into beta: no project is open');
@@ -659,6 +659,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
               return behind.maple === 0 && behind.dotclaude === 0;
             },
             restart,
+            unmerged,
           });
         };
   registerIpc({
