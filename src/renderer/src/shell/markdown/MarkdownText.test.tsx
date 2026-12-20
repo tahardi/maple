@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MarkdownText } from './MarkdownText';
 import { highlightCode } from './highlightCode';
+import styles from './MarkdownText.module.css';
 
 vi.mock('./highlightCode', () => ({
   highlightCode: vi.fn(() => Promise.resolve('<span class="mtk6">const</span> a = 1')),
@@ -104,5 +105,15 @@ describe('MarkdownText', () => {
     render(<MarkdownText text="run `make try`" />);
     // then
     expect(screen.queryByRole('button', { name: 'Copy code' })).not.toBeInTheDocument();
+  });
+
+  test.each([
+    { reading: true, has: true },
+    { reading: undefined, has: false },
+  ])('adds the reading style only when reading is $reading', ({ reading, has }) => {
+    // given
+    const { container } = render(<MarkdownText text="Notes" reading={reading} />);
+    // then
+    expect(container.firstElementChild?.classList.contains(styles.reading)).toBe(has);
   });
 });

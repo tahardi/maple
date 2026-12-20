@@ -539,4 +539,28 @@ describe('FileTree', () => {
     expect(folder).not.toHaveClass(styles.target);
     expect(drag.drop).not.toHaveBeenCalled();
   });
+
+  test.each([
+    { roomy: false, indent: '20px' },
+    { roomy: true, indent: '24px' },
+  ])('indents nested rows by the roomy setting $roomy', ({ roomy, indent }) => {
+    // given
+    const nodes = buildTree(['src/a.ts'], [], false);
+    // when
+    render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} roomy={roomy} />);
+    // then
+    expect(screen.getByText('a.ts').closest('li')).toHaveStyle({ paddingLeft: indent });
+  });
+
+  test('marks a roomy tree and each row depth', () => {
+    // given
+    const nodes = buildTree(['src/a.ts'], [], false);
+    // when
+    const { container, rerender } = render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} roomy />);
+    // then
+    expect(container.firstElementChild).toHaveAttribute('data-roomy');
+    expect(screen.getByText('src').closest('li')).toHaveAttribute('data-depth', '0');
+    rerender(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} />);
+    expect(container.firstElementChild).not.toHaveAttribute('data-roomy');
+  });
 });

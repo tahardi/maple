@@ -501,6 +501,10 @@ describe('VaultTab', () => {
     // then
     expect(await screen.findByText('New items go in personal')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Use default vault' })).not.toBeInTheDocument();
+    expect(screen.getByText('personal', { selector: 'li span' }).parentElement).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
   });
 
   test('clicking a folder highlights it and names it as where new items go', async () => {
