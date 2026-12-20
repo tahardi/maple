@@ -1327,6 +1327,20 @@
               ]
             }
           ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "git -C ~/halo worktree add ~/worktrees/halo-halo-13-smoke -b halo-13-smoke --no-track origin/main",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
