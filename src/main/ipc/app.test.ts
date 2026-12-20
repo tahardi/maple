@@ -540,6 +540,28 @@ describe('registerApp', () => {
     expect(sendToWindow).toHaveBeenCalledWith('app:betaPhase', 'idle');
   });
 
+  test('app:mergeMain keeps the restart going when the merge ends behind main during it', async () => {
+    // given
+    let unmerged: () => void = () => undefined;
+    const mergeMain = vi.fn((_r: () => Promise<void>, u: () => void) => {
+      unmerged = u;
+      return Promise.resolve();
+    });
+    setup({}, [], 'MPL', {}, [], null, undefined, {
+      mergeMain,
+      restartIntoBeta: () => new Promise<void>(() => undefined),
+    });
+    const merge = handle.mock.calls.find(([channel]) => channel === 'app:mergeMain');
+    const restart = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    const phase = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    await merge?.[1]({} as IpcMainInvokeEvent);
+    void restart?.[1]({} as IpcMainInvokeEvent);
+    // when
+    unmerged();
+    // then
+    expect(await phase?.[1]({} as IpcMainInvokeEvent)).toBe('restarting');
+  });
+
   test('app:mergeMain stays idle when the merge cannot start', async () => {
     // given
     setup({}, [], 'MPL', {}, [], null, undefined, {

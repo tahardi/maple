@@ -11,13 +11,14 @@ function setup(merged: () => Promise<boolean>, restart = vi.fn(() => Promise.res
   const status = new EventEmitter<Events>();
   const warn = vi.fn();
   const unmerged = vi.fn();
-  const logger = { info: vi.fn(), warn } as unknown as Logger;
+  const info = vi.fn();
+  const logger = { info, warn } as unknown as Logger;
   const stop = restartWhenMerged({ status, tabId: 'merge', merged, restart, unmerged, logger });
   const send = async (tabId: string, dot: Dot, prev: Dot) => {
     status.emit('status', { tabId, dot } as TabStatus, prev);
     await new Promise((resolve) => setImmediate(resolve));
   };
-  return { status, send, restart, unmerged, warn, stop };
+  return { status, send, restart, unmerged, info, warn, stop };
 }
 
 describe('restartWhenMerged', () => {
@@ -45,6 +46,15 @@ describe('restartWhenMerged', () => {
     // then
     expect(unmerged).toHaveBeenCalledOnce();
     expect(restart).not.toHaveBeenCalled();
+  });
+
+  test('logs a merge that ends with beta behind main', async () => {
+    // given
+    const { send, info } = setup(() => Promise.resolve(false));
+    // when
+    await send('merge', 'waiting', 'working');
+    // then
+    expect(info).toHaveBeenCalledWith('app', 'merge ended with beta behind main', { tabId: 'merge' });
   });
 
   test('waits while beta is still behind main', async () => {

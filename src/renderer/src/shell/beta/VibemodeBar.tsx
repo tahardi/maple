@@ -20,9 +20,16 @@ export function VibemodeBar() {
   const [error, setError] = useState<unknown>(null);
   const phaseRef = useRef<BetaPhase>('idle');
   const startingRef = useRef(false);
+  const mergingDismissedRef = useRef(false);
+
+  const dismissMerging = (dismissed: boolean) => {
+    mergingDismissedRef.current = dismissed;
+    setMergingDismissed(dismissed);
+  };
 
   const startMerge = () => {
-    if (phaseRef.current !== 'idle' || startingRef.current) {
+    const running = phaseRef.current === 'merging' && !mergingDismissedRef.current;
+    if (phaseRef.current === 'restarting' || running || startingRef.current) {
       return;
     }
     startingRef.current = true;
@@ -44,7 +51,7 @@ export function VibemodeBar() {
     const takePhase = (p: BetaPhase) => {
       phaseRef.current = p;
       setPhase(p);
-      setMergingDismissed(false);
+      dismissMerging(false);
     };
     void window.maple.app.betaPhase().then((p) => {
       if (live && phaseRef.current === 'idle' && p !== 'idle') {
@@ -101,7 +108,7 @@ export function VibemodeBar() {
       <Notice
         tone="info"
         onDismiss={() => {
-          setMergingDismissed(true);
+          dismissMerging(true);
         }}
       >
         Merging main into Vibemode. Maple restarts when it finishes.

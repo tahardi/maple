@@ -131,6 +131,21 @@ describe('VibemodeBar', () => {
     expect(await mergeButton()).toBeInTheDocument();
   });
 
+  test.each(['button', 'menu'])('the %s starts a merge again after the merging banner is dismissed', async (via) => {
+    // given
+    const { mergeMain, request } = setup({ phase: 'merging', behind: { maple: 2, dotclaude: 0 } });
+    await screen.findByText(MERGING);
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    // when
+    if (via === 'button') {
+      await userEvent.click(await mergeButton());
+    } else {
+      request();
+    }
+    // then
+    expect(mergeMain).toHaveBeenCalledOnce();
+  });
+
   test('shows the restart as busy when Maple restarts on its own', async () => {
     // given
     const { pushPhase, restartIntoBeta } = setup({ moves: { maple: 1, dotclaude: 0 } });

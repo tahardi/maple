@@ -27,6 +27,7 @@ export function restartWhenMerged(deps: RestartWhenMergedDeps): () => void {
       await deps.restart();
       return;
     }
+    logger.info('app', 'merge ended with beta behind main', { tabId: deps.tabId });
     deps.unmerged();
   };
   function listener(s: TabStatus, prev: Dot): void {
