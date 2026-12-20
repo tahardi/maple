@@ -2,6 +2,7 @@ import { app } from 'electron';
 import { dotSchema } from '@main/app/state/dotSchema';
 import { z } from 'zod';
 import type { BetaPhase } from '@shared/types/app/betaPhase';
+import { errorText } from '@shared/errors/errorText';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
 import { projectKeyArg, tabIdArg } from './args';
@@ -69,6 +70,7 @@ export function registerApp({
       (err: unknown) => {
         restarting = null;
         setPhase('idle');
+        emit(window(), 'app', 'onBetaRestartFailed', errorText(err));
         throw err;
       },
     );

@@ -17,6 +17,7 @@ function setup({ phase = 'idle', moves = null, behind = null }: State = {}, api:
   let pushMoves: (m: BetaMoves) => void = () => undefined;
   let pushBehind: (b: BetaBehind) => void = () => undefined;
   let request: () => void = () => undefined;
+  let pushFailed: (error: string) => void = () => undefined;
   const mergeMain = vi.fn(api.mergeMain ?? (() => Promise.resolve()));
   const restartIntoBeta = vi.fn(api.restartIntoBeta ?? (() => Promise.resolve()));
   fakeMaple({
@@ -42,6 +43,10 @@ function setup({ phase = 'idle', moves = null, behind = null }: State = {}, api:
         request = cb;
         return () => undefined;
       }),
+      onBetaRestartFailed: vi.fn((cb: (error: string) => void) => {
+        pushFailed = cb;
+        return () => undefined;
+      }),
     },
   });
   render(<VibemodeBar />);
@@ -58,6 +63,7 @@ function setup({ phase = 'idle', moves = null, behind = null }: State = {}, api:
     pushPhase: wrap<BetaPhase>(() => pushPhase),
     pushMoves: wrap<BetaMoves>(() => pushMoves),
     pushBehind: wrap<BetaBehind>(() => pushBehind),
+    pushFailed: wrap<string>(() => pushFailed),
     request: () => {
       act(() => {
         request();
@@ -168,6 +174,19 @@ describe('VibemodeBar', () => {
     expect(await restart()).toHaveTextContent('Restarting into Vibemode…');
     expect(await restart()).toBeDisabled();
     expect(restartIntoBeta).not.toHaveBeenCalled();
+  });
+
+  test('shows why Maple could not restart on its own', async () => {
+    // given
+    const { pushPhase, pushFailed } = setup({ moves: { maple: 1, dotclaude: 0 } });
+    pushPhase('restarting');
+    await restart();
+    // when
+    pushPhase('idle');
+    pushFailed('building beta: syntax error');
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('building beta: syntax error');
+    expect(await restart()).toBeEnabled();
   });
 
   test('brings back Merge main when the merge ends behind main', async () => {

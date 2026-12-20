@@ -504,6 +504,7 @@ describe('registerApp', () => {
     // then
     await expect(got).rejects.toThrow('building beta: syntax error');
     expect(sendToWindow).toHaveBeenCalledWith('app:betaPhase', 'idle');
+    expect(sendToWindow).toHaveBeenCalledWith('app:betaRestartFailed', 'building beta: syntax error');
     await expect(call?.[1]({} as IpcMainInvokeEvent)).rejects.toThrow('building beta: syntax error');
     expect(restart).toHaveBeenCalledTimes(2);
   });

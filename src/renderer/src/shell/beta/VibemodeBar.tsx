@@ -73,6 +73,10 @@ export function VibemodeBar() {
       window.maple.app.onBetaMoves(setMoves),
       window.maple.app.onBetaBehind(setBehind),
       window.maple.app.onMergeMainRequested(startMerge),
+      window.maple.app.onBetaRestartFailed((text) => {
+        setRestarting(false);
+        setError(text);
+      }),
     ];
     return () => {
       live = false;
