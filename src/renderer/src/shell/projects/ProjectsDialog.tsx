@@ -83,7 +83,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
                       </span>
                       <span className={styles.check}>
                         <Button
-                          label="Remove"
+                          label="Remove…"
                           ariaLabel={`Remove ${title(project)}`}
                           disabled={projects.length < 2 || saving}
                           reason={projects.length < 2 ? 'Maple needs at least one project' : null}

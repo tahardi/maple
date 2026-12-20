@@ -211,7 +211,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
                 setShowMerges(e.target.checked);
               }}
             />
-            Show Merge main ({merges.length})
+            Show merge main vibes ({merges.length})
           </label>
         )}
         {closed.map(row)}
@@ -222,7 +222,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
                 label="Promote"
                 variant="primary"
                 disabled={active === null}
-                reason={active === null ? 'Open a vibe to promote from it.' : null}
+                reason={active === null ? 'Open a vibe to promote from it' : null}
                 onClick={() => {
                   if (active !== null) {
                     window.maple.session.sendPrompt(active.id, '/promote');
@@ -231,7 +231,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
               />
             </div>
             <p className={styles.warning}>
-              Groups beta work not yet on main by feature and files cards for the ones you pick.
+              Groups Vibemode work not yet on main by feature and files cards for the ones you pick.
             </p>
           </div>
         )}

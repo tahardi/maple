@@ -19,8 +19,14 @@ type SubmitReviewButtonsProps = {
 };
 
 const BUTTONS = [
-  { event: 'APPROVE', label: 'Approve', asks: 'Approve', variant: 'primary' },
-  { event: 'REQUEST_CHANGES', label: 'Request changes', asks: 'Request changes on', variant: undefined },
+  { event: 'APPROVE', label: 'Approve…', confirm: 'Approve', asks: 'Approve', variant: 'primary' },
+  {
+    event: 'REQUEST_CHANGES',
+    label: 'Request changes…',
+    confirm: 'Request changes',
+    asks: 'Request changes on',
+    variant: undefined,
+  },
 ] as const;
 
 function confirmBody({ headSha, summary, comments }: ReviewDrafts): string {
@@ -90,7 +96,7 @@ export function SubmitReviewButtons({ tabId, pr, drafts, dot }: SubmitReviewButt
         <ConfirmDialog
           title={`${asking.asks} ${prLabel(pr)}?`}
           body={confirmBody(data)}
-          confirmLabel={asking.label}
+          confirmLabel={asking.confirm}
           onConfirm={() => {
             submit(asking.event, data);
           }}

@@ -23,7 +23,7 @@ export function DeleteCardsDialog({ cards, busy, onConfirm, onCancel }: Props) {
   };
 
   return (
-    <Dialog title="Delete cards" onClose={onCancel}>
+    <Dialog title="Delete cards?" onClose={onCancel}>
       <p>The planner says these cards no longer fit your direction. Deleting removes them from Jira for good.</p>
       <ul className={styles.list}>
         {cards.map((card) => (

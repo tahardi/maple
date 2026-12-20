@@ -285,7 +285,7 @@ describe('VaultTab', () => {
     await userEvent.click(screen.getByText('Inbox.md'));
     // when
     fireEvent.contextMenu(screen.getByRole('tab', { name: 'Spike.md' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Close Others' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Close others' }));
     // then
     expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual(['Spike.md']);
     expect(screen.getByRole('tab', { name: 'Spike.md' })).toHaveAttribute('aria-selected', 'true');
@@ -299,7 +299,7 @@ describe('VaultTab', () => {
     await userEvent.click(await screen.findByText('Inbox.md'));
     // when
     fireEvent.contextMenu(screen.getByRole('tab', { name: 'Inbox.md' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Close All' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Close all' }));
     // then
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });

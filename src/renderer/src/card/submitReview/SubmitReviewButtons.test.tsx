@@ -25,7 +25,7 @@ const fetched = (data: ReviewDrafts | null): Fetched<ReviewDrafts> => ({ data, e
 const two = fetched(reviewDrafts([draftComment(), draftComment({ id: 'c2' })]));
 const props = { tabId: 't1', pr, drafts: two, dot: 'ready' as const };
 
-const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name: `${name}…` }));
 const confirm = (name: string) => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
 
 describe('SubmitReviewButtons', () => {
@@ -34,8 +34,8 @@ describe('SubmitReviewButtons', () => {
     // when
     render(<SubmitReviewButtons {...props} />);
     // then
-    expect(screen.getByRole('button', { name: 'Approve' })).toHaveAttribute('data-variant', 'primary');
-    expect(screen.getByRole('button', { name: 'Request changes' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Approve…' })).toHaveAttribute('data-variant', 'primary');
+    expect(screen.getByRole('button', { name: 'Request changes…' })).toBeEnabled();
   });
 
   test.each([
@@ -85,7 +85,7 @@ describe('SubmitReviewButtons', () => {
     await confirm('Approve');
     // then
     expect(screen.getByRole('button', { name: 'Posting…' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Request changes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Request changes…' })).toBeDisabled();
     expect(screen.getByText('Posting a review')).toBeVisible();
   });
 
@@ -95,8 +95,8 @@ describe('SubmitReviewButtons', () => {
     // when
     render(<SubmitReviewButtons {...props} drafts={drafts} />);
     // then
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Request changes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Approve…' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Request changes…' })).toBeDisabled();
     expect(screen.getByText('Request changes needs a summary')).toBeVisible();
   });
 
@@ -141,6 +141,6 @@ describe('SubmitReviewButtons', () => {
     await confirm('Approve');
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent('submitting review: posting: offline');
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Approve…' })).toBeEnabled();
   });
 });

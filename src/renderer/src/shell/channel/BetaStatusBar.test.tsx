@@ -19,8 +19,8 @@ describe('BetaStatusBar', () => {
   });
 
   test.each([
-    { where: 'Maple (H)', host: true, want: 'Vibe mode: unreviewed code with your full access.' },
-    { where: 'the VM', host: false, want: 'Vibe mode: unreviewed code, inside the VM.' },
+    { where: 'Maple (H)', host: true, want: 'Vibemode: unreviewed code with your full access.' },
+    { where: 'the VM', host: false, want: 'Vibemode: unreviewed code, inside the VM.' },
   ])('says the code is unreviewed and what it can reach in $where', ({ host, want }) => {
     // given
     useMaple.setState({ channel: { ...RELEASE_CHANNEL, channel: 'beta', host } });

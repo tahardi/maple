@@ -24,7 +24,7 @@ export function ListEditor({ items, fields, noun, newItem, onChange }: ListEdito
 
   return (
     <>
-      {items.length === 0 && <p className={styles.note}>{`No ${noun}s yet.`}</p>}
+      {items.length === 0 && <p className={styles.note}>{`No ${noun}s yet`}</p>}
       {items.map((item, i) => (
         <div key={ids[i]} className={styles.item} aria-label={itemTitle(item, noun, i)} role="group">
           <div className={styles.itemHead}>

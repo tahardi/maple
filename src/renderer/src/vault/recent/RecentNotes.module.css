@@ -7,8 +7,6 @@
   margin: var(--space-2) var(--space-2) var(--space-1);
   font-size: var(--font-sm);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 

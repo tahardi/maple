@@ -15,7 +15,7 @@ const SESSIONS = "Sessions keep running in this machine's tmux server and come b
 
 const ITEMS: readonly { channel: Channel; name: string; detail: string }[] = [
   { channel: 'release', name: 'Release', detail: 'Reviewed and installed with make install' },
-  { channel: 'beta', name: 'Vibemode', detail: 'Unreviewed, built from the beta branch' },
+  { channel: 'beta', name: 'Vibemode', detail: 'Unreviewed changes from vibe sessions' },
 ];
 
 const CONFIRM = {

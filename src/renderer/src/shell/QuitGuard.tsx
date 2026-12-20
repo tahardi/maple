@@ -11,7 +11,7 @@ export function QuitGuard() {
   }
   return (
     <ConfirmDialog
-      title="Quit Maple"
+      title="Quit Maple?"
       body={`Quit while ${working.join(', ')} ${working.length === 1 ? 'is' : 'are'} working?`}
       confirmLabel="Quit"
       danger

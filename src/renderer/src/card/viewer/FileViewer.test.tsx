@@ -239,8 +239,8 @@ describe('FileViewer', () => {
 
   test.each([
     { item: 'Close', closed: ['src/a.ts'] },
-    { item: 'Close Others', closed: ['README.md', 'src/b.ts'] },
-    { item: 'Close All', closed: ['README.md', 'src/a.ts', 'src/b.ts'] },
+    { item: 'Close others', closed: ['README.md', 'src/b.ts'] },
+    { item: 'Close all', closed: ['README.md', 'src/a.ts', 'src/b.ts'] },
   ])('right-clicking a file tab and choosing $item closes $closed', async ({ item, closed }) => {
     // given
     const { props, rerender } = renderViewer(changed);
@@ -287,7 +287,7 @@ describe('FileViewer', () => {
     // when
     fireEvent.contextMenu(screen.getByRole('tab', { name: 'a.ts' }));
     // then
-    expect(screen.getByRole('menuitem', { name: 'Close Others' })).toBeDisabled();
+    expect(screen.getByRole('menuitem', { name: 'Close others' })).toBeDisabled();
   });
 
   test.each([

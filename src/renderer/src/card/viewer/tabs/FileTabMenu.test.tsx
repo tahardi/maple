@@ -23,8 +23,8 @@ describe('FileTabMenu', () => {
 
   test.each([
     { label: 'Close', handler: 'onClose' },
-    { label: 'Close Others', handler: 'onCloseOthers' },
-    { label: 'Close All', handler: 'onCloseAll' },
+    { label: 'Close others', handler: 'onCloseOthers' },
+    { label: 'Close all', handler: 'onCloseAll' },
   ] as const)('$label calls its handler', async ({ label, handler }) => {
     // given
     const props = renderMenu();
@@ -37,7 +37,7 @@ describe('FileTabMenu', () => {
   test('disables Close Others when the tab is the only one open', async () => {
     // given
     const props = renderMenu(true);
-    const item = screen.getByRole('menuitem', { name: 'Close Others' });
+    const item = screen.getByRole('menuitem', { name: 'Close others' });
     // when
     await userEvent.click(item);
     // then
@@ -91,7 +91,7 @@ describe('FileTabMenu', () => {
     // when
     fireEvent.keyDown(close, { key: 'ArrowDown' });
     // then
-    expect(screen.getByRole('menuitem', { name: 'Close All' })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: 'Close all' })).toHaveFocus();
   });
 
   test('a click outside the menu dismisses it', () => {

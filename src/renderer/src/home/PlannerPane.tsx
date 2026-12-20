@@ -219,7 +219,7 @@ export function PlannerPane({
         {drop.length > 0 && (
           <Button label={`Delete ${String(drop.length)} dropped…`} variant="danger" onClick={onDelete} />
         )}
-        {testCount > 0 && <button onClick={onCloseTests}>{`Close ${String(testCount)} test cards…`}</button>}
+        {testCount > 0 && <button onClick={onCloseTests}>{`Move ${String(testCount)} test cards to Done…`}</button>}
       </div>
       <div role="group" aria-label="Batch" className={styles.group}>
         <button onClick={onSelectReady} disabled={readyCount === 0 || running}>
@@ -261,14 +261,14 @@ export function PlannerPane({
         {toAccept.length > 0 && (
           <>
             <Button
-              label={`Accept ${String(toAccept.length)}`}
+              label={`Add ${String(toAccept.length)} to sprint…`}
               onClick={onAccept}
               disabled={running}
               busy={busy === 'accept'}
-              busyLabel="Moving…"
+              busyLabel="Adding…"
             />
             <Button
-              label={`Accept ${String(toAccept.length)} and start all`}
+              label={`Add ${String(toAccept.length)} and start…`}
               variant="primary"
               onClick={onAcceptAndStart}
               disabled={running}

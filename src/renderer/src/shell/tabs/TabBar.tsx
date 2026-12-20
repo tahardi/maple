@@ -159,7 +159,7 @@ export function TabBar() {
       <ChannelMenu />
       {closing && (
         <ConfirmDialog
-          title="Close tab"
+          title="Close tab?"
           body={`${closing.name ?? tabLabel(closing)} is still working. Close anyway?`}
           confirmLabel="Close"
           danger
