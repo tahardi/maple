@@ -1,4 +1,5 @@
-import { access, readFile } from 'node:fs/promises';
+import { access, readFile, stat } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import type { DictationChoice } from '@shared/types/dictation/dictationChoice';
 import type { TranscriberConfig } from '@shared/types/config/transcriberConfig';
@@ -75,9 +76,42 @@ describe('Dictation', () => {
   });
 
   test.each([
-    { autoSend: true, sent: 1, written: 0 },
-    { autoSend: false, sent: 0, written: 1 },
-  ])('dictate with autoSend $autoSend types the text into the session', async ({ autoSend, sent, written }) => {
+    { name: 'select', change: (d: Dictation) => d.select('Tiny') },
+    { name: 'setAutoSend', change: (d: Dictation) => d.setAutoSend(false) },
+  ])('$name tells listeners and logs when saving fails', async ({ change }) => {
+    // given
+    const saveChoice = vi.fn(() => Promise.reject(new Error('writing state: disk full')));
+    const { deps, dictation } = setup({ saveChoice });
+    const changed = vi.fn();
+    dictation.onChanged(changed);
+    // when
+    const result = change(dictation);
+    // then
+    await expect(result).rejects.toThrow('writing state: disk full');
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(deps.log.warn).toHaveBeenCalledWith('session', 'failed', {
+      operation: 'saveDictationChoice',
+      error: 'writing state: disk full',
+    });
+  });
+
+  test('a menu click that fails to save leaves no unhandled rejection', async () => {
+    // given
+    const saveChoice = vi.fn(() => Promise.reject(new Error('writing state: disk full')));
+    const { deps, dictation } = setup({ saveChoice });
+    const items = dictation.menu(vi.fn());
+    // when
+    items.find((i) => i.label === 'Tiny')?.click?.({} as never, undefined, {});
+    items.find((i) => i.label === 'Send automatically')?.click?.({ checked: false } as never, undefined, {});
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // then
+    expect(deps.log.warn).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([
+    { autoSend: true, used: 'sendPrompt', unused: 'write' },
+    { autoSend: false, used: 'write', unused: 'sendPrompt' },
+  ] as const)('dictate with autoSend $autoSend types the text into the session', async ({ autoSend, used, unused }) => {
     // given
     const { deps, dictation } = setup({}, { transcriber: 'Tiny', autoSend });
     // when
@@ -85,13 +119,28 @@ describe('Dictation', () => {
     // then
     expect(text).toBe('hello there');
     expect(deps.transcribe).toHaveBeenCalledWith(transcriber('Tiny'), expect.stringMatching(/audio\.webm$/));
-    expect(deps.sessions.sendPrompt).toHaveBeenCalledTimes(sent);
-    expect(deps.sessions.write).toHaveBeenCalledTimes(written);
-    if (sent === 1) {
-      expect(deps.sessions.sendPrompt).toHaveBeenCalledWith('tab-1', 'hello there');
-    } else {
-      expect(deps.sessions.write).toHaveBeenCalledWith('tab-1', 'hello there');
-    }
+    expect(deps.sessions[used]).toHaveBeenCalledWith('tab-1', 'hello there');
+    expect(deps.sessions[unused]).not.toHaveBeenCalled();
+  });
+
+  test('dictate keeps the recording private and logs only the length', async () => {
+    // given
+    const modes: number[] = [];
+    const transcribe = vi.fn(async (_t: TranscriberConfig, p: string) => {
+      modes.push((await stat(p)).mode & 0o777, (await stat(dirname(p))).mode & 0o777);
+      return 'hello there';
+    });
+    const { deps, dictation } = setup({ transcribe });
+    // when
+    await dictation.dictate('tab-1', audio);
+    // then
+    expect(modes).toEqual([0o600, 0o700]);
+    expect(deps.log.info).toHaveBeenCalledWith('session', 'dictation transcribed', {
+      tabId: 'tab-1',
+      transcriber: 'Large',
+      length: 11,
+    });
+    expect(JSON.stringify(vi.mocked(deps.log.info).mock.calls)).not.toContain('hello there');
   });
 
   test('dictate hands the transcriber the audio and removes it afterwards', async () => {
@@ -125,6 +174,12 @@ describe('Dictation', () => {
     await expect(result).rejects.toThrow('transcribing with Large: boom');
     await expect(access(path)).rejects.toThrow();
     expect(deps.sessions.sendPrompt).not.toHaveBeenCalled();
+    expect(deps.log.warn).toHaveBeenCalledWith('session', 'failed', {
+      operation: 'dictate',
+      tabId: 'tab-1',
+      transcriber: 'Large',
+      error: 'transcribing with Large: boom',
+    });
   });
 
   test('dictate sends nothing when no speech was heard', async () => {

@@ -8,7 +8,7 @@ export async function whisperCli(config: TranscriberConfig, audioPath: string, r
   const step = async (cmd: string, args: string[]): Promise<string> => {
     const result = await run(cmd, args, undefined, timeoutMs);
     if (result.code !== 0) {
-      const reason = result.stderr.trim().split('\n').at(-1) ?? '';
+      const reason = result.stderr.trim().split('\n').at(-1) || (result.code === 127 ? 'not found' : 'no output');
       throw new Error(`transcribing with ${config.name}: ${cmd} exiting ${String(result.code)}: ${reason}`);
     }
     return result.stdout;

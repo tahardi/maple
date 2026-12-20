@@ -1,3 +1,5 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import type { Runner } from '@main/app/preflight';
 import type { TranscriberConfig } from '@shared/types/config/transcriberConfig';
@@ -56,14 +58,39 @@ describe('whisperCli', () => {
       fails: '/w/whisper-cli',
       want: 'transcribing with Whisper: /w/whisper-cli exiting 1: bad input',
     },
-  ])('throws when $name', async ({ fails, want }) => {
+    {
+      name: 'whisper is missing',
+      fails: '/w/whisper-cli',
+      code: 127,
+      stderr: '',
+      want: 'transcribing with Whisper: /w/whisper-cli exiting 127: not found',
+    },
+    {
+      name: 'whisper fails with no output',
+      fails: '/w/whisper-cli',
+      stderr: '  \n',
+      want: 'transcribing with Whisper: /w/whisper-cli exiting 1: no output',
+    },
+  ])('throws when $name', async ({ fails, code = 1, stderr = 'noise\nbad input\n', want }) => {
     // given
-    const run = vi.fn<Runner>((cmd) =>
-      Promise.resolve(cmd === fails ? { code: 1, stdout: '', stderr: 'noise\nbad input\n' } : ok),
-    );
+    const run = vi.fn<Runner>((cmd) => Promise.resolve(cmd === fails ? { code, stdout: '', stderr } : ok));
     // when
     const result = whisperCli(whisper, '/tmp/d/audio.webm', run);
     // then
     await expect(result).rejects.toThrow(want);
+  });
+
+  test('expands ~ in the ffmpeg, whisper, and model paths', async () => {
+    // given
+    const run = vi.fn<Runner>(() => Promise.resolve(ok));
+    const tilde = { ...whisper, ffmpeg: '~/bin/ffmpeg', command: '~/w/whisper-cli', model: '~/w/model.bin' };
+    // when
+    await whisperCli(tilde, '/tmp/d/audio.webm', run);
+    // then
+    const home = homedir();
+    expect(run.mock.calls.map(([cmd, args]) => [cmd, args[1]])).toEqual([
+      [join(home, 'bin/ffmpeg'), '-y'],
+      [join(home, 'w/whisper-cli'), join(home, 'w/model.bin')],
+    ]);
   });
 });

@@ -184,7 +184,7 @@ Maple saves open tabs in `state.json` in `MAPLE_CONFIG_DIR`. At each launch, if 
 }
 ```
 
-With `remote` set, `worktreesDir` and every `plannerDir` are paths inside the VM: absolute, or `~/` paths that resolve to the VM home, `/home/<user>`. The `remote` paths stay on the desktop home. A config may name another config file in `base`; it then takes every top-level key it leaves out from that file, as "Trying a branch" describes for the VM config. `knownHostsPath` is the VM host key Xena pinned when it built the VM, at `~/.config/xena/known_hosts`; Maple accepts no other file and refuses any other key. `vaultSocket` is the desktop vault gateway socket that Maple forwards into the VM, and Maple accepts only `~/.local/state/xena/vault.sock`; leave it out to skip the forward. Changing `remote` needs a Maple restart.
+With `remote` set, `worktreesDir` and every `plannerDir` are paths inside the VM: absolute, or `~/` paths that resolve to the VM home, `/home/<user>`. The `remote` and `transcribers` paths stay on the desktop home, because Maple transcribes on the desktop. A config may name another config file in `base`; it then takes every top-level key it leaves out from that file, as "Trying a branch" describes for the VM config. `knownHostsPath` is the VM host key Xena pinned when it built the VM, at `~/.config/xena/known_hosts`; Maple accepts no other file and refuses any other key. `vaultSocket` is the desktop vault gateway socket that Maple forwards into the VM, and Maple accepts only `~/.local/state/xena/vault.sock`; leave it out to skip the forward. Changing `remote` needs a Maple restart.
 
 ### Dictation
 

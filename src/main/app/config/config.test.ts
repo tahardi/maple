@@ -376,6 +376,16 @@ describe('loadConfig', () => {
       transcribers: [{ name: 'Whisper', kind: 'whisper-cli', command: '', model: '/w/m' }],
       want: { error: 'reading config: transcribers.0.command: ' },
     },
+    {
+      name: 'an empty name',
+      transcribers: [{ name: '', kind: 'whisper-cli', command: '/w/a', model: '/w/m' }],
+      want: { error: 'reading config: transcribers.0.name: ' },
+    },
+    {
+      name: 'a zero timeout',
+      transcribers: [{ name: 'Whisper', kind: 'whisper-cli', command: '/w/a', model: '/w/m', timeoutSeconds: 0 }],
+      want: { error: 'reading config: transcribers.0.timeoutSeconds: ' },
+    },
   ])('parses transcribers: $name', async ({ transcribers, want }) => {
     // given
     await writeFile(join(dir, 'config.json'), JSON.stringify({ ...validConfig, transcribers }));

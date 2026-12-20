@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MenuItemConstructorOptions } from 'electron';
-import type { Logger } from '@main/app/log/log';
+import { logFailure, type Logger } from '@main/app/log/log';
 import type { SessionManager } from '@main/sessions/SessionManager';
 import type { TranscriberConfig } from '@shared/types/config/transcriberConfig';
 import type { DictationChoice } from '@shared/types/dictation/dictationChoice';
@@ -53,7 +53,10 @@ export class Dictation {
     try {
       const path = join(dir, 'audio.webm');
       await writeFile(path, audio, { mode: 0o600 });
-      text = dictationText(await this.deps.transcribe(transcriber, path));
+      const fields = { operation: 'dictate', tabId, transcriber: transcriber.name };
+      text = dictationText(
+        await logFailure(this.deps.log, 'session', fields, () => this.deps.transcribe(transcriber, path)),
+      );
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -82,7 +85,7 @@ export class Dictation {
             label: name,
             type: 'radio',
             checked: name === transcriber,
-            click: () => void this.select(name),
+            click: () => void this.select(name).catch(() => undefined),
           }));
     return [
       { label: 'Start or stop dictation (double-tap Ctrl)', click: toggle },
@@ -91,7 +94,7 @@ export class Dictation {
         label: 'Send automatically',
         type: 'checkbox',
         checked: autoSend,
-        click: (item) => void this.setAutoSend(item.checked),
+        click: (item) => void this.setAutoSend(item.checked).catch(() => undefined),
       },
       { type: 'separator' },
       ...choices,
@@ -105,9 +108,14 @@ export class Dictation {
   }
 
   private async save(choice: DictationChoice): Promise<void> {
-    await this.deps.saveChoice(choice);
-    for (const cb of this.listeners) {
-      cb();
+    try {
+      await logFailure(this.deps.log, 'session', { operation: 'saveDictationChoice' }, () =>
+        this.deps.saveChoice(choice),
+      );
+    } finally {
+      for (const cb of this.listeners) {
+        cb();
+      }
     }
   }
 }
