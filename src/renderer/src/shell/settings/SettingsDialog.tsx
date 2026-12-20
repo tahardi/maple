@@ -97,7 +97,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 <RecordFields record={draft} fields={group.fields} onChange={setDraft} />
               </Group>
             ))}
-            <Group title="Projects" about="Add and remove projects from the project menu, under Manage projects…." />
+            <Group title="Projects" about="Add and remove projects under File > Projects…, or Manage projects… in the project menu." />
             <Group
               title="Card buttons"
               about={

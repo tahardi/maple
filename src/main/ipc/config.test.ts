@@ -260,6 +260,18 @@ describe('registerConfig menu', () => {
     expect(sendToWindow).toHaveBeenCalledWith('config:settingsRequested');
   });
 
+  test('the menu projects trigger tells the window', () => {
+    // given
+    vi.clearAllMocks();
+    loadConfig.mockResolvedValue(first);
+    const { win, sendToWindow } = fakeWindow(false);
+    registerConfig(deps(() => win));
+    // when
+    setAppMenu.mock.calls[0]?.[0].openProjects();
+    // then
+    expect(sendToWindow).toHaveBeenCalledWith('config:projectsRequested');
+  });
+
   test('the menu carries the dictation items and its toggle tells the window', () => {
     // given
     const { win, sendToWindow } = fakeWindow(false);

@@ -36,6 +36,38 @@ describe('Dialog', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  test.each([
+    { name: 'a click outside it closes a dismissable dialog', dismissable: true, x: 500, closes: true },
+    { name: 'a click inside it keeps a dismissable dialog open', dismissable: true, x: 0, closes: false },
+    { name: 'a click outside it keeps a plain dialog open', dismissable: false, x: 500, closes: false },
+  ])('$name', ({ dismissable, x, closes }) => {
+    // given
+    const onClose = vi.fn();
+    render(
+      <Dialog title="Projects" onClose={onClose} dismissable={dismissable}>
+        <p>body</p>
+      </Dialog>,
+    );
+    // when
+    fireEvent.click(screen.getByRole('dialog'), { clientX: x, clientY: x });
+    // then
+    expect(onClose).toHaveBeenCalledTimes(closes ? 1 : 0);
+  });
+
+  test('a click on its content keeps a dismissable dialog open', () => {
+    // given
+    const onClose = vi.fn();
+    render(
+      <Dialog title="Projects" onClose={onClose} dismissable>
+        <p>body</p>
+      </Dialog>,
+    );
+    // when
+    fireEvent.click(screen.getByText('body'), { clientX: 500, clientY: 500 });
+    // then
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   test('focuses the element marked data-autofocus', () => {
     // given
     const children = (

@@ -10,8 +10,9 @@ function setup(projects: readonly object[] = [maple, dig], result: string | null
   const raw = { worktreesDir: '~/wts', projects };
   const save = vi.fn<(next: Record<string, unknown>) => Promise<string | null>>(() => Promise.resolve(result));
   fakeMaple({ config: { raw: vi.fn(() => Promise.resolve({ raw, error: null })), save } });
-  render(<ProjectsDialog onClose={vi.fn()} />);
-  return { raw, save };
+  const onClose = vi.fn();
+  render(<ProjectsDialog onClose={onClose} />);
+  return { raw, save, onClose };
 }
 
 const row = (name: string) => screen.getByRole('listitem', { name });
@@ -32,7 +33,7 @@ describe('ProjectsDialog', () => {
     const { raw, save } = setup();
     await screen.findAllByRole('listitem');
     // when
-    await userEvent.click(within(row('Dig Days (DIG)')).getByRole('button', { name: 'Remove' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Dig Days (DIG)' }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove from Maple' }));
     // then
     await waitFor(() => {
@@ -46,7 +47,7 @@ describe('ProjectsDialog', () => {
     // when
     await screen.findAllByRole('listitem');
     // then
-    expect(within(row('Maple (MPL)')).getByRole('button', { name: 'Remove' })).toBeDisabled();
+    expect(within(row('Maple (MPL)')).getByRole('button', { name: 'Remove Maple (MPL)' })).toBeDisabled();
     expect(screen.getByText('Maple needs at least one project')).toBeInTheDocument();
   });
 
@@ -60,7 +61,7 @@ describe('ProjectsDialog', () => {
     await userEvent.type(screen.getByLabelText('Jira board ID'), '7');
     await userEvent.type(screen.getByLabelText('Planner folder'), '~/code/anchorhold');
     await userEvent.type(screen.getByLabelText('GitHub repo'), 'tahardi/anchorhold');
-    await userEvent.type(screen.getByLabelText(/^Other repos/), 'tahardi/dotclaude, tahardi/xena');
+    await userEvent.type(screen.getByLabelText('Other repos'), 'tahardi/dotclaude, tahardi/xena');
     await userEvent.click(screen.getByRole('button', { name: 'Add project' }));
     // then
     await waitFor(() => {
@@ -79,6 +80,27 @@ describe('ProjectsDialog', () => {
         ],
       });
     });
+  });
+
+  test('keeps Add project off until the required fields are filled', async () => {
+    // given
+    setup([maple]);
+    await screen.findAllByRole('listitem');
+    // when
+    await userEvent.type(screen.getByLabelText('Name'), 'Anchorhold');
+    // then
+    expect(screen.getByRole('button', { name: 'Add project' })).toBeDisabled();
+    expect(screen.getByText('Fill in every field but Other repos')).toBeInTheDocument();
+  });
+
+  test('Close closes the dialog', async () => {
+    // given
+    const { onClose } = setup();
+    await screen.findAllByRole('listitem');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    // then
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   test('shows the save error', async () => {

@@ -1,30 +1,18 @@
 import { useEffect, useState } from 'react';
 import { errorText } from '@shared/errors/errorText';
+import { Badge } from '../blocks/Badge';
 import { Button } from '../blocks/Button';
 import { Dialog } from '../blocks/Dialog';
 import { Notice } from '../blocks/Notice';
 import { ConfirmDialog } from '../ConfirmDialog';
-import styles from './ProjectsDialog.module.css';
+import { RecordFields } from '../settings/RecordFields';
+import styles from '../settings/SettingsDialog.module.css';
+import { PROJECT_FIELDS, REQUIRED_FIELDS } from './projectFields';
 
 type Raw = Record<string, unknown>;
 
-const FIELDS = [
-  { key: 'name', label: 'Name', placeholder: 'Anchorhold' },
-  { key: 'jiraKey', label: 'Jira key', placeholder: 'ANCR' },
-  { key: 'jiraBoardId', label: 'Jira board ID', placeholder: '42' },
-  { key: 'plannerDir', label: 'Planner folder', placeholder: '/home/me/code/anchorhold' },
-  { key: 'repo', label: 'GitHub repo', placeholder: 'owner/name' },
-  { key: 'otherRepos', label: 'Other repos, comma separated (optional)', placeholder: 'owner/name, owner/name' },
-] as const;
-
-type Form = Record<(typeof FIELDS)[number]['key'], string>;
-
-const EMPTY: Form = { name: '', jiraKey: '', jiraBoardId: '', plannerDir: '', repo: '', otherRepos: '' };
-
-function projectsOf(raw: Raw): Raw[] {
-  return Array.isArray(raw.projects)
-    ? raw.projects.filter((p): p is Raw => typeof p === 'object' && p !== null && !Array.isArray(p))
-    : [];
+function isRecord(value: unknown): value is Raw {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function text(value: unknown): string {
@@ -35,23 +23,10 @@ function title(project: Raw): string {
   return `${text(project.name)} (${text(project.jiraKey)})`;
 }
 
-function newProject(form: Form): Raw {
-  return {
-    name: form.name.trim(),
-    jiraKey: form.jiraKey.trim(),
-    jiraBoardId: Number(form.jiraBoardId),
-    plannerDir: form.plannerDir.trim(),
-    repo: form.repo.trim(),
-    otherRepos: form.otherRepos
-      .split(',')
-      .map((r) => r.trim())
-      .filter((r) => r !== ''),
-  };
-}
-
 export function ProjectsDialog({ onClose }: { onClose: () => void }) {
   const [raw, setRaw] = useState<Raw | null>(null);
-  const [form, setForm] = useState<Form>(EMPTY);
+  const [draft, setDraft] = useState<Raw>({});
+  const [formId, setFormId] = useState(0);
   const [removing, setRemoving] = useState<Raw | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -83,72 +58,83 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const projects = raw === null ? [] : projectsOf(raw);
+  const projects = raw !== null && Array.isArray(raw.projects) ? raw.projects.filter(isRecord) : [];
+  const missing = REQUIRED_FIELDS.some((key) => draft[key] === undefined);
 
   return (
-    <Dialog title="Projects" onClose={onClose}>
-      <div className={styles.body}>
+    <Dialog title="Projects" onClose={onClose} dismissable>
+      <div className={styles.form}>
         {raw === null ? (
-          error === null ? (
-            <p>Loading projects…</p>
-          ) : null
+          error === null && <p>Loading projects…</p>
         ) : (
-          <>
-            <p className={styles.note}>
-              Removing a project only takes it out of Maple. Its repo and Jira space stay as they are.
-            </p>
-            <ul className={styles.list}>
-              {projects.map((project) => (
-                <li key={text(project.jiraKey)} aria-label={title(project)} className={styles.row}>
-                  <span>
-                    {title(project)} <span className={styles.note}>{text(project.repo)}</span>
-                  </span>
-                  <span className={styles.remove}>
-                    <Button
-                      label="Remove"
-                      disabled={projects.length < 2 || saving}
-                      reason={projects.length < 2 ? 'Maple needs at least one project' : null}
-                      onClick={() => {
-                        setRemoving(project);
-                      }}
-                    />
-                  </span>
-                </li>
-              ))}
-            </ul>
+          <div className={styles.scroll}>
+            <section className={styles.group}>
+              <h3>Your projects</h3>
+              <p className={styles.note}>
+                Removing a project only takes it out of Maple. Its repo, worktrees and Jira space stay as they are.
+              </p>
+              <ul className={styles.list}>
+                {projects.map((project) => (
+                  <li key={text(project.jiraKey)} aria-label={title(project)} className={styles.item}>
+                    <div className={styles.itemHead}>
+                      <span className={styles.check}>
+                        <strong>{text(project.name)}</strong>
+                        <Badge>{text(project.jiraKey)}</Badge>
+                      </span>
+                      <span className={styles.check}>
+                        <Button
+                          label="Remove"
+                          ariaLabel={`Remove ${title(project)}`}
+                          disabled={projects.length < 2 || saving}
+                          reason={projects.length < 2 ? 'Maple needs at least one project' : null}
+                          onClick={() => {
+                            setRemoving(project);
+                          }}
+                        />
+                      </span>
+                    </div>
+                    <span className={styles.note}>
+                      {text(project.repo)} · {text(project.plannerDir)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
             <form
-              className={styles.form}
+              className={styles.group}
               onSubmit={(e) => {
                 e.preventDefault();
-                void save(raw, [...projects, newProject(form)]).then((saved) => {
+                void save(raw, [...projects, { otherRepos: [], ...draft }]).then((saved) => {
                   if (saved) {
-                    setForm(EMPTY);
+                    setDraft({});
+                    setFormId(formId + 1);
                   }
                 });
               }}
             >
               <h3>Add a project</h3>
-              {FIELDS.map((field) => (
-                <label key={field.key}>
-                  <span>{field.label}</span>
-                  <input
-                    type={field.key === 'jiraBoardId' ? 'number' : 'text'}
-                    required={field.key !== 'otherRepos'}
-                    placeholder={field.placeholder}
-                    value={form[field.key]}
-                    onChange={(e) => {
-                      setForm({ ...form, [field.key]: e.target.value });
-                    }}
-                  />
-                </label>
-              ))}
-              <div className={styles.buttons}>
-                <Button label="Add project" type="submit" variant="primary" busy={saving} busyLabel="Saving…" />
+              <p className={styles.note}>The repo and its Jira space must already exist.</p>
+              <RecordFields key={formId} record={draft} fields={PROJECT_FIELDS} onChange={setDraft} />
+              <div className={styles.check}>
+                <Button
+                  label="Add project"
+                  type="submit"
+                  variant="primary"
+                  disabled={missing}
+                  reason={missing ? 'Fill in every field but Other repos' : null}
+                  busy={saving}
+                  busyLabel="Saving…"
+                />
               </div>
             </form>
-          </>
+          </div>
         )}
         {error !== null && <Notice tone="danger">{error}</Notice>}
+        <div className={styles.buttons}>
+          <button type="button" onClick={onClose} data-autofocus>
+            Close
+          </button>
+        </div>
       </div>
       {raw !== null && removing !== null && (
         <ConfirmDialog

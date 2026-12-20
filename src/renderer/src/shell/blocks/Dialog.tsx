@@ -1,7 +1,17 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import styles from './Dialog.module.css';
 
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+type DialogProps = { title: string; onClose: () => void; dismissable?: boolean; children: ReactNode };
+
+function outside(e: MouseEvent<HTMLDialogElement>): boolean {
+  if (e.target !== e.currentTarget) {
+    return false;
+  }
+  const box = e.currentTarget.getBoundingClientRect();
+  return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+}
+
+export function Dialog({ title, onClose, dismissable, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -22,6 +32,11 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       onCancel={(e) => {
         e.preventDefault();
         onClose();
+      }}
+      onClick={(e) => {
+        if (dismissable === true && outside(e)) {
+          onClose();
+        }
       }}
     >
       <h2 id={titleId}>{title}</h2>
