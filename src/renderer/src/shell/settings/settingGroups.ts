@@ -11,7 +11,7 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
       {
         key: 'worktreesDir',
         label: 'Worktrees folder',
-        kind: 'text',
+        kind: 'folder',
         placeholder: '~/Documents/code/wts',
         restart: true,
       },
@@ -62,16 +62,16 @@ export const ACTION_FIELDS: readonly FieldSpec[] = [
 
 export const TRANSCRIBER_FIELDS: readonly FieldSpec[] = [
   { key: 'name', label: 'Name', kind: 'text', placeholder: 'Whisper tiny' },
-  { key: 'command', label: 'whisper-cli program', kind: 'text', placeholder: '/usr/local/bin/whisper-cli' },
-  { key: 'model', label: 'Model file', kind: 'text', placeholder: '~/models/ggml-tiny.en.bin' },
-  { key: 'ffmpeg', label: 'ffmpeg program', kind: 'text', placeholder: 'ffmpeg' },
+  { key: 'command', label: 'whisper-cli program', kind: 'file', placeholder: '/usr/local/bin/whisper-cli' },
+  { key: 'model', label: 'Model file', kind: 'file', placeholder: '~/models/ggml-tiny.en.bin' },
+  { key: 'ffmpeg', label: 'ffmpeg program', kind: 'file', placeholder: 'ffmpeg' },
   { key: 'timeoutSeconds', label: 'Timeout (seconds)', kind: 'number', placeholder: '120' },
 ];
 
 export const REMOTE_FIELDS: readonly FieldSpec[] = [
   { key: 'host', label: 'VM address', kind: 'text', placeholder: '192.168.150.10' },
   { key: 'user', label: 'VM user', kind: 'text', placeholder: 'dev' },
-  { key: 'keyPath', label: 'SSH key', kind: 'text', placeholder: '~/.ssh/id_ed25519_sk' },
-  { key: 'knownHostsPath', label: 'Pinned host key file', kind: 'text', placeholder: '~/.config/xena/known_hosts' },
-  { key: 'vaultSocket', label: 'Vault gateway socket', kind: 'text', placeholder: '~/.local/state/xena/vault.sock' },
+  { key: 'keyPath', label: 'SSH key', kind: 'file', placeholder: '~/.ssh/id_ed25519_sk' },
+  { key: 'knownHostsPath', label: 'Pinned host key file', kind: 'file', placeholder: '~/.config/xena/known_hosts' },
+  { key: 'vaultSocket', label: 'Vault gateway socket', kind: 'file', placeholder: '~/.local/state/xena/vault.sock' },
 ];

@@ -67,7 +67,8 @@
   resize: vertical;
 }
 
-.field:has(textarea) {
+.field:has(textarea),
+.field:has(.path) {
   grid-column: 1 / -1;
 }
 
@@ -81,6 +82,16 @@
   outline: none;
   border-color: var(--accent-strong);
   box-shadow: 0 0 0 2px rgb(79 163 224 / 25%);
+}
+
+.path {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.path input {
+  flex: 1;
+  min-width: 0;
 }
 
 .check {

@@ -2,6 +2,8 @@ import { currentConfig, reloadConfig } from '@main/app/config/configCache';
 import { setAppMenu } from '@main/app/window/menu';
 import { readRawConfig, saveConfig } from '@main/app/config/saveConfig';
 import { polkitAuthorize } from '@main/app/config/polkitAuthorize';
+import { pathChoices } from '@main/app/config/pathChoices';
+import { pickPath } from '@main/app/config/pickPath';
 import { z } from 'zod';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
@@ -39,6 +41,10 @@ export function registerConfig(deps: IpcDeps): void {
   handle('config', 'get', z.tuple([]), () => currentConfig() ?? reloadConfig());
   handle('config', 'reload', z.tuple([]), reload);
   handle('config', 'raw', z.tuple([]), () => readRawConfig());
+  handle('config', 'pathChoices', z.tuple([z.string().max(4096)]), (text) => pathChoices(text));
+  handle('config', 'pickPath', z.tuple([z.enum(['file', 'folder']), z.string().max(4096)]), (kind, start) =>
+    pickPath(deps.window(), kind, start),
+  );
   handle('config', 'save', z.tuple([z.record(z.string(), z.unknown())]), async (raw) => {
     const error = await saveConfig(raw, polkitAuthorize);
     if (error === null) {

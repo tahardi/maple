@@ -9,6 +9,8 @@ export type ConfigApi = {
   reload(): Promise<Fetched<MapleConfig>>;
   raw(): Promise<RawConfig>;
   save(raw: Record<string, unknown>): Promise<string | null>;
+  pathChoices(text: string): Promise<string[]>;
+  pickPath(kind: 'file' | 'folder', start: string): Promise<string | null>;
   onSettingsRequested(cb: () => void): Unsubscribe;
   onChanged(cb: (config: Fetched<MapleConfig>) => void): Unsubscribe;
 };
@@ -18,6 +20,8 @@ export const CONFIG_CHANNELS = {
   reload: 'invoke',
   raw: 'invoke',
   save: 'invoke',
+  pathChoices: 'invoke',
+  pickPath: 'invoke',
   onSettingsRequested: 'event',
   onChanged: 'event',
 } as const satisfies { [M in keyof ConfigApi]: ChannelKind };
