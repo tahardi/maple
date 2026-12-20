@@ -740,17 +740,15 @@ describe('SessionManager', () => {
     expect(ptys[0].options.cwd).toBe('/home/dev');
   });
 
-  test('openVault returns the open vault tab of the project', () => {
+  test('openVault returns the vault tab another project opened', () => {
     // given
     const { manager, spawnFn } = setup();
     const first = manager.openVault('DIG', null);
     // when
-    const again = manager.openVault('DIG', null);
-    const halo = manager.openVault('HALO', null);
+    const second = manager.openVault('HALO', null);
     // then
-    expect(again.id).toBe(first.id);
-    expect(halo.id).not.toBe(first.id);
-    expect(spawnFn).toHaveBeenCalledTimes(2);
+    expect(second.id).toBe(first.id);
+    expect(spawnFn).toHaveBeenCalledTimes(1);
   });
 
   test('openCard that fails to launch leaves no tab behind', () => {

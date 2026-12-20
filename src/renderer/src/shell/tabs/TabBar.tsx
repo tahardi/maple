@@ -32,7 +32,7 @@ export function TabBar() {
   const pageTabs = useMaple((s) => s.pageTabs);
   const openPage = useMaple((s) => s.openPage);
   const cardTabs = tabs.filter((t) => t.projectKey === projectKey && t.kind === 'card');
-  const vaultTab = tabs.find((t) => t.projectKey === projectKey && t.kind === 'vault');
+  const vaultTab = tabs.find((t) => t.kind === 'vault');
   const shown = shownPage(tabs, activeTabId, page);
   const dotOf = (id: string) => (Object.hasOwn(statuses, id) ? statuses[id].dot : undefined);
   const syncOf = (id: string) => (Object.hasOwn(statuses, id) ? statuses[id].sync : null);
