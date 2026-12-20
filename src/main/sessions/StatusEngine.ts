@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { nextDot, type DotInput } from '@shared/status/dots';
+import { nextDot, SETTLED_DOTS, type DotInput } from '@shared/status/dots';
 import { tabWorktrees } from '@shared/worktree/tabWorktrees';
 import type { Card } from '@shared/types/jira/card';
 import type { Dot } from '@shared/types/tabs/dot';
@@ -20,6 +20,7 @@ export type StatusDeps = {
   getCard: (key: string) => Promise<Card>;
   prFor: (tabId: string, worktree: string) => Promise<Fetched<PrInfo>>;
   waitLimitMs: () => number;
+  savedDots: Record<string, Dot>;
   logger?: Logger;
 };
 
@@ -41,16 +42,18 @@ type Tracked = {
 
 export class StatusEngine extends EventEmitter<Events> {
   private readonly tabs = new Map<string, Tracked>();
+  private readonly saved: Map<string, Dot>;
   private readonly log: Logger;
 
   constructor(private readonly deps: StatusDeps) {
     super();
     this.log = deps.logger ?? appLogger;
+    this.saved = new Map(Object.entries(deps.savedDots));
     const { sessions } = deps;
     sessions.on('spawn', (tabId, prompted, resumed) => {
       const prev = this.tabs.get(tabId);
       clearTimeout(prev?.waitLimit);
-      const dot = prompted ? 'working' : 'idle';
+      const dot = prompted ? 'working' : this.startDot(tabId, resumed);
       const status: TabStatus = { tabId, dot, sessionAlive: true, exitCode: null, resumeFailed: false, sync: null };
       this.tabs.set(tabId, {
         status,
@@ -156,6 +159,14 @@ export class StatusEngine extends EventEmitter<Events> {
 
   statuses(): TabStatus[] {
     return [...this.tabs.values()].map((t) => t.status);
+  }
+
+  private startDot(tabId: string, resumed: boolean): Dot {
+    const saved = this.saved.get(tabId);
+    this.saved.delete(tabId);
+    const kind = this.deps.sessions.get(tabId)?.kind;
+    const restorable = resumed && kind !== undefined && kind !== 'card' && saved !== undefined;
+    return restorable && SETTLED_DOTS.includes(saved) ? saved : 'idle';
   }
 
   private stopped(e: HookEvent): void {
