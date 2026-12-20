@@ -1,3 +1,4 @@
+import { Button } from './blocks/Button';
 import { Dialog } from './blocks/Dialog';
 import styles from './ConfirmDialog.module.css';
 
@@ -26,12 +27,16 @@ export function ConfirmDialog({
     <Dialog title={title} onClose={onCancel}>
       <p className={styles.body}>{body}</p>
       <div className={styles.buttons}>
-        <button onClick={onCancel} data-autofocus>
+        <button type="button" onClick={onCancel} data-autofocus>
           Cancel
         </button>
-        <button onClick={onConfirm} disabled={busy === true} data-variant={danger === true ? 'danger' : 'primary'}>
-          {busy === true ? (busyLabel ?? confirmLabel) : confirmLabel}
-        </button>
+        <Button
+          label={confirmLabel}
+          variant={danger === true ? 'danger' : 'primary'}
+          busy={busy}
+          busyLabel={busyLabel}
+          onClick={onConfirm}
+        />
       </div>
     </Dialog>
   );

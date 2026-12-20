@@ -8,6 +8,8 @@ import { Notice } from '@renderer/shell/blocks/Notice';
 import { NewCardForm, type NewCardDraft } from '@renderer/home/newCard/NewCardForm';
 import styles from './PlannerPane.module.css';
 
+const WAIT = 'Wait for the current action';
+
 type Props = {
   projectKey: string;
   cards: readonly Card[];
@@ -156,65 +158,36 @@ export function PlannerPane({
   const nothingToStart = answered && selected.length === 0 && toAccept.length === 0;
   const hasDraft = draft.trim() !== '';
   const nothingToRefine = refineCount === 0 && rework.length === 0;
+  const opening = tabId === null ? 'Planner is opening' : null;
 
   const bar = (
     <>
       <div role="group" aria-label="Plan" className={styles.group}>
-        {box === 'plan' && (
-          <>
-            <Button
-              label={hasDraft ? 'Send plan' : 'Plan'}
-              variant="primary"
-              onClick={plan}
-              disabled={tabId === null || !hasDraft}
-              reason={hasDraft ? null : 'Write or dictate where the project is heading'}
-            />
-            <button onClick={close}>Cancel</button>
-          </>
-        )}
-        {box === 'card' && (
-          <>
-            <Button
-              label="Create card"
-              variant="primary"
-              onClick={() => {
-                void create();
-              }}
-              disabled={tabId === null || card.summary.trim() === ''}
-              reason={card.summary.trim() === '' ? 'Give the card a summary' : null}
-              busy={creating}
-              busyLabel="Creating…"
-            />
-            <button onClick={close} disabled={creating}>
-              Cancel
-            </button>
-          </>
-        )}
         {box === null && (
           <>
-            <button
+            <Button
+              label="Plan"
               onClick={() => {
                 setBox('plan');
               }}
               disabled={tabId === null}
-            >
-              Plan
-            </button>
-            <button
+              reason={opening}
+            />
+            <Button
+              label="New card"
               onClick={() => {
                 setBox('card');
               }}
               disabled={tabId === null}
-            >
-              New card
-            </button>
+              reason={opening}
+            />
           </>
         )}
         <Button
           label="Refine"
           onClick={refine}
           disabled={tabId === null || nothingToRefine}
-          reason={nothingToRefine ? 'Nothing to refine' : null}
+          reason={nothingToRefine ? 'Nothing to refine' : opening}
         />
         {drop.length > 0 && (
           <Button label={`Delete ${String(drop.length)} dropped…`} variant="danger" onClick={onDelete} />
@@ -222,9 +195,12 @@ export function PlannerPane({
         {testCount > 0 && <button onClick={onCloseTests}>{`Move ${String(testCount)} test cards to Done…`}</button>}
       </div>
       <div role="group" aria-label="Batch" className={styles.group}>
-        <button onClick={onSelectReady} disabled={readyCount === 0 || running}>
-          {`Select ready (${String(readyCount)})`}
-        </button>
+        <Button
+          label={`Select ready (${String(readyCount)})`}
+          onClick={onSelectReady}
+          disabled={readyCount === 0 || running}
+          reason={readyCount === 0 ? 'No cards are ready' : running ? WAIT : null}
+        />
         {selected.length > 0 && (
           <Button
             label={`Start ${String(selected.length)} selected`}
@@ -254,9 +230,7 @@ export function PlannerPane({
           />
         )}
         {(selected.length > 0 || adding.length > 0) && (
-          <button onClick={onClear} disabled={running}>
-            Clear
-          </button>
+          <Button label="Clear" onClick={onClear} disabled={running} reason={running ? WAIT : null} />
         )}
         {toAccept.length > 0 && (
           <>
@@ -279,6 +253,24 @@ export function PlannerPane({
         )}
       </div>
       {box === 'card' && <NewCardForm draft={card} onChange={setCard} onCancel={close} />}
+      {box === 'card' && (
+        <div className={styles.formButtons}>
+          <button onClick={close} disabled={creating}>
+            Cancel
+          </button>
+          <Button
+            label="Create card"
+            variant="primary"
+            onClick={() => {
+              void create();
+            }}
+            disabled={tabId === null || card.summary.trim() === ''}
+            reason={card.summary.trim() === '' ? 'Give the card a summary' : null}
+            busy={creating}
+            busyLabel="Creating…"
+          />
+        </div>
+      )}
       {box === 'plan' && (
         <div className={styles.direction}>
           <textarea
@@ -295,6 +287,18 @@ export function PlannerPane({
                 close();
               }
             }}
+          />
+        </div>
+      )}
+      {box === 'plan' && (
+        <div className={styles.formButtons}>
+          <button onClick={close}>Cancel</button>
+          <Button
+            label={hasDraft ? 'Send plan' : 'Plan'}
+            variant="primary"
+            onClick={plan}
+            disabled={tabId === null || !hasDraft}
+            reason={hasDraft ? null : 'Write or dictate where the project is heading'}
           />
         </div>
       )}

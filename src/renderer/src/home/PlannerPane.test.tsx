@@ -408,6 +408,7 @@ describe('PlannerPane', () => {
     await screen.findByTestId('claude-pane');
     // then
     expect(screen.getByRole('button', { name: 'Select ready (0)' })).toBeDisabled();
+    expect(screen.getByText('No cards are ready')).toBeVisible();
   });
 
   test('a selection shows Start N selected and Clear', async () => {
@@ -471,6 +472,35 @@ describe('PlannerPane', () => {
     for (const name of disabled) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
     }
+  });
+
+  test('while an action runs, Select ready and Clear say to wait', async () => {
+    // given
+    setup({ selected: ['DIG-41'], readyCount: 1, busy: 'start' });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    expect(screen.getByRole('button', { name: 'Select ready (1)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
+    expect(screen.getAllByText('Wait for the current action')).toHaveLength(2);
+  });
+
+  test.each([
+    { open: 'Plan', buttons: ['Cancel', 'Send plan'] },
+    { open: 'New card', buttons: ['Cancel', 'Create card'] },
+  ])('the $open form ends with Cancel, then its main button', async ({ open, buttons }) => {
+    // given
+    setup();
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: open }));
+    // then
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((b) => b.textContent)
+        .slice(-2),
+    ).toEqual(buttons);
   });
 
   test('no selection shows neither Start nor Clear', async () => {
@@ -661,12 +691,15 @@ describe('PlannerPane', () => {
     await userEvent.click(button);
     // then
     expect(button).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'New card' })).toBeDisabled();
+    expect(screen.getAllByText('Planner is opening')).toHaveLength(2);
     expect(sendPrompt).not.toHaveBeenCalled();
     await act(async () => {
       open(PLANNER);
       await Promise.resolve();
     });
     expect(screen.getByRole('button', { name: 'Plan' })).toBeEnabled();
+    expect(screen.queryByText('Planner is opening')).not.toBeInTheDocument();
   });
 
   test('Send plan hides Nothing to start until the next answer', async () => {

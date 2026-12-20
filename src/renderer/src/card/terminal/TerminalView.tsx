@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SSH_LOST_CODE } from '@shared/sessions/sshLostCode';
 import { useXterm, type XtermIo } from '@renderer/claude/useXterm';
+import { Button } from '@renderer/shell/blocks/Button';
 import styles from './TerminalView.module.css';
 
 type Props = { tabId: string; terminalId: string; hidden?: boolean };
@@ -8,6 +9,7 @@ type Props = { tabId: string; terminalId: string; hidden?: boolean };
 export function TerminalView({ tabId, terminalId, hidden }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [exitCode, setExitCode] = useState<number | null>(null);
+  const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
     const { terminal } = window.maple;
@@ -31,8 +33,11 @@ export function TerminalView({ tabId, terminalId, hidden }: Props) {
   useXterm(host, io);
 
   const restart = () => {
-    setExitCode(null);
-    void window.maple.terminal.open(tabId, terminalId);
+    setRestarting(true);
+    void window.maple.terminal.open(tabId, terminalId).finally(() => {
+      setRestarting(false);
+      setExitCode(null);
+    });
   };
 
   return (
@@ -41,7 +46,7 @@ export function TerminalView({ tabId, terminalId, hidden }: Props) {
       {exitCode !== null && (
         <div className={styles.overlay}>
           <p>{exitCode === SSH_LOST_CODE ? 'Lost the VM link' : `Shell exited (code ${String(exitCode)})`}</p>
-          <button onClick={restart}>Restart</button>
+          <Button label="Restart" busy={restarting} busyLabel="Restarting…" onClick={restart} />
         </div>
       )}
     </div>

@@ -42,6 +42,7 @@ export function SessionNameForm({ prefix, busy, onStart, onCancel }: Props) {
         />
       </div>
       <div className={styles.actions}>
+        <Button label="Cancel" onClick={onCancel} />
         <Button
           label="Start"
           type="submit"
@@ -49,8 +50,8 @@ export function SessionNameForm({ prefix, busy, onStart, onCancel }: Props) {
           busy={busy}
           busyLabel="Starting…"
           disabled={trimmed === ''}
+          reason={trimmed === '' ? 'Give it a name' : null}
         />
-        <Button label="Cancel" onClick={onCancel} />
       </div>
     </form>
   );

@@ -43,12 +43,6 @@
   font-size: var(--font-sm);
 }
 
-.message {
-  margin: var(--space-1) var(--space-2);
-  font-size: var(--font-sm);
-  color: var(--text-muted);
-}
-
 .list {
   flex: 1;
   min-height: 0;

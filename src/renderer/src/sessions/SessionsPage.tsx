@@ -9,11 +9,13 @@ import { useEffect, useState } from 'react';
 import { ClaudePane } from '@renderer/claude/ClaudePane';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
+import { ConfirmDialog } from '@renderer/shell/ConfirmDialog';
 import tabStyles from '@renderer/shell/tabs/TabBar.module.css';
 import { useMaple } from '@renderer/store';
 import { LIST_PAGES } from './listPages';
 import { SessionNameForm } from './SessionNameForm';
 import styles from './SessionsPage.module.css';
+import { useStoredFlag } from '@renderer/shell/stored/useStoredFlag';
 
 type Props = { kind: ListKind; active: TabState | null; tabs: readonly TabState[] };
 
@@ -24,17 +26,19 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const activate = useMaple((s) => s.activate);
   const closeTab = useMaple((s) => s.closeTab);
   const [list, setList] = useState<SessionList>({ current: null, sessions: [] });
+  const [loaded, setLoaded] = useState(false);
   const [naming, setNaming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
   const [closing, setClosing] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{ tabId: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [focus, setFocus] = useState<{ tabId: string | null; n: number }>({ tabId: null, n: 0 });
   const focusOn = (tabId: string) => {
     setFocus((f) => ({ tabId, n: f.n + 1 }));
   };
-  const [showMerges, setShowMerges] = useState(false);
+  const [showMerges, setShowMerges] = useStoredFlag('maple.showMerges', false);
   const openTabs = tabs.map((t) => `${t.id}:${t.sessionId}`).join(',');
 
   useEffect(() => {
@@ -43,10 +47,12 @@ export function SessionsPage({ kind, active, tabs }: Props) {
       (next) => {
         if (live) {
           setList(next);
+          setLoaded(true);
         }
       },
       (err: unknown) => {
         if (live) {
+          setLoaded(true);
           setError(errorText(err));
         }
       },
@@ -145,7 +151,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
               busy={closing === tab.id}
               busyLabel="Closing…"
               onClick={() => {
-                close(tab.id);
+                setAsking({ tabId: tab.id, name });
               }}
             />
           </span>
@@ -166,7 +172,8 @@ export function SessionsPage({ kind, active, tabs }: Props) {
             }}
           />
         </div>
-        {page.warning !== null && <p className={styles.warning}>{page.warning}</p>}
+        {page.warning !== null && <Notice tone="warning">{page.warning}</Notice>}
+        {page.about !== null && <p className={styles.note}>{page.about}</p>}
         {naming && (
           <SessionNameForm
             prefix={page.prefix}
@@ -201,6 +208,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
             setQuery(e.target.value);
           }}
         />
+        {!loaded && <p className={styles.note}>Loading sessions…</p>}
         {open.length > 0 && <h3 className={styles.heading}>{page.running}</h3>}
         {open.map(row)}
         {allClosed.length > 0 && <h3 className={styles.heading}>{page.closed}</h3>}
@@ -232,10 +240,25 @@ export function SessionsPage({ kind, active, tabs }: Props) {
                 }}
               />
             </div>
-            <p className={styles.warning}>
+            <p className={styles.note}>
               Groups Vibemode work not yet on main by feature and files cards for the ones you pick.
             </p>
           </div>
+        )}
+        {asking !== null && (
+          <ConfirmDialog
+            title={`Close ${asking.name}?`}
+            body="The session ends. You can resume it later from the closed list."
+            confirmLabel="Close session"
+            danger
+            onConfirm={() => {
+              close(asking.tabId);
+              setAsking(null);
+            }}
+            onCancel={() => {
+              setAsking(null);
+            }}
+          />
         )}
       </nav>
       <div className={styles.claude}>

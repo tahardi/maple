@@ -1,6 +1,7 @@
 import { errorText } from '@shared/errors/errorText';
 import type { VaultHit } from '@shared/types/vault/vaultHit';
 import { useRef, useState, type ReactNode } from 'react';
+import { Notice } from '@renderer/shell/blocks/Notice';
 import { PopOutButton } from '../PopOutButton';
 import styles from './VaultSearch.module.css';
 
@@ -88,7 +89,7 @@ export function VaultSearch({ selected, onOpen, onPopOut, children }: Props) {
               Clear search
             </button>
           </div>
-          {!busy && results !== null && 'error' in results && <p className={styles.message}>{results.error}</p>}
+          {!busy && results !== null && 'error' in results && <Notice tone="danger">{results.error}</Notice>}
           {!busy && results !== null && 'hits' in results && (
             <ul className={styles.list}>
               {results.hits.map((hit, i) => {

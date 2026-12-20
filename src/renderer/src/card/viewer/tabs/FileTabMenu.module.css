@@ -28,3 +28,8 @@
   color: var(--text-muted);
   cursor: default;
 }
+
+.reason {
+  display: block;
+  font-size: var(--font-xs);
+}

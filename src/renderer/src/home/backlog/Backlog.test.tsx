@@ -28,9 +28,30 @@ function keysIn(name: string): string[] {
 }
 
 describe('Backlog', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  test('remembers the picked epic and ticked statuses for the project', async () => {
+    // given
+    const { unmount } = render(<Backlog projectKey="HALO" sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    await userEvent.click(
+      within(screen.getByRole('navigation', { name: 'Epics' })).getByRole('button', { name: /^Search/ }),
+    );
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Done' }));
+    unmount();
+    // when
+    render(<Backlog projectKey="HALO" sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    // then
+    const search = within(screen.getByRole('navigation', { name: 'Epics' })).getByRole('button', { name: /^Search/ });
+    expect(search).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('checkbox', { name: 'Done' })).toBeChecked();
+    expect(keysIn('Backlog')).toEqual(['HALO-11', 'HALO-13']);
+  });
+
   test('lists the sprint block, then the backlog block', () => {
     // given
-    render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    render(<Backlog projectKey="HALO" sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
     // when
     const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
     // then
@@ -46,7 +67,7 @@ describe('Backlog', () => {
       ...SPRINT,
       cards: [card('HALO-5', 'In Progress'), card('HALO-6', 'Done'), card('HALO-7', 'To Do')],
     };
-    render(<Backlog sprint={sprint} groups={[]} onSelect={vi.fn()} />);
+    render(<Backlog projectKey="HALO" sprint={sprint} groups={[]} onSelect={vi.fn()} />);
     expect(keysIn('HALO Sprint 4')).toEqual(['HALO-7']);
     // when
     await userEvent.click(screen.getByRole('checkbox', { name: 'In Progress' }));
@@ -59,7 +80,7 @@ describe('Backlog', () => {
 
   test('the epic panel lists every epic with its count, named epics first', () => {
     // given
-    render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    render(<Backlog projectKey="HALO" sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
     // when
     const items = within(screen.getByRole('navigation', { name: 'Epics' })).getAllByRole('button');
     // then
@@ -72,7 +93,7 @@ describe('Backlog', () => {
     { epic: 'No epic', sprint: [], backlog: ['HALO-19'] },
   ])('picking $epic shows only its cards', async ({ epic, sprint, backlog }) => {
     // given
-    render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    render(<Backlog projectKey="HALO" sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
     const panel = screen.getByRole('navigation', { name: 'Epics' });
     // when
     await userEvent.click(within(panel).getByRole('button', { name: new RegExp(`^${epic}`) }));
@@ -84,7 +105,7 @@ describe('Backlog', () => {
 
   test('picking the picked epic again shows every card', async () => {
     // given
-    render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    render(<Backlog projectKey="HALO" sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
     const panel = screen.getByRole('navigation', { name: 'Epics' });
     await userEvent.click(within(panel).getByRole('button', { name: /^Search/ }));
     // when
@@ -95,7 +116,7 @@ describe('Backlog', () => {
 
   test('each row shows its key, summary, epic, status, and points', () => {
     // given
-    render(<Backlog sprint={null} groups={GROUPS} onSelect={vi.fn()} />);
+    render(<Backlog projectKey="HALO" sprint={null} groups={GROUPS} onSelect={vi.fn()} />);
     // when
     const items = screen.getAllByRole('listitem');
     // then
@@ -108,7 +129,7 @@ describe('Backlog', () => {
 
   test('highlights the given keys', () => {
     // given
-    render(<Backlog sprint={null} groups={GROUPS} highlighted={['HALO-13']} onSelect={vi.fn()} />);
+    render(<Backlog projectKey="HALO" sprint={null} groups={GROUPS} highlighted={['HALO-13']} onSelect={vi.fn()} />);
     // when
     const items = screen.getAllByRole('listitem');
     // then
@@ -118,7 +139,7 @@ describe('Backlog', () => {
   test('clicking a card calls onSelect with its key', async () => {
     // given
     const onSelect = vi.fn();
-    render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={onSelect} />);
+    render(<Backlog projectKey="HALO" sprint={SPRINT} groups={GROUPS} onSelect={onSelect} />);
     // when
     await userEvent.click(screen.getByRole('button', { name: /^HALO-5/ }));
     // then
@@ -129,7 +150,16 @@ describe('Backlog', () => {
     // given
     const onSelect = vi.fn();
     const onToggle = vi.fn();
-    render(<Backlog sprint={SPRINT} groups={GROUPS} picked={['HALO-13']} onSelect={onSelect} onToggle={onToggle} />);
+    render(
+      <Backlog
+        projectKey="HALO"
+        sprint={SPRINT}
+        groups={GROUPS}
+        picked={['HALO-13']}
+        onSelect={onSelect}
+        onToggle={onToggle}
+      />,
+    );
     // when
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select HALO-11' }));
     // then
@@ -145,7 +175,7 @@ describe('Backlog', () => {
 
   test('shows no checkboxes without onToggle', () => {
     // given
-    render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    render(<Backlog projectKey="HALO" sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
     // when
     const boxes = screen.getAllByRole('checkbox').map((b) => b.closest('label')?.textContent);
     // then
@@ -156,7 +186,9 @@ describe('Backlog', () => {
     // given
     const groups: BacklogGroup[] = [{ epic: null, cards: [card('DIG-50', 'To Do'), card('DIG-51', 'To Do')] }];
     // when
-    render(<Backlog sprint={null} groups={groups} queued={['BEAR-7', 'DIG-51']} onSelect={vi.fn()} />);
+    render(
+      <Backlog projectKey="HALO" sprint={null} groups={groups} queued={['BEAR-7', 'DIG-51']} onSelect={vi.fn()} />,
+    );
     // then
     expect(screen.getByRole('button', { name: /^DIG-51/ }).closest('li')).toHaveTextContent('Queued #2');
     expect(screen.getByRole('button', { name: /^DIG-50/ }).closest('li')).not.toHaveTextContent(/Queued/);
@@ -165,7 +197,7 @@ describe('Backlog', () => {
   test('shows nothing to plan when the backlog is empty', () => {
     // given
     // when
-    render(<Backlog sprint={null} groups={[]} onSelect={vi.fn()} />);
+    render(<Backlog projectKey="HALO" sprint={null} groups={[]} onSelect={vi.fn()} />);
     // then
     expect(screen.getByText('Backlog (0)')).toBeInTheDocument();
     expect(screen.getByText('Nothing in the backlog')).toBeInTheDocument();

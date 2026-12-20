@@ -38,14 +38,16 @@ describe('SessionNameForm', () => {
     setup();
     const box = screen.getByRole('textbox', { name: 'Session name' });
     expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Start' })).toHaveAccessibleDescription('Give it a name');
     expect(box).toHaveAttribute('placeholder', 'Type a name first');
     // when
     await userEvent.type(box, 'x');
     // then
     expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled();
+    expect(screen.queryByText('Give it a name')).not.toBeInTheDocument();
   });
 
-  test('Start and Cancel sit in their own row below the name box', () => {
+  test('Cancel and Start sit in their own row below the name box, Cancel first', () => {
     // given
     setup();
     // when
@@ -54,6 +56,8 @@ describe('SessionNameForm', () => {
     expect(row).toHaveClass(styles.actions);
     expect(row).toContainElement(screen.getByRole('button', { name: 'Cancel' }));
     expect(row).not.toContainElement(screen.getByRole('textbox', { name: 'Session name' }));
+    const names = [...(row?.querySelectorAll('button') ?? [])].map((b) => b.textContent);
+    expect(names).toEqual(['Cancel', 'Start']);
   });
 
   test.each(['Enter', 'Start'])('Enter or Start sends the trimmed name: %s', async (how) => {

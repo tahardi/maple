@@ -11,6 +11,7 @@ import styles from './CardTab.module.css';
 import { FileTree } from '@renderer/card/viewer/tree/FileTree';
 import { FileViewer } from '@renderer/card/viewer/FileViewer';
 import { Notice } from '../shell/blocks/Notice';
+import { Button } from '../shell/blocks/Button';
 import { CiBadge } from './CiBadge';
 import { WorktreeMenu } from '@renderer/card/viewer/tree/WorktreeMenu';
 import { folderName } from '@renderer/card/viewer/tree/folderName';
@@ -25,6 +26,7 @@ import { approveBlocker } from './approve/approveBlocker';
 import { ApproveButton } from './approve/ApproveButton';
 import { SubmitReviewButtons } from './submitReview/SubmitReviewButtons';
 import { useWorktreeState } from './useWorktreeState';
+import { useStoredFlag } from '@renderer/shell/stored/useStoredFlag';
 import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
 import { SplitHandle } from '@renderer/shell/split/SplitHandle';
 import { splitSize } from '@renderer/shell/split/splitSize';
@@ -96,11 +98,14 @@ export function CardTab({ tab }: { tab: TabState }) {
   });
   const { activeFile, open: openFile, pin: pinFile } = openFiles;
   const [quickOpen, setQuickOpen] = useState<QuickOpenMode | null>(null);
-  const [terminal, setTerminal] = useState<'closed' | 'shown' | 'hidden'>('closed');
+  const [terminalShown, setTerminalShown] = useStoredFlag(`maple.cardTerminal.${tab.cardKey ?? ''}`, false);
+  const [terminalOpened, setTerminalOpened] = useState(terminalShown);
+  const terminal = terminalShown ? 'shown' : terminalOpened ? 'hidden' : 'closed';
+  const [closing, setClosing] = useState(false);
   const [tryRuns, setTryRuns] = useState(0);
   const [confirmingTry, setConfirmingTry] = useState(false);
   const [viewOverride, setViewOverride] = useState<TreeView | null>(null);
-  const [vaultChangedOnly, setVaultChangedOnly] = useState(true);
+  const [vaultChangedOnly, setVaultChangedOnly] = useStoredFlag('maple.vaultChangedOnly', true);
   const cardKey = tab.cardKey ?? '';
   const changedOnly = changedOverride ?? Boolean(pr?.data);
   const pinned = review?.data ?? null;
@@ -161,11 +166,13 @@ export function CardTab({ tab }: { tab: TabState }) {
 
   const runTry = () => {
     setConfirmingTry(false);
-    setTerminal('shown');
+    setTerminalOpened(true);
+    setTerminalShown(true);
     setTryRuns((n) => n + 1);
   };
   const toggleTerminal = () => {
-    setTerminal((t) => (t === 'shown' ? 'hidden' : 'shown'));
+    setTerminalOpened(true);
+    setTerminalShown((shown) => !shown);
   };
 
   useEffect(() => {
@@ -175,14 +182,15 @@ export function CardTab({ tab }: { tab: TabState }) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === '`') {
         e.preventDefault();
-        toggleTerminal();
+        setTerminalOpened(true);
+        setTerminalShown((shown) => !shown);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [active]);
+  }, [active, setTerminalShown]);
 
   return (
     <div className={styles.tab} data-testid="card-tab">
@@ -331,7 +339,17 @@ export function CardTab({ tab }: { tab: TabState }) {
           {card?.status === 'Done' && !worktreeExists && (
             <Notice tone="success">
               <span>{wontDo ? 'Closed' : 'Merged'}</span>
-              <button onClick={() => void closeTab(tab.id, false)}>Close tab</button>
+              <Button
+                label="Close tab"
+                busy={closing}
+                busyLabel="Closing…"
+                onClick={() => {
+                  setClosing(true);
+                  void closeTab(tab.id, false).finally(() => {
+                    setClosing(false);
+                  });
+                }}
+              />
             </Notice>
           )}
           <ClaudePane

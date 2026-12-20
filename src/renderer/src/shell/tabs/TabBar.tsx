@@ -28,6 +28,7 @@ export function TabBar() {
   const cancelClose = useMaple((s) => s.cancelClose);
   const [pinnedError, setPinnedError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [closingId, setClosingId] = useState<string | null>(null);
   const page = useMaple((s) => s.page);
   const pageTabs = useMaple((s) => s.pageTabs);
   const openPage = useMaple((s) => s.openPage);
@@ -144,7 +145,21 @@ export function TabBar() {
           aria-label={`Close ${item.label}`}
           title="Close (Ctrl+Shift+W)"
           aria-keyshortcuts="Control+Shift+W"
-          onClick={() => void closeTab(id, false)}
+          disabled={closingId === id}
+          aria-busy={closingId === id ? true : undefined}
+          onClick={() => {
+            setClosingId(id);
+            setPinnedError(null);
+            closeTab(id, false).then(
+              () => {
+                setClosingId(null);
+              },
+              (err: unknown) => {
+                setClosingId(null);
+                setPinnedError(errorText(err));
+              },
+            );
+          }}
         >
           ×
         </button>

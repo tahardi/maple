@@ -5,6 +5,7 @@ import styles from './Inbox.module.css';
 import { tabLabel } from '@renderer/shell/tabs/tabLabel';
 import { useDismiss } from '@renderer/shell/menu/useDismiss';
 import { DOT_LABELS } from '@shared/status/dots';
+import { ConfirmDialog } from './ConfirmDialog';
 
 function pointsLabel(points: number | null): string {
   return points === null ? '–' : `${String(points)} pts`;
@@ -19,6 +20,7 @@ export function Inbox() {
   const selectProject = useMaple((s) => s.selectProject);
   const markSeen = useMaple((s) => s.markSeen);
   const [open, setOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [points, setPoints] = useState<Record<string, number | null>>({});
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => {
@@ -63,12 +65,27 @@ export function Inbox() {
                 <button
                   className={styles.button}
                   onClick={() => {
-                    markSeen(items.map((i) => i.tabId));
+                    setClearing(true);
                   }}
                 >
                   Clear all
                 </button>
               </div>
+              {clearing && (
+                <ConfirmDialog
+                  title="Clear all?"
+                  body="Every item leaves the inbox until its tab changes again."
+                  confirmLabel="Clear all"
+                  danger
+                  onConfirm={() => {
+                    setClearing(false);
+                    markSeen(items.map((i) => i.tabId));
+                  }}
+                  onCancel={() => {
+                    setClearing(false);
+                  }}
+                />
+              )}
               <ul className={styles.list}>
                 {items.map((item) => (
                   <li key={item.tabId}>

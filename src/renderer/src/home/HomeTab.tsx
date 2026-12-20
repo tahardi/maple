@@ -322,8 +322,17 @@ export function HomeTab({ projectKey }: Props) {
           </p>
         )}
         {sprint && sprint.error !== null && <Notice tone="warning">{staleMessage(sprint.fetchedAt)}</Notice>}
+        {homeView.view === 'backlog' && backlog === null && (
+          <p role="status" className={styles.empty}>
+            Loading backlog…
+          </p>
+        )}
+        {homeView.view === 'backlog' && backlog && backlog.error !== null && (
+          <Notice tone="danger">{backlog.error}</Notice>
+        )}
         {homeView.view === 'backlog' && backlog?.data && (
           <Backlog
+            projectKey={projectKey}
             sprint={sprint?.data ?? null}
             groups={backlog.data}
             highlighted={toAccept}

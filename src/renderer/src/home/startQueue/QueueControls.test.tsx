@@ -45,4 +45,23 @@ describe('QueueControls', () => {
     // then
     expect(unqueue).toHaveBeenCalledWith('DIG-46');
   });
+
+  test.each([
+    { name: 'Move DIG-46 up', others: ['Move DIG-46 down', 'Remove DIG-46 from the queue'] },
+    { name: 'Move DIG-46 down', others: ['Move DIG-46 up', 'Remove DIG-46 from the queue'] },
+    { name: 'Remove DIG-46 from the queue', others: ['Move DIG-46 up', 'Move DIG-46 down'] },
+  ])('$name shows busy and blocks the others while its call runs', async ({ name, others }) => {
+    // given
+    const pending = () => new Promise<void>(() => undefined);
+    fakeMaple({ tabs: { unqueue: vi.fn(pending), moveQueued: vi.fn(pending) } });
+    render(<QueueControls cardKey="DIG-46" index={1} count={3} />);
+    // when
+    await userEvent.click(screen.getByRole('button', { name }));
+    // then
+    expect(screen.getByRole('button', { name })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('button', { name })).toHaveTextContent('…');
+    for (const other of others) {
+      expect(screen.getByRole('button', { name: other })).toBeDisabled();
+    }
+  });
 });

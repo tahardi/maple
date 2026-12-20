@@ -1397,6 +1397,33 @@ describe('CardTab', () => {
     expect(close).toHaveBeenCalledWith('t1', false);
   });
 
+  test('Close tab on the merged notice shows Closing while it waits', async () => {
+    // given
+    const card: Card = {
+      key: 'MPL-20',
+      summary: 'File Tree',
+      status: 'Done',
+      points: 3,
+      labels: [],
+      blockedBy: [],
+      epic: null,
+      assignee: null,
+      descriptionMd: '',
+      url: 'https://example.atlassian.net/browse/MPL-20',
+    };
+    const sprint = { id: 1, name: 'S1', startDate: '', endDate: '', cards: [card] };
+    const close = vi.fn(() => new Promise<{ closed: boolean; needsConfirm: boolean }>(() => undefined));
+    fakeMaple({
+      jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) },
+      tabs: { close },
+    });
+    render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Close tab' }));
+    // then
+    expect(screen.getByRole('button', { name: 'Closing…' })).toBeDisabled();
+  });
+
   test('a failed Approve shows its error until the next Approve', async () => {
     // given
     const approve = vi
@@ -1792,6 +1819,31 @@ describe('CardTab', () => {
     // then
     expect(screen.getByTestId('terminal-pane')).toBeVisible();
     expect(screen.getByTestId('terminal-pane')).toHaveTextContent('t1');
+  });
+
+  test('remembers that the terminal was shown for the card', async () => {
+    // given
+    fakeMaple();
+    const first = render(<CardTab tab={tab} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Terminal' }));
+    first.unmount();
+    // when
+    render(<CardTab tab={tab} />);
+    // then
+    expect(screen.getByTestId('terminal-pane')).toBeVisible();
+  });
+
+  test('remembers the vault files shown choice', async () => {
+    // given
+    const now = new Date().toISOString();
+    fakeVault([{ path: 'One.md', modifiedAt: now }]);
+    const first = render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'All files' }));
+    first.unmount();
+    // when
+    render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    // then
+    expect(await screen.findByRole('button', { name: 'All files', pressed: true })).toBeInTheDocument();
   });
 
   test('Ctrl+backtick hides the panel without closing anything', async () => {

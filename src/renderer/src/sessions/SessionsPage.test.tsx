@@ -1,8 +1,9 @@
 import type { MapleApi } from '@shared/api/mapleApi';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import type { ListedSession } from '@shared/types/sessionList/listedSession';
+import type { SessionList } from '@shared/types/sessionList/sessionList';
 import type { TabState } from '@shared/types/tabs/tabState';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
@@ -43,6 +44,10 @@ function setup(tabs: Partial<MapleApi['tabs']> = {}, kind: ListKind = 'beta') {
 }
 
 describe('SessionsPage', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   test('lists open sessions first, then closed ones, with the shown one marked', async () => {
     // given
     setup();
@@ -59,8 +64,9 @@ describe('SessionsPage', () => {
     expect(within(nav).getByRole('button', { name: 'New vibe' })).toBeVisible();
     expect(within(nav).getByRole('heading', { name: 'Running vibes' })).toBeVisible();
     expect(within(nav).getByRole('heading', { name: 'Closed vibes' })).toBeVisible();
-    const warning = within(nav).getByText('Changes land in Vibemode right away. Nothing here is reviewed.');
-    expect(warning).toBeVisible();
+    const warning = within(nav).getByRole('status');
+    expect(warning).toHaveTextContent('Changes land in Vibemode right away. Nothing here is reviewed.');
+    expect(warning).toHaveAttribute('data-tone', 'warning');
     expect(warning.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -126,11 +132,28 @@ describe('SessionsPage', () => {
   test('Close closes only that session', async () => {
     // given
     const { closeTab } = setup();
-    // when
     await userEvent.click(await screen.findByRole('button', { name: 'Close third' }));
+    const dialog = screen.getByRole('dialog', { name: 'Close third?' });
+    expect(dialog).toHaveTextContent('The session ends.');
+    const confirm = within(dialog).getByRole('button', { name: 'Close session' });
+    expect(confirm).toHaveAttribute('data-variant', 'danger');
+    // when
+    await userEvent.click(confirm);
     // then
     expect(closeTab).toHaveBeenCalledWith('tab-3', false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Close first' })).not.toBeInTheDocument();
+  });
+
+  test('cancelling Close keeps the session', async () => {
+    // given
+    const { closeTab } = setup();
+    await userEvent.click(await screen.findByRole('button', { name: 'Close third' }));
+    // when
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    // then
+    expect(closeTab).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   test('Close shows Closing… while it runs and the error when it fails', async () => {
@@ -145,6 +168,7 @@ describe('SessionsPage', () => {
     );
     // when
     await userEvent.click(await screen.findByRole('button', { name: 'Close third' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close session' }));
     const closing = screen.getByRole('button', { name: 'Close third' });
     fail(new Error('closing tab: tmux is gone'));
     // then
@@ -252,9 +276,12 @@ describe('SessionsPage', () => {
     await userEvent.click(within(nav).getByRole('button', { name: 'Promote' }));
     // then
     expect(sendPrompt).toHaveBeenCalledWith('tab-2', '/promote');
-    expect(
-      within(nav).getByText('Groups Vibemode work not yet on main by feature and files cards for the ones you pick.'),
-    ).toBeVisible();
+    const help = within(nav).getByText(
+      'Groups Vibemode work not yet on main by feature and files cards for the ones you pick.',
+    );
+    expect(help).toBeVisible();
+    expect(help).not.toHaveAttribute('role');
+    expect(help).not.toHaveAttribute('data-tone');
   });
 
   test('Promote is disabled with a reason when no vibe is shown', () => {
@@ -348,6 +375,49 @@ describe('SessionsPage', () => {
     // then
     expect(screen.getByRole('button', { name: /^(Vibe: )?third/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^(Vibe: )?(first|second)/ })).not.toBeInTheDocument();
+  });
+
+  test('remembers Show merge main vibes the next time the page opens', async () => {
+    // given
+    const merge: ListedSession = {
+      sessionId: 'b-0',
+      name: 'Vibe: Merge main abc1234',
+      startedAt: Date.UTC(2026, 11, 16, 12),
+      tabId: null,
+      closedAt: 4,
+    };
+    const sessionList = vi.fn(() => Promise.resolve({ current: 'b-2', sessions: [...sessions, merge] }));
+    setup({ sessionList });
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Show merge main vibes (1)' }));
+    cleanup();
+    // when
+    setup({ sessionList });
+    // then
+    expect(await screen.findByRole('checkbox', { name: 'Show merge main vibes (1)' })).toBeChecked();
+    expect(screen.getByRole('button', { name: /^Merge main abc1234/ })).toBeVisible();
+  });
+
+  test('says it is loading until the first list arrives', async () => {
+    // given
+    let load: (list: SessionList) => void = () => undefined;
+    setup({
+      sessionList: vi.fn(
+        () =>
+          new Promise<SessionList>((resolve) => {
+            load = resolve;
+          }),
+      ),
+    });
+    expect(screen.getByText('Loading sessions…')).toBeVisible();
+    // when
+    act(() => {
+      load({ current: 'b-2', sessions });
+    });
+    // then
+    await waitFor(() => {
+      expect(screen.queryByText('Loading sessions…')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /^first/ })).toBeVisible();
   });
 
   test('a search finds closed Merge main vibes too', async () => {
