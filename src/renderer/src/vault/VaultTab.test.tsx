@@ -131,6 +131,17 @@ describe('VaultTab', () => {
     expect(screen.queryByText('Inbox.md')).not.toBeInTheDocument();
   });
 
+  test('marks a shared vault folder with a Shared badge', async () => {
+    // given
+    fakeVault();
+    // when
+    render(<VaultTab tab={vaultTab} />);
+    // then
+    expect(await screen.findByText('Shared')).toBeInTheDocument();
+    expect(row('tech')).toHaveTextContent('techShared');
+    expect(row('personal')).not.toHaveTextContent('Shared');
+  });
+
   test('shows why the vaults cannot be read', async () => {
     // given
     const list = vi.fn(() =>
@@ -757,7 +768,7 @@ describe('VaultTab', () => {
         'Projects',
         'Maple',
         'Inbox.md',
-        'tech',
+        'techShared',
       ]);
     });
   });

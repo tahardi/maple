@@ -43,6 +43,24 @@ function Harness({
 }
 
 describe('FileTree', () => {
+  test('shows the badge given for a folder after its name', () => {
+    // given
+    const badges = new Map([['src', 'Shared']]);
+    // when
+    render(<FileTree nodes={buildTree(paths, [], false)} selected={null} onSelect={vi.fn()} folderBadges={badges} />);
+    // then
+    expect(screen.getByText('src').parentElement).toHaveTextContent('srcShared');
+  });
+
+  test('shows no badge on a folder without one', () => {
+    // given
+    const badges = new Map([['docs', 'Shared']]);
+    // when
+    render(<FileTree nodes={buildTree(paths, [], false)} selected={null} onSelect={vi.fn()} folderBadges={badges} />);
+    // then
+    expect(screen.queryByText('Shared')).not.toBeInTheDocument();
+  });
+
   test('toggle switches between all files and changed files', async () => {
     // given
     render(<Harness onSelect={vi.fn()} />);

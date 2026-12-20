@@ -57,6 +57,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
       splitSize(rect, { x: p.clientX, y: p.clientY }, { axis: 'x', edge: 'end', unit: '%', min: 10, max: 80 }),
   });
 
+  const sharedBadges = new Map(vault.vaults.filter((v) => v.shared).map((v) => [v.name, 'Shared']));
   const target = folder === '' ? (vault.vaults.find((v) => v.save)?.name ?? null) : folder;
 
   const openNote = (path: string) => {
@@ -346,6 +347,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
           selected={activeNote}
           onSelect={selectNote}
           onSelectFolder={setFolder}
+          folderBadges={sharedBadges}
           onFileMenu={(path, x, y) => {
             setMenu({ path, x, y });
           }}

@@ -124,6 +124,7 @@ export function CardTab({ tab }: { tab: TabState }) {
   const view = viewOverride ?? (worktreeExists ? 'worktree' : 'vault');
   const showsVault = view === 'vault';
   const vault = useVault(tab.id, showsVault);
+  const sharedBadges = new Map(vault.vaults.filter((v) => v.shared).map((v) => [v.name, 'Shared']));
   const recent = writtenNotes(vault.notes, [
     ...vault.written,
     ...namedNotes(
@@ -240,6 +241,7 @@ export function CardTab({ tab }: { tab: TabState }) {
               changedOnly={vaultChangedOnly}
               onToggle={setVaultChangedOnly}
               changedCount={recent.length}
+              folderBadges={sharedBadges}
             />
           ) : tab.worktreePath === null ? (
             <div className={styles.waiting}>{placeholder}</div>
