@@ -2,6 +2,8 @@ import { EventEmitter } from 'node:events';
 import { stripVTControlCharacters } from 'node:util';
 import type { IPty } from 'node-pty';
 import { parseSuggestedBatch } from '@shared/prompts/suggestedBatch';
+import { parseTriageMark } from '@shared/prompts/triageMark';
+import type { TriageMark } from '@shared/types/jira/triageMark';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import { errorText } from '@shared/errors/errorText';
@@ -28,6 +30,7 @@ type Events = {
   input: [tabId: string];
   interrupt: [tabId: string];
   batch: [projectKey: string, keys: string[]];
+  triage: [projectKey: string, mark: TriageMark];
 };
 
 type Process = {
@@ -296,9 +299,14 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     const lines = (proc.line + data).split('\n');
     proc.line = (lines.pop() ?? '').slice(-LINE_CHARS);
     for (const line of lines) {
-      const keys = parseSuggestedBatch(stripVTControlCharacters(line).replace(/\r$/, ''));
+      const text = stripVTControlCharacters(line).replace(/\r$/, '');
+      const keys = parseSuggestedBatch(text);
       if (keys !== null) {
         this.emit('batch', tab.projectKey, keys);
+      }
+      const mark = parseTriageMark(text);
+      if (mark !== null) {
+        this.emit('triage', tab.projectKey, mark);
       }
     }
   }

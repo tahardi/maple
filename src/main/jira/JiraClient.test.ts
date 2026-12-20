@@ -402,6 +402,31 @@ describe('JiraClient', () => {
     ]);
   });
 
+  test('deleteCards deletes each card in turn', async () => {
+    // given
+    const fetchFn = moveFetch(() => 204);
+    const client = new JiraClient(creds, fetchFn);
+    // when
+    await client.deleteCards(['HALO-20', 'HALO-21']);
+    // then
+    const deletes = vi
+      .mocked(fetchFn)
+      .mock.calls.filter(([, init]) => init?.method === 'DELETE')
+      .map(([url]) => urlOf(url));
+    expect(deletes).toEqual([`${creds.site}/rest/api/3/issue/HALO-20`, `${creds.site}/rest/api/3/issue/HALO-21`]);
+  });
+
+  test('deleteCards stops at the first failure and names the card', async () => {
+    // given
+    const fetchFn = moveFetch((path) => (path.endsWith('HALO-20') ? 403 : 204));
+    const client = new JiraClient(creds, fetchFn);
+    // when
+    const result = client.deleteCards(['HALO-20', 'HALO-21']);
+    // then
+    await expect(result).rejects.toThrow('deleting HALO-20: Jira returned 403');
+    expect(vi.mocked(fetchFn).mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1);
+  });
+
   test('myself reads the account id once', async () => {
     // given
     const fetchFn = moveFetch(() => 204);

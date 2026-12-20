@@ -32,3 +32,14 @@
 .nothing {
   color: var(--text-muted);
 }
+
+.direction {
+  display: flex;
+  padding: var(--space-2) var(--space-2) 0;
+}
+
+.direction textarea {
+  flex: 1;
+  resize: vertical;
+  font: inherit;
+}

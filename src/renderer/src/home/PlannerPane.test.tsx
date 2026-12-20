@@ -1,6 +1,6 @@
 import type { TabState } from '@shared/types/tabs/tabState';
 import { refinePrompt } from '@shared/prompts/refinePrompt';
-import { suggestPrompt } from '@shared/prompts/suggestPrompt';
+import { directionPrompt } from '@shared/prompts/directionPrompt';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeMaple } from '../testing/fakeMaple';
@@ -28,6 +28,9 @@ type Options = {
   refineCount?: number;
   failure?: string | null;
   busy?: 'start' | 'accept' | 'acceptAndStart' | 'add' | null;
+  direction?: string;
+  rework?: readonly string[];
+  drop?: readonly string[];
 };
 
 function setup(
@@ -39,6 +42,9 @@ function setup(
     refineCount = 0,
     failure = null,
     busy = null,
+    direction = 'Vault search next',
+    rework = [],
+    drop = [],
   }: Options = {},
   planner: Promise<TabState> = Promise.resolve(PLANNER),
 ) {
@@ -58,9 +64,17 @@ function setup(
   const onAccept = vi.fn();
   const onAcceptAndStart = vi.fn();
   const onAdd = vi.fn();
+  const onPlan = vi.fn();
+  const onDelete = vi.fn();
   const { unmount } = render(
     <PlannerPane
       projectKey="DIG"
+      cards={[]}
+      direction={direction}
+      onPlan={onPlan}
+      rework={rework}
+      drop={drop}
+      onDelete={onDelete}
       onBatch={onBatch}
       selected={selected}
       readyCount={readyCount}
@@ -90,6 +104,8 @@ function setup(
     onAccept,
     onAcceptAndStart,
     onAdd,
+    onPlan,
+    onDelete,
     onBatchEvent,
     emit: (keys: string[]) => {
       act(() => {
@@ -110,15 +126,46 @@ describe('PlannerPane', () => {
     expect(pane).toHaveTextContent('p1');
   });
 
-  test('Suggest next batch sends the exact prompt and clears the batch', async () => {
+  test('Plan from direction sends the direction prompt, reports the direction, and clears the batch', async () => {
     // given
-    const { sendPrompt, onBatch } = setup({ selected: ['DIG-44'] });
+    const { sendPrompt, onBatch, onPlan } = setup({ selected: ['DIG-44'], direction: '' });
     await screen.findByTestId('claude-pane');
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Suggest next batch' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Direction' }), 'Vault first');
+    await userEvent.click(screen.getByRole('button', { name: 'Plan from direction' }));
     // then
-    expect(sendPrompt).toHaveBeenCalledWith('p1', suggestPrompt('DIG'));
+    expect(sendPrompt).toHaveBeenCalledWith('p1', directionPrompt('DIG', 'Vault first', []));
+    expect(onPlan).toHaveBeenCalledWith('Vault first');
     expect(onBatch).toHaveBeenCalledWith([]);
+  });
+
+  test('Plan from direction is disabled without a direction', async () => {
+    // given
+    setup({ direction: '  ' });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    expect(screen.getByRole('button', { name: 'Plan from direction' })).toBeDisabled();
+  });
+
+  test('rework cards turn Refine into a refine of just those cards with the direction', async () => {
+    // given
+    const { sendPrompt } = setup({ rework: ['DIG-3', 'DIG-5'] });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Refine 2 for direction' }));
+    // then
+    expect(sendPrompt).toHaveBeenCalledWith('p1', refinePrompt('DIG', ['DIG-3', 'DIG-5'], 'Vault search next'));
+  });
+
+  test('dropped cards show a delete button that asks first', async () => {
+    // given
+    const { onDelete } = setup({ drop: ['DIG-7'] });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Delete 1 dropped…' }));
+    // then
+    expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
   test('a batch event reaches onBatch', async () => {
@@ -174,12 +221,12 @@ describe('PlannerPane', () => {
     expect(onBatch).toHaveBeenCalledWith(['DIG-99']);
   });
 
-  test('the same batch after Suggest next batch reaches onBatch', async () => {
+  test('the same batch after Plan from direction reaches onBatch', async () => {
     // given
     const { onBatch, emit } = setup();
     await screen.findByTestId('claude-pane');
     emit(['DIG-44']);
-    await userEvent.click(screen.getByRole('button', { name: 'Suggest next batch' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Plan from direction' }));
     onBatch.mockClear();
     // when
     emit(['DIG-44']);
@@ -194,7 +241,7 @@ describe('PlannerPane', () => {
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Refine (2)' }));
     // then
-    expect(sendPrompt).toHaveBeenCalledWith('p1', refinePrompt('DIG'));
+    expect(sendPrompt).toHaveBeenCalledWith('p1', refinePrompt('DIG', [], 'Vault search next'));
     expect(onBatch).not.toHaveBeenCalled();
   });
 
@@ -328,7 +375,7 @@ describe('PlannerPane', () => {
     await screen.findByTestId('claude-pane');
     // then
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Suggest next batch',
+      'Plan from direction',
       'Refine (1)',
       'Select ready (1)',
       'Start 1 selected',
@@ -348,7 +395,7 @@ describe('PlannerPane', () => {
       within(screen.getByRole('group', { name }))
         .getAllByRole('button')
         .map((b) => b.textContent);
-    expect(buttonsIn('Plan')).toEqual(['Suggest next batch', 'Refine (1)']);
+    expect(buttonsIn('Plan')).toEqual(['Plan from direction', 'Refine (1)']);
     expect(buttonsIn('Batch')).toEqual([
       'Select ready (1)',
       'Start 1 selected',
@@ -485,7 +532,7 @@ describe('PlannerPane', () => {
     expect(screen.queryByRole('button', { name: /^Start/ })).not.toBeInTheDocument();
   });
 
-  test('Suggest next batch is disabled until the planner opens', async () => {
+  test('Plan from direction is disabled until the planner opens', async () => {
     // given
     let open: (tab: TabState) => void = () => undefined;
     const { sendPrompt } = setup(
@@ -494,7 +541,7 @@ describe('PlannerPane', () => {
         open = resolve;
       }),
     );
-    const button = screen.getByRole('button', { name: 'Suggest next batch' });
+    const button = screen.getByRole('button', { name: 'Plan from direction' });
     // when
     await userEvent.click(button);
     // then
@@ -507,14 +554,14 @@ describe('PlannerPane', () => {
     expect(button).toBeEnabled();
   });
 
-  test('Suggest next batch hides Nothing to start until the next answer', async () => {
+  test('Plan from direction hides Nothing to start until the next answer', async () => {
     // given
     const { emit } = setup();
     await screen.findByTestId('claude-pane');
     emit([]);
     expect(screen.getByText('Nothing to start right now')).toBeInTheDocument();
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Suggest next batch' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Plan from direction' }));
     // then
     expect(screen.queryByText('Nothing to start right now')).not.toBeInTheDocument();
   });

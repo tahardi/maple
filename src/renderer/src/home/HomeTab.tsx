@@ -16,6 +16,9 @@ import { AssigneeFilter } from '@renderer/home/assignee/AssigneeFilter';
 import { useAssigneeFilter } from '@renderer/home/assignee/useAssigneeFilter';
 import { useMe } from '@renderer/home/assignee/useMe';
 import { useSprint } from './useSprint';
+import { DeleteCardsDialog } from '@renderer/home/direction/DeleteCardsDialog';
+import { saveDirection } from '@renderer/home/direction/saveDirection';
+import { useTriage } from '@renderer/home/direction/useTriage';
 import { useStartQueue } from '@renderer/home/startQueue/useStartQueue';
 import { errorText } from '@shared/errors/errorText';
 import { othersCard } from '@shared/jira/othersCard';
@@ -48,6 +51,7 @@ export function HomeTab({ projectKey }: Props) {
   const tabs = useMaple((s) => s.tabs);
   const queue = useStartQueue();
   const activate = useMaple((s) => s.activate);
+  const direction = useMaple((s) => s.config?.data?.projects.find((p) => p.jiraKey === projectKey)?.direction ?? '');
   const home = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLDivElement>(null);
   const planner = useColumnDrag(home, {
@@ -75,7 +79,13 @@ export function HomeTab({ projectKey }: Props) {
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(new Set());
   const [batch, setBatch] = useState<'start' | 'accept' | 'acceptAndStart' | 'add' | null>(null);
+  const [deleting, setDeleting] = useState<'review' | 'busy' | null>(null);
   const backlogCards = backlog?.data?.flatMap((g) => g.cards) ?? [];
+  const openCards = [...(sprint?.data?.cards ?? []), ...backlogCards].filter((c) => c.status !== 'Done');
+  const triage = useTriage(
+    projectKey,
+    openCards.map((c) => c.key),
+  );
   const adding = backlogCards.map((c) => c.key).filter((key) => backlogPicked.includes(key));
   const backlogToDo = backlogCards.filter((c) => c.status === 'To Do');
   const accepting = backlogToDo.filter((c) => suggested.includes(c.key));
@@ -228,6 +238,19 @@ export function HomeTab({ projectKey }: Props) {
       refreshBacklog();
     }
   };
+  const deleteCards = async (keys: readonly string[]) => {
+    setFailure(null);
+    setDeleting('busy');
+    try {
+      await window.maple.jira.deleteCards(keys);
+    } catch (err: unknown) {
+      setFailure(errorText(err));
+    } finally {
+      setDeleting(null);
+      refreshSprint();
+      refreshBacklog();
+    }
+  };
   const onAddToSprint = activeSprint
     ? () => {
         setConfirmKey(detailKey);
@@ -305,6 +328,21 @@ export function HomeTab({ projectKey }: Props) {
       <PlannerPane
         projectKey={projectKey}
         width={planner.size}
+        cards={openCards}
+        direction={direction}
+        onPlan={(next) => {
+          triage.reset();
+          if (next !== direction) {
+            saveDirection(projectKey, next).catch((err: unknown) => {
+              setFailure(errorText(err));
+            });
+          }
+        }}
+        rework={triage.rework}
+        drop={triage.drop}
+        onDelete={() => {
+          setDeleting('review');
+        }}
         onBatch={onBatch}
         selected={selected}
         readyCount={ready.length}
@@ -352,6 +390,18 @@ export function HomeTab({ projectKey }: Props) {
           }}
           onCancel={() => {
             setConfirming(null);
+          }}
+        />
+      )}
+      {deleting !== null && (
+        <DeleteCardsDialog
+          cards={openCards.filter((c) => triage.drop.includes(c.key))}
+          busy={deleting === 'busy'}
+          onConfirm={(keys) => {
+            void deleteCards(keys);
+          }}
+          onCancel={() => {
+            setDeleting(null);
           }}
         />
       )}

@@ -1,3 +1,4 @@
+import type { TriageMark } from '@shared/types/jira/triageMark';
 import type { QueueState } from '@shared/types/queue/queueState';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -759,7 +760,7 @@ describe('HomeTab', () => {
     expect(activate).toHaveBeenCalledTimes(1);
   });
 
-  test('Suggest next batch clears the highlight', async () => {
+  test('Plan from direction clears the highlight', async () => {
     // given
     const { onBatch, emit } = batchEvents();
     fakeMaple({
@@ -771,7 +772,8 @@ describe('HomeTab', () => {
     emit(['DIG-46']);
     expect(await screen.findByRole('button', { name: /^DIG-46/ })).toHaveAttribute('data-highlighted', 'true');
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Suggest next batch' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Direction' }), 'Next');
+    await userEvent.click(screen.getByRole('button', { name: 'Plan from direction' }));
     // then
     expect(screen.getByRole('button', { name: /^DIG-46/ })).not.toHaveAttribute('data-highlighted');
     expect(screen.queryByRole('button', { name: /^Start \d+ selected$/ })).not.toBeInTheDocument();
@@ -1200,7 +1202,7 @@ describe('HomeTab', () => {
     expect(startCard).not.toHaveBeenCalled();
   });
 
-  test('Suggest next batch clears the backlog highlight and the Accept buttons', async () => {
+  test('Plan from direction clears the backlog highlight and the Accept buttons', async () => {
     // given
     const { emit } = acceptSetup();
     await screen.findByTestId('claude-pane');
@@ -1208,10 +1210,39 @@ describe('HomeTab', () => {
     emit(['DIG-50']);
     expect(await screen.findByRole('button', { name: 'Accept 1' })).toBeInTheDocument();
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Suggest next batch' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Direction' }), 'Next');
+    await userEvent.click(screen.getByRole('button', { name: 'Plan from direction' }));
     // then
     expect(screen.queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument();
     expect(screen.getByText('DIG-50').closest('li')).not.toHaveAttribute('data-highlighted');
+  });
+
+  test('dropped cards are deleted after confirming and the board reloads', async () => {
+    // given
+    let mark: (m: TriageMark) => void = () => undefined;
+    const onTriage = vi.fn((_projectKey: string, cb: (m: TriageMark) => void) => {
+      mark = cb;
+      return vi.fn();
+    });
+    const sprint = vi.fn(() => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }));
+    const backlog = vi.fn(() => Promise.resolve({ data: BACKLOG, error: null, fetchedAt: null }));
+    const deleteCards = vi.fn(() => Promise.resolve());
+    fakeMaple({ jira: { sprint, backlog, deleteCards }, session: { onTriage } });
+    render(<HomeTab projectKey="DIG" />);
+    await screen.findByText('Backlog (2)');
+    act(() => {
+      mark({ kind: 'drop', key: 'DIG-50' });
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Delete 1 dropped…' }));
+    const loads = backlog.mock.calls.length;
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Delete 1 card' }));
+    // then
+    expect(deleteCards).toHaveBeenCalledWith(['DIG-50']);
+    await waitFor(() => {
+      expect(backlog.mock.calls.length).toBeGreaterThan(loads);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   test('accepted cards leave the Accept buttons once the backlog reloads without them', async () => {
