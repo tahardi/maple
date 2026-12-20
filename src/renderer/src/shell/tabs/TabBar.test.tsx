@@ -222,6 +222,20 @@ describe('TabBar', () => {
     expect(openVault).not.toHaveBeenCalled();
   });
 
+  test('clicking Vaults activates the vault tab another project opened', async () => {
+    // given
+    const activate = vi.fn();
+    const openVault = vi.fn();
+    fakeMaple({ tabs: { openVault } });
+    useMaple.setState({ activate, tabs: [...useMaple.getState().tabs, tab('v2', 'DIG', 'vault', null)] });
+    render(<TabBar />);
+    // when
+    await userEvent.click(screen.getByRole('tab', { name: 'Vaults' }));
+    // then
+    expect(activate).toHaveBeenCalledWith('v2');
+    expect(openVault).not.toHaveBeenCalled();
+  });
+
   test('an open vault tab shows no dot and no close button while its session works', () => {
     // given
     useMaple.setState({

@@ -153,6 +153,17 @@ describe('SessionManager', () => {
     expect(got).toEqual([tab.sessionId, 'closed-session', null]);
   });
 
+  test('openVault returns the vault tab another project opened', () => {
+    // given
+    const { manager, ptys } = setup();
+    const first = manager.openVault('DIG', null);
+    // when
+    const second = manager.openVault('HALO', null);
+    // then
+    expect(second).toBe(first);
+    expect(ptys).toHaveLength(1);
+  });
+
   test.each([
     { name: 'planner', open: (manager: SessionManager) => manager.openPlanner('DIG', null) },
     { name: 'vault', open: (manager: SessionManager) => manager.openVault('DIG', null) },
@@ -751,19 +762,6 @@ describe('SessionManager', () => {
     // then
     expect(spawned(ptys[0])).toEqual(wrapped(tab.id, [...base, '--resume', 'vault-session'], '/home/dev'));
     expect(ptys[0].options.cwd).toBe('/home/dev');
-  });
-
-  test('openVault returns the open vault tab of the project', () => {
-    // given
-    const { manager, spawnFn } = setup();
-    const first = manager.openVault('DIG', null);
-    // when
-    const again = manager.openVault('DIG', null);
-    const halo = manager.openVault('HALO', null);
-    // then
-    expect(again.id).toBe(first.id);
-    expect(halo.id).not.toBe(first.id);
-    expect(spawnFn).toHaveBeenCalledTimes(2);
   });
 
   test('openCard that fails to launch leaves no tab behind', () => {

@@ -29,6 +29,12 @@ describe('adjacentTab', () => {
     { tabs: TABS, from: null, step: -1 as const, to: 't2' },
     { tabs: NO_VAULT, from: null, step: 1 as const, to: 't1' },
     { tabs: TABS, from: 'd1', step: 1 as const, to: 'v1' },
+    {
+      tabs: TABS.map((t) => (t.kind === 'vault' ? { ...t, projectKey: 'DIG' } : t)),
+      from: null,
+      step: 1 as const,
+      to: 'v1',
+    },
   ])('step $step from $from lands on $to', ({ tabs, from, step, to }) => {
     // given
     const projectKey = 'BEAR';
