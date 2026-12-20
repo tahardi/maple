@@ -368,11 +368,15 @@ describe('SessionsPage', () => {
     setup({ sessionList: vi.fn(() => Promise.resolve({ current: 'b-2', sessions: [...sessions, merge] })) });
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     await within(nav).findByRole('button', { name: /^first/ });
-    await userEvent.click(within(nav).getByRole('checkbox', { name: 'Show Merge main (1)' }));
-    expect(within(nav).getByRole('checkbox', { name: 'Show Merge main (1)' })).toBeChecked();
+    const box = () => within(nav).getByRole('checkbox', { name: 'Show Merge main (1)' });
     // when
-    await userEvent.click(within(nav).getByRole('checkbox', { name: 'Show Merge main (1)' }));
+    await userEvent.click(box());
+    const shown = box();
+    const ticked = shown instanceof HTMLInputElement && shown.checked;
+    await userEvent.click(box());
     // then
+    expect(ticked).toBe(true);
+    expect(box()).not.toBeChecked();
     expect(within(nav).queryByRole('button', { name: /^Merge main/ })).not.toBeInTheDocument();
   });
 
