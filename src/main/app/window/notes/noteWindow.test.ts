@@ -41,9 +41,12 @@ type Made = {
   options: { title: string; x?: number; y?: number; width: number; height: number };
   destroyed: boolean;
   focus: ReturnType<typeof vi.fn>;
+  restore: ReturnType<typeof vi.fn>;
+  isMinimized: ReturnType<typeof vi.fn>;
+  webContents: { emit: (event: string) => boolean; setZoomLevel: ReturnType<typeof vi.fn> };
   loadURL: ReturnType<typeof vi.fn>;
   loadFile: ReturnType<typeof vi.fn>;
-  emit: (event: string) => boolean;
+  emit: (event: string, ...args: unknown[]) => boolean;
 };
 
 function window(index: number): Made {
@@ -65,7 +68,7 @@ function setup(rendererUrl?: string) {
     packaged: true,
     rendererUrl,
     indexFile: '/app/renderer/index.html',
-    zoomLevel: () => 0,
+    zoomLevel: () => 1.5,
     workAreas: () => [{ x: 0, y: 0, width: 2560, height: 1440 }],
     quitting: () => quit.value,
     save: (bounds) => {
@@ -212,5 +215,86 @@ describe('noteWindow', () => {
     expect(window(0).options.y).toBe(want.y);
     expect(window(0).options.width).toBe(700);
     expect(window(0).loadFile).toHaveBeenCalledWith('/app/renderer/index.html', { hash: 'notes' });
+  });
+
+  test('brings a minimized window back before focusing it', () => {
+    // given
+    const { notes } = setup();
+    notes.open('personal/a.md');
+    window(0).isMinimized.mockReturnValue(true);
+
+    // when
+    notes.open('personal/b.md');
+
+    // then
+    expect(window(0).restore).toHaveBeenCalled();
+    expect(window(0).focus).toHaveBeenCalled();
+  });
+
+  test('restores nothing while the window is already open', () => {
+    // given
+    const { notes } = setup();
+    notes.open('personal/a.md');
+
+    // when
+    notes.restore({ x: 300, y: 200, width: 700, height: 900 });
+
+    // then
+    expect(made).toHaveLength(1);
+  });
+
+  test('stays closed when you close it right after moving it', () => {
+    // given
+    const { notes, last } = setup();
+    notes.open('personal/a.md');
+    vi.useFakeTimers();
+    window(0).emit('move');
+
+    // when
+    close(window(0));
+    vi.runAllTimers();
+
+    // then
+    expect(last()).toBeNull();
+  });
+
+  test('saves a resized window once it stops resizing', () => {
+    // given
+    const { notes, saved } = setup();
+    notes.open('personal/a.md');
+    vi.useFakeTimers();
+    const before = saved.length;
+
+    // when
+    window(0).emit('resize');
+    vi.advanceTimersByTime(SAVE_BOUNDS_MS);
+
+    // then
+    expect(saved).toHaveLength(before + 1);
+  });
+
+  test('sets Maple zoom level when the page loads', () => {
+    // given
+    const { notes } = setup();
+    notes.open('personal/a.md');
+
+    // when
+    window(0).webContents.emit('did-finish-load');
+
+    // then
+    expect(window(0).webContents.setZoomLevel).toHaveBeenCalledWith(1.5);
+  });
+
+  test('keeps its title when the page sets another', () => {
+    // given
+    const { notes } = setup();
+    notes.open('personal/a.md');
+    const event = { preventDefault: vi.fn() };
+
+    // when
+    window(0).emit('page-title-updated', event);
+
+    // then
+    expect(event.preventDefault).toHaveBeenCalled();
   });
 });
