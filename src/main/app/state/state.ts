@@ -5,6 +5,7 @@ import type { QueuedCard } from '@shared/types/queue/queueState';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { DictationChoice } from '@shared/types/dictation/dictationChoice';
 import type { TabState } from '@shared/types/tabs/tabState';
+import type { SavedNoteWindow } from '@main/app/window/notes/savedNoteWindow';
 import { z } from 'zod';
 import { backupState, STATE_BACKUPS } from './backupState';
 import { configDir } from '@main/app/config/config';
@@ -31,6 +32,7 @@ export type SavedState = {
   queue: QueuedCard[];
   channel: Channel;
   dictation: DictationChoice;
+  noteWindows: SavedNoteWindow[];
 };
 
 function dropLearningTabs(tabs: unknown): unknown {
@@ -72,6 +74,14 @@ const stateSchema = z.object({
   dictation: z
     .object({ transcriber: z.string().nullable(), autoSend: z.boolean() })
     .catch({ transcriber: null, autoSend: true }),
+  noteWindows: z
+    .array(
+      z.object({
+        path: z.string(),
+        bounds: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }),
+      }),
+    )
+    .catch([]),
 });
 
 function emptyState(): SavedState {
@@ -87,6 +97,7 @@ function emptyState(): SavedState {
     queue: [],
     channel: 'release',
     dictation: { transcriber: null, autoSend: true },
+    noteWindows: [],
   };
 }
 

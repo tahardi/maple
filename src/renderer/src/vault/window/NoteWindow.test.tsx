@@ -105,6 +105,22 @@ describe('NoteWindow', () => {
     expect(await screen.findByDisplayValue('- written by Claude')).toBeInTheDocument();
   });
 
+  test('reloads the note when the window gets focus', async () => {
+    // given
+    const { read } = fakeNote();
+    render(<NoteWindow path="personal/Scratch.md" />);
+    await screen.findByLabelText('Note text');
+    read.mockResolvedValue('- changed while away');
+
+    // when
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+
+    // then
+    expect(await screen.findByDisplayValue('- changed while away')).toBeInTheDocument();
+  });
+
   test('keeps unsaved typing when the note changes on disk', async () => {
     // given
     const { read, changed } = fakeNote();

@@ -48,6 +48,7 @@ const emptyState: SavedState = {
   queue: [],
   channel: 'release',
   dictation: { transcriber: null, autoSend: true },
+  noteWindows: [],
 };
 
 const savedState: SavedState = {
@@ -72,6 +73,7 @@ const savedState: SavedState = {
   queue: [{ projectKey: 'DIG', cardKey: 'DIG-45' }],
   channel: 'release',
   dictation: { transcriber: 'Whisper', autoSend: true },
+  noteWindows: [{ path: 'personal/Scratch.md', bounds: { x: 2600, y: 40, width: 760, height: 960 } }],
 };
 
 function keptWarning(dir: string): string {

@@ -1,10 +1,14 @@
 import { BrowserWindow } from 'electron';
 import { pathToFileURL } from 'node:url';
-import { reloadOnCrash } from './reloadOnCrash';
-import { lockDown, webPreferences } from './security';
+import { reloadOnCrash } from '../reloadOnCrash';
+import { lockDown, webPreferences } from '../security';
+import { onScreen } from './onScreen';
+import type { SavedNoteWindow, WindowBounds } from './savedNoteWindow';
+
+export const SAVE_BOUNDS_MS = 500;
 
 export type NoteWindows = {
-  open: (path: string) => void;
+  open: (path: string, bounds?: WindowBounds) => void;
   all: () => BrowserWindow[];
 };
 
@@ -14,6 +18,9 @@ type Page = {
   rendererUrl: string | undefined;
   indexFile: string;
   zoomLevel: () => number;
+  workAreas: () => WindowBounds[];
+  quitting: () => boolean;
+  save: (windows: SavedNoteWindow[]) => void;
 };
 
 export function noteTitle(path: string): string {
@@ -25,8 +32,33 @@ export function noteTitle(path: string): string {
 
 export function noteWindows(page: Page): NoteWindows {
   const windows = new Map<string, BrowserWindow>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
 
-  const open = (path: string) => {
+  const persist = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    page.save(
+      [...windows].filter(([, win]) => !win.isDestroyed()).map(([path, win]) => ({ path, bounds: win.getBounds() })),
+    );
+  };
+
+  const persistSoon = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
+    timer = setTimeout(persist, SAVE_BOUNDS_MS);
+  };
+
+  const place = (bounds: WindowBounds | undefined) => {
+    if (bounds === undefined) {
+      return { width: 760, height: 960 };
+    }
+    return onScreen(bounds, page.workAreas()) ? bounds : { width: bounds.width, height: bounds.height };
+  };
+
+  const open = (path: string, bounds?: WindowBounds) => {
     const existing = windows.get(path);
     if (existing !== undefined && !existing.isDestroyed()) {
       if (existing.isMinimized()) {
@@ -36,8 +68,7 @@ export function noteWindows(page: Page): NoteWindows {
       return;
     }
     const win = new BrowserWindow({
-      width: 760,
-      height: 960,
+      ...place(bounds),
       title: noteTitle(path),
       autoHideMenuBar: true,
       webPreferences: webPreferences(page.preload, page.packaged),
@@ -51,11 +82,21 @@ export function noteWindows(page: Page): NoteWindows {
     win.webContents.on('did-finish-load', () => {
       win.webContents.setZoomLevel(page.zoomLevel());
     });
-    win.on('closed', () => {
-      if (windows.get(path) === win) {
-        windows.delete(path);
+    win.on('move', persistSoon);
+    win.on('resize', persistSoon);
+    win.on('close', () => {
+      if (page.quitting() && timer !== null) {
+        persist();
       }
     });
+    win.on('closed', () => {
+      if (windows.get(path) !== win || page.quitting()) {
+        return;
+      }
+      windows.delete(path);
+      persist();
+    });
+    persist();
     const hash = `note=${encodeURIComponent(path)}`;
     void (page.rendererUrl === undefined
       ? win.loadFile(page.indexFile, { hash })

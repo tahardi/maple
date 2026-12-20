@@ -65,10 +65,12 @@ export function useNoteFile(path: string) {
     load();
     const off = window.maple.vault.onChanged(load);
     window.addEventListener('beforeunload', flush);
+    window.addEventListener('focus', load);
     return () => {
       live = false;
       off();
       window.removeEventListener('beforeunload', flush);
+      window.removeEventListener('focus', load);
       flush();
     };
   }, [path, flush]);

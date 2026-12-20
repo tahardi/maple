@@ -6,7 +6,7 @@ import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, dialog, Notification } from 'electron';
+import { app, BrowserWindow, dialog, Notification, screen } from 'electron';
 import {
   configDir,
   DEFAULT_MAX_LOAD_PER_CORE,
@@ -79,7 +79,9 @@ import { notifyTab } from '@main/app/notify/notify';
 import { notifyIfNeeded, type NotifyDeps } from '@main/app/notify/notifyIfNeeded';
 import { restoreTabs } from '@main/sessions/restore';
 import { reloadOnCrash } from '@main/app/window/reloadOnCrash';
-import { noteWindows } from '@main/app/window/noteWindows';
+import { noteWindows } from '@main/app/window/notes/noteWindows';
+import { currentVaults } from '@main/vault/anchorhold/vaultCatalog';
+import type { WindowBounds } from '@main/app/window/notes/savedNoteWindow';
 import { lockDown, webPreferences } from '@main/app/window/security';
 import { showStartupFailure } from '@main/app/startupFailure';
 import { SessionManager } from '@main/sessions/SessionManager';
@@ -691,6 +693,31 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     rendererUrl: app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL,
     indexFile: join(import.meta.dirname, '../renderer/index.html'),
     zoomLevel: () => zoom.level(),
+    workAreas: () => screen.getAllDisplays().map((display) => display.workArea),
+    quitting: () => quitting,
+    save: (windows) => {
+      void store.patch({ noteWindows: windows });
+    },
+  });
+  const watchVault = vaultWatcher(() => {
+    emit(mainWindow, 'vault', 'onChanged');
+    notes.all().forEach((win) => {
+      emit(win, 'vault', 'onChanged');
+    });
+  }, appLogger);
+  const openNoteWindow = (path: string, bounds?: WindowBounds) => {
+    notes.open(path, bounds);
+    currentVaults().then(
+      ({ vaults }) => {
+        watchVault(vaults.filter((v) => v.exists).map((v) => v.path));
+      },
+      (err: unknown) => {
+        appLogger.warn('vault', 'failed', { operation: 'watchVault', error: errorText(err) });
+      },
+    );
+  };
+  store.current().noteWindows.forEach(({ path, bounds }) => {
+    openNoteWindow(path, bounds);
   });
   registerIpc({
     dictation,
@@ -712,13 +739,8 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     prs: prPoller,
     jira,
     jiraCreds: creds,
-    watchVault: vaultWatcher(() => {
-      emit(mainWindow, 'vault', 'onChanged');
-      notes.all().forEach((win) => {
-        emit(win, 'vault', 'onChanged');
-      });
-    }, appLogger),
-    openNoteWindow: notes.open,
+    watchVault,
+    openNoteWindow,
     reviewsDir,
     setActiveTab: (tabId) => {
       if (activeTabId !== null && activeTabId !== tabId) {
