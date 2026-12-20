@@ -314,34 +314,6 @@ export function VaultTab({ tab }: { tab: TabState }) {
         tabIndex={-1}
         onKeyDown={onTreeKey}
       >
-        <div className={styles.heading}>
-          <div className={styles.actions}>
-            <Button
-              label="+ Note"
-              onClick={() => {
-                setRenaming(null);
-                setNaming('note');
-              }}
-            />
-            <Button
-              label="+ Folder"
-              onClick={() => {
-                setRenaming(null);
-                setNaming('folder');
-              }}
-            />
-          </div>
-        </div>
-        <TargetFolder
-          tabId={tab.id}
-          target={target}
-          saveVault={saveVault}
-          folders={folderPaths(
-            [...vault.vaults.map((v) => v.name), ...madeFolders],
-            vault.notes.map((note) => note.path),
-          )}
-          onPick={setFolder}
-        />
         {(error ?? vault.error) !== null && (
           <Notice
             tone="danger"
@@ -416,6 +388,36 @@ export function VaultTab({ tab }: { tab: TabState }) {
             )}
           />
         </VaultSearch>
+        <div className={styles.footer}>
+          <div className={styles.heading}>
+            <div className={styles.actions}>
+              <Button
+                label="+ Note"
+                onClick={() => {
+                  setRenaming(null);
+                  setNaming('note');
+                }}
+              />
+              <Button
+                label="+ Folder"
+                onClick={() => {
+                  setRenaming(null);
+                  setNaming('folder');
+                }}
+              />
+            </div>
+          </div>
+          <TargetFolder
+            tabId={tab.id}
+            target={target}
+            saveVault={saveVault}
+            folders={folderPaths(
+              [...vault.vaults.map((v) => v.name), ...madeFolders],
+              vault.notes.map((note) => note.path),
+            )}
+            onPick={setFolder}
+          />
+        </div>
         {menu !== null && (
           <NoteMenu
             x={menu.x}
