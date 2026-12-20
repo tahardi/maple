@@ -181,6 +181,30 @@ describe('notifyTab', () => {
     expect(shownNotifications.size).toBe(0);
   });
 
+  test('keeps the other notification when one closes', () => {
+    // given
+    const { asWindow } = fakeWindow(false);
+    notifyTab(() => asWindow, cardTab, 'Dig Days');
+    notifyTab(() => asWindow, { ...cardTab, id: 't2' }, 'Dig Days');
+    const [second] = [...shownNotifications].slice(1);
+    // when
+    notifications[0]?.close();
+    // then
+    expect([...shownNotifications]).toEqual([second]);
+  });
+
+  test('closing the notification leaves the window alone', () => {
+    // given
+    const { win, asWindow } = fakeWindow(false);
+    notifyTab(() => asWindow, cardTab, 'Dig Days');
+    // when
+    notifications[0]?.close();
+    // then
+    expect(win.show).not.toHaveBeenCalled();
+    expect(win.focus).not.toHaveBeenCalled();
+    expect(win.webContents.send).not.toHaveBeenCalled();
+  });
+
   test('clicking the notification focuses the window and activates the tab', () => {
     // given
     const { win, asWindow } = fakeWindow(false);
