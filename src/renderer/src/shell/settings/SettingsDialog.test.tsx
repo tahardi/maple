@@ -38,7 +38,13 @@ function setup(result: string | null = null, saved: Saved = { error: null, reind
   return { save, saveAnchorhold, onClose };
 }
 
+async function goTo(section: string) {
+  const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
+  await userEvent.click(await within(nav).findByRole('button', { name: section }));
+}
+
 async function changeSearchLimit(to: string) {
+  await goTo('Anchorhold index and search');
   const limit = await screen.findByLabelText('Results per search');
   await userEvent.clear(limit);
   await userEvent.type(limit, to);
@@ -50,10 +56,12 @@ describe('SettingsDialog', () => {
   test('saves edited values and keeps keys it does not show', async () => {
     // given
     const { save, onClose } = setup();
+    await goTo('Starting cards');
     const max = await screen.findByLabelText('Most cards working at once');
     // when
     await userEvent.clear(max);
     await userEvent.type(max, '3');
+    await goTo('General');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Desktop notifications' }));
     await userEvent.click(saveButton());
     // then
@@ -66,6 +74,7 @@ describe('SettingsDialog', () => {
   test('drops a cleared number so the default applies', async () => {
     // given
     const { save } = setup();
+    await goTo('Starting cards');
     const max = await screen.findByLabelText('Most cards working at once');
     // when
     await userEvent.clear(max);
@@ -81,6 +90,7 @@ describe('SettingsDialog', () => {
     // given
     setup();
     // when
+    await goTo('Card buttons');
     const button = await screen.findByRole('group', { name: 'Address review' });
     // then
     expect(within(button).getByLabelText('Prompt')).toHaveValue('/card {key}');
@@ -90,6 +100,7 @@ describe('SettingsDialog', () => {
   test('edits, adds and removes transcribers', async () => {
     // given
     const { save } = setup();
+    await goTo('Dictation');
     const tiny = await screen.findByRole('group', { name: 'tiny' });
     // when
     await userEvent.click(within(tiny).getByRole('button', { name: 'Remove tiny' }));
@@ -111,14 +122,18 @@ describe('SettingsDialog', () => {
     // given
     setup();
     // when
-    await screen.findByLabelText('Most cards working at once');
+    await goTo('Dictation');
+    const dictation = screen.getAllByText('Asks for your password');
+    await goTo('VM connection');
+    const vm = screen.getAllByText('Asks for your password');
     // then
-    expect(screen.getAllByText('Asks for your password')).toHaveLength(2);
+    expect([dictation.length, vm.length]).toEqual([1, 1]);
   });
 
   test('shows the save error and stays open', async () => {
     // given
     const { onClose } = setup('authorizing settings change: not authorized');
+    await goTo('Starting cards');
     await userEvent.type(await screen.findByLabelText('Most cards working at once'), '0');
     // when
     await userEvent.click(saveButton());
@@ -156,6 +171,7 @@ describe('SettingsDialog', () => {
   test('adds a vault that is private and recalled by default', async () => {
     // given
     const { saveAnchorhold } = setup();
+    await goTo('Anchorhold vaults');
     await screen.findByRole('group', { name: 'personal' });
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Add vault' }));
@@ -183,22 +199,21 @@ describe('SettingsDialog', () => {
     });
     // when
     render(<SettingsDialog onClose={vi.fn()} />);
+    await goTo('Anchorhold');
     // then
     expect(await screen.findByText('reading Anchorhold settings: boom')).toBeInTheDocument();
   });
 
-  test('jumps to a section picked in the side panel', async () => {
+  test('shows only the section picked in the side panel', async () => {
     // given
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
     setup();
     const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
-    await screen.findByRole('group', { name: 'personal' });
+    expect(await screen.findByRole('heading', { name: 'General' })).toBeInTheDocument();
     // when
-    await userEvent.click(within(nav).getByRole('button', { name: 'Anchorhold recall' }));
+    await userEvent.click(await within(nav).findByRole('button', { name: 'Anchorhold recall' }));
     // then
-    expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById('settings-anchorhold-recall'));
+    expect(screen.getByRole('heading', { name: /Anchorhold recall/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'General' })).not.toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: 'Anchorhold recall' })).toHaveAttribute('aria-current', 'true');
-    expect(within(nav).getByRole('button', { name: 'VM connection' })).toBeInTheDocument();
   });
 });
