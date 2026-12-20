@@ -1,5 +1,9 @@
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import log from 'electron-log/node';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createLogger, logFailure, setLogSecrets } from './log';
+import { appLogger, createLogger, logFailure, setLogSecrets, startLogging } from './log';
 
 function setup() {
   const write = vi.fn<(level: 'info' | 'warn' | 'error', line: string) => void>();
@@ -133,5 +137,27 @@ describe('logFailure', () => {
     // then
     expect(got).toBe(1);
     expect(logger.warn).not.toHaveBeenCalled();
+  });
+});
+
+type PackageLookup = { dependencies: { externalApi: { getAppPackageJson: () => unknown } } };
+
+describe('startLogging', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  test('writes main.log when no package.json names the app', async () => {
+    // given
+    const dir = await mkdtemp(join(tmpdir(), 'maple-log-'));
+    vi.stubEnv('MAPLE_CONFIG_DIR', dir);
+    const lookup = (log as unknown as PackageLookup).dependencies.externalApi;
+    vi.spyOn(lookup, 'getAppPackageJson').mockReturnValue(undefined);
+    startLogging(false);
+    // when
+    appLogger.info('app', 'started');
+    // then
+    expect(await readFile(join(dir, 'logs', 'main.log'), 'utf8')).toContain('app started');
   });
 });
