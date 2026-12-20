@@ -31,22 +31,58 @@ describe('LimitResume', () => {
     vi.useRealTimers();
   });
 
-  test('resumes every limited session a minute after the stated reset', () => {
+  test.each([
+    { minutes: 110, want: [] },
+    {
+      minutes: 111,
+      want: [
+        ['a', RESUME_PROMPT],
+        ['b', RESUME_PROMPT],
+      ],
+    },
+  ])('resumes every limited session a minute after the stated reset, at $minutes minutes', ({ minutes, want }) => {
     // given
     const { resume, sendPrompt } = setup();
     resume.hook(failure('a', 'resets 3pm'));
     resume.hook(failure('b', 'resets 3pm'));
 
     // when
-    vi.advanceTimersByTime(110 * 60_000);
+    vi.advanceTimersByTime(minutes * 60_000 + 1000);
 
     // then
-    expect(sendPrompt).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(61_000);
+    expect(sendPrompt.mock.calls).toEqual(want);
+  });
+
+  test('a later failure resets the shared wait for every limited session', () => {
+    // given
+    const { resume, sendPrompt } = setup();
+    resume.hook(failure('a', 'resets 3pm'));
+    vi.advanceTimersByTime(60_000);
+    resume.hook(failure('b'));
+
+    // when
+    vi.advanceTimersByTime(MIN_WAIT_MS);
+
+    // then
     expect(sendPrompt.mock.calls).toEqual([
       ['a', RESUME_PROMPT],
       ['b', RESUME_PROMPT],
     ]);
+  });
+
+  test.each([
+    ['a reset time under the shortest wait', 'resets at 1:15 PM'],
+    ['a reset time already past', 'Claude AI usage limit reached|1700000000'],
+  ])('waits the shortest wait for %s', (_name, details) => {
+    // given
+    const { resume, sendPrompt } = setup();
+    resume.hook(failure('a', details));
+
+    // when
+    vi.advanceTimersByTime(MIN_WAIT_MS - 1);
+
+    // then
+    expect(sendPrompt).not.toHaveBeenCalled();
   });
 
   test('retries after the shortest wait when the message has no reset time', () => {
@@ -106,6 +142,22 @@ describe('LimitResume', () => {
     // given
     const { resume, sendPrompt } = setup((tabId) => tabId === 'b');
     resume.hook(failure('a'));
+    resume.hook(failure('b'));
+
+    // when
+    vi.advanceTimersByTime(MIN_WAIT_MS);
+
+    // then
+    expect(sendPrompt.mock.calls).toEqual([['b', RESUME_PROMPT]]);
+  });
+
+  test('forgets a closed session once its wait ends', () => {
+    // given
+    let alive = false;
+    const { resume, sendPrompt } = setup(() => alive);
+    resume.hook(failure('a'));
+    vi.advanceTimersByTime(MIN_WAIT_MS);
+    alive = true;
     resume.hook(failure('b'));
 
     // when

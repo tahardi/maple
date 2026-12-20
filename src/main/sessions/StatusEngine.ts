@@ -77,7 +77,7 @@ export class StatusEngine extends EventEmitter<Events> {
         const prev = tracked.status.dot;
         const resumeFailed =
           exitCode !== SSH_LOST_CODE && resumedAt !== null && Date.now() - resumedAt < RESUME_FAIL_MS;
-        const dot = prev === 'working' ? 'idle' : prev;
+        const dot = prev === 'working' || prev === 'limited' ? 'idle' : prev;
         tracked.status = { ...tracked.status, dot, sessionAlive: false, exitCode, resumeFailed };
         if (dot !== prev) {
           this.log.info('dot', 'changed', { tabId, from: prev, to: dot, input: 'exit' });

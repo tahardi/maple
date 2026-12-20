@@ -363,6 +363,7 @@ describe('TabBar', () => {
     { dot: 'waiting' as const, label: 'Needs you' },
     { dot: 'ready' as const, label: 'Ready for review' },
     { dot: 'merged' as const, label: 'Merged' },
+    { dot: 'limited' as const, label: 'Waiting for usage reset' },
     { dot: 'idle' as const, label: 'Idle' },
   ])('shows a $dot dot labeled $label', ({ dot, label }) => {
     // given
@@ -393,6 +394,7 @@ describe('TabBar', () => {
     ['waiting', '--accent-strong'],
     ['ready', '--success'],
     ['merged', '--merged'],
+    ['limited', '--limited'],
     ['idle', '--idle'],
   ])('colors the %s dot with %s', (dot, token) => {
     // given
