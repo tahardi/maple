@@ -21,7 +21,9 @@ Maple is one Electron app that drives Claude sessions running in tmux on the Xen
 - **Hook events file.** Each Claude hook runs one `jq` command that turns the hook's stdin into one JSON line and appends it to the file `MAPLE_HOOKS_FILE` names. Maple follows that file through the runner.
 - **Outside tools.** `git` runs in the VM through the runner, and so do worktree file reads, metadata, path checks, and
   writes from the viewer. `gh` runs as a desktop child process. Both take argument arrays and timeouts. Jira is called
-  over REST by one client, `src/main/jira/JiraClient.ts`. `src/shared/` holds types and pure helpers both sides import.
+  over REST by one client, `src/main/jira/JiraClient.ts`. `anchorhold status --json` runs as a desktop child process
+  with a timeout and lists the vaults (`src/main/vault/anchorhold/`). `src/shared/` holds types and pure helpers both
+  sides import.
 
 ```mermaid
 flowchart LR
@@ -79,7 +81,7 @@ A **tab** is a saved record (`TabState`); a **session** is the Claude conversati
 registry, the Claude processes, the worktree tracker, and the tab saver.
 
 **Opening.** Starting a card runs, inside `tmux new-session -A` in the VM in the project's `plannerDir` (vault tabs
-use the VM home in the VM and `vaultDir` on the desktop):
+use the VM home in the VM and Anchorhold's default save vault on the desktop):
 
 ```text
 claude --dangerously-skip-permissions --session-id <new uuid> | --resume <id>  [prompt]
@@ -249,7 +251,7 @@ user switches away while it is still `queued`.
 - **VM load** (`src/main/sessions/VmLoad.ts`): every 15 s, one command over the runner reads the VM's load average,
   core count, and free memory for the start queue.
 - **Worktree watcher** (`src/main/git/worktreeWatcher.ts`): file-system watches, debounced 300 ms, on `worktreesDir`
-  (to find a card's worktrees), on the shown worktree (to refresh its file changes), and on the vault.
+  (to find a card's worktrees), on the shown worktree (to refresh its file changes), and on each vault.
   The vault watch (`src/main/vault/vaultWatcher.ts`) serves the `vault` IPC area and sends `vault.onChanged`.
 - **Review drafts** (`src/main/review/drafts/pollReviewDrafts.ts`): every 5 s, one command over the runner lists the
   review drafts dir. A change sends `reviews:changed`, and the card tab re-reads its review drafts.
@@ -342,7 +344,8 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 - **Tab**: an open session in the window: a card tab, a planner, a vault tab, or a listed session. Saved in
   `state.json`, except listed sessions.
 - **tmux session**: `maple-<tabId>` on the `maple` tmux server, the terminal that holds a tab's `claude` process.
-- **Vault**: the Obsidian vault at `vaultDir`. A vault tab runs Claude there; card tabs can browse it read-only.
+- **Vault**: an Obsidian vault Anchorhold lists. Notes are named `<vault>/<path inside it>`. A desktop vault tab runs
+  Claude in the default save vault; card tabs can browse every vault.
 - **`waiting`** (Needs you): Claude stopped and needs the user, by a permission prompt or because the card is not
   ready for review.
 - **`working`** (Working): Claude is running a turn or waiting on background tasks.

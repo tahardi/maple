@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
-import { currentConfig, notificationsDefault, projectByKey, projects, reloadConfig, vaultDir } from './configCache';
+import { currentConfig, notificationsDefault, projectByKey, projects, reloadConfig } from './configCache';
 
 const { loadConfig } = vi.hoisted(() => ({ loadConfig: vi.fn() }));
 
@@ -28,7 +28,6 @@ const dig: ProjectConfig = {
 const loaded = (projects: ProjectConfig[], notifications = true): Fetched<MapleConfig> => ({
   data: {
     worktreesDir: '/tmp/wts',
-    vaultDir: null,
     notifications,
     backgroundWaitMinutes: 15,
     eventKeepDays: 365,
@@ -46,11 +45,6 @@ const loaded = (projects: ProjectConfig[], notifications = true): Fetched<MapleC
   error: null,
   fetchedAt: '2026-10-18T00:00:00.000Z',
 });
-
-function withVault(dir: string): Fetched<MapleConfig> {
-  const config = loaded([halo]);
-  return { ...config, data: config.data === null ? null : { ...config.data, vaultDir: dir } };
-}
 
 describe('projectByKey', () => {
   beforeEach(() => {
@@ -188,35 +182,5 @@ describe('projects', () => {
     const got = await fresh.projects();
     // then
     expect(got).toEqual([]);
-  });
-});
-
-describe('vaultDir', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  test.each([
-    { name: 'a set vault dir', load: withVault('/notes'), want: '/notes' },
-    { name: 'no vault dir', load: loaded([halo]), want: null },
-    { name: 'a failed load', load: first, want: null },
-  ])('returns $want for $name', async ({ load, want }) => {
-    // given
-    loadConfig.mockReset().mockResolvedValueOnce(load);
-    await reloadConfig();
-    // when
-    const got = await vaultDir();
-    // then
-    expect(got).toBe(want);
-  });
-
-  test('returns null before the config loads', async () => {
-    // given
-    vi.resetModules();
-    const fresh = await import('./configCache');
-    // when
-    const got = await fresh.vaultDir();
-    // then
-    expect(got).toBeNull();
   });
 });

@@ -50,7 +50,6 @@ const halo: ProjectConfig = {
 const loaded = (projects: ProjectConfig[], notifications = true): Fetched<MapleConfig> => ({
   data: {
     worktreesDir: '/tmp/wts',
-    vaultDir: null,
     notifications,
     backgroundWaitMinutes: 15,
     eventKeepDays: 365,

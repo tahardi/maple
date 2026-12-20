@@ -93,7 +93,7 @@ describe('report.mjs', () => {
     vmProject = join(vmHome, '.claude', 'projects', '-home-dev-maple');
     await mkdir(vmProject, { recursive: true });
     await mkdir(configDir);
-    await writeFile(join(configDir, 'config.json'), JSON.stringify({ vaultDir: join(dir, 'vault') }));
+    await writeFile(join(configDir, 'config.json'), JSON.stringify({}));
     await cp(join(fetched, 'data'), dataDir, { recursive: true });
   });
 
@@ -102,7 +102,15 @@ describe('report.mjs', () => {
   });
 
   function report(...args: string[]): Promise<Result> {
-    return runScript('report.mjs', [dataDir, ...args], { CLAUDE_CONFIG_DIR: claudeDir, MAPLE_CONFIG_DIR: configDir });
+    return reportWith({}, ...args);
+  }
+
+  function reportWith(env: Record<string, string>, ...args: string[]): Promise<Result> {
+    return runScript('report.mjs', [dataDir, ...args], {
+      CLAUDE_CONFIG_DIR: claudeDir,
+      MAPLE_CONFIG_DIR: configDir,
+      ...env,
+    });
   }
 
   async function reportVm(
@@ -117,7 +125,7 @@ describe('report.mjs', () => {
       vaultSocket: null,
       ...paths,
     };
-    await writeFile(join(configDir, 'config.json'), JSON.stringify({ vaultDir: join(dir, 'vault'), remote }));
+    await writeFile(join(configDir, 'config.json'), JSON.stringify({ remote }));
     return runScript('report.mjs', [dataDir], {
       CLAUDE_CONFIG_DIR: claudeDir,
       MAPLE_CONFIG_DIR: configDir,
@@ -500,19 +508,35 @@ describe('report.mjs', () => {
     // given
     const log = '# Hand Log\n\n| Card | Minutes |\n| --- | --- |\n| MPL-142 | 40 |\n| MPL-97 | 25 |\nnotes\n';
     const args: string[] = [];
+    const env: Record<string, string> = {};
     if (where === 'vault') {
       await mkdir(join(dir, 'vault', 'Projects', 'Maple'), { recursive: true });
       await writeFile(join(dir, 'vault', 'Projects', 'Maple', 'Hand Log.md'), log);
+      env.FAKE_ANCHORHOLD_VAULT = join(dir, 'vault');
     }
     if (where === 'flag') {
       await writeFile(join(dir, 'hand.md'), log);
       args.push('--hand-log', join(dir, 'hand.md'));
     }
     // when
-    const result = await report(...args);
+    const result = await reportWith(env, ...args);
     // then
     expect(result.code).toBe(0);
     expect(rowFor(result, 'MPL-97')['Hand Minutes']).toBe(want);
+  });
+
+  test.each([
+    { name: 'anchorhold is missing', env: (): Record<string, string> => ({ PATH: join(dir, 'empty-bin') }) },
+    { name: 'anchorhold names no vault', env: (): Record<string, string> => ({}) },
+  ])('reads no hand log when $name', async ({ env }) => {
+    // given
+    await mkdir(join(dir, 'vault', 'Projects', 'Maple'), { recursive: true });
+    await writeFile(join(dir, 'vault', 'Projects', 'Maple', 'Hand Log.md'), '| MPL-97 | 25 |\n');
+    // when
+    const result = await reportWith(env());
+    // then
+    expect(result.code).toBe(0);
+    expect(rowFor(result, 'MPL-97')['Hand Minutes']).toBe('');
   });
 
   test('prints medians that skip blank cells', async () => {

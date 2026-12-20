@@ -17,7 +17,6 @@ vi.mock('@main/git/worktreePoller', () => ({ pollWorktrees: vi.fn() }));
 
 const config: MapleConfig = {
   worktreesDir: '/tmp/wts',
-  vaultDir: null,
   notifications: true,
   backgroundWaitMinutes: 15,
   eventKeepDays: 365,
@@ -43,8 +42,6 @@ const config: MapleConfig = {
   remote: null,
 };
 
-const vaultConfig: MapleConfig = { ...config, vaultDir: '/tmp/vault' };
-
 function setup(closedSessions: Record<string, string> = {}, cfg: MapleConfig = config) {
   const ptys: FakePty[] = [];
   let n = 0;
@@ -64,6 +61,7 @@ function setup(closedSessions: Record<string, string> = {}, cfg: MapleConfig = c
     runner: fakeRunner({ spawnPty: spawnFn }),
     home: '/home/dev',
     hooks: null,
+    saveVaultDir: () => '/tmp/vault',
   });
   return { manager, ptys, save, spawnFn, logger, endTmux };
 }
@@ -159,7 +157,7 @@ describe('SessionManager', () => {
     { name: 'vault', open: (manager: SessionManager) => manager.openVault('DIG', null) },
   ])('gives a $name session the VM events file', ({ open }) => {
     // given
-    const { manager, ptys } = setup({}, vaultConfig);
+    const { manager, ptys } = setup();
     // when
     open(manager);
     // then
@@ -548,7 +546,7 @@ describe('SessionManager', () => {
     { kind: 'vault', cardKey: null, open: (m: SessionManager) => m.openVault('DIG', null) },
   ] as const)('a kept $kind tab leaves the kept list once it reopens', ({ kind, cardKey, open }) => {
     // given
-    const { manager } = setup({}, vaultConfig);
+    const { manager } = setup();
     manager.keep(keptTab(kind, 'DIG', cardKey), 'project DIG is not in config');
     // when
     open(manager);
@@ -655,7 +653,7 @@ describe('SessionManager', () => {
     { name: 'a planner tab in another project', open: (m: SessionManager) => m.openPlanner('HALO', null) },
   ])('keep holds on to a planner tab when $name opens', ({ open }) => {
     // given
-    const { manager, save } = setup({}, vaultConfig);
+    const { manager, save } = setup();
     const kept = keptTab('planner', 'DIG', null);
     manager.keep(kept, 'starting session: spawn failed');
     // when
@@ -723,7 +721,7 @@ describe('SessionManager', () => {
 
   test('openVault starts a session in the VM home', () => {
     // given
-    const { manager, ptys } = setup({}, vaultConfig);
+    const { manager, ptys } = setup();
     // when
     const tab = manager.openVault('DIG', null);
     // then
@@ -734,7 +732,7 @@ describe('SessionManager', () => {
 
   test('openVault with a resume id resumes it in the VM home', () => {
     // given
-    const { manager, ptys } = setup({}, vaultConfig);
+    const { manager, ptys } = setup();
     // when
     const tab = manager.openVault('DIG', 'vault-session');
     // then
@@ -744,7 +742,7 @@ describe('SessionManager', () => {
 
   test('openVault returns the open vault tab of the project', () => {
     // given
-    const { manager, spawnFn } = setup({}, vaultConfig);
+    const { manager, spawnFn } = setup();
     const first = manager.openVault('DIG', null);
     // when
     const again = manager.openVault('DIG', null);
@@ -753,17 +751,6 @@ describe('SessionManager', () => {
     expect(again.id).toBe(first.id);
     expect(halo.id).not.toBe(first.id);
     expect(spawnFn).toHaveBeenCalledTimes(2);
-  });
-
-  test('openVault without a vaultDir throws and spawns nothing', () => {
-    // given
-    const { manager, spawnFn, save } = setup();
-    // when
-    const open = () => manager.openVault('DIG', null);
-    // then
-    expect(open).toThrow('opening vault: no vaultDir in config');
-    expect(spawnFn).not.toHaveBeenCalled();
-    expect(save).not.toHaveBeenCalled();
   });
 
   test('openCard that fails to launch leaves no tab behind', () => {
@@ -779,7 +766,7 @@ describe('SessionManager', () => {
 
   test('openVault and openPlanner keep separate tabs in one project', () => {
     // given
-    const { manager } = setup({}, vaultConfig);
+    const { manager } = setup();
     const planner = manager.openPlanner('DIG', null);
     const vault = manager.openVault('DIG', null);
     // when
@@ -793,7 +780,7 @@ describe('SessionManager', () => {
 
   test('startFresh on a vault tab spawns a new session in the VM home without a prompt', async () => {
     // given
-    const { manager, ptys } = setup({}, vaultConfig);
+    const { manager, ptys } = setup();
     const tab = manager.openVault('DIG', null);
     // when
     await manager.startFresh(tab.id);
@@ -822,7 +809,7 @@ describe('SessionManager', () => {
 
   test('close on a vault tab saves no closed session', async () => {
     // given
-    const { manager, save } = setup({}, vaultConfig);
+    const { manager, save } = setup();
     const tab = manager.openVault('DIG', null);
     // when
     await manager.close(tab.id);
@@ -883,7 +870,7 @@ describe('SessionManager', () => {
     { kind: 'vault', open: (m: SessionManager) => m.openVault('DIG', null) },
   ])('$kind output never emits batch', ({ open }) => {
     // given
-    const { manager, ptys } = setup({}, vaultConfig);
+    const { manager, ptys } = setup();
     open(manager);
     const batch = vi.fn();
     manager.on('batch', batch);

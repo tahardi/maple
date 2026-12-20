@@ -8,10 +8,12 @@ import { registerVault } from './vault';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { fakeRunner } from '@main/testing/fakeRunner';
 import type { IpcDeps as ListsDeps } from './index';
+import type { Vaults } from '@main/vault/anchorhold/vaults';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
 const {
+  currentVaults,
   handle,
   listNotes,
   readNote,
@@ -29,6 +31,7 @@ const {
   openExternal,
 } = vi.hoisted(() => {
   return {
+    currentVaults: vi.fn(),
     renameNote: vi.fn(),
     renameFolder: vi.fn(),
     duplicateNote: vi.fn(),
@@ -62,15 +65,16 @@ vi.mock('@main/vault/vault', () => ({
 }));
 vi.mock('@main/vault/vaultWrites', () => ({ vaultWrites }));
 vi.mock('@main/vault/snapshots', () => ({ readSnapshot }));
+vi.mock('@main/vault/anchorhold/vaultCatalog', () => ({ currentVaults }));
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
 const win = {} as BrowserWindow;
-const watchVault = vi.fn<(dir: string) => void>();
+const watchVault = vi.fn<(dirs: readonly string[]) => void>();
 
 const runner = fakeRunner();
 
-function register(vaultDir: () => Promise<string | null>) {
+function register() {
   registerVault(
     {
       window: () => win,
@@ -113,7 +117,6 @@ function register(vaultDir: () => Promise<string | null>) {
       home: '/home/dev',
     },
     logger,
-    vaultDir,
   );
   return (channel: string, ...args: unknown[]): unknown => {
     const call = handle.mock.calls.find(([name]) => name === channel);
@@ -124,107 +127,165 @@ function register(vaultDir: () => Promise<string | null>) {
   };
 }
 
-function invoke(vaultDir: string | null, channel: string, ...args: unknown[]): unknown {
-  return register(() => Promise.resolve(vaultDir))(channel, ...args);
+const vaults: Vaults = {
+  vaults: [
+    { name: 'personal', path: '/v/personal', shared: false, exists: true },
+    { name: 'infra', path: '/v/infra', shared: false, exists: true },
+    { name: 'tech', path: '/v/tech', shared: true, exists: true },
+  ],
+  saveVault: 'personal',
+};
+
+function invoke(channel: string, ...args: unknown[]): unknown {
+  return register()(channel, ...args);
 }
 
 describe('registerVault', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    currentVaults.mockResolvedValue(vaults);
   });
 
-  test('vault:list lists notes in the configured dir', async () => {
+  test('vault:list lists the notes of every vault under its name', async () => {
     // given
-    listNotes.mockResolvedValue([{ path: 'a.md', modifiedAt: '2026-10-19T12:00:00.000Z' }]);
+    listNotes.mockImplementation((dir: string) =>
+      Promise.resolve([{ path: `${dir.slice(3)}.md`, modifiedAt: '2026-10-19T12:00:00.000Z' }]),
+    );
     // when
-    const got = await invoke('/vault', 'vault:list');
+    const got = await invoke('vault:list');
     // then
-    expect(got).toEqual([{ path: 'a.md', modifiedAt: '2026-10-19T12:00:00.000Z' }]);
-    expect(listNotes).toHaveBeenCalledWith('/vault');
+    expect(got).toMatchObject({
+      notes: [
+        { path: 'personal/personal.md', modifiedAt: '2026-10-19T12:00:00.000Z' },
+        { path: 'infra/infra.md', modifiedAt: '2026-10-19T12:00:00.000Z' },
+        { path: 'tech/tech.md', modifiedAt: '2026-10-19T12:00:00.000Z' },
+      ],
+    });
+    expect(listNotes).toHaveBeenCalledWith('/v/personal');
   });
 
-  test('vault:read reads the note from the configured dir', async () => {
+  test('vault:list names each vault and marks shared ones and the default save vault', async () => {
+    // given
+    listNotes.mockResolvedValue([]);
+    // when
+    const got = await invoke('vault:list');
+    // then
+    expect(got).toEqual({
+      vaults: [
+        { name: 'personal', shared: false, save: true },
+        { name: 'infra', shared: false, save: false },
+        { name: 'tech', shared: true, save: false },
+      ],
+      notes: [],
+    });
+  });
+
+  test('vault:list leaves out a vault whose folder is missing', async () => {
+    // given
+    listNotes.mockResolvedValue([]);
+    currentVaults.mockResolvedValue({
+      ...vaults,
+      vaults: vaults.vaults.map((v) => (v.name === 'infra' ? { ...v, exists: false } : v)),
+    });
+    // when
+    const got = await invoke('vault:list');
+    // then
+    expect(got).toMatchObject({ vaults: [{ name: 'personal' }, { name: 'tech' }] });
+    expect(listNotes).not.toHaveBeenCalledWith('/v/infra');
+  });
+
+  test('vault:list watches every listed vault folder', async () => {
+    // given
+    listNotes.mockResolvedValue([]);
+    // when
+    await invoke('vault:list');
+    // then
+    expect(watchVault).toHaveBeenCalledWith(['/v/personal', '/v/infra', '/v/tech']);
+  });
+
+  test('vault:read reads the note in the vault its path names', async () => {
     // given
     readNote.mockResolvedValue('# A\n');
     // when
-    const got = await invoke('/vault', 'vault:read', 'a.md');
+    const got = await invoke('vault:read', 'infra/Projects/a.md');
     // then
     expect(got).toBe('# A\n');
-    expect(readNote).toHaveBeenCalledWith('/vault', 'a.md');
+    expect(readNote).toHaveBeenCalledWith('/v/infra', 'Projects/a.md');
   });
 
   test('vault:written lists the notes the tab session wrote', async () => {
     // given
-    vaultWrites.mockResolvedValue(['Spike.md']);
+    vaultWrites.mockResolvedValue(['personal/Spike.md']);
     // when
-    const got = await invoke('/vault', 'vault:written', 't1');
+    const got = await invoke('vault:written', 't1');
     // then
-    expect(got).toEqual(['Spike.md']);
-    expect(vaultWrites).toHaveBeenCalledWith(runner, 's1', '/vault', '/home/dev/.claude/projects');
+    expect(got).toEqual(['personal/Spike.md']);
+    expect(vaultWrites).toHaveBeenCalledWith(runner, 's1', vaults, '/home/dev/.claude/projects');
   });
 
   test('vault:written returns nothing for an unknown tab', async () => {
     // given
     const tabId = 'gone';
     // when
-    const got = await invoke('/vault', 'vault:written', tabId);
+    const got = await invoke('vault:written', tabId);
     // then
     expect(got).toEqual([]);
     expect(vaultWrites).not.toHaveBeenCalled();
   });
 
-  test('vault:write writes the note in the configured dir', async () => {
+  test('vault:write writes the note in the vault its path names', async () => {
     // given
     writeNote.mockResolvedValue(undefined);
     // when
-    await invoke('/vault', 'vault:write', 'a.md', '# A\n');
+    await invoke('vault:write', 'personal/a.md', '# A\n');
     // then
-    expect(writeNote).toHaveBeenCalledWith('/vault', 'a.md', '# A\n');
+    expect(writeNote).toHaveBeenCalledWith('/v/personal', 'a.md', '# A\n');
   });
 
   test('vault:write logs the path but not the text', async () => {
     // given
     writeNote.mockRejectedValue(new Error('writing note: path is outside the vault'));
     // when
-    const got = invoke('/vault', 'vault:write', 'a.md', 'secret text');
+    const got = invoke('vault:write', 'personal/a.md', 'secret text');
     // then
     await expect(got).rejects.toThrow('writing note: path is outside the vault');
     expect(logger.warn).toHaveBeenCalledWith('vault', 'failed', {
       operation: 'vault:write',
-      args: ['a.md'],
+      args: ['personal/a.md'],
       error: 'writing note: path is outside the vault',
     });
-  });
-
-  test('vault:list watches the vault dir', async () => {
-    // given
-    listNotes.mockResolvedValue([]);
-    // when
-    await invoke('/vault', 'vault:list');
-    // then
-    expect(watchVault).toHaveBeenCalledWith('/vault');
   });
 
   test('vault:before returns the copy saved before the tab session first wrote the note', async () => {
     // given
     readSnapshot.mockResolvedValue('## Draft\n');
     // when
-    const got = await invoke('/vault', 'vault:before', 't1', 'Spike.md');
+    const got = await invoke('vault:before', 't1', 'personal/Spike.md');
     // then
     expect(got).toBe('## Draft\n');
     expect(readSnapshot).toHaveBeenCalledWith('s1', 'Spike.md');
+  });
+
+  test('vault:before returns null for a note outside the default save vault', async () => {
+    // given
+    const path = 'infra/Spike.md';
+    // when
+    const got = await invoke('vault:before', 't1', path);
+    // then
+    expect(got).toBeNull();
+    expect(readSnapshot).not.toHaveBeenCalled();
   });
 
   test('vault:before rejects and logs when the copy cannot be read', async () => {
     // given
     readSnapshot.mockRejectedValue(new Error('reading snapshot: path is outside the snapshots'));
     // when
-    const got = invoke('/vault', 'vault:before', 't1', '../x.md');
+    const got = invoke('vault:before', 't1', 'personal/../x.md');
     // then
     await expect(got).rejects.toThrow('reading snapshot: path is outside the snapshots');
     expect(logger.warn).toHaveBeenCalledWith('vault', 'failed', {
       operation: 'vault:before',
-      args: ['t1', '../x.md'],
+      args: ['t1', 'personal/../x.md'],
       error: 'reading snapshot: path is outside the snapshots',
     });
   });
@@ -233,7 +294,7 @@ describe('registerVault', () => {
     // given
     const tabId = 'gone';
     // when
-    const got = await invoke('/vault', 'vault:before', tabId, 'Spike.md');
+    const got = await invoke('vault:before', tabId, 'personal/Spike.md');
     // then
     expect(got).toBeNull();
     expect(readSnapshot).not.toHaveBeenCalled();
@@ -241,98 +302,143 @@ describe('registerVault', () => {
 
   test.each([
     { channel: 'vault:list', args: [], logged: [] },
-    { channel: 'vault:read', args: ['a.md'], logged: ['a.md'] },
+    { channel: 'vault:read', args: ['personal/a.md'], logged: ['personal/a.md'] },
     { channel: 'vault:written', args: ['t1'], logged: ['t1'] },
-    { channel: 'vault:before', args: ['t1', 'a.md'], logged: ['t1', 'a.md'] },
-    { channel: 'vault:write', args: ['a.md', 'x'], logged: ['a.md'] },
-    { channel: 'vault:createNote', args: ['a.md'], logged: ['a.md'] },
-    { channel: 'vault:createFolder', args: ['a'], logged: ['a'] },
-    { channel: 'vault:trash', args: ['a.md'], logged: ['a.md'] },
-    { channel: 'vault:rename', args: ['a.md', 'b.md'], logged: ['a.md', 'b.md'] },
-    { channel: 'vault:renameFolder', args: ['a', 'b'], logged: ['a', 'b'] },
-    { channel: 'vault:duplicate', args: ['a.md'], logged: ['a.md'] },
-    { channel: 'vault:openInObsidian', args: ['a.md'], logged: ['a.md'] },
-  ])('$channel rejects and logs without a vaultDir', async ({ channel, args, logged }) => {
+    { channel: 'vault:before', args: ['t1', 'personal/a.md'], logged: ['t1', 'personal/a.md'] },
+    { channel: 'vault:write', args: ['personal/a.md', 'x'], logged: ['personal/a.md'] },
+    { channel: 'vault:createNote', args: ['personal/a.md'], logged: ['personal/a.md'] },
+    { channel: 'vault:createFolder', args: ['personal/a'], logged: ['personal/a'] },
+    { channel: 'vault:trash', args: ['personal/a.md'], logged: ['personal/a.md'] },
+    { channel: 'vault:rename', args: ['personal/a.md', 'personal/b.md'], logged: ['personal/a.md', 'personal/b.md'] },
+    { channel: 'vault:renameFolder', args: ['personal/a', 'personal/b'], logged: ['personal/a', 'personal/b'] },
+    { channel: 'vault:duplicate', args: ['personal/a.md'], logged: ['personal/a.md'] },
+    { channel: 'vault:openInObsidian', args: ['personal/a.md'], logged: ['personal/a.md'] },
+  ])('$channel rejects and logs when the vaults cannot be read', async ({ channel, args, logged }) => {
     // given
-    const vaultDir = null;
+    const error = "reading vaults: anchorhold is not installed or not on Maple's PATH";
+    currentVaults.mockRejectedValue(new Error(error));
     // when
-    const got = invoke(vaultDir, channel, ...args);
+    const got = invoke(channel, ...args);
     // then
-    await expect(got).rejects.toThrow('reading vault: no vaultDir in config');
-    expect(logger.warn).toHaveBeenCalledWith('vault', 'failed', {
-      operation: channel,
-      args: logged,
-      error: 'reading vault: no vaultDir in config',
-    });
+    await expect(got).rejects.toThrow(error);
+    expect(logger.warn).toHaveBeenCalledWith('vault', 'failed', { operation: channel, args: logged, error });
   });
 
-  test('vault:createNote creates the note in the configured dir', async () => {
+  test.each([
+    { channel: 'vault:read', args: ['Inbox.md'] },
+    { channel: 'vault:write', args: ['Inbox.md', 'x'] },
+    { channel: 'vault:createNote', args: ['Inbox.md'] },
+    { channel: 'vault:trash', args: ['Inbox.md'] },
+    { channel: 'vault:rename', args: ['Inbox.md', 'personal/b.md'] },
+    { channel: 'vault:duplicate', args: ['Inbox.md'] },
+    { channel: 'vault:openInObsidian', args: ['Inbox.md'] },
+  ])('$channel rejects a path that names no vault', async ({ channel, args }) => {
+    // given
+    // when
+    const got = invoke(channel, ...args);
+    // then
+    await expect(got).rejects.toThrow('reading vault: Inbox.md names no vault');
+  });
+
+  test.each([
+    { channel: 'vault:read', args: ['gone/a.md'] },
+    { channel: 'vault:write', args: ['gone/a.md', 'x'] },
+    { channel: 'vault:createFolder', args: ['gone/a'] },
+    { channel: 'vault:trash', args: ['gone/a.md'] },
+    { channel: 'vault:duplicate', args: ['gone/a.md'] },
+  ])('$channel rejects a vault anchorhold does not list', async ({ channel, args }) => {
+    // given
+    // when
+    const got = invoke(channel, ...args);
+    // then
+    await expect(got).rejects.toThrow('reading vault: no vault named gone');
+  });
+
+  test('vault:createNote creates the note in the vault its path names', async () => {
     // given
     createNote.mockResolvedValue(undefined);
     // when
-    await invoke('/vault', 'vault:createNote', 'Projects/Plan.md');
+    await invoke('vault:createNote', 'personal/Projects/Plan.md');
     // then
-    expect(createNote).toHaveBeenCalledWith('/vault', 'Projects/Plan.md');
+    expect(createNote).toHaveBeenCalledWith('/v/personal', 'Projects/Plan.md');
   });
 
-  test('vault:createFolder creates the folder in the configured dir', async () => {
+  test('vault:createFolder creates the folder in the vault its path names', async () => {
     // given
     createFolder.mockResolvedValue(undefined);
     // when
-    await invoke('/vault', 'vault:createFolder', 'Projects/Ideas');
+    await invoke('vault:createFolder', 'infra/Projects/Ideas');
     // then
-    expect(createFolder).toHaveBeenCalledWith('/vault', 'Projects/Ideas');
+    expect(createFolder).toHaveBeenCalledWith('/v/infra', 'Projects/Ideas');
   });
 
   test('vault:trash moves the note to the system trash', async () => {
     // given
     trashItem.mockResolvedValue(undefined);
-    trashNote.mockImplementation((_dir: string, path: string, trash: (full: string) => Promise<void>) =>
-      trash(`/vault/${path}`),
+    trashNote.mockImplementation((dir: string, path: string, trash: (full: string) => Promise<void>) =>
+      trash(`${dir}/${path}`),
     );
     // when
-    await invoke('/vault', 'vault:trash', 'Inbox.md');
+    await invoke('vault:trash', 'personal/Inbox.md');
     // then
-    expect(trashNote).toHaveBeenCalledWith('/vault', 'Inbox.md', expect.any(Function));
-    expect(trashItem).toHaveBeenCalledWith('/vault/Inbox.md');
+    expect(trashNote).toHaveBeenCalledWith('/v/personal', 'Inbox.md', expect.any(Function));
+    expect(trashItem).toHaveBeenCalledWith('/v/personal/Inbox.md');
   });
 
   test('vault:read rejects a path longer than 4096', () => {
     // given
     const path = 'a'.repeat(4097);
     // when
-    const got = () => invoke('/vault', 'vault:read', path);
+    const got = () => invoke('vault:read', path);
     // then
     expect(got).toThrow('handling vault:read: arguments are invalid');
     expect(readNote).not.toHaveBeenCalled();
   });
 
-  test('vault:rename renames the note in the configured dir', async () => {
+  test('vault:rename renames the note in the vault its path names', async () => {
     // given
     renameNote.mockResolvedValue(undefined);
     // when
-    await invoke('/vault', 'vault:rename', 'Inbox.md', 'Projects/Inbox.md');
+    await invoke('vault:rename', 'personal/Inbox.md', 'personal/Projects/Inbox.md');
     // then
-    expect(renameNote).toHaveBeenCalledWith('/vault', 'Inbox.md', 'Projects/Inbox.md');
+    expect(renameNote).toHaveBeenCalledWith('/v/personal', 'Inbox.md', 'Projects/Inbox.md');
   });
 
-  test('vault:renameFolder renames the folder in the configured dir', async () => {
+  test('vault:rename rejects a move between vaults', async () => {
+    // given
+    // when
+    const got = invoke('vault:rename', 'personal/Inbox.md', 'infra/Inbox.md');
+    // then
+    await expect(got).rejects.toThrow('renaming note: notes cannot move between vaults');
+    expect(renameNote).not.toHaveBeenCalled();
+  });
+
+  test('vault:renameFolder renames the folder in the vault its path names', async () => {
     // given
     renameFolder.mockResolvedValue(undefined);
     // when
-    await invoke('/vault', 'vault:renameFolder', 'Projects/Maple', 'Maple');
+    await invoke('vault:renameFolder', 'personal/Projects/Maple', 'personal/Maple');
     // then
-    expect(renameFolder).toHaveBeenCalledWith('/vault', 'Projects/Maple', 'Maple');
+    expect(renameFolder).toHaveBeenCalledWith('/v/personal', 'Projects/Maple', 'Maple');
   });
 
-  test('vault:duplicate returns the path of the copy', async () => {
+  test('vault:renameFolder rejects a move between vaults', async () => {
+    // given
+    // when
+    const got = invoke('vault:renameFolder', 'personal/Projects', 'infra/Projects');
+    // then
+    await expect(got).rejects.toThrow('renaming folder: folders cannot move between vaults');
+    expect(renameFolder).not.toHaveBeenCalled();
+  });
+
+  test('vault:duplicate returns the copy path under its vault', async () => {
     // given
     duplicateNote.mockResolvedValue('Inbox 1.md');
     // when
-    const got = await invoke('/vault', 'vault:duplicate', 'Inbox.md');
+    const got = await invoke('vault:duplicate', 'infra/Inbox.md');
     // then
-    expect(got).toBe('Inbox 1.md');
-    expect(duplicateNote).toHaveBeenCalledWith('/vault', 'Inbox.md');
+    expect(got).toBe('infra/Inbox 1.md');
+    expect(duplicateNote).toHaveBeenCalledWith('/v/infra', 'Inbox.md');
   });
 
   test('vault:openInObsidian opens the note in Obsidian', async () => {
@@ -343,9 +449,9 @@ describe('registerVault', () => {
       open(obsidianUri(`${dir}/${path}`)),
     );
     // when
-    await invoke('/x/vault', 'vault:openInObsidian', 'Projects/Maple/Spike.md');
+    await invoke('vault:openInObsidian', 'personal/Projects/Maple/Spike.md');
     // then
-    expect(openInObsidian).toHaveBeenCalledWith('/x/vault', 'Projects/Maple/Spike.md', expect.any(Function));
-    expect(openExternal).toHaveBeenCalledWith('obsidian://open?path=%2Fx%2Fvault%2FProjects%2FMaple%2FSpike.md');
+    expect(openInObsidian).toHaveBeenCalledWith('/v/personal', 'Projects/Maple/Spike.md', expect.any(Function));
+    expect(openExternal).toHaveBeenCalledWith('obsidian://open?path=%2Fv%2Fpersonal%2FProjects%2FMaple%2FSpike.md');
   });
 });

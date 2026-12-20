@@ -73,7 +73,7 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     if (!project) {
       throw new Error(`starting session: unknown project ${tab.projectKey}`);
     }
-    const cwd = this.cwd(tab, project, config.vaultDir);
+    const cwd = this.cwd(tab, project);
     const hooks = this.deps.hooks;
     if (hooks) {
       writeHooksFile(hooks.file, [hooks.reviewsDir], hooks.events, config.worktreesDir);
@@ -186,7 +186,7 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     }
   }
 
-  private cwd(tab: TabState, project: ProjectConfig, vaultDir: string | null): string {
+  private cwd(tab: TabState, project: ProjectConfig): string {
     if (tab.kind === 'beta') {
       return betaPaths(this.deps.config().worktreesDir, this.deps.home).cwd;
     }
@@ -199,10 +199,11 @@ export class ClaudeProcesses extends EventEmitter<Events> {
     if (this.deps.hooks === null) {
       return this.deps.home;
     }
-    if (vaultDir === null) {
-      throw new Error('starting session: no vaultDir in config');
+    try {
+      return this.deps.saveVaultDir();
+    } catch (err) {
+      throw new Error(`starting session: ${errorText(err)}`);
     }
-    return vaultDir;
   }
 
   private live(tabId: string): Process | undefined {

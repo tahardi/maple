@@ -3,9 +3,11 @@ import type { TabState } from '@shared/types/tabs/tabState';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
-import { FAKE_CONFIG, fakeMaple } from '@renderer/testing/fakeMaple';
+import type { VaultNote } from '@shared/types/files/vaultNote';
+import type { VaultInfo } from '@shared/types/vault/vaultInfo';
+import type { VaultListing } from '@shared/types/vault/vaultListing';
+import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { VaultTab } from './VaultTab';
-import styles from './VaultTab.module.css';
 
 vi.mock('@renderer/card/viewer/editor/monacoSetup', () => ({}));
 
@@ -34,12 +36,14 @@ function fakeVault(vault: Partial<MapleApi['vault']> = {}) {
   const changed: { value: () => void } = { value: () => undefined };
   const read = vi.fn(() => Promise.resolve('## Findings'));
   const before = vi.fn(() => Promise.resolve('## Draft\n'));
-  const written = vi.fn(() => Promise.resolve(['Inbox.md']));
+  const written = vi.fn(() => Promise.resolve(['personal/Inbox.md']));
   const list = vi.fn(() =>
-    Promise.resolve([
-      { path: 'Inbox.md', modifiedAt: now },
-      { path: 'Projects/Maple/Spike.md', modifiedAt: now },
-    ]),
+    Promise.resolve(
+      listing([
+        { path: 'personal/Inbox.md', modifiedAt: now },
+        { path: 'personal/Projects/Maple/Spike.md', modifiedAt: now },
+      ]),
+    ),
   );
   fakeMaple({
     vault: {
@@ -57,10 +61,17 @@ function fakeVault(vault: Partial<MapleApi['vault']> = {}) {
   return { read, before, written, list, changed };
 }
 
-function withVaultDir() {
-  useMaple.setState({
-    config: { ...FAKE_CONFIG, data: FAKE_CONFIG.data && { ...FAKE_CONFIG.data, vaultDir: '/home/bear/notes' } },
-  });
+const VAULTS = [
+  { name: 'personal', shared: false, save: true },
+  { name: 'tech', shared: true, save: false },
+];
+
+function listing(notes: VaultNote[], vaults: VaultInfo[] = VAULTS): VaultListing {
+  return { vaults, notes };
+}
+
+async function openVault() {
+  await userEvent.click(await screen.findByText('personal'));
 }
 
 function row(name: string) {
@@ -94,32 +105,12 @@ describe('VaultTab', () => {
     vi.unstubAllGlobals();
   });
 
-  test('heads the tree with the vault folder name and its full path on hover', () => {
-    // given
-    useMaple.setState({
-      config: { ...FAKE_CONFIG, data: FAKE_CONFIG.data && { ...FAKE_CONFIG.data, vaultDir: '/home/bear/notes/' } },
-    });
-    fakeVault();
-    // when
-    render(<VaultTab tab={vaultTab} />);
-    // then
-    expect(screen.getByRole('heading', { name: 'notes' })).toHaveAttribute('title', '/home/bear/notes/');
-  });
-
-  test('shows no vault name heading when no vault folder is set', () => {
-    // given
-    fakeVault();
-    // when
-    render(<VaultTab tab={vaultTab} />);
-    // then
-    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
-  });
-
   test('shows the top level of the vault with folders closed', async () => {
     // given
     fakeVault();
     // when
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     // then
     expect(await screen.findByText('Projects')).toBeInTheDocument();
     expect(screen.getByText('Projects').parentElement).toHaveAttribute('aria-expanded', 'false');
@@ -129,10 +120,78 @@ describe('VaultTab', () => {
     expect(screen.queryByRole('button', { name: /^Changed/ })).not.toBeInTheDocument();
   });
 
+  test('shows each vault as a top-level folder, even an empty one', async () => {
+    // given
+    fakeVault();
+    // when
+    render(<VaultTab tab={vaultTab} />);
+    // then
+    expect(await screen.findByText('personal')).toBeInTheDocument();
+    expect(screen.getByText('tech')).toBeInTheDocument();
+    expect(screen.queryByText('Inbox.md')).not.toBeInTheDocument();
+  });
+
+  test('marks a shared vault folder with a Shared badge', async () => {
+    // given
+    fakeVault();
+    // when
+    render(<VaultTab tab={vaultTab} />);
+    // then
+    expect(await screen.findByText('Shared')).toBeInTheDocument();
+    expect(row('tech')).toHaveTextContent('techShared');
+    expect(row('personal')).not.toHaveTextContent('Shared');
+  });
+
+  test('shows why the vaults cannot be read', async () => {
+    // given
+    const list = vi.fn(() =>
+      Promise.reject(new Error("reading vaults: anchorhold is not installed or not on Maple's PATH")),
+    );
+    fakeVault({ list });
+    // when
+    render(<VaultTab tab={vaultTab} />);
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "reading vaults: anchorhold is not installed or not on Maple's PATH",
+    );
+  });
+
+  test('a whole vault cannot be dragged and says why', async () => {
+    // given
+    const renameFolder = vi.fn(() => Promise.resolve());
+    fakeVault({ renameFolder });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('tech');
+    // when
+    const started = fireEvent.dragStart(row('personal'));
+    // then
+    expect(started).toBe(false);
+    expect(await screen.findByRole('alert')).toHaveTextContent('moving folder: a whole vault cannot move');
+    expect(renameFolder).not.toHaveBeenCalled();
+  });
+
+  test('creating a note with no folder picked and no private vault says why', async () => {
+    // given
+    const createNote = vi.fn(() => Promise.resolve());
+    const list = vi.fn(() => Promise.resolve(listing([], [{ name: 'tech', shared: true, save: false }])));
+    fakeVault({ createNote, list });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('tech');
+    await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
+    // when
+    await userEvent.keyboard('Plan{Enter}');
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'creating note: anchorhold lists no private vault, so pick a vault folder first',
+    );
+    expect(createNote).not.toHaveBeenCalled();
+  });
+
   test('opens a note with no Changes button, ready to edit', async () => {
     // given
     const { before } = fakeVault();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     // when
     await userEvent.click(await screen.findByText('Inbox.md'));
     // then
@@ -145,24 +204,28 @@ describe('VaultTab', () => {
     // given
     const { read } = fakeVault();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByText('Maple'));
     // when
     await userEvent.click(screen.getByText('Spike.md'));
     // then
     expect(await screen.findByRole('heading', { name: 'Findings' })).toBeInTheDocument();
-    expect(read).toHaveBeenCalledWith('Projects/Maple/Spike.md');
+    expect(read).toHaveBeenCalledWith('personal/Projects/Maple/Spike.md');
   });
 
   test('the tree updates when the vault changes', async () => {
     // given
     const { list, changed } = fakeVault();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Inbox.md');
-    list.mockResolvedValue([
-      { path: 'Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
-      { path: 'New.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
-    ]);
+    list.mockResolvedValue(
+      listing([
+        { path: 'personal/Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+        { path: 'personal/New.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+      ]),
+    );
     // when
     act(() => {
       changed.value();
@@ -175,12 +238,13 @@ describe('VaultTab', () => {
     // given
     fakeVault();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByText('Maple'));
     await userEvent.click(screen.getByText('Spike.md'));
     await userEvent.click(screen.getByText('Inbox.md'));
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Close vault:Inbox.md' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close vault:personal/Inbox.md' }));
     // then
     expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual(['Spike.md']);
     expect(screen.getByRole('tab', { name: 'Spike.md' })).toHaveAttribute('aria-selected', 'true');
@@ -190,6 +254,7 @@ describe('VaultTab', () => {
     // given
     fakeVault();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByText('Maple'));
     await userEvent.click(screen.getByText('Spike.md'));
@@ -206,6 +271,7 @@ describe('VaultTab', () => {
     // given
     fakeVault();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Inbox.md'));
     // when
     fireEvent.contextMenu(screen.getByRole('tab', { name: 'Inbox.md' }));
@@ -252,13 +318,14 @@ describe('VaultTab', () => {
     const createNote = vi.fn(() => Promise.resolve());
     const { list } = fakeVault({ createNote });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
-    list.mockResolvedValue([{ path: 'Projects/Plan.md', modifiedAt: '2026-10-23T12:00:00.000Z' }]);
+    list.mockResolvedValue(listing([{ path: 'personal/Projects/Plan.md', modifiedAt: '2026-10-23T12:00:00.000Z' }]));
     // when
     await userEvent.keyboard('Plan{Enter}');
     // then
-    expect(createNote).toHaveBeenCalledWith('Projects/Plan.md');
+    expect(createNote).toHaveBeenCalledWith('personal/Projects/Plan.md');
     expect(await screen.findByTestId('editor')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Plan.md' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('textbox', { name: 'New note name' })).not.toBeInTheDocument();
@@ -269,6 +336,7 @@ describe('VaultTab', () => {
     const createNote = vi.fn(() => Promise.resolve());
     fakeVault({ createNote });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Inbox.md');
     await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
     // when
@@ -283,12 +351,13 @@ describe('VaultTab', () => {
     const createFolder = vi.fn(() => Promise.resolve());
     fakeVault({ createFolder });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByRole('button', { name: '+ Folder' }));
     // when
     await userEvent.keyboard('Ideas{Enter}');
     // then
-    expect(createFolder).toHaveBeenCalledWith('Projects/Ideas');
+    expect(createFolder).toHaveBeenCalledWith('personal/Projects/Ideas');
     expect(await screen.findByText('Ideas')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'New folder name' })).not.toBeInTheDocument();
   });
@@ -297,18 +366,21 @@ describe('VaultTab', () => {
     // given
     const { list } = fakeVault();
     const trash = vi.fn(() => {
-      list.mockResolvedValue([{ path: 'Projects/Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' }]);
+      list.mockResolvedValue(
+        listing([{ path: 'personal/Projects/Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' }]),
+      );
       return Promise.resolve();
     });
     fakeVault({ trash, list });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Inbox.md'));
     expect(screen.getByRole('tab', { name: 'Inbox.md' })).toBeInTheDocument();
     // when
     fireEvent.contextMenu(screen.getByText('Inbox.md', { selector: 'li span' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Move to trash' }));
     // then
-    expect(trash).toHaveBeenCalledWith('Inbox.md');
+    expect(trash).toHaveBeenCalledWith('personal/Inbox.md');
     await waitFor(() => {
       expect(screen.queryByText('Inbox.md')).not.toBeInTheDocument();
     });
@@ -321,6 +393,7 @@ describe('VaultTab', () => {
     const trash = vi.fn(() => Promise.reject(new Error('trashing note: path is outside the vault')));
     fakeVault({ trash });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     // when
     fireEvent.contextMenu(await screen.findByText('Inbox.md'));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Move to trash' }));
@@ -334,6 +407,7 @@ describe('VaultTab', () => {
     const createNote = vi.fn(() => Promise.reject(new Error('creating note: a note with that name already exists')));
     fakeVault({ createNote });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Inbox.md');
     await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
     await userEvent.keyboard('Inbox{Enter}');
@@ -350,8 +424,9 @@ describe('VaultTab', () => {
   test('Move to trash is disabled while the note has unsaved edits', async () => {
     // given
     fakeVault();
-    useMaple.getState().setDraft('v1', 'vault:Inbox.md', { text: '# Edited', disk: '# Inbox' });
+    useMaple.getState().setDraft('v1', 'vault:personal/Inbox.md', { text: '# Edited', disk: '# Inbox' });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     // when
     fireEvent.contextMenu(await screen.findByText('Inbox.md'));
     // then
@@ -361,13 +436,14 @@ describe('VaultTab', () => {
   });
 
   test.each([
-    { name: 'adds .md to a name without it', typed: 'Plan', made: 'Projects/Maple/Plan.md' },
-    { name: 'keeps a name that already ends in .md', typed: 'Plan.md', made: 'Projects/Maple/Plan.md' },
+    { name: 'adds .md to a name without it', typed: 'Plan', made: 'personal/Projects/Maple/Plan.md' },
+    { name: 'keeps a name that already ends in .md', typed: 'Plan.md', made: 'personal/Projects/Maple/Plan.md' },
   ])('+ Note after clicking a note creates in its folder and $name', async ({ typed, made }) => {
     // given
     const createNote = vi.fn(() => Promise.resolve());
     fakeVault({ createNote });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByText('Maple'));
     await userEvent.click(screen.getByText('Spike.md', { selector: 'li span' }));
@@ -383,33 +459,35 @@ describe('VaultTab', () => {
     const createNote = vi.fn(() => Promise.reject(new Error('creating note: a note with that name already exists')));
     fakeVault({ createNote });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Inbox.md');
     await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
     // when
     await userEvent.keyboard('Inbox{Enter}');
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent('creating note: a note with that name already exists');
-    expect(createNote).toHaveBeenCalledWith('Inbox.md');
+    expect(createNote).toHaveBeenCalledWith('personal/Inbox.md');
   });
 
-  test('says new items go in the vault root until a folder is clicked', async () => {
+  test('says new items go in the default save vault until a folder is clicked', async () => {
     // given
     fakeVault();
     // when
     render(<VaultTab tab={vaultTab} />);
     // then
-    expect(await screen.findByText('New items go in the vault root')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Use vault root' })).not.toBeInTheDocument();
+    expect(await screen.findByText('New items go in personal')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Use default vault' })).not.toBeInTheDocument();
   });
 
   test('clicking a folder highlights it and names it as where new items go', async () => {
     // given
     fakeVault();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     // when
     await userEvent.click(await screen.findByText('Projects'));
     // then
-    expect(screen.getByText('New items go in Projects')).toBeInTheDocument();
+    expect(screen.getByText('New items go in personal/Projects')).toBeInTheDocument();
     expect(screen.getByText('Projects').parentElement).toHaveAttribute('aria-current', 'location');
   });
 
@@ -417,37 +495,40 @@ describe('VaultTab', () => {
     // given
     fakeVault();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByText('Maple'));
     // when
     await userEvent.click(screen.getByText('Spike.md', { selector: 'li span' }));
     // then
-    expect(screen.getByText('New items go in Projects/Maple')).toBeInTheDocument();
+    expect(screen.getByText('New items go in personal/Projects/Maple')).toBeInTheDocument();
     expect(screen.getByText('Maple').parentElement).toHaveAttribute('aria-current', 'location');
   });
 
-  test('Use vault root moves the target back to the vault root', async () => {
+  test('Use default vault moves the target back to the default save vault', async () => {
     // given
     const createNote = vi.fn(() => Promise.resolve());
     fakeVault({ createNote });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Use vault root' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Use default vault' }));
     await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
     await userEvent.keyboard('Plan{Enter}');
     // then
     expect(screen.getByText('Projects').parentElement).not.toHaveAttribute('aria-current');
-    expect(createNote).toHaveBeenCalledWith('Plan.md');
+    expect(createNote).toHaveBeenCalledWith('personal/Plan.md');
   });
 
   test.each([
-    { button: '+ Note', placeholder: 'Note name in Projects' },
-    { button: '+ Folder', placeholder: 'Folder name in Projects' },
+    { button: '+ Note', placeholder: 'Note name in personal/Projects' },
+    { button: '+ Folder', placeholder: 'Folder name in personal/Projects' },
   ])('$button names the target folder in the name box', async ({ button, placeholder }) => {
     // given
     fakeVault();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     // when
     await userEvent.click(screen.getByRole('button', { name: button }));
@@ -459,22 +540,23 @@ describe('VaultTab', () => {
     // given
     const { list } = fakeVault();
     const rename = vi.fn(() => {
-      list.mockResolvedValue([{ path: 'Ideas.md', modifiedAt: '2026-10-23T12:00:00.000Z' }]);
+      list.mockResolvedValue(listing([{ path: 'personal/Ideas.md', modifiedAt: '2026-10-23T12:00:00.000Z' }]));
       return Promise.resolve();
     });
     fakeVault({ rename, list });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Inbox.md'));
     fireEvent.contextMenu(screen.getByText('Inbox.md', { selector: 'li span' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
-    await userEvent.clear(screen.getByRole('textbox', { name: 'New name for Inbox.md' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'New name for personal/Inbox.md' }));
     // when
     await userEvent.keyboard('Ideas{Enter}');
     // then
-    expect(rename).toHaveBeenCalledWith('Inbox.md', 'Ideas.md');
+    expect(rename).toHaveBeenCalledWith('personal/Inbox.md', 'personal/Ideas.md');
     expect(await screen.findByRole('tab', { name: 'Ideas.md' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Inbox.md' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: 'New name for Inbox.md' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'New name for personal/Inbox.md' })).not.toBeInTheDocument();
   });
 
   test('shows why renaming a note failed and keeps the rename box', async () => {
@@ -482,25 +564,27 @@ describe('VaultTab', () => {
     const rename = vi.fn(() => Promise.reject(new Error('renaming note: a note with that name already exists')));
     fakeVault({ rename });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     fireEvent.contextMenu(await screen.findByText('Inbox.md'));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
-    await userEvent.clear(screen.getByRole('textbox', { name: 'New name for Inbox.md' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'New name for personal/Inbox.md' }));
     // when
     await userEvent.keyboard('Taken{Enter}');
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent('renaming note: a note with that name already exists');
-    expect(screen.getByRole('textbox', { name: 'New name for Inbox.md' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'New name for personal/Inbox.md' })).toBeInTheDocument();
   });
 
   test('F2 on the tree starts renaming the active note', async () => {
     // given
     fakeVault();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Inbox.md'));
     // when
     await userEvent.keyboard('{F2}');
     // then
-    expect(screen.getByRole('textbox', { name: 'New name for Inbox.md' })).toHaveValue('Inbox');
+    expect(screen.getByRole('textbox', { name: 'New name for personal/Inbox.md' })).toHaveValue('Inbox');
   });
 
   test('Delete on the tree moves the active note to the trash', async () => {
@@ -508,11 +592,12 @@ describe('VaultTab', () => {
     const trash = vi.fn(() => Promise.resolve());
     fakeVault({ trash });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Inbox.md'));
     // when
     await userEvent.keyboard('{Delete}');
     // then
-    expect(trash).toHaveBeenCalledWith('Inbox.md');
+    expect(trash).toHaveBeenCalledWith('personal/Inbox.md');
   });
 
   test('Delete in a name box does not trash the active note', async () => {
@@ -520,6 +605,7 @@ describe('VaultTab', () => {
     const trash = vi.fn(() => Promise.resolve());
     fakeVault({ trash });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Inbox.md'));
     await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
     // when
@@ -530,14 +616,15 @@ describe('VaultTab', () => {
 
   test('Duplicate opens the copy', async () => {
     // given
-    const duplicate = vi.fn(() => Promise.resolve('Inbox 1.md'));
+    const duplicate = vi.fn(() => Promise.resolve('personal/Inbox 1.md'));
     fakeVault({ duplicate });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     // when
     fireEvent.contextMenu(await screen.findByText('Inbox.md'));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
     // then
-    expect(duplicate).toHaveBeenCalledWith('Inbox.md');
+    expect(duplicate).toHaveBeenCalledWith('personal/Inbox.md');
     expect(await screen.findByRole('tab', { name: 'Inbox 1.md' })).toBeInTheDocument();
   });
 
@@ -546,6 +633,7 @@ describe('VaultTab', () => {
     fakeVault();
     const user = userEvent.setup();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await user.click(await screen.findByText('Projects'));
     await user.click(screen.getByText('Maple'));
     // when
@@ -553,7 +641,7 @@ describe('VaultTab', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Copy path' }));
     // then
     await waitFor(async () => {
-      expect(await navigator.clipboard.readText()).toBe('Projects/Maple/Spike.md');
+      expect(await navigator.clipboard.readText()).toBe('personal/Projects/Maple/Spike.md');
     });
   });
 
@@ -562,11 +650,12 @@ describe('VaultTab', () => {
     const openInObsidian = vi.fn(() => Promise.resolve());
     fakeVault({ openInObsidian });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     // when
     fireEvent.contextMenu(await screen.findByText('Inbox.md'));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Open in Obsidian' }));
     // then
-    expect(openInObsidian).toHaveBeenCalledWith('Inbox.md');
+    expect(openInObsidian).toHaveBeenCalledWith('personal/Inbox.md');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
@@ -577,14 +666,15 @@ describe('VaultTab', () => {
     // given
     const trash = vi.fn(() => Promise.resolve());
     fakeVault({ trash });
-    useMaple.getState().setDraft('v1', 'vault:Inbox.md', { text: '# Edited', disk: '# Inbox' });
+    useMaple.getState().setDraft('v1', 'vault:personal/Inbox.md', { text: '# Edited', disk: '# Inbox' });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Inbox.md'));
     // when
     await userEvent.keyboard(`{${key}}`);
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent(notice);
-    expect(screen.queryByRole('textbox', { name: 'New name for Inbox.md' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'New name for personal/Inbox.md' })).not.toBeInTheDocument();
     expect(trash).not.toHaveBeenCalled();
   });
 
@@ -593,6 +683,7 @@ describe('VaultTab', () => {
     const trash = vi.fn(() => Promise.resolve());
     fakeVault({ trash });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Inbox.md');
     // when
     fireEvent.keyDown(screen.getByTestId('tree-slot'), { key });
@@ -607,13 +698,15 @@ describe('VaultTab', () => {
     const rename = vi.fn(() => Promise.resolve());
     fakeVault({ rename });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     fireEvent.contextMenu(await screen.findByText('Inbox.md'));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    await userEvent.click(screen.getByRole('textbox', { name: 'New name for personal/Inbox.md' }));
     // when
     await userEvent.keyboard('{Enter}');
     // then
     expect(rename).not.toHaveBeenCalled();
-    expect(screen.queryByRole('textbox', { name: 'New name for Inbox.md' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'New name for personal/Inbox.md' })).not.toBeInTheDocument();
   });
 
   test('shows why duplicating a note failed', async () => {
@@ -621,6 +714,7 @@ describe('VaultTab', () => {
     const duplicate = vi.fn(() => Promise.reject(new Error('duplicating note: path is outside the vault')));
     fakeVault({ duplicate });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     // when
     fireEvent.contextMenu(await screen.findByText('Inbox.md'));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
@@ -632,66 +726,62 @@ describe('VaultTab', () => {
     // given
     fakeVault();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     fireEvent.contextMenu(await screen.findByText('Inbox.md'));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
     // when
     await userEvent.click(screen.getByRole('button', { name: button }));
     // then
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
-    expect(screen.queryByRole('textbox', { name: 'New name for Inbox.md' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'New name for personal/Inbox.md' })).not.toBeInTheDocument();
   });
 
   test('dragging a note onto a folder moves it there and its open tab follows', async () => {
     // given
     const { list, read } = fakeVault();
     const rename = vi.fn(() => {
-      list.mockResolvedValue([
-        { path: 'Projects/Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
-        { path: 'Projects/Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
-      ]);
+      list.mockResolvedValue(
+        listing([
+          { path: 'personal/Projects/Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+          { path: 'personal/Projects/Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+        ]),
+      );
       return Promise.resolve();
     });
     fakeVault({ rename, list, read });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByText('Inbox.md'));
     // when
     dragOnto('Inbox.md', row('Projects'));
     // then
-    expect(rename).toHaveBeenCalledWith('Inbox.md', 'Projects/Inbox.md');
+    expect(rename).toHaveBeenCalledWith('personal/Inbox.md', 'personal/Projects/Inbox.md');
     await waitFor(() => {
-      expect(read).toHaveBeenCalledWith('Projects/Inbox.md');
+      expect(read).toHaveBeenCalledWith('personal/Projects/Inbox.md');
     });
     expect(screen.getByRole('tab', { name: 'Inbox.md' })).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => {
       const tree = row('Projects').parentElement;
-      expect(Array.from(tree?.children ?? [], (li) => li.textContent)).toEqual(['Projects', 'Maple', 'Inbox.md']);
+      expect(Array.from(tree?.children ?? [], (li) => li.textContent)).toEqual([
+        'personal',
+        'Projects',
+        'Maple',
+        'Inbox.md',
+        'techShared',
+      ]);
     });
-  });
-
-  test('dropping a note on the vault name moves it to the root', async () => {
-    // given
-    withVaultDir();
-    const rename = vi.fn(() => Promise.resolve());
-    fakeVault({ rename });
-    render(<VaultTab tab={vaultTab} />);
-    await userEvent.click(await screen.findByText('Projects'));
-    await userEvent.click(screen.getByText('Maple'));
-    // when
-    dragOnto('Spike.md', screen.getByRole('heading', { name: 'notes' }));
-    // then
-    expect(rename).toHaveBeenCalledWith('Projects/Maple/Spike.md', 'Spike.md');
   });
 
   test('dropping a note on its own folder does nothing', async () => {
     // given
-    withVaultDir();
     const rename = vi.fn(() => Promise.resolve());
     fakeVault({ rename });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Inbox.md');
     // when
-    dragOnto('Inbox.md', screen.getByRole('heading', { name: 'notes' }));
+    dragOnto('Inbox.md', row('personal'));
     // then
     expect(rename).not.toHaveBeenCalled();
   });
@@ -700,8 +790,9 @@ describe('VaultTab', () => {
     // given
     const rename = vi.fn(() => Promise.resolve());
     fakeVault({ rename });
-    useMaple.getState().setDraft('v1', 'vault:Inbox.md', { text: '# Edited', disk: '# Inbox' });
+    useMaple.getState().setDraft('v1', 'vault:personal/Inbox.md', { text: '# Edited', disk: '# Inbox' });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Inbox.md');
     // when
     const started = fireEvent.dragStart(row('Inbox.md'));
@@ -713,11 +804,29 @@ describe('VaultTab', () => {
     expect(rename).not.toHaveBeenCalled();
   });
 
+  test('shows why a note cannot move to another vault and keeps it in place', async () => {
+    // given
+    const rename = vi.fn(() => Promise.reject(new Error('renaming note: notes cannot move between vaults')));
+    const { read } = fakeVault({ rename });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    await userEvent.click(await screen.findByText('Inbox.md'));
+    // when
+    dragOnto('Inbox.md', row('tech'));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('renaming note: notes cannot move between vaults');
+    expect(rename).toHaveBeenCalledWith('personal/Inbox.md', 'tech/Inbox.md');
+    expect(screen.getByText('Inbox.md', { selector: 'li span' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Inbox.md' })).toHaveAttribute('aria-selected', 'true');
+    expect(read).not.toHaveBeenCalledWith('tech/Inbox.md');
+  });
+
   test('shows why moving a note failed', async () => {
     // given
     const rename = vi.fn(() => Promise.reject(new Error('renaming note: a note with that name already exists')));
     fakeVault({ rename });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Inbox.md');
     // when
     dragOnto('Inbox.md', row('Projects'));
@@ -725,77 +834,48 @@ describe('VaultTab', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('renaming note: a note with that name already exists');
   });
 
-  test('the vault name is highlighted while a note is dragged over it', async () => {
-    // given
-    withVaultDir();
-    fakeVault();
-    render(<VaultTab tab={vaultTab} />);
-    await userEvent.click(await screen.findByText('Projects'));
-    await userEvent.click(screen.getByText('Maple'));
-    const heading = screen.getByRole('heading', { name: 'notes' });
-    fireEvent.dragStart(row('Spike.md'));
-    // when
-    fireEvent.dragOver(heading);
-    const over = heading.classList.contains(styles.over);
-    fireEvent.dragLeave(heading);
-    // then
-    expect(over).toBe(true);
-    expect(heading).not.toHaveClass(styles.over);
-  });
-
   test('a drag that ends without a drop is forgotten', async () => {
     // given
-    withVaultDir();
     const rename = vi.fn(() => Promise.resolve());
     fakeVault({ rename });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByText('Maple'));
-    const heading = screen.getByRole('heading', { name: 'notes' });
+    const target = row('Projects');
     fireEvent.dragStart(row('Spike.md'));
     fireEvent.dragEnd(row('Spike.md'));
     // when
-    fireEvent.dragOver(heading);
-    fireEvent.drop(heading);
+    fireEvent.dragOver(target);
+    fireEvent.drop(target);
     // then
     expect(rename).not.toHaveBeenCalled();
   });
 
-  test('the vault name stays plain when no note is dragged', async () => {
+  test('dragging a folder onto the top folder of its vault moves it and its open notes follow', async () => {
     // given
-    withVaultDir();
-    fakeVault();
-    render(<VaultTab tab={vaultTab} />);
-    await screen.findByText('Inbox.md');
-    const heading = screen.getByRole('heading', { name: 'notes' });
-    // when
-    fireEvent.dragOver(heading);
-    // then
-    expect(heading).not.toHaveClass(styles.over);
-  });
-
-  test('dragging a folder onto the vault name moves it and its open notes follow', async () => {
-    // given
-    withVaultDir();
     const { list, read } = fakeVault();
     const renameFolder = vi.fn(() => {
-      list.mockResolvedValue([
-        { path: 'Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
-        { path: 'Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
-      ]);
+      list.mockResolvedValue(
+        listing([
+          { path: 'personal/Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+          { path: 'personal/Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+        ]),
+      );
       return Promise.resolve();
     });
     fakeVault({ renameFolder, list, read });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByText('Maple'));
     await userEvent.click(screen.getByText('Spike.md'));
     // when
-    dragOnto('Maple', screen.getByRole('heading', { name: 'notes' }));
+    dragOnto('Maple', row('personal'));
     // then
-    expect(renameFolder).toHaveBeenCalledWith('Projects/Maple', 'Maple');
+    expect(renameFolder).toHaveBeenCalledWith('personal/Projects/Maple', 'personal/Maple');
     await waitFor(() => {
-      expect(read).toHaveBeenCalledWith('Maple/Spike.md');
+      expect(read).toHaveBeenCalledWith('personal/Maple/Spike.md');
     });
     expect(screen.getByRole('tab', { name: 'Spike.md' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -805,6 +885,7 @@ describe('VaultTab', () => {
     const renameFolder = vi.fn(() => Promise.resolve());
     fakeVault({ renameFolder });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Projects');
     await userEvent.click(screen.getByRole('button', { name: '+ Folder' }));
     await userEvent.keyboard('Archive{Enter}');
@@ -812,7 +893,7 @@ describe('VaultTab', () => {
     // when
     dragOnto('Archive', row('Projects'));
     // then
-    expect(renameFolder).toHaveBeenCalledWith('Archive', 'Projects/Archive');
+    expect(renameFolder).toHaveBeenCalledWith('personal/Archive', 'personal/Projects/Archive');
     await waitFor(() => {
       expect(screen.queryByText('Archive')).not.toBeInTheDocument();
     });
@@ -823,6 +904,7 @@ describe('VaultTab', () => {
     const renameFolder = vi.fn(() => Promise.resolve());
     fakeVault({ renameFolder });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     // when
     dragOnto('Maple', row('Projects'));
@@ -834,8 +916,11 @@ describe('VaultTab', () => {
     // given
     const renameFolder = vi.fn(() => Promise.resolve());
     fakeVault({ renameFolder });
-    useMaple.getState().setDraft('v1', 'vault:Projects/Maple/Spike.md', { text: '# Edited', disk: '## Findings' });
+    useMaple
+      .getState()
+      .setDraft('v1', 'vault:personal/Projects/Maple/Spike.md', { text: '# Edited', disk: '## Findings' });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Projects');
     // when
     const started = fireEvent.dragStart(row('Projects'));
@@ -849,43 +934,45 @@ describe('VaultTab', () => {
 
   test('moving the folder new items go in moves that target with it', async () => {
     // given
-    withVaultDir();
     const renameFolder = vi.fn(() => Promise.resolve());
     fakeVault({ renameFolder });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByText('Maple'));
     // when
-    dragOnto('Maple', screen.getByRole('heading', { name: 'notes' }));
+    dragOnto('Maple', row('personal'));
     // then
-    expect(await screen.findByText('New items go in Maple')).toBeInTheDocument();
+    expect(await screen.findByText('New items go in personal/Maple')).toBeInTheDocument();
   });
 
   test('a new note in edit mode stays in edit mode after its folder moves', async () => {
     // given
-    withVaultDir();
     const { list, read } = fakeVault();
     const renameFolder = vi.fn(() => {
-      list.mockResolvedValue([
-        { path: 'Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
-        { path: 'Maple/Idea.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
-        { path: 'Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
-      ]);
+      list.mockResolvedValue(
+        listing([
+          { path: 'personal/Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+          { path: 'personal/Maple/Idea.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+          { path: 'personal/Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+        ]),
+      );
       return Promise.resolve();
     });
     fakeVault({ renameFolder, list, read });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByText('Maple'));
     await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
     await userEvent.keyboard('Idea{Enter}');
     await screen.findByTestId('editor');
     // when
-    dragOnto('Maple', screen.getByRole('heading', { name: 'notes' }));
+    dragOnto('Maple', row('personal'));
     // then
-    expect(renameFolder).toHaveBeenCalledWith('Projects/Maple', 'Maple');
+    expect(renameFolder).toHaveBeenCalledWith('personal/Projects/Maple', 'personal/Maple');
     await waitFor(() => {
-      expect(read).toHaveBeenCalledWith('Maple/Idea.md');
+      expect(read).toHaveBeenCalledWith('personal/Maple/Idea.md');
     });
     await waitFor(() => {
       expect(screen.getByTestId('editor')).toBeInTheDocument();
@@ -897,8 +984,9 @@ describe('VaultTab', () => {
     // given
     const renameFolder = vi.fn(() => Promise.resolve());
     fakeVault({ renameFolder });
-    useMaple.getState().setDraft('v1', 'vault:Projects2/Note.md', { text: '# Edited', disk: '# Note' });
+    useMaple.getState().setDraft('v1', 'vault:personal/Projects2/Note.md', { text: '# Edited', disk: '# Note' });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Projects');
     // when
     const started = fireEvent.dragStart(row('Projects'));
@@ -912,6 +1000,7 @@ describe('VaultTab', () => {
     const renameFolder = vi.fn(() => Promise.reject(new Error('renaming folder: a folder cannot move inside itself')));
     fakeVault({ renameFolder });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     // when
     dragOnto('Projects', row('Maple'));
@@ -923,44 +1012,47 @@ describe('VaultTab', () => {
     // given
     const { list } = fakeVault();
     const rename = vi.fn(() => {
-      list.mockResolvedValue([{ path: 'Ideas.md', modifiedAt: '2026-10-23T12:00:00.000Z' }]);
+      list.mockResolvedValue(listing([{ path: 'personal/Ideas.md', modifiedAt: '2026-10-23T12:00:00.000Z' }]));
       return Promise.resolve();
     });
     fakeVault({ rename, list });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Inbox.md'));
     fireEvent.contextMenu(screen.getByText('Inbox.md', { selector: 'li span' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
-    await userEvent.clear(screen.getByRole('textbox', { name: 'New name for Inbox.md' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'New name for personal/Inbox.md' }));
     // when
     await userEvent.keyboard('Ideas{Enter}');
     // then
     await waitFor(() => {
-      expect(useMaple.getState().vaultMoves).toEqual([{ from: 'Inbox.md', to: 'Ideas.md' }]);
+      expect(useMaple.getState().vaultMoves).toEqual([{ from: 'personal/Inbox.md', to: 'personal/Ideas.md' }]);
     });
   });
 
   test('dragging a folder tells the other tabs where it went', async () => {
     // given
-    withVaultDir();
     const { list, read } = fakeVault();
     const renameFolder = vi.fn(() => {
-      list.mockResolvedValue([
-        { path: 'Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
-        { path: 'Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
-      ]);
+      list.mockResolvedValue(
+        listing([
+          { path: 'personal/Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+          { path: 'personal/Maple/Spike.md', modifiedAt: '2026-10-23T12:00:00.000Z' },
+        ]),
+      );
       return Promise.resolve();
     });
     fakeVault({ renameFolder, list, read });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     await userEvent.click(screen.getByText('Maple'));
     await userEvent.click(screen.getByText('Spike.md'));
     // when
-    dragOnto('Maple', screen.getByRole('heading', { name: 'notes' }));
+    dragOnto('Maple', row('personal'));
     // then
     await waitFor(() => {
-      expect(useMaple.getState().vaultMoves).toEqual([{ from: 'Projects/Maple', to: 'Maple' }]);
+      expect(useMaple.getState().vaultMoves).toEqual([{ from: 'personal/Projects/Maple', to: 'personal/Maple' }]);
     });
   });
 
@@ -968,8 +1060,9 @@ describe('VaultTab', () => {
     // given
     const rename = vi.fn(() => Promise.resolve());
     fakeVault({ rename });
-    useMaple.getState().setDraft('c1', 'vault:Inbox.md', { text: '# Edited', disk: '# Inbox' });
+    useMaple.getState().setDraft('c1', 'vault:personal/Inbox.md', { text: '# Edited', disk: '# Inbox' });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Inbox.md');
     // when
     const started = fireEvent.dragStart(row('Inbox.md'));
@@ -985,8 +1078,11 @@ describe('VaultTab', () => {
     // given
     const renameFolder = vi.fn(() => Promise.resolve());
     fakeVault({ renameFolder });
-    useMaple.getState().setDraft('c1', 'vault:Projects/Maple/Spike.md', { text: '# Edited', disk: '## Findings' });
+    useMaple
+      .getState()
+      .setDraft('c1', 'vault:personal/Projects/Maple/Spike.md', { text: '# Edited', disk: '## Findings' });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await screen.findByText('Projects');
     // when
     const started = fireEvent.dragStart(row('Projects'));
@@ -1001,8 +1097,9 @@ describe('VaultTab', () => {
   test('Rename and Move to trash are disabled while another tab has unsaved edits to the note', async () => {
     // given
     fakeVault();
-    useMaple.getState().setDraft('c1', 'vault:Inbox.md', { text: '# Edited', disk: '# Inbox' });
+    useMaple.getState().setDraft('c1', 'vault:personal/Inbox.md', { text: '# Edited', disk: '# Inbox' });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     // when
     fireEvent.contextMenu(await screen.findByText('Inbox.md'));
     // then
@@ -1020,14 +1117,15 @@ describe('VaultTab', () => {
     // given
     const trash = vi.fn(() => Promise.resolve());
     fakeVault({ trash });
-    useMaple.getState().setDraft('c1', 'vault:Inbox.md', { text: '# Edited', disk: '# Inbox' });
+    useMaple.getState().setDraft('c1', 'vault:personal/Inbox.md', { text: '# Edited', disk: '# Inbox' });
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Inbox.md'));
     // when
     await userEvent.keyboard(`{${key}}`);
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent(notice);
-    expect(screen.queryByRole('textbox', { name: 'New name for Inbox.md' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'New name for personal/Inbox.md' })).not.toBeInTheDocument();
     expect(trash).not.toHaveBeenCalled();
   });
 
@@ -1035,10 +1133,11 @@ describe('VaultTab', () => {
     // given
     fakeVault();
     render(<VaultTab tab={vaultTab} />);
+    await openVault();
     await userEvent.click(await screen.findByText('Inbox.md'));
     // when
     act(() => {
-      useMaple.getState().moveVault('Inbox.md', 'Ideas.md');
+      useMaple.getState().moveVault('personal/Inbox.md', 'personal/Ideas.md');
     });
     // then
     expect(await screen.findByRole('tab', { name: 'Ideas.md' })).toHaveAttribute('aria-selected', 'true');

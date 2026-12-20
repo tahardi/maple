@@ -12,7 +12,6 @@ import type { DesktopHooks } from '../hooks/desktopHooks';
 
 const config: MapleConfig = {
   worktreesDir: '/tmp/wts',
-  vaultDir: null,
   notifications: true,
   backgroundWaitMinutes: 15,
   eventKeepDays: 365,
@@ -50,7 +49,11 @@ const desktopHooks: DesktopHooks = {
   reviewsDir: '/tmp/maple/reviews',
 };
 
-function setup(current: MapleConfig = config, hooks: DesktopHooks | null = null) {
+function setup(
+  current: MapleConfig = config,
+  hooks: DesktopHooks | null = null,
+  saveVaultDir: () => string = () => '/tmp/vault',
+) {
   const ptys: FakePty[] = [];
   const spawnFn = fakeRunnerPty(ptys);
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -64,6 +67,7 @@ function setup(current: MapleConfig = config, hooks: DesktopHooks | null = null)
     runner: fakeRunner({ spawnPty: spawnFn }),
     home: '/home/dev',
     hooks,
+    saveVaultDir,
     logger,
   });
   return { processes, ptys, spawnFn, logger, endTmux, reconnect };
@@ -162,7 +166,7 @@ describe('ClaudeProcesses', () => {
     { kind: 'vault' as const, hooks: desktopHooks },
   ])('launch gives no MAPLE_FINDINGS_DIR to a $kind tab with hooks $hooks', ({ kind, hooks }) => {
     // given
-    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, hooks);
+    const { processes, ptys } = setup(config, hooks);
     // when
     processes.launch(tab(kind), { resume: false, prompt: null });
     // then
@@ -179,7 +183,7 @@ describe('ClaudeProcesses', () => {
     { kind: 'planner' as const, hooks: desktopHooks, want: undefined },
   ])('launch gives MAPLE_REVIEWS_DIR to a $kind tab with hooks $hooks: $want', ({ kind, hooks, want }) => {
     // given
-    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, hooks);
+    const { processes, ptys } = setup(config, hooks);
     // when
     processes.launch(tab(kind), { resume: false, prompt: null });
     // then
@@ -192,7 +196,7 @@ describe('ClaudeProcesses', () => {
     { hooks: desktopHooks, want: '/tmp/maple/hooks.jsonl' },
   ])('launch gives MAPLE_HOOKS_FILE to a session with hooks $hooks: $want', ({ hooks, want }) => {
     // given
-    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, hooks);
+    const { processes, ptys } = setup(config, hooks);
     // when
     processes.launch(tab('vault'), { resume: false, prompt: null });
     // then
@@ -204,7 +208,7 @@ describe('ClaudeProcesses', () => {
     'launch without hooks passes no settings flag: resume $resume',
     ({ resume }) => {
       // given
-      const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, null);
+      const { processes, ptys } = setup(config, null);
       // when
       processes.launch(tab('card'), { resume, prompt: null });
       // then
@@ -319,7 +323,7 @@ describe('ClaudeProcesses', () => {
 
   test('launch on a vault tab starts in the VM home', () => {
     // given
-    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' });
+    const { processes, ptys } = setup(config);
     // when
     processes.launch(tab('vault'), { resume: false, prompt: null });
     // then
@@ -361,9 +365,9 @@ describe('ClaudeProcesses', () => {
     expect(ptys[0].args.slice(-2)).toEqual(['--resume', 's1']);
   });
 
-  test('launch on a desktop vault tab starts in the vault dir', () => {
+  test('launch on a desktop vault tab starts in the default save vault', () => {
     // given
-    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, desktopHooks);
+    const { processes, ptys } = setup(config, desktopHooks);
     // when
     processes.launch(tab('vault'), { resume: false, prompt: null });
     // then
@@ -371,21 +375,23 @@ describe('ClaudeProcesses', () => {
     expect(ptys[0].args[ptys[0].args.indexOf('-c') + 1]).toBe('/tmp/vault');
   });
 
-  test('launch on a desktop vault tab without a vaultDir throws', () => {
+  test('launch on a desktop vault tab without a default save vault throws', () => {
     // given
-    const { processes, spawnFn } = setup({ ...config, vaultDir: null }, desktopHooks);
+    const { processes, spawnFn } = setup(config, desktopHooks, () => {
+      throw new Error("reading vaults: anchorhold is not installed or not on Maple's PATH");
+    });
     // when
     const launch = () => {
       processes.launch(tab('vault'), { resume: false, prompt: null });
     };
     // then
-    expect(launch).toThrow('starting session: no vaultDir in config');
+    expect(launch).toThrow("starting session: reading vaults: anchorhold is not installed or not on Maple's PATH");
     expect(spawnFn).not.toHaveBeenCalled();
   });
 
   test('launch on a desktop planner tab starts in the planner dir', () => {
     // given
-    const { processes, ptys } = setup({ ...config, vaultDir: '/tmp/vault' }, desktopHooks);
+    const { processes, ptys } = setup(config, desktopHooks);
     // when
     processes.launch(tab('planner'), { resume: false, prompt: null });
     // then

@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 import type { Card } from '@shared/types/jira/card';
 import type { Runner } from '@main/remote/runner';
 import { fakeRunner } from '@main/testing/fakeRunner';
-import { prepareCardWorktree } from './prepareCardWorktree';
+import { NO_WORKTREE, prepareCardWorktree } from './prepareCardWorktree';
 
 const card = (descriptionMd: string): Card => ({
   key: 'MPL-7',
@@ -106,13 +106,21 @@ describe('prepareCardWorktree', () => {
     });
   });
 
-  test('does nothing when the card names no worktree', async () => {
+  test.each([
+    { name: 'names no worktree', descriptionMd: 'No workflow.' },
+    { name: 'names a worktree from origin/beta', descriptionMd: workflow.replace('origin/main', 'origin/beta') },
+    { name: 'names a worktree outside the worktrees folder', descriptionMd: workflow.replace('wts/', 'tmp/') },
+    {
+      name: 'names a worktree without the card key',
+      descriptionMd: workflow.replace('maple-mpl-7-thing', 'maple-thing'),
+    },
+  ])('refuses to start when the card $name', async ({ descriptionMd }) => {
     // given
-    const { prepare, runner } = setup('No workflow.', []);
+    const { prepare, runner } = setup(descriptionMd, []);
     // when
-    const failures = await prepare('MPL-7');
+    const got = prepare('MPL-7');
     // then
-    expect(failures).toEqual([]);
+    await expect(got).rejects.toThrow(NO_WORKTREE);
     expect(runner.exec).not.toHaveBeenCalled();
   });
 

@@ -5,7 +5,6 @@ import { ClaudePane } from '@renderer/claude/ClaudePane';
 import { buildTree } from '@renderer/card/viewer/tree/buildTree';
 import { closeFiles } from '@renderer/card/viewer/tabs/closeFiles';
 import { FileTree } from '@renderer/card/viewer/tree/FileTree';
-import { folderName } from '@renderer/card/viewer/tree/folderName';
 import { FileViewer } from '@renderer/card/viewer/FileViewer';
 import { useVault } from '@renderer/card/vault/useVault';
 import { VAULT_PREFIX } from '@renderer/card/vault/VaultSwitch';
@@ -27,7 +26,6 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const [openFiles, setOpenFiles] = useState<readonly string[]>([]);
   const [activeFile, setActiveFile] = useState<string | null>(null);
   const vault = useVault(tab.id, true);
-  const vaultDir = useMaple((s) => s.config?.data?.vaultDir ?? null);
   const drafts = useMaple((s) => s.drafts);
   const moveVault = useMaple((s) => s.moveVault);
   const moves = useMaple((s) => s.vaultMoves);
@@ -41,7 +39,6 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragged, setDragged] = useState<{ path: string; dir: boolean } | null>(null);
-  const [overRoot, setOverRoot] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const left = useColumnDrag(body, {
     storageKey: 'maple.split.vaultTree',
@@ -59,6 +56,9 @@ export function VaultTab({ tab }: { tab: TabState }) {
     toSize: (rect, p) =>
       splitSize(rect, { x: p.clientX, y: p.clientY }, { axis: 'x', edge: 'end', unit: '%', min: 10, max: 80 }),
   });
+
+  const sharedBadges = new Map(vault.vaults.filter((v) => v.shared).map((v) => [v.name, 'Shared']));
+  const target = folder === '' ? (vault.vaults.find((v) => v.save)?.name ?? null) : folder;
 
   const openNote = (path: string) => {
     const file = `${VAULT_PREFIX}${path}`;
@@ -82,7 +82,11 @@ export function VaultTab({ tab }: { tab: TabState }) {
     if (kind === null) {
       return;
     }
-    const path = inFolder(folder, kind === 'note' && !name.endsWith('.md') ? `${name}.md` : name);
+    if (target === null) {
+      setError(`creating ${kind}: anchorhold lists no private vault, so pick a vault folder first`);
+      return;
+    }
+    const path = inFolder(target, kind === 'note' && !name.endsWith('.md') ? `${name}.md` : name);
     setBusy(true);
     const made = kind === 'note' ? window.maple.vault.createNote(path) : window.maple.vault.createFolder(path);
     made.then(
@@ -174,6 +178,10 @@ export function VaultTab({ tab }: { tab: TabState }) {
 
   const drag = {
     start: (path: string, dir: boolean) => {
+      if (dir && !path.includes('/')) {
+        setError('moving folder: a whole vault cannot move');
+        return false;
+      }
       const inside = (key: string) => key.startsWith(`${VAULT_PREFIX}${path}/`);
       if (dir && Object.values(drafts).some((tabDrafts) => Object.keys(tabDrafts).some(inside))) {
         setError('moving folder: save or discard the edits inside it first');
@@ -264,7 +272,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
             <NameBox
               key={naming}
               label={naming === 'note' ? 'New note name' : 'New folder name'}
-              placeholder={`${naming === 'note' ? 'Note' : 'Folder'} name in ${folder === '' ? 'the vault root' : folder}`}
+              placeholder={`${naming === 'note' ? 'Note' : 'Folder'} name in ${target ?? 'a vault folder'}`}
               busy={busy}
               onSubmit={create}
               onCancel={() => {
@@ -284,28 +292,6 @@ export function VaultTab({ tab }: { tab: TabState }) {
         onKeyDown={onTreeKey}
       >
         <div className={styles.heading}>
-          {vaultDir !== null && (
-            <h2
-              className={[styles.vaultName, overRoot ? styles.over : ''].filter(Boolean).join(' ')}
-              title={vaultDir}
-              onDragOver={(e) => {
-                if (dragged !== null) {
-                  e.preventDefault();
-                  setOverRoot(true);
-                }
-              }}
-              onDragLeave={() => {
-                setOverRoot(false);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                setOverRoot(false);
-                move('');
-              }}
-            >
-              {folderName(vaultDir)}
-            </h2>
-          )}
           <div className={styles.actions}>
             <Button
               label="+ Note"
@@ -324,31 +310,44 @@ export function VaultTab({ tab }: { tab: TabState }) {
           </div>
         </div>
         <div className={styles.target}>
-          <span>{`New items go in ${folder === '' ? 'the vault root' : folder}`}</span>
+          <span>{target === null ? 'Pick a vault folder for new items' : `New items go in ${target}`}</span>
           {folder !== '' && (
             <Button
-              label="Use vault root"
+              label="Use default vault"
               onClick={() => {
                 setFolder('');
               }}
             />
           )}
         </div>
-        {error !== null && (
+        {(error ?? vault.error) !== null && (
           <Notice
             tone="danger"
-            onDismiss={() => {
-              setError(null);
-            }}
+            onDismiss={
+              error === null
+                ? undefined
+                : () => {
+                    setError(null);
+                  }
+            }
           >
-            {error}
+            {error ?? vault.error}
           </Notice>
         )}
         <FileTree
-          nodes={buildTree([...vault.notes.map((note) => note.path), ...madeFolders.map((f) => `${f}/`)], [], false)}
+          nodes={buildTree(
+            [
+              ...vault.vaults.map((v) => `${v.name}/`),
+              ...vault.notes.map((note) => note.path),
+              ...madeFolders.map((f) => `${f}/`),
+            ],
+            [],
+            false,
+          )}
           selected={activeNote}
           onSelect={selectNote}
           onSelectFolder={setFolder}
+          folderBadges={sharedBadges}
           onFileMenu={(path, x, y) => {
             setMenu({ path, x, y });
           }}

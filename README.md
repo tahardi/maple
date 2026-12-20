@@ -125,7 +125,6 @@ Maple reads `config.json` from `MAPLE_CONFIG_DIR` (default `~/.config/maple`). `
 {
   "version": 1,
   "worktreesDir": "~/Documents/code/wts",
-  "vaultDir": "~/Documents/obsidian-vault",
   "notifications": true,
   "backgroundWaitMinutes": 10,
   "eventKeepDays": 365,
@@ -156,7 +155,7 @@ Maple reads `config.json` from `MAPLE_CONFIG_DIR` (default `~/.config/maple`). `
 
 `otherRepos` is optional and lists more `owner/name` repos the project's cards may open PRs in. Maple looks for a worktree's PR only in the GitHub repo its `origin` remote points at, even when that repo is not listed. A worktree with no GitHub `origin` uses the repo its folder name matches, else the first repo in `[repo, ...otherRepos]` that has a PR for the card's branch.
 
-`vaultDir` is optional. When set, every card tab can switch its file tree to the Markdown notes in that Obsidian vault and open them read-only next to the card's Claude session. Notes the card's Claude session wrote show as changed.
+Maple has no vault setting of its own. It reads the vaults from `anchorhold status --json` on the desktop, even when Maple runs in the VM, at launch, on each config reload, and again after a failed read, so a vault added to Anchorhold shows after a config reload or a restart. The Vaults tab and each card tab's Vault view show every vault as a top-level folder, and new notes with no folder picked go in Anchorhold's default save vault. Vault sessions on the desktop start in that vault. When `anchorhold` is not installed or not on Maple's PATH, Maple still starts, the vault views say so, and a desktop vault session fails to start with that reason. Notes the card's Claude session wrote show as changed in the vault they went to, whether Claude saved them by editing the file or through Anchorhold's MCP server or plugin. Shared vaults carry a Shared label.
 
 Maple saves open tabs in `state.json` in `MAPLE_CONFIG_DIR`. At each launch, if `state.json` changed since the last backup, Maple copies it to `state.json.1` and moves older copies up, keeping `stateBackups` copies (default 3) with the newest in `state.json.1`. A `state.json` Maple cannot read moves to `state.json.corrupt`, and the banner names the newest backup. To restore, quit Maple, copy a backup over `state.json`, and start Maple again.
 

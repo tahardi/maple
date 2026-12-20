@@ -27,6 +27,7 @@ export type SessionDeps = {
   runner: Runner;
   home: string;
   hooks: DesktopHooks | null;
+  saveVaultDir: () => string;
 };
 
 type Events = {
@@ -104,9 +105,6 @@ export class SessionManager extends EventEmitter<Events> {
     const existing = this.tabs.findKind(projectKey, 'vault');
     if (existing) {
       return existing;
-    }
-    if (this.deps.config().vaultDir === null) {
-      throw new Error('opening vault: no vaultDir in config');
     }
     return this.open(projectKey, 'vault', null, resumeId, null, tabId);
   }

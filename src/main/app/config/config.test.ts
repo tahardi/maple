@@ -139,21 +139,17 @@ describe('loadConfig', () => {
     expect(result.error).toBe('reading config: upgrading: version must be a whole number of 1 or more');
   });
 
-  test.each([
-    {
-      name: 'expanded when set',
-      vaultDir: '~/Documents/obsidian-vault',
-      expected: join(homedir(), 'Documents/obsidian-vault'),
-    },
-    { name: 'null when missing', vaultDir: undefined, expected: null },
-  ])('vaultDir is $name', async ({ vaultDir, expected }) => {
+  test('loads a config that still has vaultDir and leaves it out', async () => {
     // given
-    await writeFile(join(dir, 'config.json'), JSON.stringify({ ...validConfig, vaultDir }));
+    await writeFile(
+      join(dir, 'config.json'),
+      JSON.stringify({ ...validConfig, vaultDir: '~/Documents/obsidian-vault' }),
+    );
     // when
     const result = await loadConfig(dir);
     // then
     expect(result.error).toBeNull();
-    expect(result.data?.vaultDir).toBe(expected);
+    expect(result.data).not.toHaveProperty('vaultDir');
   });
 
   test.each([
@@ -189,11 +185,6 @@ describe('loadConfig', () => {
       name: 'duplicate jiraKey',
       content: JSON.stringify(duplicateKey),
       error: /^reading config: duplicate jiraKey DIG$/,
-    },
-    {
-      name: 'a non-string vaultDir',
-      content: JSON.stringify({ ...validConfig, vaultDir: 7 }),
-      error: /^reading config: vaultDir:/,
     },
     {
       name: 'a backgroundWaitMinutes of zero',

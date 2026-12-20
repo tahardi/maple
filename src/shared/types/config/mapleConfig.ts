@@ -4,7 +4,6 @@ import type { RemoteConfig } from './remoteConfig';
 
 export type MapleConfig = {
   worktreesDir: string;
-  vaultDir: string | null;
   notifications: boolean;
   backgroundWaitMinutes: number;
   eventKeepDays: number;

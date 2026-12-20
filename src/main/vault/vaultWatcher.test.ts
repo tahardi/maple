@@ -2,14 +2,16 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { vaultWatcher } from './vaultWatcher';
 
 const { watch } = vi.hoisted(() => {
-  const stop = vi.fn();
+  const stops = new Map<string, () => void>();
   const state = { changed: (): void => undefined };
   return {
     watch: {
-      stop,
+      stops,
       state,
-      watchWorktree: vi.fn((_dir: string, cb: () => void) => {
+      watchWorktree: vi.fn((dir: string, cb: () => void) => {
         state.changed = cb;
+        const stop = vi.fn();
+        stops.set(dir, stop);
         return stop;
       }),
     },
@@ -20,15 +22,20 @@ vi.mock('@main/git/worktreeWatcher', () => ({ watchWorktree: watch.watchWorktree
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
+function enospc(): never {
+  throw new Error('ENOSPC: System limit for number of file watchers reached');
+}
+
 describe('vaultWatcher', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    watch.stops.clear();
   });
 
   test('calls onChange when the vault changes', () => {
     // given
     const onChange = vi.fn();
-    vaultWatcher(onChange, logger)('/vault');
+    vaultWatcher(onChange, logger)(['/vault']);
     // when
     watch.state.changed();
     // then
@@ -36,34 +43,41 @@ describe('vaultWatcher', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  test('watching the same dir twice watches it once', () => {
+  test('watches every vault dir', () => {
     // given
     const watchVault = vaultWatcher(vi.fn(), logger);
     // when
-    watchVault('/vault');
-    watchVault('/vault');
+    watchVault(['/personal', '/infra']);
     // then
-    expect(watch.watchWorktree).toHaveBeenCalledTimes(1);
+    expect(watch.watchWorktree.mock.calls.map(([dir]) => dir)).toEqual(['/personal', '/infra']);
   });
 
-  test('a changed dir stops the old watcher', () => {
+  test('watching the same dirs twice watches each once', () => {
     // given
     const watchVault = vaultWatcher(vi.fn(), logger);
-    watchVault('/vault');
     // when
-    watchVault('/vault2');
+    watchVault(['/personal', '/infra']);
+    watchVault(['/personal', '/infra']);
     // then
-    expect(watch.stop).toHaveBeenCalledTimes(1);
-    expect(watch.watchWorktree).toHaveBeenLastCalledWith('/vault2', expect.any(Function));
+    expect(watch.watchWorktree).toHaveBeenCalledTimes(2);
+  });
+
+  test('a dir left out of the list stops its watcher', () => {
+    // given
+    const watchVault = vaultWatcher(vi.fn(), logger);
+    watchVault(['/personal', '/infra']);
+    // when
+    watchVault(['/personal']);
+    // then
+    expect(watch.stops.get('/infra')).toHaveBeenCalledTimes(1);
+    expect(watch.stops.get('/personal')).not.toHaveBeenCalled();
   });
 
   test('logs at warn when watching fails', () => {
     // given
-    watch.watchWorktree.mockImplementationOnce(() => {
-      throw new Error('ENOSPC: System limit for number of file watchers reached');
-    });
+    watch.watchWorktree.mockImplementationOnce(enospc);
     // when
-    vaultWatcher(vi.fn(), logger)('/vault');
+    vaultWatcher(vi.fn(), logger)(['/vault']);
     // then
     expect(logger.warn).toHaveBeenCalledWith('vault', 'failed', {
       operation: 'watchWorktree',
@@ -72,18 +86,15 @@ describe('vaultWatcher', () => {
     });
   });
 
-  test('a failed swap watches the old dir again when it comes back', () => {
+  test('a dir that failed to watch is tried again on the next list', () => {
     // given
     const watchVault = vaultWatcher(vi.fn(), logger);
-    watchVault('/vault');
-    watch.watchWorktree.mockImplementationOnce(() => {
-      throw new Error('ENOSPC: System limit for number of file watchers reached');
-    });
-    watchVault('/vault2');
+    watch.watchWorktree.mockImplementationOnce(enospc);
+    watchVault(['/vault']);
     // when
-    watchVault('/vault');
+    watchVault(['/vault']);
     // then
-    expect(watch.watchWorktree).toHaveBeenCalledTimes(3);
+    expect(watch.watchWorktree).toHaveBeenCalledTimes(2);
     expect(watch.watchWorktree).toHaveBeenLastCalledWith('/vault', expect.any(Function));
   });
 });
