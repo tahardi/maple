@@ -54,6 +54,21 @@ describe('ChannelMenu', () => {
     expect(menu).not.toHaveTextContent('full access');
   });
 
+  test('in the VM the Switch to Vibemode confirm says the code runs inside the VM', async () => {
+    // given
+    setup({ ...RELEASE_CHANNEL, host: false });
+    await userEvent.click(trigger());
+    // when
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /Vibemode/ }));
+    // then
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      "Maple closes and reopens as Vibemode after building it. Sessions keep running in this machine's tmux " +
+        'server and come back. Vibemode runs unreviewed code inside the VM.',
+    );
+    expect(dialog).not.toHaveTextContent('full access');
+  });
+
   test('shows why the other channel is unavailable as visible text', async () => {
     // given
     setup({ ...BETA, switchable: false, reason: 'No release installed. Run make install.' });

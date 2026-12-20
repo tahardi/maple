@@ -362,4 +362,58 @@ describe('SessionsPage', () => {
     expect(screen.getByRole('button', { name: /^Merge main abc1234/ })).toBeVisible();
     expect(screen.queryByRole('checkbox', { name: /Show Merge main/ })).not.toBeInTheDocument();
   });
+
+  test('Show Merge main stays while ticked, and unticking hides the merges again', async () => {
+    // given
+    setup({ sessionList: vi.fn(() => Promise.resolve({ current: 'b-2', sessions: [...sessions, merge] })) });
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
+    await within(nav).findByRole('button', { name: /^first/ });
+    await userEvent.click(within(nav).getByRole('checkbox', { name: 'Show Merge main (1)' }));
+    expect(within(nav).getByRole('checkbox', { name: 'Show Merge main (1)' })).toBeChecked();
+    // when
+    await userEvent.click(within(nav).getByRole('checkbox', { name: 'Show Merge main (1)' }));
+    // then
+    expect(within(nav).queryByRole('button', { name: /^Merge main/ })).not.toBeInTheDocument();
+  });
+
+  test('an open Merge main vibe stays listed with no Show Merge main box', async () => {
+    // given
+    const running = { ...merge, tabId: 'tab-0', closedAt: null };
+    const tab = listedTab('tab-0', 'b-0', 'Vibe: Merge main abc1234');
+    const { rerender } = setup({
+      sessionList: vi.fn(() => Promise.resolve({ current: 'b-2', sessions: [...sessions, running] })),
+    });
+    // when
+    rerender(<SessionsPage kind="beta" active={second} tabs={[second, third, tab]} />);
+    // then
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
+    expect(await within(nav).findByRole('button', { name: /^Merge main abc1234/ })).toBeVisible();
+    expect(within(nav).queryByRole('checkbox', { name: /Show Merge main/ })).not.toBeInTheDocument();
+  });
+
+  test('the general page shows its sessions without the Session: prefix', async () => {
+    // given
+    const ideas = listedTab('tab-5', 'g-5', 'Session: ideas', 'general');
+    const listed = { sessionId: 'g-5', name: 'Session: ideas', startedAt: 1, tabId: 'tab-5', closedAt: null };
+    const { rerender } = setup(
+      { sessionList: vi.fn(() => Promise.resolve({ current: null, sessions: [listed] })) },
+      'general',
+    );
+    // when
+    rerender(<SessionsPage kind="general" active={ideas} tabs={[ideas]} />);
+    // then
+    expect(await screen.findByRole('button', { name: /^ideas/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Close ideas' })).toBeVisible();
+  });
+
+  test('a search ignores spaces around the text', async () => {
+    // given
+    setup();
+    await screen.findByRole('button', { name: /^first/ });
+    // when
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search vibes' }), '  thi ');
+    // then
+    expect(screen.getByRole('button', { name: /^third/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^(first|second)/ })).not.toBeInTheDocument();
+  });
 });

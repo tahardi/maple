@@ -59,6 +59,7 @@ import { restoreMainInstructions } from '@main/beta/restoreMainInstructions';
 import { BETA_POLL_MS, watchBeta } from '@main/beta/watchBeta';
 import { restartWhenMerged } from '@main/beta/restartWhenMerged';
 import { MERGE_MAIN_ASK } from '@main/beta/mergeMainAsk';
+import { MERGE_MAIN } from '@shared/sessionList/mergeMain';
 import { MAPLE_REPO } from '@main/beta/betaRepos';
 import { betaTip } from '@main/beta/betaTip';
 import { updateRelease } from '@main/release/updateRelease';
@@ -640,10 +641,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
           }
           appLogger.info('app', 'merging main into beta', { projectKey });
           const main = await betaTip(defaultRunner, MAPLE_REPO, 'main').then(
-            (sha) => `Merge main ${sha.slice(0, 7)}`,
+            (sha) => `${MERGE_MAIN} ${sha.slice(0, 7)}`,
             (err: unknown) => {
               appLogger.warn('app', 'failed', { operation: 'readMainTip', error: errorText(err) });
-              return 'Merge main';
+              return MERGE_MAIN;
             },
           );
           const tab = await beta.start(projectKey, main, MERGE_MAIN_ASK);

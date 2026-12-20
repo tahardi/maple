@@ -1,4 +1,5 @@
 import { errorText } from '@shared/errors/errorText';
+import { MERGE_MAIN } from '@shared/sessionList/mergeMain';
 import { DOT_LABELS } from '@shared/status/dots';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import type { ListedSession } from '@shared/types/sessionList/listedSession';
@@ -113,7 +114,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const found = list.sessions.filter((s) => nameOf(s).toLowerCase().includes(needle));
   const open = found.filter((s) => tabOf(s) !== undefined);
   const allClosed = found.filter((s) => tabOf(s) === undefined);
-  const isMerge = (s: ListedSession) => nameOf(s).startsWith('Merge main');
+  const isMerge = (s: ListedSession) => nameOf(s).startsWith(MERGE_MAIN);
   const merges = needle === '' ? allClosed.filter(isMerge).length : 0;
   const closed = merges > 0 && !showMerges ? allClosed.filter((s) => !isMerge(s)) : allClosed;
   const row = (session: ListedSession) => {
@@ -213,7 +214,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
                 setShowMerges(e.target.checked);
               }}
             />
-            Show Merge main ({merges})
+            Show {MERGE_MAIN} ({merges})
           </label>
         )}
         {closed.map(row)}
