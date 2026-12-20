@@ -15,6 +15,7 @@ export type VaultApi = {
   renameFolder(from: string, to: string): Promise<void>;
   duplicate(path: string): Promise<string>;
   openInObsidian(path: string): Promise<void>;
+  popOut(path: string): Promise<void>;
   onChanged(cb: () => void): Unsubscribe;
 };
 
@@ -31,5 +32,6 @@ export const VAULT_CHANNELS = {
   renameFolder: 'invoke',
   duplicate: 'invoke',
   openInObsidian: 'invoke',
+  popOut: 'invoke',
   onChanged: 'event',
 } as const satisfies { [M in keyof VaultApi]: ChannelKind };

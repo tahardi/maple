@@ -11,6 +11,7 @@ function renderMenu(unsaved = false) {
     onDuplicate: vi.fn(),
     onCopyPath: vi.fn(),
     onOpenInObsidian: vi.fn(),
+    onPopOut: vi.fn(),
     onTrash: vi.fn(),
     onDismiss: vi.fn(),
   };
@@ -45,6 +46,7 @@ describe('NoteMenu', () => {
     { item: 'Duplicate', handler: 'onDuplicate' },
     { item: 'Copy path', handler: 'onCopyPath' },
     { item: 'Open in Obsidian', handler: 'onOpenInObsidian' },
+    { item: 'Open in new window', handler: 'onPopOut' },
   ] as const)('$item calls $handler', async ({ item, handler }) => {
     // given
     const props = renderMenu();

@@ -79,6 +79,7 @@ import { notifyTab } from '@main/app/notify/notify';
 import { notifyIfNeeded, type NotifyDeps } from '@main/app/notify/notifyIfNeeded';
 import { restoreTabs } from '@main/sessions/restore';
 import { reloadOnCrash } from '@main/app/window/reloadOnCrash';
+import { noteWindows } from '@main/app/window/noteWindows';
 import { lockDown, webPreferences } from '@main/app/window/security';
 import { showStartupFailure } from '@main/app/startupFailure';
 import { SessionManager } from '@main/sessions/SessionManager';
@@ -684,6 +685,13 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     transcribe: (transcriber, audioPath) => whisperCli(transcriber, audioPath, defaultRunner),
     log: appLogger,
   });
+  const notes = noteWindows({
+    preload: join(import.meta.dirname, '../preload/index.cjs'),
+    packaged: app.isPackaged,
+    rendererUrl: app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL,
+    indexFile: join(import.meta.dirname, '../renderer/index.html'),
+    zoomLevel: () => zoom.level(),
+  });
   registerIpc({
     dictation,
     window: () => mainWindow,
@@ -706,7 +714,11 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     jiraCreds: creds,
     watchVault: vaultWatcher(() => {
       emit(mainWindow, 'vault', 'onChanged');
+      notes.all().forEach((win) => {
+        emit(win, 'vault', 'onChanged');
+      });
     }, appLogger),
+    openNoteWindow: notes.open,
     reviewsDir,
     setActiveTab: (tabId) => {
       if (activeTabId !== null && activeTabId !== tabId) {

@@ -11,6 +11,7 @@ type Props = {
   onDuplicate: () => void;
   onCopyPath: () => void;
   onOpenInObsidian: () => void;
+  onPopOut: () => void;
   onTrash: () => void;
   onDismiss: () => void;
 };
@@ -23,6 +24,7 @@ export function NoteMenu({
   onDuplicate,
   onCopyPath,
   onOpenInObsidian,
+  onPopOut,
   onTrash,
   onDismiss,
 }: Props) {
@@ -51,6 +53,9 @@ export function NoteMenu({
           <kbd aria-hidden>F2</kbd>
         </span>
         {reason}
+      </button>
+      <button role="menuitem" onClick={onPopOut}>
+        Open in new window
       </button>
       <button role="menuitem" onClick={onDuplicate}>
         Duplicate

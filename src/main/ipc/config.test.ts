@@ -127,6 +127,7 @@ function deps(window: () => BrowserWindow | null = () => null, dictation = fakeD
     jira: new Promise<never>(() => undefined),
     jiraCreds: new Promise<never>(() => undefined),
     watchVault: () => undefined,
+    openNoteWindow: () => undefined,
     reviewsDir: '/tmp/maple/reviews',
     runner: fakeRunner(),
     home: '/home/dev',

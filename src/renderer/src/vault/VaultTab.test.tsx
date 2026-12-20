@@ -669,6 +669,20 @@ describe('VaultTab', () => {
     });
   });
 
+  test('Open in new window asks main to open the note in its own window', async () => {
+    // given
+    const popOut = vi.fn(() => Promise.resolve());
+    fakeVault({ popOut });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    // when
+    fireEvent.contextMenu(await screen.findByText('Inbox.md'));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Open in new window' }));
+    // then
+    expect(popOut).toHaveBeenCalledWith('personal/Inbox.md');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
   test('Open in Obsidian asks main to open the note', async () => {
     // given
     const openInObsidian = vi.fn(() => Promise.resolve());
