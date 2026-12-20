@@ -17,8 +17,8 @@ const runner = new LocalRunner();
 describe('vaultWrites', () => {
   const vault: Vaults = {
     vaults: [
-      { name: 'personal', path: '/home/me/vault', shared: false, exists: true },
-      { name: 'infra', path: '/home/me/infra', shared: false, exists: true },
+      { name: 'personal', path: '/home/me/vault', shared: false, recall: true, exists: true },
+      { name: 'infra', path: '/home/me/infra', shared: false, recall: true, exists: true },
     ],
     saveVault: 'personal',
   };

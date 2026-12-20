@@ -60,7 +60,7 @@ export function registerVault({ sessions, watchVault, runner, home }: IpcDeps, l
         present.map(async (v) => (await listNotes(v.path)).map((n) => ({ ...n, path: `${v.name}/${n.path}` }))),
       );
       return {
-        vaults: present.map((v) => ({ name: v.name, shared: v.shared, save: v.name === saveVault })),
+        vaults: present.map((v) => ({ name: v.name, shared: v.shared, recall: v.recall, save: v.name === saveVault })),
         notes: notes.flat(),
       };
     }),

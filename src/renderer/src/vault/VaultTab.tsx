@@ -7,6 +7,7 @@ import { closeFiles } from '@renderer/card/viewer/tabs/closeFiles';
 import { FileTree } from '@renderer/card/viewer/tree/FileTree';
 import { FileViewer } from '@renderer/card/viewer/FileViewer';
 import { useVault } from '@renderer/card/vault/useVault';
+import { vaultBadges } from '@renderer/card/vault/vaultBadges';
 import { VAULT_PREFIX } from '@renderer/card/vault/VaultSwitch';
 import { useMaple } from '@renderer/store';
 import { Button } from '@renderer/shell/blocks/Button';
@@ -57,7 +58,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
       splitSize(rect, { x: p.clientX, y: p.clientY }, { axis: 'x', edge: 'end', unit: '%', min: 10, max: 80 }),
   });
 
-  const sharedBadges = new Map(vault.vaults.filter((v) => v.shared).map((v) => [v.name, 'Shared']));
+  const badges = vaultBadges(vault.vaults);
   const target = folder === '' ? (vault.vaults.find((v) => v.save)?.name ?? null) : folder;
 
   const openNote = (path: string) => {
@@ -347,7 +348,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
           selected={activeNote}
           onSelect={selectNote}
           onSelectFolder={setFolder}
-          folderBadges={sharedBadges}
+          folderBadges={badges}
           onFileMenu={(path, x, y) => {
             setMenu({ path, x, y });
           }}

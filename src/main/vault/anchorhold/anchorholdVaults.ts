@@ -14,6 +14,7 @@ const statusSchema = z.object({
       name: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
       path: z.string().refine(isAbsolute),
       shared: z.boolean(),
+      recall: z.boolean().default(true),
       exists: z.boolean(),
     }),
   ),
