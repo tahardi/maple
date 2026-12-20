@@ -1,6 +1,6 @@
 import { access, readFile, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { DictationChoice } from '@shared/types/dictation/dictationChoice';
 import type { TranscriberConfig } from '@shared/types/config/transcriberConfig';
 import { Dictation, type DictationDeps } from './Dictation';
@@ -29,6 +29,10 @@ function setup(over: Partial<DictationDeps> = {}, start: DictationChoice = { tra
 const audio = new Uint8Array([1, 2, 3]);
 
 describe('Dictation', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   test.each([
     { name: 'the first transcriber when none is saved', saved: null, want: 'Large' },
     { name: 'the saved transcriber', saved: 'Tiny', want: 'Tiny' },
@@ -180,6 +184,21 @@ describe('Dictation', () => {
       transcriber: 'Large',
       error: 'transcribing with Large: boom',
     });
+  });
+
+  test('dictate logs when it cannot save the recording', async () => {
+    // given
+    vi.stubEnv('TMPDIR', '/nonexistent-maple-dictation');
+    const { deps, dictation } = setup();
+    // when
+    const result = dictation.dictate('tab-1', audio);
+    // then
+    await expect(result).rejects.toThrow('ENOENT');
+    expect(deps.transcribe).not.toHaveBeenCalled();
+    const [scope, msg, fields] = vi.mocked(deps.log.warn).mock.calls[0] ?? [];
+    expect([scope, msg]).toEqual(['session', 'failed']);
+    expect(fields).toMatchObject({ operation: 'dictate', tabId: 'tab-1', transcriber: 'Large' });
+    expect(String(fields?.error)).toContain('ENOENT');
   });
 
   test('dictate sends nothing when no speech was heard', async () => {

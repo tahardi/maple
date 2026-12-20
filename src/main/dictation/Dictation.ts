@@ -48,18 +48,8 @@ export class Dictation {
     if (transcriber === null) {
       throw new Error('transcribing: no transcribers are set up in config');
     }
-    const dir = await mkdtemp(join(tmpdir(), 'maple-dictation-'));
-    let text: string;
-    try {
-      const path = join(dir, 'audio.webm');
-      await writeFile(path, audio, { mode: 0o600 });
-      const fields = { operation: 'dictate', tabId, transcriber: transcriber.name };
-      text = dictationText(
-        await logFailure(this.deps.log, 'session', fields, () => this.deps.transcribe(transcriber, path)),
-      );
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    const fields = { operation: 'dictate', tabId, transcriber: transcriber.name };
+    const text = await logFailure(this.deps.log, 'session', fields, () => this.transcribe(transcriber, audio));
     this.deps.log.info('session', 'dictation transcribed', {
       tabId,
       transcriber: transcriber.name,
@@ -99,6 +89,17 @@ export class Dictation {
       { type: 'separator' },
       ...choices,
     ];
+  }
+
+  private async transcribe(transcriber: TranscriberConfig, audio: Uint8Array): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), 'maple-dictation-'));
+    try {
+      const path = join(dir, 'audio.webm');
+      await writeFile(path, audio, { mode: 0o600 });
+      return dictationText(await this.deps.transcribe(transcriber, path));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   }
 
   private selected(): TranscriberConfig | null {
