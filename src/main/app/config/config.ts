@@ -12,6 +12,7 @@ import { appLogger, type Logger } from '@main/app/log/log';
 import { errorText } from '@shared/errors/errorText';
 import { upgrade, type Upgraded, type UpgradeStep } from '@main/util/upgrade';
 import { isMissing } from '@main/util/isMissing';
+import { vmHome } from '@main/remote/runner';
 
 export const CONFIG_VERSION = 1;
 
@@ -60,7 +61,7 @@ const transcriberSchema = z.object({
   timeoutSeconds: z.number().positive().default(120),
 });
 
-const VM_PATH_MESSAGE = 'must be an absolute VM path when remote is set';
+const VM_PATH_MESSAGE = 'must be an absolute or ~/ VM path when remote is set';
 
 const configSchema = z
   .object({
@@ -117,25 +118,29 @@ const configSchema = z
       }
       return;
     }
-    if (!config.worktreesDir.startsWith('/')) {
+    if (!isHomeOrAbsolute(config.worktreesDir)) {
       ctx.addIssue({ code: 'custom', path: ['worktreesDir'], message: VM_PATH_MESSAGE });
     }
     config.projects.forEach((project, i) => {
-      if (!project.plannerDir.startsWith('/')) {
+      if (!isHomeOrAbsolute(project.plannerDir)) {
         ctx.addIssue({ code: 'custom', path: ['projects', i, 'plannerDir'], message: VM_PATH_MESSAGE });
       }
     });
   });
 
+function isHomeOrAbsolute(p: string): boolean {
+  return p.startsWith('/') || p.startsWith('~/');
+}
+
 export function configDir(): string {
   return process.env.MAPLE_CONFIG_DIR ?? join(homedir(), '.config', 'maple');
 }
 
-export function expandHome(p: string): string {
+export function expandHome(p: string, home: string = homedir()): string {
   if (p === '~') {
-    return homedir();
+    return home;
   }
-  return p.startsWith('~/') ? join(homedir(), p.slice(2)) : p;
+  return p.startsWith('~/') ? join(home, p.slice(2)) : p;
 }
 
 function failed(error: string): Fetched<MapleConfig> {
@@ -150,6 +155,43 @@ export async function loadConfig(dir: string = configDir(), logger: Logger = app
     logger.error('config', 'failed', { error: result.error });
   }
   return result;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export async function withBase(raw: unknown): Promise<unknown> {
+  if (!isObject(raw) || !('base' in raw)) {
+    return raw;
+  }
+  const { base, ...rest } = raw;
+  if (typeof base !== 'string' || !isHomeOrAbsolute(base)) {
+    throw new Error('reading config: base must be a path');
+  }
+  const path = expandHome(base);
+  let text: string;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch (err) {
+    if (isMissing(err)) {
+      throw new Error(`reading config: base ${path} does not exist`);
+    }
+    throw new Error(`reading config: base ${path}: ${errorText(err)}`);
+  }
+  let baseObject: unknown;
+  try {
+    baseObject = JSON.parse(text);
+  } catch (err) {
+    throw new Error(`parsing config: base ${path}: ${errorText(err)}`);
+  }
+  if (!isObject(baseObject)) {
+    throw new Error(`reading config: base ${path} is not a JSON object`);
+  }
+  if ('base' in baseObject) {
+    throw new Error(`reading config: base ${path} has its own base`);
+  }
+  return { ...baseObject, ...rest };
 }
 
 async function readConfig(dir: string): Promise<Fetched<MapleConfig>> {
@@ -169,6 +211,11 @@ async function readConfig(dir: string): Promise<Fetched<MapleConfig>> {
     raw = JSON.parse(text);
   } catch (err) {
     return failed(`parsing config: ${errorText(err)}`);
+  }
+  try {
+    raw = await withBase(raw);
+  } catch (err) {
+    return failed(errorText(err));
   }
   return parseConfig(raw, path);
 }
@@ -195,11 +242,12 @@ export function parseConfig(raw: unknown, path: string): Fetched<MapleConfig> {
   }
 
   const config = parsed.data;
+  const home = vmHome(config.remote);
   return {
     data: {
       ...config,
-      worktreesDir: expandHome(config.worktreesDir),
-      projects: config.projects.map((project) => ({ ...project, plannerDir: expandHome(project.plannerDir) })),
+      worktreesDir: expandHome(config.worktreesDir, home),
+      projects: config.projects.map((project) => ({ ...project, plannerDir: expandHome(project.plannerDir, home) })),
       remote:
         config.remote === null
           ? null

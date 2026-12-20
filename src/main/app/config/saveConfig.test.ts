@@ -88,6 +88,29 @@ describe('saveConfig', () => {
     expect(await saved()).toEqual(next);
   });
 
+  test('checks an overlay config against its base and keeps the overlay as written', async () => {
+    // given
+    const basePath = join(dir, 'base.json');
+    await writeFile(basePath, JSON.stringify(base));
+    const authorize = vi.fn(() => Promise.resolve(true));
+    const next = { base: basePath, maxWorking: 3 };
+    // when
+    const error = await saveConfig(next, authorize, dir);
+    // then
+    expect(error).toBeNull();
+    expect(await saved()).toEqual(next);
+  });
+
+  test('refuses an overlay whose base is missing', async () => {
+    // given
+    const authorize = vi.fn(() => Promise.resolve(true));
+    // when
+    const error = await saveConfig({ base: join(dir, 'gone.json') }, authorize, dir);
+    // then
+    expect(error).toMatch(/^saving config: base .* does not exist$/);
+    expect(await saved()).toEqual(base);
+  });
+
   test('refuses an invalid config and leaves the file alone', async () => {
     // given
     const authorize = vi.fn(() => Promise.resolve(true));

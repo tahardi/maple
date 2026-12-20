@@ -4,7 +4,7 @@ import type { RawConfig } from '@shared/types/config/rawConfig';
 import { errorText } from '@shared/errors/errorText';
 import { isRecord } from '@main/util/isRecord';
 import { isMissing } from '@main/util/isMissing';
-import { configDir, parseConfig } from './config';
+import { configDir, parseConfig, withBase } from './config';
 
 export type Authorize = (keys: readonly string[]) => Promise<boolean>;
 
@@ -25,12 +25,18 @@ export async function saveConfig(
   dir: string = configDir(),
 ): Promise<string | null> {
   const path = join(dir, 'config.json');
-  const checked = parseConfig(next, path);
+  let merged: unknown;
+  try {
+    merged = await withBase(next);
+  } catch (err) {
+    return errorText(err).replace(/^reading config: /, 'saving config: ');
+  }
+  const checked = parseConfig(merged, path);
   if (checked.error !== null) {
     return checked.error.replace(/^reading config: /, 'saving config: ');
   }
   const current = await readRawConfig(dir);
-  const old = current.raw === null ? null : parseConfig(current.raw, path).data;
+  const old = current.raw === null ? null : parseConfig(await withBase(current.raw).catch(() => null), path).data;
   const changed = SENSITIVE_KEYS.filter((key) => JSON.stringify(old?.[key]) !== JSON.stringify(checked.data?.[key]));
   if (changed.length > 0 && !(await authorize(changed))) {
     return 'authorizing settings change: not authorized';
