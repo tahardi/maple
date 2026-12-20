@@ -39,6 +39,7 @@ import { findCardPr } from '@main/review/findCardPr';
 import { startReview } from '@main/review/startReview';
 import { tapDoneSnapshots } from '@main/vault/tapDoneSnapshots';
 import { vaultWatcher } from '@main/vault/vaultWatcher';
+import { reloadVaults, saveVaultDir } from '@main/vault/anchorhold/vaultCatalog';
 import { emit } from '@main/ipc/emit';
 import { jiraEnvPath, readCreds } from '@main/jira/readCreds';
 import { appLogger, setLogSecrets, startLogging } from '@main/app/log/log';
@@ -294,14 +295,20 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const vmLoad = new VmLoad({ runner });
   let stopQueue: () => void = () => undefined;
   let stopLoad: () => void = () => undefined;
+  const readVaults = () =>
+    reloadVaults().catch((err: unknown) => {
+      appLogger.warn('vault', 'failed', { operation: 'reloadVaults', error: errorText(err) });
+    });
   const gate = createConfigGate(
     loaded.data,
     async ({ worktreesDir }) => {
+      await readVaults();
       await restoreTabs(state, sessions, (key) => findWorktrees(runner, worktreesDir, key));
       stopLoad = vmLoad.start();
       stopQueue = startQueue.start();
     },
     async ({ worktreesDir }) => {
+      await readVaults();
       await restoreTabs({ ...state, tabs: sessions.keptTabs().map((k) => k.tab) }, sessions, (key) =>
         findWorktrees(runner, worktreesDir, key),
       );
@@ -355,6 +362,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     runner,
     home,
     hooks,
+    saveVaultDir,
   });
   const loadList = (name: string) =>
     loadSessionList(name).catch((err: unknown): SessionListFile => {

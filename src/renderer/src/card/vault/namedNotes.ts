@@ -1,3 +1,5 @@
+import { splitVaultPath } from '@shared/vault/splitVaultPath';
+
 const PLAN_LINE = /^[\s*]*Plan:/;
 const PATH_CHAR = /[A-Za-z0-9_./-]/;
 
@@ -15,5 +17,5 @@ export function namedNotes(description: string, paths: readonly string[]): strin
     .split('\n')
     .filter((line) => !PLAN_LINE.test(line))
     .join('\n');
-  return paths.filter((path) => names(text, path));
+  return paths.filter((path) => names(text, splitVaultPath(path)?.path ?? path));
 }

@@ -61,7 +61,6 @@ const VM_PATH_MESSAGE = 'must be an absolute VM path when remote is set';
 const configSchema = z
   .object({
     worktreesDir: z.string(),
-    vaultDir: z.string().optional(),
     notifications: z.boolean().default(true),
     backgroundWaitMinutes: z.number().positive().default(DEFAULT_WAIT_MINUTES),
     eventKeepDays: z.number().int().positive().default(KEEP_DAYS),
@@ -185,7 +184,6 @@ async function readConfig(dir: string): Promise<Fetched<MapleConfig>> {
     data: {
       ...config,
       worktreesDir: expandHome(config.worktreesDir),
-      vaultDir: config.vaultDir === undefined ? null : expandHome(config.vaultDir),
       projects: config.projects.map((project) => ({ ...project, plannerDir: expandHome(project.plannerDir) })),
       remote:
         config.remote === null

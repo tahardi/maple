@@ -118,7 +118,9 @@ describe('SessionEnded', () => {
     const request = vi
       .fn<() => Promise<void>>()
       .mockRejectedValueOnce(
-        new Error("Error invoking remote method 'tabs:resume': Error: starting session: no vaultDir in config"),
+        new Error(
+          "Error invoking remote method 'tabs:resume': Error: starting session: reading vaults: anchorhold is not installed or not on Maple's PATH",
+        ),
       )
       .mockResolvedValue(undefined);
     fakeMaple({ tabs: { resume: request, startFresh: request } });
@@ -127,7 +129,9 @@ describe('SessionEnded', () => {
     await userEvent.click(screen.getByRole('button', { name: label }));
     // then
     await vi.waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('starting session: no vaultDir in config');
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        "starting session: reading vaults: anchorhold is not installed or not on Maple's PATH",
+      );
     });
     // when
     await userEvent.click(screen.getByRole('button', { name: next }));

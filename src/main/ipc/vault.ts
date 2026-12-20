@@ -16,88 +16,122 @@ import {
 } from '@main/vault/vault';
 import { vaultWrites } from '@main/vault/vaultWrites';
 import { projectsDir } from '@main/sessions/transcripts/transcripts';
-import { vaultDir as configuredVaultDir } from '@main/app/config/configCache';
+import { currentVaults } from '@main/vault/anchorhold/vaultCatalog';
+import type { Vaults } from '@main/vault/anchorhold/vaults';
+import { splitVaultPath } from '@shared/vault/splitVaultPath';
 import type { IpcDeps } from './index';
 import { tabIdArg } from './args';
 import { handle } from './handle';
 
-export function registerVault(
-  { sessions, watchVault, runner, home }: IpcDeps,
-  logger: Logger = appLogger,
-  vaultDir: () => Promise<string | null> = configuredVaultDir,
-): void {
-  async function requireVaultDir(): Promise<string> {
-    const dir = await vaultDir();
-    if (dir === null) {
-      throw new Error('reading vault: no vaultDir in config');
-    }
-    return dir;
-  }
+type InVault = { vault: string; root: string; path: string };
 
+function inVault(vaults: Vaults, fullPath: string): InVault {
+  const split = splitVaultPath(fullPath);
+  if (split === null) {
+    throw new Error(`reading vault: ${fullPath} names no vault`);
+  }
+  const root = vaults.vaults.find((v) => v.name === split.vault);
+  if (root === undefined) {
+    throw new Error(`reading vault: no vault named ${split.vault}`);
+  }
+  return { vault: root.name, root: root.path, path: split.path };
+}
+
+async function locate(fullPath: string): Promise<InVault> {
+  return inVault(await currentVaults(), fullPath);
+}
+
+async function locatePair(from: string, to: string, error: string): Promise<[InVault, InVault]> {
+  const vaults = await currentVaults();
+  const pair: [InVault, InVault] = [inVault(vaults, from), inVault(vaults, to)];
+  if (pair[0].vault !== pair[1].vault) {
+    throw new Error(error);
+  }
+  return pair;
+}
+
+export function registerVault({ sessions, watchVault, runner, home }: IpcDeps, logger: Logger = appLogger): void {
   handle('vault', 'list', z.tuple([]), () =>
     logFailure(logger, 'vault', { operation: 'vault:list', args: [] }, async () => {
-      const dir = await requireVaultDir();
-      watchVault(dir);
-      return listNotes(dir);
+      const { vaults, saveVault } = await currentVaults();
+      const present = vaults.filter((v) => v.exists);
+      watchVault(present.map((v) => v.path));
+      const notes = await Promise.all(
+        present.map(async (v) => (await listNotes(v.path)).map((n) => ({ ...n, path: `${v.name}/${n.path}` }))),
+      );
+      return {
+        vaults: present.map((v) => ({ name: v.name, shared: v.shared, save: v.name === saveVault })),
+        notes: notes.flat(),
+      };
     }),
   );
   handle('vault', 'read', z.tuple([z.string().max(4096)]), (path) =>
-    logFailure(logger, 'vault', { operation: 'vault:read', args: [path] }, async () =>
-      readNote(await requireVaultDir(), path),
-    ),
+    logFailure(logger, 'vault', { operation: 'vault:read', args: [path] }, async () => {
+      const note = await locate(path);
+      return readNote(note.root, note.path);
+    }),
   );
   handle('vault', 'write', z.tuple([z.string().max(4096), z.string().max(2_097_152)]), (path, text) =>
-    logFailure(logger, 'vault', { operation: 'vault:write', args: [path] }, async () =>
-      writeNote(await requireVaultDir(), path, text),
-    ),
+    logFailure(logger, 'vault', { operation: 'vault:write', args: [path] }, async () => {
+      const note = await locate(path);
+      return writeNote(note.root, note.path, text);
+    }),
   );
   handle('vault', 'createNote', z.tuple([z.string().max(4096)]), (path) =>
-    logFailure(logger, 'vault', { operation: 'vault:createNote', args: [path] }, async () =>
-      createNote(await requireVaultDir(), path),
-    ),
+    logFailure(logger, 'vault', { operation: 'vault:createNote', args: [path] }, async () => {
+      const note = await locate(path);
+      return createNote(note.root, note.path);
+    }),
   );
   handle('vault', 'createFolder', z.tuple([z.string().max(4096)]), (path) =>
-    logFailure(logger, 'vault', { operation: 'vault:createFolder', args: [path] }, async () =>
-      createFolder(await requireVaultDir(), path),
-    ),
+    logFailure(logger, 'vault', { operation: 'vault:createFolder', args: [path] }, async () => {
+      const folder = await locate(path);
+      return createFolder(folder.root, folder.path);
+    }),
   );
   handle('vault', 'trash', z.tuple([z.string().max(4096)]), (path) =>
-    logFailure(logger, 'vault', { operation: 'vault:trash', args: [path] }, async () =>
-      trashNote(await requireVaultDir(), path, (full) => shell.trashItem(full)),
-    ),
+    logFailure(logger, 'vault', { operation: 'vault:trash', args: [path] }, async () => {
+      const note = await locate(path);
+      return trashNote(note.root, note.path, (full) => shell.trashItem(full));
+    }),
   );
   handle('vault', 'rename', z.tuple([z.string().max(4096), z.string().max(4096)]), (from, to) =>
-    logFailure(logger, 'vault', { operation: 'vault:rename', args: [from, to] }, async () =>
-      renameNote(await requireVaultDir(), from, to),
-    ),
+    logFailure(logger, 'vault', { operation: 'vault:rename', args: [from, to] }, async () => {
+      const [a, b] = await locatePair(from, to, 'renaming note: notes cannot move between vaults');
+      return renameNote(a.root, a.path, b.path);
+    }),
   );
   handle('vault', 'renameFolder', z.tuple([z.string().max(4096), z.string().max(4096)]), (from, to) =>
-    logFailure(logger, 'vault', { operation: 'vault:renameFolder', args: [from, to] }, async () =>
-      renameFolder(await requireVaultDir(), from, to),
-    ),
+    logFailure(logger, 'vault', { operation: 'vault:renameFolder', args: [from, to] }, async () => {
+      const [a, b] = await locatePair(from, to, 'renaming folder: folders cannot move between vaults');
+      return renameFolder(a.root, a.path, b.path);
+    }),
   );
   handle('vault', 'duplicate', z.tuple([z.string().max(4096)]), (path) =>
-    logFailure(logger, 'vault', { operation: 'vault:duplicate', args: [path] }, async () =>
-      duplicateNote(await requireVaultDir(), path),
-    ),
+    logFailure(logger, 'vault', { operation: 'vault:duplicate', args: [path] }, async () => {
+      const note = await locate(path);
+      return `${note.vault}/${await duplicateNote(note.root, note.path)}`;
+    }),
   );
   handle('vault', 'openInObsidian', z.tuple([z.string().max(4096)]), (path) =>
-    logFailure(logger, 'vault', { operation: 'vault:openInObsidian', args: [path] }, async () =>
-      openInObsidian(await requireVaultDir(), path, (uri) => shell.openExternal(uri)),
-    ),
+    logFailure(logger, 'vault', { operation: 'vault:openInObsidian', args: [path] }, async () => {
+      const note = await locate(path);
+      return openInObsidian(note.root, note.path, (uri) => shell.openExternal(uri));
+    }),
   );
   handle('vault', 'written', z.tuple([tabIdArg]), (tabId) =>
     logFailure(logger, 'vault', { operation: 'vault:written', args: [tabId] }, async () => {
-      const dir = await requireVaultDir();
+      const vaults = await currentVaults();
       const tab = sessions.get(tabId);
-      return tab === null ? [] : vaultWrites(runner, tab.sessionId, dir, projectsDir(home));
+      return tab === null ? [] : vaultWrites(runner, tab.sessionId, vaults, projectsDir(home));
     }),
   );
   handle('vault', 'before', z.tuple([tabIdArg, z.string().max(4096)]), (tabId, path) =>
     logFailure(logger, 'vault', { operation: 'vault:before', args: [tabId, path] }, async () => {
-      await requireVaultDir();
+      const vaults = await currentVaults();
       const tab = sessions.get(tabId);
-      return tab === null ? null : readSnapshot(tab.sessionId, path);
+      const note = splitVaultPath(path);
+      return tab === null || note?.vault !== vaults.saveVault ? null : readSnapshot(tab.sessionId, note.path);
     }),
   );
 }

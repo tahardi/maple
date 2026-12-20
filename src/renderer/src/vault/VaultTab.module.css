@@ -38,23 +38,6 @@
   overflow-wrap: anywhere;
 }
 
-.vaultName {
-  min-width: 0;
-  margin: 0;
-  padding: 2px var(--space-2);
-  font-size: var(--font-sm);
-  font-weight: 600;
-  color: var(--text-strong);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.over {
-  box-shadow: inset 3px 0 0 var(--accent-strong);
-  background: var(--surface-hover);
-}
-
 .middle {
   display: flex;
   flex-direction: column;

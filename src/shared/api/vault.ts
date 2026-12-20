@@ -1,9 +1,9 @@
 import type { ChannelKind } from './mapleApi';
 import type { Unsubscribe } from '../types/app/unsubscribe';
-import type { VaultNote } from '../types/files/vaultNote';
+import type { VaultListing } from '../types/vault/vaultListing';
 
 export type VaultApi = {
-  list(): Promise<VaultNote[]>;
+  list(): Promise<VaultListing>;
   read(path: string): Promise<string>;
   written(tabId: string): Promise<string[]>;
   before(tabId: string, path: string): Promise<string | null>;

@@ -121,9 +121,8 @@ export function CardTab({ tab }: { tab: TabState }) {
   const wontDo = card?.labels.includes('wont-do') ?? false;
   const placeholder = card?.status === 'Done' ? (wontDo ? CLOSED : MERGED) : WAITING;
   const hintsNoPr = card?.status === 'In Review' || outsideSprint;
-  const hasVault = (config?.vaultDir ?? null) !== null;
   const view = viewOverride ?? (worktreeExists ? 'worktree' : 'vault');
-  const showsVault = hasVault && view === 'vault';
+  const showsVault = view === 'vault';
   const vault = useVault(tab.id, showsVault);
   const recent = writtenNotes(vault.notes, [
     ...vault.written,
@@ -210,7 +209,8 @@ export function CardTab({ tab }: { tab: TabState }) {
       />
       <div ref={body} className={styles.body}>
         <div className={styles.left} style={{ width: left.size }} data-testid="tree-slot">
-          {hasVault && <VaultSwitch view={view} onChange={setViewOverride} onRefresh={vault.refresh} />}
+          <VaultSwitch view={view} onChange={setViewOverride} onRefresh={vault.refresh} />
+          {showsVault && vault.error !== null && <Notice tone="danger">{vault.error}</Notice>}
           {!showsVault && tab.worktreePath !== null && tab.worktreePaths.length > 1 && (
             <WorktreeMenu
               label={repo?.name ?? folderName(tab.worktreePath)}
@@ -226,7 +226,7 @@ export function CardTab({ tab }: { tab: TabState }) {
             <FileTree
               key="vault"
               nodes={buildTree(
-                vault.notes.map((note) => note.path),
+                [...vault.vaults.map((v) => `${v.name}/`), ...vault.notes.map((note) => note.path)],
                 recent,
                 vaultChangedOnly,
               )}

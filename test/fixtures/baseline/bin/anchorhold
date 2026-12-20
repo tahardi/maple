@@ -1,0 +1,2 @@
+#!/usr/bin/env node
+process.stdout.write(`${JSON.stringify({ vault: process.env.FAKE_ANCHORHOLD_VAULT ?? null, vaults: [] })}\n`);

@@ -74,7 +74,6 @@ describe('SessionManager with a real claude', () => {
     // given
     const config: MapleConfig = {
       worktreesDir: dir,
-      vaultDir: null,
       notifications: false,
       backgroundWaitMinutes: 15,
       eventKeepDays: 365,
@@ -113,6 +112,9 @@ describe('SessionManager with a real claude', () => {
         file: join(dir, 'hooksFile.json'),
         events: join(dir, 'hooks.jsonl'),
         reviewsDir: join(dir, 'reviews'),
+      },
+      saveVaultDir: () => {
+        throw new Error('reading vaults: not used in live tests');
       },
       logger: silent,
     });

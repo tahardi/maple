@@ -4,6 +4,7 @@ import { appLogger, logFailure, type Logger } from '@main/app/log/log';
 import { sessionCost } from '@main/sessions/transcripts/sessionCost';
 import { projectsDir } from '@main/sessions/transcripts/transcripts';
 import { setActiveSession } from '@main/vault/activeSession';
+import { currentVaults } from '@main/vault/anchorhold/vaultCatalog';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
 import { cleanupReview } from '@main/git/reviewWorktree/cleanupReview';
@@ -44,7 +45,10 @@ export function registerTabs(
     logged('tabs:openPlanner', [projectKey], () => sessions.openPlanner(projectKey, null)),
   );
   handle('tabs', 'openVault', z.tuple([projectKeyArg]), (projectKey) =>
-    logged('tabs:openVault', [projectKey], () => sessions.openVault(projectKey, null)),
+    logged('tabs:openVault', [projectKey], async () => {
+      await currentVaults().catch(() => undefined);
+      return sessions.openVault(projectKey, null);
+    }),
   );
   handle('tabs', 'openList', z.tuple([listKindArg, projectKeyArg]), (kind, projectKey) =>
     logged('tabs:openList', [kind, projectKey], () => lists[kind].open(projectKey)),

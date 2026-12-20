@@ -26,7 +26,6 @@ export function TabBar() {
   const confirmClose = useMaple((s) => s.confirmClose);
   const closeTab = useMaple((s) => s.closeTab);
   const cancelClose = useMaple((s) => s.cancelClose);
-  const vaultDir = useMaple((s) => s.config?.data?.vaultDir ?? null);
   const [pinnedError, setPinnedError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const page = useMaple((s) => s.page);
@@ -91,21 +90,17 @@ export function TabBar() {
         activate(null);
       },
     },
-    ...(vaultDir === null
-      ? []
-      : [
-          {
-            key: 'vault',
-            id: null,
-            label: 'Vaults',
-            dot: undefined,
-            sync: null,
-            selected: vaultTab !== undefined && vaultTab.id === activeTabId,
-            onClick: () => {
-              openPinned(vaultTab, (key) => window.maple.tabs.openVault(key));
-            },
-          },
-        ]),
+    {
+      key: 'vault',
+      id: null,
+      label: 'Vaults',
+      dot: undefined,
+      sync: null,
+      selected: vaultTab !== undefined && vaultTab.id === activeTabId,
+      onClick: () => {
+        openPinned(vaultTab, (key) => window.maple.tabs.openVault(key));
+      },
+    },
     listItem('beta', 'Vibes'),
     listItem('general', 'Sessions'),
   ];

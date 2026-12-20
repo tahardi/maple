@@ -21,12 +21,14 @@ import type { SessionList } from '@shared/types/sessionList/sessionList';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
-const { handle, on } = vi.hoisted(() => ({
+const { handle, on, currentVaults } = vi.hoisted(() => ({
+  currentVaults: vi.fn(() => Promise.resolve()),
   handle: vi.fn<(channel: string, handler: Handler) => void>(),
   on: vi.fn<(channel: string, listener: (event: unknown, ...args: unknown[]) => void) => void>(),
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle, on } }));
+vi.mock('@main/vault/anchorhold/vaultCatalog', () => ({ currentVaults }));
 vi.mock('@main/git/reviewWorktree/cleanupReview', () => ({ cleanupReview: vi.fn(() => Promise.resolve()) }));
 
 const tab: TabState = {
@@ -506,7 +508,6 @@ describe('registerTabs', () => {
   test.each([
     { channel: 'tabs:openCard', args: ['NOPE', 'NOPE-1'], method: 'openCard' },
     { channel: 'tabs:openPlanner', args: ['NOPE'], method: 'openPlanner' },
-    { channel: 'tabs:openVault', args: ['NOPE'], method: 'openVault' },
     { channel: 'tabs:resume', args: ['gone'], method: 'resume' },
     { channel: 'tabs:startFresh', args: ['gone'], method: 'startFresh' },
   ] as const)('$channel logs a failure at warn and rethrows', ({ channel, args, method }) => {
@@ -524,6 +525,42 @@ describe('registerTabs', () => {
       args: [...args],
       error: 'finding tab: gone',
     });
+  });
+
+  test('tabs:openVault logs a failure at warn and rethrows', async () => {
+    // given
+    const { sessions } = setup();
+    sessions.openVault.mockImplementation(() => {
+      throw new Error('finding project: NOPE');
+    });
+    // when
+    const run = invoke('tabs:openVault', 'NOPE');
+    // then
+    await expect(run).rejects.toThrow('finding project: NOPE');
+    expect(logger.warn).toHaveBeenCalledWith('session', 'failed', {
+      operation: 'tabs:openVault',
+      args: ['NOPE'],
+      error: 'finding project: NOPE',
+    });
+  });
+
+  test('tabs:openVault reads the vaults before it opens the vault tab', async () => {
+    // given
+    const { sessions } = setup();
+    const order: string[] = [];
+    currentVaults.mockImplementationOnce(() => {
+      order.push('vaults');
+      return Promise.reject(new Error("reading vaults: anchorhold is not installed or not on Maple's PATH"));
+    });
+    sessions.openVault.mockImplementationOnce(() => {
+      order.push('open');
+      return tab;
+    });
+    // when
+    const got = await invoke('tabs:openVault', 'DIG');
+    // then
+    expect(order).toEqual(['vaults', 'open']);
+    expect(got).toEqual(tab);
   });
 
   test('tabs:reviewCard opens the review through startReview', async () => {
