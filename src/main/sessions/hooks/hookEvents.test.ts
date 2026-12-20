@@ -129,6 +129,25 @@ describe('followHookEvents', () => {
     expect(logger.warn).toHaveBeenCalledWith('hook', ...log);
   });
 
+  test('passes a StopFailure with its error type and message', () => {
+    // given
+    const { onEvent, logger, feed } = setup();
+    const event: HookEvent = {
+      tabId: 't1',
+      event: 'StopFailure',
+      notificationType: null,
+      error: 'rate_limit',
+      errorDetails: 'API Error: Rate limit reached',
+    };
+
+    // when
+    feed(JSON.stringify(event));
+
+    // then
+    expect(onEvent).toHaveBeenCalledWith(event);
+    expect(logger.info).toHaveBeenCalledWith('hook', 'received', event);
+  });
+
   test('keeps fields at their length caps', () => {
     // given
     const { onEvent, feed } = setup();
@@ -139,6 +158,8 @@ describe('followHookEvents', () => {
       backgroundTasks: Array<string>(50).fill('b'.repeat(64)),
       sessionId: '0f8c2b1e-4d5a-4b6c-8e7f-9a0b1c2d3e4f',
       source: 's'.repeat(64),
+      error: 'e'.repeat(64),
+      errorDetails: 'd'.repeat(500),
     };
 
     // when
@@ -146,6 +167,21 @@ describe('followHookEvents', () => {
 
     // then
     expect(onEvent).toHaveBeenCalledWith(event);
+  });
+
+  test.each([
+    { field: 'error', value: 'e'.repeat(65) },
+    { field: 'errorDetails', value: 'd'.repeat(501) },
+  ])('drops a $field past its cap as malformed', ({ field, value }) => {
+    // given
+    const { onEvent, logger, feed } = setup();
+
+    // when
+    feed(JSON.stringify({ tabId: 't1', event: 'StopFailure', notificationType: null, [field]: value }));
+
+    // then
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('hook', 'malformed', { dropped: 1 });
   });
 
   test('keeps a line of exactly the cap and drops one character more', () => {
