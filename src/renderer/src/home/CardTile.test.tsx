@@ -3,10 +3,69 @@ import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
 import { card } from '../testing/sprintFixture';
 import { CardTile } from './CardTile';
+import { fakeMaple } from '@renderer/testing/fakeMaple';
 
 describe('CardTile', () => {
   beforeEach(() => {
     useMaple.setState(useMaple.getInitialState(), true);
+  });
+
+  test.each([
+    { status: 'In Review' as const, badge: 'Checks failing' },
+    { status: 'In Progress' as const, badge: null },
+  ])('a $status card with a tab shows PR badge $badge', async ({ status, badge }) => {
+    // given
+    const get = vi.fn(() =>
+      Promise.resolve({
+        data: {
+          number: 1,
+          url: '',
+          title: '',
+          state: 'OPEN' as const,
+          deviations: null,
+          needsTaylor: null,
+          cardImpacts: null,
+          body: '',
+          headSha: 'a',
+          mergeable: 'MERGEABLE' as const,
+          checks: { passed: 0, failed: 1, pending: 0, total: 1, runs: [] },
+        },
+        error: null,
+        fetchedAt: null,
+      }),
+    );
+    fakeMaple({ pr: { get } });
+    useMaple.setState({
+      tabs: [
+        {
+          id: 'tab-1',
+          projectKey: 'DIG',
+          kind: 'card',
+          cardKey: 'DIG-45',
+          sessionId: 's-1',
+          worktreePath: null,
+          worktreePaths: [],
+        },
+      ],
+    });
+    // when
+    render(
+      <CardTile
+        card={card('DIG-45', status)}
+        selected={false}
+        onSelect={vi.fn()}
+        onToggle={null}
+        onStart={null}
+        starting={false}
+        queued={[]}
+      />,
+    );
+    // then
+    if (badge === null) {
+      expect(get).not.toHaveBeenCalled();
+    } else {
+      expect(await screen.findByText(badge)).toBeInTheDocument();
+    }
   });
 
   test.each([

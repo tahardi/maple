@@ -7,6 +7,7 @@ import { QueueControls } from '@renderer/home/startQueue/QueueControls';
 import tabStyles from '@renderer/shell/tabs/TabBar.module.css';
 import { useMaple } from '@renderer/store';
 import styles from './CardTile.module.css';
+import { usePrBadge } from '@renderer/home/prBadge/usePrBadge';
 
 type Props = {
   card: Card;
@@ -22,6 +23,7 @@ export function CardTile({ card, selected, onSelect, onToggle, onStart, starting
   const place = queued.indexOf(card.key);
   const tabId = useMaple((s) => s.tabs.find((t) => t.kind === 'card' && t.cardKey === card.key)?.id);
   const dot = useMaple((s) => (tabId !== undefined && Object.hasOwn(s.statuses, tabId) ? s.statuses[tabId].dot : null));
+  const pr = usePrBadge(card.status === 'In Review' ? (tabId ?? null) : null);
   const blockers = card.blockedBy.filter((b) => b.status !== 'Done').map((b) => b.key);
 
   const tile = (
@@ -43,6 +45,7 @@ export function CardTile({ card, selected, onSelect, onToggle, onStart, starting
         {card.epic && <EpicLozenge epic={card.epic} />}
         {card.points !== null && <span>{`${String(card.points)} pts`}</span>}
         <span>{card.assignee?.name ?? 'Unassigned'}</span>
+        {pr !== null && <Badge tone={pr.tone}>{pr.text}</Badge>}
         {card.labels.map((label) => (
           <Badge key={label}>{label}</Badge>
         ))}
