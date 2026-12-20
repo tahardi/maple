@@ -10,6 +10,7 @@ import { VAULT_PREFIX } from '@renderer/card/vault/VaultSwitch';
 import { CodeView } from '@renderer/card/viewer/code/CodeView';
 import { NoteView } from '@renderer/card/viewer/note/NoteView';
 import { baseName } from '@renderer/card/viewer/tabs/baseName';
+import { distinctNames } from '@renderer/card/viewer/tabs/distinctNames';
 import { CARD_DESCRIPTION } from '@renderer/card/viewer/tabs/cardDescription';
 import { FileTabMenu } from '@renderer/card/viewer/tabs/FileTabMenu';
 import { PR_DESCRIPTION } from '@renderer/card/viewer/tabs/prDescription';
@@ -77,7 +78,11 @@ export function FileViewer({
     onComments,
   });
 
-  const label = (path: string) => (Object.hasOwn(drafts, path) ? `● ${baseName(path)}` : baseName(path));
+  const names = distinctNames(openFiles);
+  const label = (path: string) => {
+    const name = names.get(path) ?? baseName(path);
+    return Object.hasOwn(drafts, path) ? `● ${name}` : name;
+  };
 
   const view = () => {
     if (activeFile === null) {

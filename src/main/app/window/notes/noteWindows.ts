@@ -24,10 +24,9 @@ type Page = {
 };
 
 export function noteTitle(path: string): string {
-  return path
-    .slice(path.lastIndexOf('/') + 1)
-    .replace(/\.md$/, '')
-    .concat(' — Maple');
+  const slash = path.lastIndexOf('/');
+  const name = path.slice(slash + 1).replace(/\.md$/, '');
+  return slash === -1 ? `${name} — Maple` : `${name} · ${path.slice(0, slash)} — Maple`;
 }
 
 export function noteWindows(page: Page): NoteWindows {

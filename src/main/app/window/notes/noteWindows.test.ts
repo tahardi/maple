@@ -93,7 +93,7 @@ describe('noteWindows', () => {
 
     // then
     expect(made).toHaveLength(1);
-    expect(window(0).options.title).toBe('Scratch pad — Maple');
+    expect(window(0).options.title).toBe('Scratch pad · personal/Inbox — Maple');
     expect(window(0).loadFile).toHaveBeenCalledWith('/app/renderer/index.html', {
       hash: 'note=personal%2FInbox%2FScratch%20pad.md',
     });
@@ -230,9 +230,9 @@ describe('noteWindows', () => {
   });
 
   test.each([
-    { path: 'personal/a.md', title: 'a — Maple' },
+    { path: 'personal/a.md', title: 'a · personal — Maple' },
     { path: 'notes.md', title: 'notes — Maple' },
-    { path: 'personal/todo.txt', title: 'todo.txt — Maple' },
+    { path: 'personal/Projects/todo.txt', title: 'todo.txt · personal/Projects — Maple' },
   ])('titles $path as $title', ({ path, title }) => {
     // when
     const got = noteTitle(path);

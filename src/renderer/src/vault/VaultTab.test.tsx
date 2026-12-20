@@ -708,9 +708,12 @@ describe('VaultTab', () => {
     await userEvent.click(screen.getByText('Spike.md', { selector: 'li span' }));
     const recent = within(screen.getByRole('region', { name: 'Recent notes' }));
     // when
-    await userEvent.click(recent.getByRole('button', { name: 'Inbox' }));
+    await userEvent.click(recent.getByRole('button', { name: 'Inbox in personal' }));
     // then
-    expect(recent.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Inbox↗', 'Spike↗']);
+    expect(recent.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Inboxpersonal↗',
+      'Spikepersonal/Projects/Maple↗',
+    ]);
     expect(screen.getByRole('tab', { name: 'Inbox.md' })).toHaveAttribute('aria-selected', 'true');
   });
 
