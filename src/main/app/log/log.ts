@@ -83,6 +83,7 @@ log.transports.console.level = false;
 
 export function startLogging(console: boolean): void {
   const { file } = log.transports;
+  file.setAppName('maple');
   file.resolvePathFn = () => join(logsDir(), 'main.log');
   file.maxSize = MAX_SIZE;
   file.format = '[{y}-{m}-{d} {h}:{i}:{s}.{ms}] [{level}] {text}';
