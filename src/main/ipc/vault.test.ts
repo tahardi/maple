@@ -129,9 +129,9 @@ function register() {
 
 const vaults: Vaults = {
   vaults: [
-    { name: 'personal', path: '/v/personal', shared: false, exists: true },
-    { name: 'infra', path: '/v/infra', shared: false, exists: true },
-    { name: 'tech', path: '/v/tech', shared: true, exists: true },
+    { name: 'personal', path: '/v/personal', shared: false, recall: false, exists: true },
+    { name: 'infra', path: '/v/infra', shared: false, recall: true, exists: true },
+    { name: 'tech', path: '/v/tech', shared: true, recall: true, exists: true },
   ],
   saveVault: 'personal',
 };
@@ -164,7 +164,7 @@ describe('registerVault', () => {
     expect(listNotes).toHaveBeenCalledWith('/v/personal');
   });
 
-  test('vault:list names each vault and marks shared ones and the default save vault', async () => {
+  test('vault:list names each vault and marks shared ones, recall-off ones, and the default save vault', async () => {
     // given
     listNotes.mockResolvedValue([]);
     // when
@@ -172,9 +172,9 @@ describe('registerVault', () => {
     // then
     expect(got).toEqual({
       vaults: [
-        { name: 'personal', shared: false, save: true },
-        { name: 'infra', shared: false, save: false },
-        { name: 'tech', shared: true, save: false },
+        { name: 'personal', shared: false, recall: false, save: true },
+        { name: 'infra', shared: false, recall: true, save: false },
+        { name: 'tech', shared: true, recall: true, save: false },
       ],
       notes: [],
     });

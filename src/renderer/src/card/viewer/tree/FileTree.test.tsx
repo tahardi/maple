@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { buildTree } from './buildTree';
 import { FileTree } from './FileTree';
+import type { FolderBadge } from './folderBadge';
 import styles from './FileTree.module.css';
 
 const paths = ['README.md', 'src/a.ts', 'src/b.ts', 'src/c.ts'];
@@ -43,22 +44,49 @@ function Harness({
 }
 
 describe('FileTree', () => {
-  test.each([
-    { name: 'shows the badge given for a folder after its name', badged: 'src', row: 'src', text: 'srcShared' },
-    { name: 'shows no badge on a folder without one', badged: 'docs', row: 'src', text: 'src' },
+  const shared: FolderBadge = { label: 'Shared', tone: 'warning' };
+  const noRecall: FolderBadge = { label: 'No recall', tone: 'neutral' };
+
+  test.each<{ name: string; badged: string; badges: readonly FolderBadge[]; row: string; text: string }>([
+    {
+      name: 'shows the badge given for a folder after its name',
+      badged: 'src',
+      badges: [shared],
+      row: 'src',
+      text: 'srcShared',
+    },
+    { name: 'shows no badge on a folder without one', badged: 'docs', badges: [shared], row: 'src', text: 'src' },
     {
       name: 'shows no badge on a file even when one is given for it',
       badged: 'README.md',
+      badges: [shared],
       row: 'README.md',
       text: 'README.md',
     },
-  ])('$name', ({ badged, row, text }) => {
+    {
+      name: 'shows every badge given for a folder in order',
+      badged: 'src',
+      badges: [shared, noRecall],
+      row: 'src',
+      text: 'srcSharedNo recall',
+    },
+  ])('$name', ({ badged, badges: given, row, text }) => {
     // given
-    const badges = new Map([[badged, 'Shared']]);
+    const badges = new Map([[badged, given]]);
     // when
     render(<FileTree nodes={buildTree(paths, [], false)} selected={null} onSelect={vi.fn()} folderBadges={badges} />);
     // then
     expect(screen.getByText(row).closest('li')?.textContent).toBe(text);
+  });
+
+  test('draws each folder badge in its tone', () => {
+    // given
+    const badges = new Map([['src', [shared, noRecall]]]);
+    // when
+    render(<FileTree nodes={buildTree(paths, [], false)} selected={null} onSelect={vi.fn()} folderBadges={badges} />);
+    // then
+    expect(screen.getByText('Shared')).toHaveAttribute('data-tone', 'warning');
+    expect(screen.getByText('No recall')).toHaveAttribute('data-tone', 'neutral');
   });
 
   test('toggle switches between all files and changed files', async () => {

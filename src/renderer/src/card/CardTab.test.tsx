@@ -165,7 +165,7 @@ function fakeVault(
 ) {
   const vault = {
     list: vi.fn(() =>
-      Promise.resolve({ vaults: [{ name: 'personal', shared: false, save: true }], notes: [...notes] }),
+      Promise.resolve({ vaults: [{ name: 'personal', shared: false, recall: true, save: true }], notes: [...notes] }),
     ),
     read: vi.fn(() => Promise.resolve('## Findings')),
     written: vi.fn(() => Promise.resolve([...written])),
@@ -1968,8 +1968,8 @@ describe('CardTab', () => {
     const list = vi.fn(() =>
       Promise.resolve({
         vaults: [
-          { name: 'personal', shared: false, save: true },
-          { name: 'infra', shared: false, save: false },
+          { name: 'personal', shared: false, recall: true, save: true },
+          { name: 'infra', shared: false, recall: true, save: false },
         ],
         notes: [{ path: 'personal/Inbox.md', modifiedAt: new Date().toISOString() }],
       }),
@@ -1989,8 +1989,8 @@ describe('CardTab', () => {
     const list = vi.fn(() =>
       Promise.resolve({
         vaults: [
-          { name: 'personal', shared: false, save: true },
-          { name: 'tech', shared: true, save: false },
+          { name: 'personal', shared: false, recall: true, save: true },
+          { name: 'tech', shared: true, recall: true, save: false },
         ],
         notes: [],
       }),
@@ -2004,6 +2004,30 @@ describe('CardTab', () => {
     expect(await tree.findByText('Shared')).toBeInTheDocument();
     expect(tree.getByText('tech').parentElement).toHaveTextContent('techShared');
     expect(tree.getByText('personal').parentElement).not.toHaveTextContent('Shared');
+  });
+
+  test('marks a vault folder with recall off with a No recall badge in the vault view', async () => {
+    // given
+    const list = vi.fn(() =>
+      Promise.resolve({
+        vaults: [
+          { name: 'personal', shared: false, recall: false, save: true },
+          { name: 'infra', shared: false, recall: true, save: false },
+          { name: 'tech', shared: true, recall: false, save: false },
+        ],
+        notes: [],
+      }),
+    );
+    fakeMaple({ vault: { list } });
+    render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    const tree = within(screen.getByTestId('tree-slot'));
+    // when
+    await userEvent.click(await tree.findByRole('button', { name: 'All files' }));
+    // then
+    expect(await tree.findAllByText('No recall')).toHaveLength(2);
+    expect(tree.getByText('personal').parentElement?.textContent).toBe('personalNo recall');
+    expect(tree.getByText('tech').parentElement?.textContent).toBe('techSharedNo recall');
+    expect(tree.getByText('infra').parentElement).not.toHaveTextContent('No recall');
   });
 
   test('shows why the vaults cannot be read in the vault view', async () => {

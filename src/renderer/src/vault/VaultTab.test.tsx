@@ -62,8 +62,8 @@ function fakeVault(vault: Partial<MapleApi['vault']> = {}) {
 }
 
 const VAULTS = [
-  { name: 'personal', shared: false, save: true },
-  { name: 'tech', shared: true, save: false },
+  { name: 'personal', shared: false, recall: true, save: true },
+  { name: 'tech', shared: true, recall: true, save: false },
 ];
 
 function listing(notes: VaultNote[], vaults: VaultInfo[] = VAULTS): VaultListing {
@@ -142,6 +142,30 @@ describe('VaultTab', () => {
     expect(row('personal')).not.toHaveTextContent('Shared');
   });
 
+  test('marks a vault folder with recall off with a No recall badge', async () => {
+    // given
+    const list = vi.fn(() =>
+      Promise.resolve(
+        listing(
+          [],
+          [
+            { name: 'personal', shared: false, recall: false, save: true },
+            { name: 'infra', shared: false, recall: true, save: false },
+            { name: 'tech', shared: true, recall: false, save: false },
+          ],
+        ),
+      ),
+    );
+    fakeVault({ list });
+    // when
+    render(<VaultTab tab={vaultTab} />);
+    // then
+    expect(await screen.findAllByText('No recall')).toHaveLength(2);
+    expect(row('personal').textContent).toBe('personalNo recall');
+    expect(row('tech').textContent).toBe('techSharedNo recall');
+    expect(row('infra')).not.toHaveTextContent('No recall');
+  });
+
   test('shows why the vaults cannot be read', async () => {
     // given
     const list = vi.fn(() =>
@@ -173,7 +197,7 @@ describe('VaultTab', () => {
   test('creating a note with no folder picked and no private vault says why', async () => {
     // given
     const createNote = vi.fn(() => Promise.resolve());
-    const list = vi.fn(() => Promise.resolve(listing([], [{ name: 'tech', shared: true, save: false }])));
+    const list = vi.fn(() => Promise.resolve(listing([], [{ name: 'tech', shared: true, recall: true, save: false }])));
     fakeVault({ createNote, list });
     render(<VaultTab tab={vaultTab} />);
     await screen.findByText('tech');

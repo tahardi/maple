@@ -2,14 +2,17 @@ import { describe, expect, test, vi } from 'vitest';
 import type { Runner } from '@main/app/preflight';
 import { anchorholdVaults } from './anchorholdVaults';
 
-type Status = { vault: string | null; vaults: { name: string; path: string; shared: boolean; exists: boolean }[] };
+type Status = {
+  vault: string | null;
+  vaults: { name: string; path: string; shared: boolean; recall: boolean; exists: boolean }[];
+};
 
 const status: Status = {
   vault: '/v/personal',
   vaults: [
-    { name: 'personal', path: '/v/personal', shared: false, exists: true },
-    { name: 'infra', path: '/v/infra', shared: false, exists: true },
-    { name: 'tech', path: '/v/tech', shared: true, exists: false },
+    { name: 'personal', path: '/v/personal', shared: false, recall: false, exists: true },
+    { name: 'infra', path: '/v/infra', shared: false, recall: true, exists: true },
+    { name: 'tech', path: '/v/tech', shared: true, recall: true, exists: false },
   ],
 };
 
@@ -34,6 +37,17 @@ describe('anchorholdVaults', () => {
     const vaults = await anchorholdVaults(run);
     // then
     expect(vaults).toEqual({ vaults: status.vaults, saveVault: 'personal' });
+  });
+
+  test('reads recall as on when anchorhold leaves it out', async () => {
+    // given
+    const run = runner(
+      JSON.stringify({ vault: null, vaults: [{ name: 'tech', path: '/v/tech', shared: true, exists: true }] }),
+    );
+    // when
+    const vaults = await anchorholdVaults(run);
+    // then
+    expect(vaults.vaults[0]?.recall).toBe(true);
   });
 
   test('has no default save vault when anchorhold prints a null vault', async () => {
@@ -90,6 +104,11 @@ describe('anchorholdVaults', () => {
     {
       name: 'a vault path is relative',
       run: runner(JSON.stringify({ vault: null, vaults: [{ ...status.vaults[0], path: 'v/personal' }] })),
+      error: 'reading vaults: anchorhold status printed unreadable output',
+    },
+    {
+      name: 'a vault recall is not a boolean',
+      run: runner(JSON.stringify({ vault: null, vaults: [{ ...status.vaults[0], recall: 'no' }] })),
       error: 'reading vaults: anchorhold status printed unreadable output',
     },
     {

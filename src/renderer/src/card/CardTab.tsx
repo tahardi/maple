@@ -32,6 +32,7 @@ import { useOpenFiles } from '@renderer/card/viewer/tabs/useOpenFiles';
 import { useQuickOpenKeys, type QuickOpenMode } from '@renderer/card/viewer/quickOpen/useQuickOpenKeys';
 import { namedNotes } from '@renderer/card/vault/namedNotes';
 import { useVault } from '@renderer/card/vault/useVault';
+import { vaultBadges } from '@renderer/card/vault/vaultBadges';
 import { writtenNotes } from '@renderer/card/vault/writtenNotes';
 import { useViewed } from '@renderer/card/viewer/tree/useViewed';
 import { VAULT_PREFIX, VaultSwitch, type TreeView } from '@renderer/card/vault/VaultSwitch';
@@ -124,7 +125,7 @@ export function CardTab({ tab }: { tab: TabState }) {
   const view = viewOverride ?? (worktreeExists ? 'worktree' : 'vault');
   const showsVault = view === 'vault';
   const vault = useVault(tab.id, showsVault);
-  const sharedBadges = new Map(vault.vaults.filter((v) => v.shared).map((v) => [v.name, 'Shared']));
+  const badges = vaultBadges(vault.vaults);
   const recent = writtenNotes(vault.notes, [
     ...vault.written,
     ...namedNotes(
@@ -241,7 +242,7 @@ export function CardTab({ tab }: { tab: TabState }) {
               changedOnly={vaultChangedOnly}
               onToggle={setVaultChangedOnly}
               changedCount={recent.length}
-              folderBadges={sharedBadges}
+              folderBadges={badges}
             />
           ) : tab.worktreePath === null ? (
             <div className={styles.waiting}>{placeholder}</div>
