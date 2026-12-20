@@ -17,6 +17,11 @@ import { splitSize } from '@renderer/shell/split/splitSize';
 import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
 import { NameBox } from './NameBox';
 import { NoteMenu } from './NoteMenu';
+import { PopOutButton } from './PopOutButton';
+import { RecentNotes } from './recent/RecentNotes';
+import { useRecentNotes } from './recent/useRecentNotes';
+import { QuickOpen } from '@renderer/card/viewer/quickOpen/QuickOpen';
+import { useQuickOpenKeys, type QuickOpenMode } from '@renderer/card/viewer/quickOpen/useQuickOpenKeys';
 import { inFolder } from './path/inFolder';
 import { movedPath } from './path/movedPath';
 import { parentOf } from './path/parentOf';
@@ -40,6 +45,10 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragged, setDragged] = useState<{ path: string; dir: boolean } | null>(null);
+  const [quickOpen, setQuickOpen] = useState<QuickOpenMode | null>(null);
+  const active = useMaple((s) => s.activeTabId === tab.id);
+  const recent = useRecentNotes();
+  useQuickOpenKeys(active ? setQuickOpen : null);
   const body = useRef<HTMLDivElement>(null);
   const left = useColumnDrag(body, {
     storageKey: 'maple.split.vaultTree',
@@ -62,6 +71,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const target = folder === '' ? (vault.vaults.find((v) => v.save)?.name ?? null) : folder;
 
   const openNote = (path: string) => {
+    recent.add(path);
     const file = `${VAULT_PREFIX}${path}`;
     setOpenFiles((files) => (files.includes(file) ? files : [...files, file]));
     setActiveFile(file);
@@ -150,6 +160,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
     setEditFile(file);
     setMadeFolders((folders) => folders.map((made) => movedPath(made, from, to)));
     setFolder((current) => movedPath(current, from, to));
+    recent.move(from, to);
   };
 
   if (applied !== moves.length) {
@@ -323,12 +334,11 @@ export function VaultTab({ tab }: { tab: TabState }) {
             <span className={styles.targetName} title={folder}>{`New items go in ${folder}`}</span>
             <button
               className={styles.clear}
-              aria-label="Use default vault"
               onClick={() => {
                 setFolder('');
               }}
             >
-              ×
+              Use default
             </button>
           </div>
         )}
@@ -346,6 +356,12 @@ export function VaultTab({ tab }: { tab: TabState }) {
             {error ?? vault.error}
           </Notice>
         )}
+        <RecentNotes
+          paths={recent.recent.filter((path) => vault.notes.some((note) => note.path === path))}
+          selected={activeNote}
+          onOpen={selectNote}
+          onPopOut={popOut}
+        />
         <FileTree
           nodes={buildTree(
             [
@@ -389,6 +405,14 @@ export function VaultTab({ tab }: { tab: TabState }) {
           drag={drag}
           collapsedByDefault
           roomy
+          fileExtra={(path, name) => (
+            <PopOutButton
+              name={name.replace(/\.md$/, '')}
+              onClick={() => {
+                popOut(path);
+              }}
+            />
+          )}
         />
         {menu !== null && (
           <NoteMenu
@@ -419,6 +443,20 @@ export function VaultTab({ tab }: { tab: TabState }) {
           />
         )}
       </div>
+      {quickOpen !== null && (
+        <QuickOpen
+          tabId={tab.id}
+          files={vault.notes.map((note) => note.path)}
+          mode="files"
+          onOpen={(path) => {
+            setQuickOpen(null);
+            selectNote(path);
+          }}
+          onClose={() => {
+            setQuickOpen(null);
+          }}
+        />
+      )}
       <SplitHandle drag={left} axis="x" label="Resize file tree" />
       <div className={styles.middle}>
         <FileViewer

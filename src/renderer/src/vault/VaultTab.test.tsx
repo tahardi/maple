@@ -501,7 +501,7 @@ describe('VaultTab', () => {
     // then
     expect((await screen.findByText('personal')).parentElement).toHaveAttribute('aria-current', 'location');
     expect(screen.queryByText(/New items go in/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Use default vault' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Use default' })).not.toBeInTheDocument();
   });
 
   test('clicking a folder highlights it and names it as where new items go', async () => {
@@ -538,7 +538,7 @@ describe('VaultTab', () => {
     await openVault();
     await userEvent.click(await screen.findByText('Projects'));
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Use default vault' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Use default' }));
     await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
     await userEvent.keyboard('Plan{Enter}');
     // then
@@ -684,6 +684,49 @@ describe('VaultTab', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
+  test('the button on a note row opens it in its own window', async () => {
+    // given
+    const popOut = vi.fn(() => Promise.resolve());
+    fakeVault({ popOut });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Inbox in new window' }));
+    // then
+    expect(popOut).toHaveBeenCalledWith('personal/Inbox.md');
+    expect(screen.queryByRole('tab', { name: 'Inbox.md' })).not.toBeInTheDocument();
+  });
+
+  test('lists notes you opened under Recent, newest first, and reopens them from there', async () => {
+    // given
+    fakeVault();
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    await userEvent.click(await screen.findByText('Inbox.md'));
+    await userEvent.click(screen.getByText('Projects'));
+    await userEvent.click(screen.getByText('Maple'));
+    await userEvent.click(screen.getByText('Spike.md', { selector: 'li span' }));
+    const recent = within(screen.getByRole('region', { name: 'Recent notes' }));
+    // when
+    await userEvent.click(recent.getByRole('button', { name: 'Inbox' }));
+    // then
+    expect(recent.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Inbox↗', 'Spike↗']);
+    expect(screen.getByRole('tab', { name: 'Inbox.md' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('Ctrl+P opens a note by name', async () => {
+    // given
+    fakeVault();
+    useMaple.setState({ activeTabId: vaultTab.id });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    // when
+    await userEvent.keyboard('{Control>}p{/Control}');
+    await userEvent.keyboard('spike{Enter}');
+    // then
+    expect(await screen.findByRole('tab', { name: 'Spike.md' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('Open in Obsidian asks main to open the note', async () => {
     // given
     const openInObsidian = vi.fn(() => Promise.resolve());
@@ -806,7 +849,7 @@ describe('VaultTab', () => {
         'personal',
         'Projects',
         'Maple',
-        'Inbox.md',
+        'Inbox.md↗',
         'techShared',
       ]);
     });

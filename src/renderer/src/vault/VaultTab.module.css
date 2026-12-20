@@ -50,15 +50,12 @@
 
 .clear {
   flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  padding: 0;
+  padding: 2px var(--space-2);
   border: none;
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--text-muted);
-  font-size: var(--font-lg);
-  line-height: 1;
+  font-size: var(--font-sm);
 }
 
 .clear:hover {
