@@ -21,6 +21,7 @@ export function TargetFolder({ tabId, target, saveVault, folders, onPick }: Prop
       </span>
       <button
         className={styles.change}
+        data-variant="link"
         onClick={() => {
           setPicking(true);
         }}

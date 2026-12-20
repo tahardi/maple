@@ -45,6 +45,10 @@ const palette = [
   ['--warning-bg', '#4d3f00'],
   ['--warning-text', '#f7e27a'],
   ['--success', '#57ab5a'],
+  ['--info', '#4fa3e0'],
+  ['--vibe', '#d4b106'],
+  ['--vibe-bg', '#4d3f00'],
+  ['--vibe-text', '#f7e27a'],
   ['--idle', '#8b949e'],
   ['--diff-add-bg', 'rgba(87, 171, 90, 0.15)'],
   ['--diff-chg-bg', 'rgba(79, 163, 224, 0.15)'],
@@ -340,14 +344,7 @@ describe('theme', () => {
     const paths = modules.filter(([, css]) => warning.test(css)).map(([path]) => path);
 
     // then
-    expect(paths).toEqual([
-      './App.module.css',
-      './sessions/SessionsPage.module.css',
-      './shell/blocks/Badge.module.css',
-      './shell/blocks/Notice.module.css',
-      './shell/channel/BetaStatusBar.module.css',
-      './shell/channel/ChannelMenu.module.css',
-    ]);
+    expect(paths).toEqual(['./shell/blocks/Badge.module.css', './shell/blocks/Notice.module.css']);
   });
 
   test('every variable a module uses is defined', () => {

@@ -84,7 +84,7 @@ export function VaultSearch({ selected, onOpen, onPopOut, children }: Props) {
             <h3 className={styles.title}>
               {busy ? 'Searching…' : results !== null && 'hits' in results ? resultCount(results.hits) : 'Search'}
             </h3>
-            <button className={styles.clear} onClick={clear}>
+            <button className={styles.clear} data-variant="link" onClick={clear}>
               Clear search
             </button>
           </div>

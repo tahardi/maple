@@ -15,7 +15,7 @@
   min-height: 0;
   padding: var(--space-2);
   overflow-y: auto;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--divider);
 }
 
 .session {
@@ -41,7 +41,7 @@
 }
 
 .session > button[aria-current='true'] {
-  border-color: var(--accent-strong);
+  background: color-mix(in srgb, var(--accent-strong) 22%, transparent);
 }
 
 .session[data-dot] > button {
@@ -70,14 +70,7 @@
   align-items: stretch;
 }
 
-.start > button:not([data-variant]) {
-  text-align: center;
-  background: var(--warning-bg);
-  color: var(--warning-text);
-  border-color: var(--warning);
-}
-
-.start > button[data-variant] {
+.start > button {
   text-align: center;
 }
 
@@ -115,8 +108,6 @@
 .close button {
   padding: var(--space-1);
   font-size: var(--font-xs);
-  background: transparent;
-  border: none;
   color: var(--text-muted);
 }
 
@@ -126,7 +117,8 @@
 
 .heading {
   margin: var(--space-2) 0 0;
-  font-size: var(--font-xs);
+  font-size: var(--font-sm);
+  font-weight: 600;
   color: var(--text-muted);
 }
 

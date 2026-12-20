@@ -389,7 +389,7 @@ describe('TabBar', () => {
   });
 
   test.each([
-    ['working', '--idle'],
+    ['working', '--text'],
     ['waiting', '--accent-strong'],
     ['ready', '--success'],
     ['merged', '--merged'],

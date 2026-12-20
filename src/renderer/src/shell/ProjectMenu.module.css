@@ -55,9 +55,12 @@
   white-space: nowrap;
 }
 
-.row:hover,
-.row[aria-checked='true'] {
+.row:hover {
   background: var(--surface-hover);
+}
+
+.row[aria-checked='true'] {
+  background: color-mix(in srgb, var(--accent-strong) 22%, transparent);
 }
 
 .manage {

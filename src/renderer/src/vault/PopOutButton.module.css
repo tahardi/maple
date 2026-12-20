@@ -4,9 +4,7 @@
   height: 24px;
   margin-left: auto;
   padding: 0;
-  border: none;
   border-radius: var(--radius-sm);
-  background: transparent;
   color: var(--text-muted);
   font-size: var(--font-lg);
   line-height: 1;

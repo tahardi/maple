@@ -33,7 +33,8 @@
   margin: 0 0 var(--space-2);
   padding: 0 var(--space-2);
   color: var(--text-muted);
-  font-size: var(--font-xs);
+  font-size: var(--font-sm);
+  font-weight: 600;
 }
 
 .nav ul {
@@ -58,8 +59,7 @@
 }
 
 .nav button[aria-current='true'] {
-  background: var(--surface);
-  border-color: var(--accent-strong);
+  background: color-mix(in srgb, var(--accent-strong) 22%, transparent);
   color: var(--text-strong);
 }
 
@@ -117,7 +117,7 @@
   background: var(--bg-sunken);
   color: var(--text);
   border: 1px solid var(--divider);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
 }
 

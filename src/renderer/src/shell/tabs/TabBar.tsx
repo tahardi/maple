@@ -117,7 +117,13 @@ export function TabBar() {
   }));
   const renderItem = ({ id, ...item }: (typeof pinned)[number] | (typeof cardItems)[number]) => (
     <div key={item.key} className={item.selected ? `${styles.item} ${styles.active}` : styles.item}>
-      <button role="tab" aria-selected={item.selected} className={styles.tab} onClick={item.onClick}>
+      <button
+        role="tab"
+        aria-selected={item.selected}
+        className={styles.tab}
+        data-variant="ghost"
+        onClick={item.onClick}
+      >
         {item.dot && <span role="img" className={styles.dot} data-dot={item.dot} aria-label={DOT_LABELS[item.dot]} />}
         {item.label}
         {item.sync !== null && (
@@ -134,6 +140,7 @@ export function TabBar() {
       {id !== null && (
         <button
           className={styles.close}
+          data-variant="ghost"
           aria-label={`Close ${item.label}`}
           title="Close (Ctrl+Shift+W)"
           aria-keyshortcuts="Control+Shift+W"

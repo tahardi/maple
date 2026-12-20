@@ -362,7 +362,7 @@ describe('CardDetail', () => {
     // when
     renderDetail(todo, null);
     // then
-    expect(screen.getByRole('button', { name: 'Close details' })).not.toHaveAttribute('data-variant');
+    expect(screen.getByRole('button', { name: 'Close details' })).toHaveAttribute('data-variant', 'ghost');
   });
 
   test('Close calls onClose', async () => {

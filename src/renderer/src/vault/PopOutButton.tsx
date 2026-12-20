@@ -4,6 +4,7 @@ export function PopOutButton({ name, onClick }: { name: string; onClick: () => v
   return (
     <button
       className={styles.popOut}
+      data-variant="ghost"
       aria-label={`Open ${name} in new window`}
       title="Open in new window"
       draggable={false}

@@ -23,6 +23,10 @@
   --warning-bg: #4d3f00;
   --warning-text: #f7e27a;
   --success: #57ab5a;
+  --info: #4fa3e0;
+  --vibe: #d4b106;
+  --vibe-bg: #4d3f00;
+  --vibe-text: #f7e27a;
   --idle: #8b949e;
   --merged: #8957e5;
   --limited: #f0883e;
@@ -109,6 +113,31 @@ body {
 :where(button[data-variant='danger']) {
   color: var(--danger);
   border-color: var(--danger);
+}
+
+:where(button[data-variant='ghost'], button[data-variant='link']) {
+  background: transparent;
+  border-color: transparent;
+}
+
+:where(button[data-variant='ghost']) {
+  color: inherit;
+}
+
+:where(button[data-variant='link']) {
+  color: var(--link);
+}
+
+:where(button[data-variant='ghost']:hover:enabled, button[data-variant='link']:hover:enabled) {
+  background: transparent;
+}
+
+:where(button[data-variant='ghost']:hover:enabled) {
+  color: var(--text-strong);
+}
+
+:where(button[data-variant='link']:hover:enabled) {
+  text-decoration: underline;
 }
 
 :where(button[data-variant='primary']:hover:enabled, button[aria-pressed='true']:hover:enabled) {
