@@ -1,7 +1,7 @@
 import { directionPrompt } from '@shared/prompts/directionPrompt';
 import { refinePrompt } from '@shared/prompts/refinePrompt';
 import type { Card } from '@shared/types/jira/card';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ClaudePane } from '../claude/ClaudePane';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
@@ -59,6 +59,7 @@ export function PlannerPane({
   const [tabId, setTabId] = useState<string | null>(null);
   const [answered, setAnswered] = useState(false);
   const [draft, setDraft] = useState(direction);
+  const [writing, setWriting] = useState(false);
   const seenBatches = useRef(new Set<string>());
 
   useEffect(() => {
@@ -95,8 +96,13 @@ export function PlannerPane({
     seenBatches.current.clear();
     onBatch([]);
     onPlan(draft);
+    setWriting(false);
     window.maple.session.sendPrompt(tabId, directionPrompt(projectKey, draft, cards));
   };
+
+  const addSpoken = useCallback((text: string) => {
+    setDraft((now) => (now.trim() === '' ? text : `${now.trimEnd()} ${text}`));
+  }, []);
 
   const refine = () => {
     if (tabId === null) {
@@ -107,88 +113,132 @@ export function PlannerPane({
 
   const running = busy !== null;
   const nothingToStart = answered && selected.length === 0 && toAccept.length === 0;
+  const hasDraft = draft.trim() !== '';
+  const nothingToRefine = refineCount === 0 && rework.length === 0;
 
-  return (
-    <div className={styles.planner} style={{ width: `${String(width)}%` }} data-testid="planner">
-      <div className={styles.direction}>
-        <textarea
-          aria-label="Direction"
-          placeholder="Where is this project heading next?"
-          rows={3}
-          value={draft}
-          onChange={(e) => {
-            setDraft(e.target.value);
-          }}
-        />
-      </div>
-      <div className={styles.bar}>
-        <div role="group" aria-label="Plan" className={styles.group}>
-          <button onClick={plan} disabled={tabId === null || draft.trim() === ''}>
-            Plan from direction
-          </button>
-          <button onClick={refine} disabled={tabId === null || (refineCount === 0 && rework.length === 0)}>
-            {rework.length > 0 ? `Refine ${String(rework.length)} for direction` : `Refine (${String(refineCount)})`}
-          </button>
-          {drop.length > 0 && (
-            <Button label={`Delete ${String(drop.length)} dropped…`} variant="danger" onClick={onDelete} />
-          )}
-        </div>
-        <div role="group" aria-label="Batch" className={styles.group}>
-          <button onClick={onSelectReady} disabled={readyCount === 0 || running}>
-            {`Select ready (${String(readyCount)})`}
-          </button>
-          {selected.length > 0 && (
+  const bar = (
+    <>
+      <div role="group" aria-label="Plan" className={styles.group}>
+        {writing ? (
+          <>
             <Button
-              label={`Start ${String(selected.length)} selected`}
+              label={hasDraft ? 'Send plan' : 'Plan'}
               variant="primary"
-              onClick={onStart}
+              onClick={plan}
+              disabled={tabId === null || !hasDraft}
+              reason={hasDraft ? null : 'Write or dictate where the project is heading'}
+            />
+            <button
+              onClick={() => {
+                setWriting(false);
+              }}
+            >
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button
+            onClick={() => {
+              setWriting(true);
+            }}
+            disabled={tabId === null}
+          >
+            Plan
+          </button>
+        )}
+        <Button
+          label="Refine"
+          onClick={refine}
+          disabled={tabId === null || nothingToRefine}
+          reason={nothingToRefine ? 'Nothing to refine' : null}
+        />
+        {drop.length > 0 && (
+          <Button label={`Delete ${String(drop.length)} dropped…`} variant="danger" onClick={onDelete} />
+        )}
+      </div>
+      <div role="group" aria-label="Batch" className={styles.group}>
+        <button onClick={onSelectReady} disabled={readyCount === 0 || running}>
+          {`Select ready (${String(readyCount)})`}
+        </button>
+        {selected.length > 0 && (
+          <Button
+            label={`Start ${String(selected.length)} selected`}
+            variant="primary"
+            onClick={onStart}
+            disabled={running}
+            busy={busy === 'start'}
+            busyLabel="Starting…"
+          />
+        )}
+        {adding.length > 0 && (
+          <Button
+            label={`Add ${String(adding.length)} to sprint`}
+            onClick={onAdd}
+            disabled={running}
+            busy={busy === 'add'}
+            busyLabel="Adding…"
+          />
+        )}
+        {(selected.length > 0 || adding.length > 0) && (
+          <button onClick={onClear} disabled={running}>
+            Clear
+          </button>
+        )}
+        {toAccept.length > 0 && (
+          <>
+            <Button
+              label={`Accept ${String(toAccept.length)}`}
+              onClick={onAccept}
               disabled={running}
-              busy={busy === 'start'}
+              busy={busy === 'accept'}
+              busyLabel="Moving…"
+            />
+            <Button
+              label={`Accept ${String(toAccept.length)} and start all`}
+              variant="primary"
+              onClick={onAcceptAndStart}
+              disabled={running}
+              busy={busy === 'acceptAndStart'}
               busyLabel="Starting…"
             />
-          )}
-          {adding.length > 0 && (
-            <Button
-              label={`Add ${String(adding.length)} to sprint`}
-              onClick={onAdd}
-              disabled={running}
-              busy={busy === 'add'}
-              busyLabel="Adding…"
-            />
-          )}
-          {(selected.length > 0 || adding.length > 0) && (
-            <button onClick={onClear} disabled={running}>
-              Clear
-            </button>
-          )}
-          {toAccept.length > 0 && (
-            <>
-              <Button
-                label={`Accept ${String(toAccept.length)}`}
-                onClick={onAccept}
-                disabled={running}
-                busy={busy === 'accept'}
-                busyLabel="Moving…"
-              />
-              <Button
-                label={`Accept ${String(toAccept.length)} and start all`}
-                variant="primary"
-                onClick={onAcceptAndStart}
-                disabled={running}
-                busy={busy === 'acceptAndStart'}
-                busyLabel="Starting…"
-              />
-            </>
-          )}
-        </div>
+          </>
+        )}
       </div>
+      {writing && (
+        <div className={styles.direction}>
+          <textarea
+            aria-label="Direction"
+            placeholder="Where is this project heading next? Type or dictate."
+            rows={3}
+            value={draft}
+            autoFocus
+            onChange={(e) => {
+              setDraft(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setWriting(false);
+              }
+            }}
+          />
+        </div>
+      )}
       {(nothingToStart || failure !== null) && (
         <div className={styles.status}>
           {nothingToStart && <span className={styles.nothing}>Nothing to start right now</span>}
           {failure !== null && <Notice tone="danger">{failure}</Notice>}
         </div>
       )}
-      {tabId !== null && <ClaudePane tabId={tabId} actions={[]} />}
+    </>
+  );
+
+  return (
+    <div className={styles.planner} style={{ width: `${String(width)}%` }} data-testid="planner">
+      {tabId === null ? (
+        <div className={styles.bar}>{bar}</div>
+      ) : (
+        <ClaudePane tabId={tabId} actions={[]} bar={bar} dictateInto={writing ? addSpoken : null} />
+      )}
     </div>
   );
 }

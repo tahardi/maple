@@ -16,12 +16,17 @@ export type Dictation = {
 
 const NO_SPEECH: DictationNotice = { tone: 'info', text: 'Heard no speech' };
 
-export function useDictation(tabId: string): Dictation {
+export function useDictation(tabId: string, into: ((text: string) => void) | null = null): Dictation {
   const [phase, setPhase] = useState<DictationPhase>('idle');
   const [notice, setNotice] = useState<DictationNotice | null>(null);
   const phaseRef = useRef<DictationPhase>('idle');
   const recorder = useRef<MediaRecorder | null>(null);
   const discard = useRef(false);
+  const sink = useRef(into);
+
+  useEffect(() => {
+    sink.current = into;
+  }, [into]);
 
   const go = useCallback((next: DictationPhase) => {
     phaseRef.current = next;
@@ -32,9 +37,16 @@ export function useDictation(tabId: string): Dictation {
     async (blob: Blob) => {
       const audio = new Uint8Array(await blob.arrayBuffer());
       try {
-        const text = audio.byteLength === 0 ? '' : await window.maple.dictation.dictate(tabId, audio);
+        const target = sink.current;
+        const { dictation } = window.maple;
+        const text =
+          audio.byteLength === 0
+            ? ''
+            : await (target === null ? dictation.dictate(tabId, audio) : dictation.transcribe(audio));
         if (text === '') {
           setNotice(NO_SPEECH);
+        } else if (target !== null) {
+          target(text);
         }
       } catch (err) {
         setNotice({ tone: 'danger', text: errorText(err) });

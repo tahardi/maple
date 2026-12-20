@@ -21,9 +21,15 @@ export type PaneAction = {
   reason?: string;
 };
 
-type ClaudePaneProps = { tabId: string; actions: readonly PaneAction[]; approve?: ReactNode };
+type ClaudePaneProps = {
+  tabId: string;
+  actions: readonly PaneAction[];
+  approve?: ReactNode;
+  bar?: ReactNode;
+  dictateInto?: ((text: string) => void) | null;
+};
 
-export function ClaudePane({ tabId, actions, approve }: ClaudePaneProps) {
+export function ClaudePane({ tabId, actions, approve, bar, dictateInto = null }: ClaudePaneProps) {
   const host = useRef<HTMLDivElement>(null);
   const status = useMaple((s): TabStatus | undefined => s.statuses[tabId]);
   const [wheelLines, setWheelLines] = useWheelLines();
@@ -49,12 +55,13 @@ export function ClaudePane({ tabId, actions, approve }: ClaudePaneProps) {
   }, [tabId]);
   const focusTerminal = useXterm(host, io);
   const settings = useDictationSettings();
-  const dictation = useDictation(tabId);
+  const dictation = useDictation(tabId, dictateInto);
   useDictationKeys(host, dictation, settings?.transcriber != null);
 
   return (
     <div className={styles.pane} data-dictation={dictation.phase}>
       <ActionBar actions={actions}>
+        {bar}
         {approve}
         {settings !== null && <DictateButton dictation={dictation} settings={settings} />}
         <ScrollSpeed value={wheelLines} onChange={setWheelLines} onClose={focusTerminal} />

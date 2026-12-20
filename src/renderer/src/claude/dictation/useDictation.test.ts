@@ -27,13 +27,21 @@ class FakeRecorder {
 const stopTrack = vi.fn();
 const stream = { getTracks: () => [{ stop: stopTrack }] };
 
-function setup(over: { getUserMedia?: () => Promise<unknown>; dictate?: () => Promise<string> } = {}) {
+function setup(
+  over: {
+    getUserMedia?: () => Promise<unknown>;
+    dictate?: () => Promise<string>;
+    into?: ((text: string) => void) | null;
+  } = {},
+) {
   const dictate = vi.fn(over.dictate ?? (() => Promise.resolve('hello')));
+  const transcribe = vi.fn(() => Promise.resolve('plan the vault'));
   const getUserMedia = vi.fn(over.getUserMedia ?? (() => Promise.resolve(stream)));
-  window.maple = fakeMaple({ dictation: { dictate } });
+  window.maple = fakeMaple({ dictation: { dictate, transcribe } });
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
   vi.stubGlobal('MediaRecorder', FakeRecorder);
-  return { dictate, getUserMedia, hook: renderHook(() => useDictation('tab-1')) };
+  const into = over.into ?? null;
+  return { dictate, transcribe, getUserMedia, hook: renderHook(() => useDictation('tab-1', into)) };
 }
 
 describe('useDictation', () => {
@@ -81,6 +89,28 @@ describe('useDictation', () => {
     expect(dictate).toHaveBeenCalledWith('tab-1', new Uint8Array([1, 2, 3]));
     expect(stopTrack).toHaveBeenCalled();
     expect(hook.result.current.notice).toBeNull();
+  });
+
+  test('with a text target the words go to it instead of the session', async () => {
+    // given
+    const into = vi.fn();
+    const { dictate, transcribe, hook } = setup({ into });
+    act(() => {
+      hook.result.current.toggle();
+    });
+    await waitFor(() => {
+      expect(hook.result.current.phase).toBe('listening');
+    });
+    // when
+    act(() => {
+      hook.result.current.toggle();
+    });
+    // then
+    await waitFor(() => {
+      expect(into).toHaveBeenCalledWith('plan the vault');
+    });
+    expect(transcribe).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]));
+    expect(dictate).not.toHaveBeenCalled();
   });
 
   test('cancel stops listening without transcribing', async () => {

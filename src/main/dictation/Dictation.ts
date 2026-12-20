@@ -45,6 +45,19 @@ export class Dictation {
   }
 
   async dictate(tabId: string, audio: Uint8Array): Promise<string> {
+    const text = await this.transcribe(audio, tabId);
+    if (text === '') {
+      return text;
+    }
+    if (this.deps.choice().autoSend) {
+      this.deps.sessions.sendPrompt(tabId, text);
+    } else {
+      this.deps.sessions.write(tabId, text);
+    }
+    return text;
+  }
+
+  async transcribe(audio: Uint8Array, tabId: string | null = null): Promise<string> {
     const transcriber = this.selected();
     if (transcriber === null) {
       throw new Error('transcribing: no transcribers are set up in config');
@@ -63,14 +76,6 @@ export class Dictation {
       transcriber: transcriber.name,
       length: text.length,
     });
-    if (text === '') {
-      return text;
-    }
-    if (this.deps.choice().autoSend) {
-      this.deps.sessions.sendPrompt(tabId, text);
-    } else {
-      this.deps.sessions.write(tabId, text);
-    }
     return text;
   }
 

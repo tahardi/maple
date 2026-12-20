@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { TriageMark } from '@shared/types/jira/triageMark';
 import type { QueueState } from '@shared/types/queue/queueState';
 import type { TabState } from '@shared/types/tabs/tabState';
@@ -9,7 +10,12 @@ import { card, SPRINT } from '../testing/sprintFixture';
 import { HomeTab } from './HomeTab';
 
 vi.mock('../claude/ClaudePane', () => ({
-  ClaudePane: () => <div data-testid="claude-pane" />,
+  ClaudePane: ({ bar }: { bar?: ReactNode }) => (
+    <div>
+      {bar}
+      <div data-testid="claude-pane" />
+    </div>
+  ),
 }));
 
 const tab = (id: string, cardKey: string): TabState => ({
@@ -203,7 +209,7 @@ describe('HomeTab', () => {
     expect(planner.previousElementSibling).toBe(screen.getByRole('separator', { name: 'Resize planner' }));
   });
 
-  test('Refine counts open needs-refinement cards in the sprint and backlog', async () => {
+  test('Refine is on when open cards in the sprint or backlog need refinement', async () => {
     // given
     const labels = ['needs-refinement'];
     const sprint = {
@@ -224,7 +230,9 @@ describe('HomeTab', () => {
     // when
     render(<HomeTab projectKey="DIG" />);
     // then
-    expect(await screen.findByRole('button', { name: 'Refine (3)' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Refine' })).toBeEnabled();
+    });
   });
 
   test('a backlog error shows nothing extra', async () => {
@@ -760,7 +768,7 @@ describe('HomeTab', () => {
     expect(activate).toHaveBeenCalledTimes(1);
   });
 
-  test('Plan from direction clears the highlight', async () => {
+  test('Send plan clears the highlight', async () => {
     // given
     const { onBatch, emit } = batchEvents();
     fakeMaple({
@@ -772,8 +780,9 @@ describe('HomeTab', () => {
     emit(['DIG-46']);
     expect(await screen.findByRole('button', { name: /^DIG-46/ })).toHaveAttribute('data-highlighted', 'true');
     // when
-    await userEvent.type(screen.getByRole('textbox', { name: 'Direction' }), 'Next');
-    await userEvent.click(screen.getByRole('button', { name: 'Plan from direction' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    await userEvent.keyboard('Next');
+    await userEvent.click(screen.getByRole('button', { name: 'Send plan' }));
     // then
     expect(screen.getByRole('button', { name: /^DIG-46/ })).not.toHaveAttribute('data-highlighted');
     expect(screen.queryByRole('button', { name: /^Start \d+ selected$/ })).not.toBeInTheDocument();
@@ -1202,7 +1211,7 @@ describe('HomeTab', () => {
     expect(startCard).not.toHaveBeenCalled();
   });
 
-  test('Plan from direction clears the backlog highlight and the Accept buttons', async () => {
+  test('Send plan clears the backlog highlight and the Accept buttons', async () => {
     // given
     const { emit } = acceptSetup();
     await screen.findByTestId('claude-pane');
@@ -1210,8 +1219,9 @@ describe('HomeTab', () => {
     emit(['DIG-50']);
     expect(await screen.findByRole('button', { name: 'Accept 1' })).toBeInTheDocument();
     // when
-    await userEvent.type(screen.getByRole('textbox', { name: 'Direction' }), 'Next');
-    await userEvent.click(screen.getByRole('button', { name: 'Plan from direction' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    await userEvent.keyboard('Next');
+    await userEvent.click(screen.getByRole('button', { name: 'Send plan' }));
     // then
     expect(screen.queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument();
     expect(screen.getByText('DIG-50').closest('li')).not.toHaveAttribute('data-highlighted');

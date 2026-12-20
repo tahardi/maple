@@ -139,6 +139,17 @@ describe('Dictation', () => {
     expect(deps.sessions.write).not.toHaveBeenCalled();
   });
 
+  test('transcribe returns the text without touching any session', async () => {
+    // given
+    const { deps, dictation } = setup({ transcribe: () => Promise.resolve(' plan the vault ') });
+    // when
+    const text = await dictation.transcribe(audio);
+    // then
+    expect(text).toBe('plan the vault');
+    expect(deps.sessions.sendPrompt).not.toHaveBeenCalled();
+    expect(deps.sessions.write).not.toHaveBeenCalled();
+  });
+
   test('dictate throws when config lists no transcriber', async () => {
     // given
     const { dictation } = setup({ transcribers: () => [] });

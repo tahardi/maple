@@ -248,6 +248,7 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       settings: vi.fn(() => Promise.resolve({ transcribers: [], transcriber: null, autoSend: true })),
       onSettings: vi.fn(unsubscribe),
       dictate: vi.fn(() => Promise.resolve('')),
+      transcribe: vi.fn(() => Promise.resolve('')),
       onToggle: vi.fn(unsubscribe),
       ...overrides.dictation,
     },
