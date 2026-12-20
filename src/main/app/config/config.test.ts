@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -438,6 +438,12 @@ describe('loadConfig', () => {
       want: { error: 'worktreesDir: must be an absolute or ~/ VM path when remote is set' },
     },
     {
+      name: 'bare ~ worktreesDir',
+      remote: vmRemote,
+      worktreesDir: '~',
+      want: { error: 'worktreesDir: must be an absolute or ~/ VM path when remote is set' },
+    },
+    {
       name: 'relative plannerDir',
       remote: vmRemote,
       plannerDir: 'code',
@@ -570,10 +576,13 @@ describe('loadConfig', () => {
       content: JSON.stringify({ ...vmConfig, base: '/elsewhere.json' }),
       want: 'reading config: base <path> has its own base',
     },
+    { name: 'is a directory', content: 'directory', want: /^reading config: base \/.+\/base\.json: / },
   ])('refuses a base that $name', async ({ content, want }) => {
     // given
     const base = join(dir, 'base.json');
-    if (content !== null) {
+    if (content === 'directory') {
+      await mkdir(base);
+    } else if (content !== null) {
       await writeFile(base, content);
     }
     await writeFile(join(dir, 'config.json'), JSON.stringify({ base, remote: vmRemote }));
@@ -586,6 +595,37 @@ describe('loadConfig', () => {
     } else {
       expect(result.error).toMatch(want);
     }
+  });
+
+  test.each([
+    { name: 'a number', base: 5 },
+    { name: 'null', base: null },
+  ])('refuses a base given as $name', async ({ base }) => {
+    // given
+    await writeFile(join(dir, 'config.json'), JSON.stringify({ ...vmConfig, base, remote: vmRemote }));
+    // when
+    const result = await loadConfig(dir, silentLogger);
+    // then
+    expect(result.data).toBeNull();
+    expect(result.error).toBe('reading config: base must be a path');
+  });
+
+  test('reads a ~/ base from the desktop home and resolves its ~/ paths against the VM home', async () => {
+    // given
+    vi.stubEnv('HOME', dir);
+    const base = {
+      ...vmConfig,
+      worktreesDir: '~/Documents/code/wts',
+      projects: [vmConfig.projects[0], { ...vmConfig.projects[1], plannerDir: '~/Documents/code/bearclave' }],
+    };
+    await writeFile(join(dir, 'base.json'), JSON.stringify(base));
+    await writeFile(join(dir, 'config.json'), JSON.stringify({ base: '~/base.json', remote: vmRemote }));
+    // when
+    const result = await loadConfig(dir);
+    // then
+    expect(result.error).toBeNull();
+    expect(result.data?.worktreesDir).toBe('/home/dev/Documents/code/wts');
+    expect(result.data?.projects[1]?.plannerDir).toBe('/home/dev/Documents/code/bearclave');
   });
 
   test('logs the error when loading fails', async () => {

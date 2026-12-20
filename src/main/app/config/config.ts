@@ -150,10 +150,13 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 async function withBase(raw: unknown): Promise<unknown> {
-  if (!isObject(raw) || typeof raw.base !== 'string') {
+  if (!isObject(raw) || !('base' in raw)) {
     return raw;
   }
   const { base, ...rest } = raw;
+  if (typeof base !== 'string') {
+    throw new Error('reading config: base must be a path');
+  }
   const path = expandHome(base);
   let text: string;
   try {
@@ -224,7 +227,7 @@ async function readConfig(dir: string): Promise<Fetched<MapleConfig>> {
   }
 
   const config = parsed.data;
-  const home = config.remote === null ? homedir() : vmHome(config.remote);
+  const home = vmHome(config.remote);
   return {
     data: {
       ...config,
