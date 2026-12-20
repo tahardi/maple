@@ -166,6 +166,7 @@ function setup() {
       mergeMain: null,
       releaseBehind: () => null,
       updateRelease: null,
+      dictation: {} as never,
     },
     logger,
     sessionCost,

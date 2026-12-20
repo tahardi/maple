@@ -319,6 +319,65 @@ describe('loadConfig', () => {
     expect(result.data?.projects[0]?.otherRepos).toEqual(otherRepos);
   });
 
+  test('defaults transcribers to empty', async () => {
+    // given
+    await writeFile(join(dir, 'config.json'), JSON.stringify(validConfig));
+    // when
+    const result = await loadConfig(dir);
+    // then
+    expect(result.data?.transcribers).toEqual([]);
+  });
+
+  test.each([
+    {
+      name: 'a whisper-cli transcriber with defaults',
+      transcribers: [{ name: 'Whisper', kind: 'whisper-cli', command: '/w/whisper-cli', model: '/w/model.bin' }],
+      want: {
+        data: [
+          {
+            name: 'Whisper',
+            kind: 'whisper-cli',
+            command: '/w/whisper-cli',
+            model: '/w/model.bin',
+            ffmpeg: 'ffmpeg',
+            timeoutSeconds: 120,
+          },
+        ],
+      },
+    },
+    {
+      name: 'duplicate names',
+      transcribers: [
+        { name: 'Whisper', kind: 'whisper-cli', command: '/w/a', model: '/w/m' },
+        { name: 'Whisper', kind: 'whisper-cli', command: '/w/b', model: '/w/m' },
+      ],
+      want: { error: 'reading config: transcribers: duplicate transcriber name Whisper' },
+    },
+    {
+      name: 'an unknown kind',
+      transcribers: [{ name: 'Cloud', kind: 'cloud', command: '/w/a', model: '/w/m' }],
+      want: { error: 'reading config: transcribers.0.kind: ' },
+    },
+    {
+      name: 'an empty command',
+      transcribers: [{ name: 'Whisper', kind: 'whisper-cli', command: '', model: '/w/m' }],
+      want: { error: 'reading config: transcribers.0.command: ' },
+    },
+  ])('parses transcribers: $name', async ({ transcribers, want }) => {
+    // given
+    await writeFile(join(dir, 'config.json'), JSON.stringify({ ...validConfig, transcribers }));
+    // when
+    const result = await loadConfig(dir);
+    // then
+    if ('error' in want) {
+      expect(result.data).toBeNull();
+      expect(result.error?.startsWith(want.error ?? '')).toBe(true);
+    } else {
+      expect(result.error).toBeNull();
+      expect(result.data?.transcribers).toEqual(want.data);
+    }
+  });
+
   test.each([{ repo: 'dotclaude' }, { repo: '-x/y' }, { repo: 'a/b/c' }, { repo: '../x' }])(
     'rejects other repo $repo',
     async ({ repo }) => {

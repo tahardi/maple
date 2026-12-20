@@ -41,6 +41,7 @@ const loaded = (projects: ProjectConfig[], notifications = true): Fetched<MapleC
     projects,
     actions: [],
     remote: null,
+    transcribers: [],
   },
   error: null,
   fetchedAt: '2026-10-18T00:00:00.000Z',

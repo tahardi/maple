@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
+import type { BrowserWindow, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SessionManager } from '@main/sessions/SessionManager';
 import type { StatusEngine } from '@main/sessions/StatusEngine';
@@ -8,6 +8,7 @@ import type { Fetched } from '@shared/types/app/fetched';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import { registerConfig } from './config';
+import type { Dictation } from '@main/dictation/Dictation';
 import type { ZoomChange } from '@main/app/window/zoom/zoom';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { fakeRunner } from '@main/testing/fakeRunner';
@@ -26,7 +27,8 @@ const { handle, loadConfig, setAppMenu } = vi.hoisted(() => ({
         setZoom: (change: ZoomChange) => Promise<void>,
         reportBug: () => void,
         showShortcuts: () => void,
-        mergeMain?: (() => void) | null,
+        mergeMain: (() => void) | null,
+        dictation: MenuItemConstructorOptions[],
       ) => void
     >(),
 }));
@@ -63,6 +65,7 @@ const loaded = (projects: ProjectConfig[], notifications = true): Fetched<MapleC
     projects,
     actions: [],
     remote: null,
+    transcribers: [],
   },
   error: null,
   fetchedAt: '2026-10-18T00:00:00.000Z',
@@ -76,7 +79,26 @@ function handler(channel: string): Handler {
   return call[1];
 }
 
-function deps(window: () => BrowserWindow | null = () => null) {
+const DICTATION_SETTINGS = { transcribers: ['Whisper'], transcriber: 'Whisper', autoSend: true };
+const DICTATION_ITEMS: MenuItemConstructorOptions[] = [{ label: 'Whisper', type: 'radio' }];
+
+function fakeDictation() {
+  const listeners: (() => void)[] = [];
+  return {
+    menu: vi.fn((toggle: () => void) => [{ label: 'Toggle', click: toggle }, ...DICTATION_ITEMS]),
+    settings: vi.fn(() => DICTATION_SETTINGS),
+    onChanged: vi.fn((cb: () => void) => {
+      listeners.push(cb);
+    }),
+    change: () => {
+      listeners.forEach((cb) => {
+        cb();
+      });
+    },
+  };
+}
+
+function deps(window: () => BrowserWindow | null = () => null, dictation = fakeDictation()) {
   return {
     window,
     worktreeFor: () => null,
@@ -104,6 +126,7 @@ function deps(window: () => BrowserWindow | null = () => null) {
     mergeMain: null,
     releaseBehind: () => null,
     updateRelease: null,
+    dictation: dictation as unknown as Dictation,
     startReview: () => Promise.reject(new Error('opening review: not faked')),
     prs: {
       latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),
@@ -272,5 +295,38 @@ describe('registerConfig menu', () => {
     // then
     const [[, , , , , mergeMain]] = setAppMenu.mock.calls;
     expect(mergeMain).toBeNull();
+  });
+
+  test('the menu carries the dictation items and its toggle tells the window', () => {
+    // given
+    const { win, sendToWindow } = fakeWindow(false);
+    registerConfig(deps(() => win));
+    const items = setAppMenu.mock.calls[0]?.[6] ?? [];
+    // when
+    items[0]?.click?.({} as never, undefined, {});
+    // then
+    expect(items.slice(1)).toEqual(DICTATION_ITEMS);
+    expect(sendToWindow).toHaveBeenCalledWith('dictation:toggle');
+  });
+
+  test('a dictation change rebuilds the menu', () => {
+    // given
+    const dictation = fakeDictation();
+    registerConfig(deps(() => null, dictation));
+    // when
+    dictation.change();
+    // then
+    expect(setAppMenu).toHaveBeenCalledTimes(2);
+  });
+
+  test('reload rebuilds the menu and sends the dictation settings', async () => {
+    // given
+    const { win, sendToWindow } = fakeWindow(false);
+    registerConfig(deps(() => win));
+    // when
+    await handler('config:reload')(event);
+    // then
+    expect(setAppMenu).toHaveBeenCalledTimes(2);
+    expect(sendToWindow).toHaveBeenCalledWith('dictation:settings', DICTATION_SETTINGS);
   });
 });

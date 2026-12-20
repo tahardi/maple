@@ -12,6 +12,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: 'Ctrl+Shift+V', action: 'Paste in a terminal' },
   { keys: 'Ctrl+Shift+R', action: 'Reload config' },
   { keys: 'Ctrl+Plus / Ctrl+- / Ctrl+0', action: 'Zoom in, out, or reset' },
-  { keys: 'Esc', action: 'Close card details' },
+  { keys: 'Ctrl, Ctrl', action: 'Start or stop dictation in the Claude pane' },
+  { keys: 'Esc', action: 'Cancel dictation, or close card details' },
   { keys: '?', action: 'This list' },
 ];

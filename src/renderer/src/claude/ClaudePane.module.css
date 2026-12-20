@@ -15,3 +15,37 @@
   position: absolute;
   inset: 0;
 }
+
+.body::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 3px solid transparent;
+}
+
+.pane[data-dictation='listening'] .body::after {
+  border-color: var(--danger);
+  animation: dictation-pulse 1.2s ease-in-out infinite;
+}
+
+.pane[data-dictation='transcribing'] .body::after {
+  border-color: var(--accent-strong);
+  animation: dictation-pulse 0.8s ease-in-out infinite;
+}
+
+@keyframes dictation-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pane[data-dictation] .body::after {
+    animation: none;
+  }
+}

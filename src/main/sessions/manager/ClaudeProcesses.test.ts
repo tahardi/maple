@@ -34,6 +34,7 @@ const config: MapleConfig = {
   ],
   actions: [],
   remote: null,
+  transcribers: [],
 };
 
 const base = ['--dangerously-skip-permissions'];

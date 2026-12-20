@@ -54,6 +54,7 @@ export const FAKE_CONFIG: Fetched<MapleConfig> = {
     ],
     actions: [],
     remote: null,
+    transcribers: [],
   },
   error: null,
   fetchedAt: '2026-10-18T12:00:00.000Z',
@@ -229,6 +230,13 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       drafts: vi.fn(() => Promise.resolve({ data: null, error: null, fetchedAt: null })),
       onChanged: vi.fn(unsubscribe),
       ...overrides.reviews,
+    },
+    dictation: {
+      settings: vi.fn(() => Promise.resolve({ transcribers: [], transcriber: null, autoSend: true })),
+      onSettings: vi.fn(unsubscribe),
+      dictate: vi.fn(() => Promise.resolve('')),
+      onToggle: vi.fn(unsubscribe),
+      ...overrides.dictation,
     },
     app: {
       setNotifications: vi.fn(() => Promise.resolve()),

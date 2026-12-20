@@ -144,6 +144,7 @@ function register(
       mergeMain: null,
       releaseBehind: () => null,
       updateRelease: null,
+      dictation: {} as never,
       prs: { latest: latestPr, search: searchPr, refresh: refreshPrs },
       jira: new Promise<never>(() => undefined),
       jiraCreds: new Promise<never>(() => undefined),

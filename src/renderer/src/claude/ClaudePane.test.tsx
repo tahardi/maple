@@ -711,4 +711,60 @@ describe('ClaudePane', () => {
     // then
     expect(screen.getByText('Resume failed (exit code 1)')).toBeInTheDocument();
   });
+
+  test.each([
+    { name: 'a transcriber is set up', transcriber: 'Whisper', disabled: false },
+    { name: 'no transcriber is set up', transcriber: null, disabled: true },
+  ])('shows the Dictate button when $name', async ({ transcriber, disabled }) => {
+    // given
+    const settings = { transcribers: transcriber === null ? [] : [transcriber], transcriber, autoSend: true };
+    fakeMaple({ dictation: { settings: vi.fn(() => Promise.resolve(settings)) } });
+    // when
+    render(<ClaudePane tabId="t1" actions={[]} />);
+    await flush();
+    // then
+    expect(screen.getByRole('button', { name: 'Dictate' }).hasAttribute('disabled')).toBe(disabled);
+  });
+
+  test('outlines the pane while listening', async () => {
+    // given
+    const settings = { transcribers: ['Whisper'], transcriber: 'Whisper', autoSend: true };
+    fakeMaple({ dictation: { settings: vi.fn(() => Promise.resolve(settings)) } });
+    const stream = { getTracks: () => [] };
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn(() => Promise.resolve(stream)) },
+    });
+    vi.stubGlobal(
+      'MediaRecorder',
+      vi.fn(function MediaRecorder() {
+        return { start: vi.fn(), stop: vi.fn(), mimeType: 'audio/webm' };
+      }),
+    );
+    const { container } = render(<ClaudePane tabId="t1" actions={[]} />);
+    await flush();
+    // when
+    fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+    await flush();
+    // then
+    expect(container.firstElementChild?.getAttribute('data-dictation')).toBe('listening');
+    expect(screen.getByText('Listening. Double-tap Ctrl to send, Esc to cancel')).toBeInTheDocument();
+  });
+
+  test('shows a dictation failure as a notice', async () => {
+    // given
+    const settings = { transcribers: ['Whisper'], transcriber: 'Whisper', autoSend: true };
+    fakeMaple({ dictation: { settings: vi.fn(() => Promise.resolve(settings)) } });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn(() => Promise.reject(new Error('Permission denied'))) },
+    });
+    render(<ClaudePane tabId="t1" actions={[]} />);
+    await flush();
+    // when
+    fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+    await flush();
+    // then
+    expect(screen.getByRole('alert')).toHaveTextContent('opening the microphone: Permission denied');
+  });
 });
