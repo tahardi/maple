@@ -12,6 +12,11 @@ import { ACTION_FIELDS, MAPLE_SECTIONS, REMOTE_FIELDS, SETTING_GROUPS, TRANSCRIB
 import { ANCHORHOLD_SECTIONS } from './anchorhold/anchorholdFields';
 import { SettingsNav, type NavGroup } from './SettingsNav';
 import { ActiveSection } from './activeSection';
+import { XenaSettingsGroups } from './xena/XenaSettingsGroups';
+import { XenaVmControls } from './xena/XenaVmControls';
+import { XENA_SECTIONS } from './xena/xenaFields';
+import { XENA_FILES, type XenaFile } from '@shared/types/xena/xenaFile';
+import type { XenaSettings } from '@shared/types/xena/xenaSettings';
 import styles from './SettingsDialog.module.css';
 
 type Raw = Record<string, unknown>;
@@ -22,6 +27,23 @@ function isRecord(value: unknown): value is Raw {
 
 function records(value: unknown): Raw[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
+}
+
+type XenaDrafts = Partial<Record<XenaFile, Raw>>;
+
+function xenaDraftsOf(settings: XenaSettings): XenaDrafts {
+  return Object.fromEntries(
+    XENA_FILES.flatMap((file) => {
+      const shown = settings.files[file];
+      if (shown === undefined) {
+        return [];
+      }
+      if (!shown.exists) {
+        return [[file, {}]];
+      }
+      return shown.settings === null ? [] : [[file, shown.settings]];
+    }),
+  );
 }
 
 function without(raw: Raw, key: string): Raw {
@@ -35,7 +57,13 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [reindexing, setReindexing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const loaded = useRef({ maple: '', anchorhold: '' });
+  const [xena, setXena] = useState<XenaSettings | null>(null);
+  const [xenaDrafts, setXenaDrafts] = useState<XenaDrafts>({});
+  const loaded = useRef<{ maple: string; anchorhold: string; xena: Partial<Record<XenaFile, string>> }>({
+    maple: '',
+    anchorhold: '',
+    xena: {},
+  });
   const scroller = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<string | null>(null);
 
@@ -44,6 +72,13 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     {
       heading: 'Anchorhold',
       titles: anchorhold !== null ? Object.values(ANCHORHOLD_SECTIONS) : anchorholdError !== null ? ['Anchorhold'] : [],
+    },
+    {
+      heading: 'Xena',
+      titles:
+        xena === null || xena.error !== null
+          ? []
+          : [XENA_SECTIONS.vm, ...XENA_FILES.filter((f) => xena.files[f] !== undefined).map((f) => XENA_SECTIONS[f])],
     },
   ];
   const titles = navGroups.flatMap((g) => g.titles);
@@ -68,6 +103,12 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       setAnchorhold(result.raw);
       setAnchorholdError(result.error);
     });
+    void window.maple.xena.settings().then((result) => {
+      const drafts = xenaDraftsOf(result);
+      loaded.current.xena = Object.fromEntries(Object.entries(drafts).map(([f, d]) => [f, JSON.stringify(d)]));
+      setXena(result);
+      setXenaDrafts(drafts);
+    });
   }, []);
 
   const saveAll = async (maple: Raw) => {
@@ -77,6 +118,16 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         return failed;
       }
       loaded.current.maple = JSON.stringify(maple);
+    }
+    for (const file of XENA_FILES) {
+      const draft = xenaDrafts[file];
+      if (draft !== undefined && JSON.stringify(draft) !== loaded.current.xena[file]) {
+        const failed = await window.maple.xena.saveSettings(file, draft);
+        if (failed !== null) {
+          return failed;
+        }
+        loaded.current.xena[file] = JSON.stringify(draft);
+      }
     }
     if (anchorhold !== null && JSON.stringify(anchorhold) !== loaded.current.anchorhold) {
       const saved = await window.maple.config.saveAnchorhold(anchorhold);
@@ -185,6 +236,23 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                       <Notice tone="warning">{anchorholdError}</Notice>
                     </SettingsGroup>
                   )
+                )}
+                {xena !== null && xena.error === null && (
+                  <>
+                    <SettingsGroup
+                      title={XENA_SECTIONS.vm}
+                      about="Update, start or stop the VM. Updating asks for your password; starting asks for a YubiKey touch."
+                    >
+                      <XenaVmControls />
+                    </SettingsGroup>
+                    <XenaSettingsGroups
+                      files={xena.files}
+                      drafts={xenaDrafts}
+                      onChange={(file, settings) => {
+                        setXenaDrafts((d) => ({ ...d, [file]: settings }));
+                      }}
+                    />
+                  </>
                 )}
               </ActiveSection.Provider>
             </div>

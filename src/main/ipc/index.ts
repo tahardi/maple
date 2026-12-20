@@ -32,6 +32,7 @@ import type { ListedSessions } from '@main/sessionList/ListedSessions';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import { registerTerminal } from './terminal';
 import { registerVault } from './vault';
+import { registerXena } from './xena';
 
 export type IpcDeps = {
   window: () => BrowserWindow | null;
@@ -85,6 +86,7 @@ const registrars: readonly ((deps: IpcDeps) => void)[] = [
   registerReviews,
   registerDictation,
   registerApp,
+  registerXena,
 ];
 
 export function registerIpc(deps: IpcDeps): void {

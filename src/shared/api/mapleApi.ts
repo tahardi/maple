@@ -10,6 +10,7 @@ import { SESSION_CHANNELS, type SessionApi } from './session';
 import { TABS_CHANNELS, type TabsApi } from './tabs';
 import { TERMINAL_CHANNELS, type TerminalApi } from './terminal';
 import { VAULT_CHANNELS, type VaultApi } from './vault';
+import { XENA_CHANNELS, type XenaApi } from './xena';
 
 export const IPC_AREAS = [
   'config',
@@ -24,6 +25,7 @@ export const IPC_AREAS = [
   'reviews',
   'dictation',
   'app',
+  'xena',
 ] as const;
 export type IpcArea = (typeof IPC_AREAS)[number];
 
@@ -41,6 +43,7 @@ export interface MapleApi {
   reviews: ReviewsApi;
   dictation: DictationApi;
   app: AppApi;
+  xena: XenaApi;
 }
 
 export type ChannelKind = 'invoke' | 'send' | 'event';
@@ -58,6 +61,7 @@ export const IPC_CHANNELS = {
   reviews: REVIEWS_CHANNELS,
   dictation: DICTATION_CHANNELS,
   app: APP_CHANNELS,
+  xena: XENA_CHANNELS,
 } as const satisfies { [A in IpcArea]: { [M in keyof MapleApi[A]]: ChannelKind } };
 
 export type MethodOf<A extends IpcArea, K extends ChannelKind> = {

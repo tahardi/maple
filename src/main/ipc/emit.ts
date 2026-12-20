@@ -36,6 +36,7 @@ const KEY_COUNTS: { [A in IpcArea]: { [M in MethodOf<A, 'event'>]: EmitKeys<A, M
     onBetaRestartFailed: 0,
     onReleaseBehind: 0,
   },
+  xena: {},
 };
 
 export function emit<A extends IpcArea, M extends MethodOf<A, 'event'>>(
