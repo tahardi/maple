@@ -8,12 +8,12 @@
 .layout {
   display: flex;
   gap: var(--space-4);
+  height: min(640px, 70vh);
 }
 
 .nav {
   flex: none;
   width: 190px;
-  max-height: 70vh;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -53,7 +53,6 @@
 .scroll {
   flex: 1;
   min-width: 0;
-  max-height: 70vh;
   overflow-y: auto;
   display: flex;
   flex-direction: column;

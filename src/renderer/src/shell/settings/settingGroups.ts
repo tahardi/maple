@@ -77,7 +77,6 @@ export const REMOTE_FIELDS: readonly FieldSpec[] = [
 ];
 
 export const MAPLE_SECTIONS = {
-  projects: 'Projects',
   buttons: 'Card buttons',
   dictation: 'Dictation',
   vm: 'VM connection',

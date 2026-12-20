@@ -131,10 +131,6 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   </SettingsGroup>
                 ))}
                 <SettingsGroup
-                  title={MAPLE_SECTIONS.projects}
-                  about="Add and remove projects under File > Projects…, or Manage projects… in the project menu."
-                />
-                <SettingsGroup
                   title={MAPLE_SECTIONS.buttons}
                   about={
                     <>
