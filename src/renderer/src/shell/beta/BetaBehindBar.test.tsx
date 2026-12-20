@@ -2,28 +2,24 @@ import type { BetaBehind } from '@shared/types/app/betaBehind';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
+import { useMaple } from '@renderer/store';
 import { BetaBehindBar } from './BetaBehindBar';
 
 function setup(behind: BetaBehind | null, mergeMain = vi.fn(() => Promise.resolve())) {
-  let request: () => void = () => undefined;
   let push: (b: BetaBehind) => void = () => undefined;
   const onBetaBehind = vi.fn((cb: (b: BetaBehind) => void) => {
     push = cb;
     return () => undefined;
   });
-  const onMergeMainRequested = vi.fn((cb: () => void) => {
-    request = cb;
-    return () => undefined;
-  });
   fakeMaple({
-    app: { betaBehind: vi.fn(() => Promise.resolve(behind)), onBetaBehind, mergeMain, onMergeMainRequested },
+    app: { betaBehind: vi.fn(() => Promise.resolve(behind)), onBetaBehind, mergeMain },
   });
   render(<BetaBehindBar />);
   return {
     mergeMain,
     request: () => {
       act(() => {
-        request();
+        useMaple.getState().requestMergeMain();
       });
     },
     push: (b: BetaBehind) => {
@@ -110,7 +106,7 @@ describe('BetaBehindBar', () => {
   test.each([
     { state: 'starting', mergeMain: () => vi.fn(() => new Promise<void>(() => undefined)) },
     { state: 'running', mergeMain: () => vi.fn(() => Promise.resolve()) },
-  ])('the menu does not start a second merge while one is $state', async ({ mergeMain }) => {
+  ])('the status bar does not start a second merge while one is $state', async ({ mergeMain }) => {
     // given
     const { mergeMain: merge, request } = setup({ maple: 2, dotclaude: 0 }, mergeMain());
     await userEvent.click(await mergeButton());
@@ -120,7 +116,7 @@ describe('BetaBehindBar', () => {
     expect(merge).toHaveBeenCalledOnce();
   });
 
-  test('the menu starts the merge even after Dismiss', async () => {
+  test('the status bar starts the merge even after Dismiss', async () => {
     // given
     const { mergeMain, request } = setup({ maple: 2, dotclaude: 0 });
     await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));

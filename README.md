@@ -200,7 +200,7 @@ the machine:
 
 Click Dictate on a Claude pane, or double-tap Ctrl, to start listening; the pane's outline pulses red. Do it again to
 stop: the outline pulses blue while Maple transcribes, then types the text into that session's prompt. Esc or Cancel
-throws the recording away. The Dictation menu picks the transcriber, and its Send automatically checkbox (on by
+throws the recording away. The Edit > Dictation menu picks the transcriber, and its Send automatically checkbox (on by
 default) decides whether Maple also presses Enter. Maple saves both in `state.json`. Maple writes the recording to a
 private temp folder and deletes it once transcribing ends, whether or not it worked.
 

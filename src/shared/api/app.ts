@@ -31,7 +31,6 @@ export type AppApi = {
   betaBehind(): Promise<BetaBehind | null>;
   onBetaBehind(cb: (b: BetaBehind) => void): Unsubscribe;
   mergeMain(): Promise<void>;
-  onMergeMainRequested(cb: () => void): Unsubscribe;
   releaseBehind(): Promise<BetaMoves | null>;
   onReleaseBehind(cb: (b: BetaMoves) => void): Unsubscribe;
   updateRelease(): Promise<void>;
@@ -60,7 +59,6 @@ export const APP_CHANNELS = {
   betaBehind: 'invoke',
   onBetaBehind: 'event',
   mergeMain: 'invoke',
-  onMergeMainRequested: 'event',
   releaseBehind: 'invoke',
   onReleaseBehind: 'event',
   updateRelease: 'invoke',

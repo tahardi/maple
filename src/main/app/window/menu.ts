@@ -3,32 +3,44 @@ import { logsDir } from '@main/app/log/log';
 import { aboutDetail, readBuildInfo } from '@main/app/buildInfo';
 import type { ZoomChange } from './zoom/zoom';
 
-const NOTIFICATIONS_ID = 'notifications';
+export type MenuActions = {
+  reloadConfig: () => Promise<unknown>;
+  openSettings: () => void;
+  setZoom: (change: ZoomChange) => Promise<void>;
+  reportBug: () => void;
+  showShortcuts: () => void;
+  dictation: MenuItemConstructorOptions[];
+};
 
-let notificationsOn = false;
-
-export function setAppMenu(
-  reloadConfig: () => Promise<unknown>,
-  setNotifications: (on: boolean) => Promise<void>,
-  setZoom: (change: ZoomChange) => Promise<void>,
-  reportBug: () => void,
-  showShortcuts: () => void,
-  mergeMain: (() => void) | null = null,
-  dictation: MenuItemConstructorOptions[] = [],
-  openSettings: () => void = () => undefined,
-): void {
+export function setAppMenu(actions: MenuActions): void {
+  const { reloadConfig, openSettings, setZoom, reportBug, showShortcuts, dictation } = actions;
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
         label: 'File',
         submenu: [
+          { label: 'Settings…', accelerator: 'CommandOrControl+,', click: openSettings },
           { label: 'Reload config', accelerator: 'Ctrl+Shift+R', click: () => void reloadConfig() },
-          ...(mergeMain === null ? [] : [{ label: 'Merge main into Vibemode', click: mergeMain }]),
           { type: 'separator' },
           { role: 'quit' },
         ],
       },
-      { role: 'editMenu' },
+      {
+        label: 'Edit',
+        submenu: [
+          { role: 'undo' },
+          { role: 'redo' },
+          { type: 'separator' },
+          { role: 'cut' },
+          { role: 'copy' },
+          { role: 'paste' },
+          { role: 'delete' },
+          { type: 'separator' },
+          { role: 'selectAll' },
+          { type: 'separator' },
+          { label: 'Dictation', submenu: dictation },
+        ],
+      },
       {
         label: 'View',
         submenu: [
@@ -42,21 +54,6 @@ export function setAppMenu(
           { role: 'togglefullscreen' },
         ],
       },
-      {
-        label: 'Settings',
-        submenu: [
-          { label: 'Edit settings…', accelerator: 'CommandOrControl+,', click: openSettings },
-          { type: 'separator' },
-          {
-            id: NOTIFICATIONS_ID,
-            label: 'Desktop notifications',
-            type: 'checkbox',
-            checked: notificationsOn,
-            click: (item) => void setNotifications(item.checked),
-          },
-        ],
-      },
-      { label: 'Dictation', submenu: dictation },
       { role: 'windowMenu' },
       {
         label: 'Help',
@@ -74,12 +71,4 @@ export function setAppMenu(
 async function showAbout(): Promise<void> {
   const detail = aboutDetail(app.getVersion(), await readBuildInfo(import.meta.dirname));
   await dialog.showMessageBox({ type: 'info', title: 'About Maple', message: 'Maple', detail });
-}
-
-export function checkNotifications(on: boolean): void {
-  notificationsOn = on;
-  const item = Menu.getApplicationMenu()?.getMenuItemById(NOTIFICATIONS_ID);
-  if (item) {
-    item.checked = on;
-  }
 }

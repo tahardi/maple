@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import { errorText } from '@shared/errors/errorText';
+import { useMaple } from '@renderer/store';
 import { commitCounts } from './commitCounts';
 
 type Merge = 'idle' | 'starting' | 'started';
@@ -17,6 +18,8 @@ export function BetaBehindBar() {
   const [merge, setMerge] = useState<Merge>('idle');
   const [error, setError] = useState<unknown>(null);
   const merging = useRef(false);
+  const requests = useMaple((s) => s.mergeMainRequests);
+  const seenRequests = useRef(requests);
 
   const start = () => {
     if (merging.current) {
@@ -45,13 +48,18 @@ export function BetaBehindBar() {
       }
     });
     const offBehind = window.maple.app.onBetaBehind(setBehind);
-    const off = window.maple.app.onMergeMainRequested(start);
     return () => {
       live = false;
       offBehind();
-      off();
     };
   }, []);
+
+  useEffect(() => {
+    if (requests !== seenRequests.current) {
+      seenRequests.current = requests;
+      start();
+    }
+  }, [requests]);
 
   const total = behind === null ? 0 : behind.maple + behind.dotclaude;
   const showBar = merge !== 'started' && behind !== null && total > 0 && (dismissedAt === null || total > dismissedAt);

@@ -241,9 +241,10 @@ user switches away while it is still `queued`.
   dotclaude beta's skills and CLAUDE.md on this desktop, rebuilds beta Maple, and relaunches it with `--reopen-beta`
   so the open Beta sessions reopen. A release build puts main's instructions back at launch when they differ.
   A beta build also counts the commits on `main` past `beta` in each repo, at launch and every 60 s. Counts above
-  zero show the Merge main bar, also under File > Merge main into Vibemode. It starts a `Vibe: Merge main <sha>`
-  session, named after main's short sha, whose prompt ends with an `Ask:` line. When that session stops working and
-  `beta` is level with `main` in both repos (`src/main/beta/restartWhenMerged.ts`), Maple restarts into beta.
+  zero show the Merge main bar; the Vibe mode status bar's Merge main into Vibemode button starts the same merge at any
+  time. It starts a `Vibe: Merge main <sha>` session, named after main's short sha, whose prompt ends with an `Ask:`
+  line. When that session stops working and `beta` is level with `main` in both repos
+  (`src/main/beta/restartWhenMerged.ts`), Maple restarts into beta.
   A release build runs the same watcher against `main` instead of `beta`. Counts above zero show the release update
   bar, whose Update and restart (`src/main/release/updateRelease.ts`) pulls `main` into each checkout that is behind,
   runs dotclaude's `install.sh desktop` and Maple's `make install`, and relaunches the release.
