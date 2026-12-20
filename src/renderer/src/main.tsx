@@ -12,6 +12,10 @@ if (!root) {
 }
 
 const note = noteFromHash(window.location.hash);
+const noteWindow = note !== null || window.location.hash === '#notes';
+if (noteWindow) {
+  window.history.replaceState(null, '', '#notes');
+}
 
 createRoot(root).render(
   <StrictMode>
@@ -20,7 +24,7 @@ createRoot(root).render(
         window.location.reload();
       }}
     >
-      {note === null ? <App /> : <NoteWindow path={note} />}
+      {noteWindow ? <NoteWindow first={note} /> : <App />}
     </WindowErrorBoundary>
   </StrictMode>,
 );

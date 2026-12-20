@@ -17,6 +17,7 @@ export type VaultApi = {
   openInObsidian(path: string): Promise<void>;
   popOut(path: string): Promise<void>;
   onChanged(cb: () => void): Unsubscribe;
+  onPopIn(cb: (path: string) => void): Unsubscribe;
 };
 
 export const VAULT_CHANNELS = {
@@ -34,4 +35,5 @@ export const VAULT_CHANNELS = {
   openInObsidian: 'invoke',
   popOut: 'invoke',
   onChanged: 'event',
+  onPopIn: 'event',
 } as const satisfies { [M in keyof VaultApi]: ChannelKind };

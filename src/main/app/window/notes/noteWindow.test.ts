@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { noteTitle, noteWindows, SAVE_BOUNDS_MS } from './noteWindows';
-import type { SavedNoteWindow } from './savedNoteWindow';
+import type { BrowserWindow } from 'electron';
+import { NOTE_WINDOW_TITLE, noteWindow, SAVE_BOUNDS_MS } from './noteWindow';
+import type { WindowBounds } from './savedNoteWindow';
 
 const { made } = vi.hoisted(() => ({ made: [] as unknown[] }));
 
@@ -55,27 +56,29 @@ function close(win: Made) {
   win.emit('closed');
 }
 
-const screenArea = { x: 0, y: 0, width: 2560, height: 1440 };
-
 function setup(rendererUrl?: string) {
-  const saved: SavedNoteWindow[][] = [];
+  const saved: (WindowBounds | null)[] = [];
+  const added: { win: BrowserWindow; path: string }[] = [];
   const quit = { value: false };
-  const notes = noteWindows({
+  const notes = noteWindow({
     preload: '/app/preload/index.cjs',
     packaged: true,
     rendererUrl,
     indexFile: '/app/renderer/index.html',
     zoomLevel: () => 0,
-    workAreas: () => [screenArea],
+    workAreas: () => [{ x: 0, y: 0, width: 2560, height: 1440 }],
     quitting: () => quit.value,
-    save: (windows) => {
-      saved.push(windows);
+    save: (bounds) => {
+      saved.push(bounds);
+    },
+    addNote: (win, path) => {
+      added.push({ win, path });
     },
   });
-  return { notes, saved, quit, last: () => saved.at(-1) };
+  return { notes, saved, added, quit, last: () => saved.at(-1) };
 }
 
-describe('noteWindows', () => {
+describe('noteWindow', () => {
   beforeEach(() => {
     made.length = 0;
   });
@@ -84,7 +87,7 @@ describe('noteWindows', () => {
     vi.useRealTimers();
   });
 
-  test('opens a note in a window that loads the page with the note in the hash', () => {
+  test('opens the first note in a new window with the note in the hash', () => {
     // given
     const { notes } = setup();
 
@@ -93,7 +96,7 @@ describe('noteWindows', () => {
 
     // then
     expect(made).toHaveLength(1);
-    expect(window(0).options.title).toBe('Scratch pad · personal/Inbox — Maple');
+    expect(window(0).options.title).toBe(NOTE_WINDOW_TITLE);
     expect(window(0).loadFile).toHaveBeenCalledWith('/app/renderer/index.html', {
       hash: 'note=personal%2FInbox%2FScratch%20pad.md',
     });
@@ -110,90 +113,71 @@ describe('noteWindows', () => {
     expect(window(0).loadURL).toHaveBeenCalledWith('http://localhost:5173/#note=personal%2Fa.md');
   });
 
-  test('focuses the open window when the same note opens again', () => {
+  test('adds later notes to the open window as tabs and focuses it', () => {
     // given
-    const { notes } = setup();
+    const { notes, added } = setup();
     notes.open('personal/a.md');
 
     // when
-    notes.open('personal/a.md');
+    notes.open('personal/b.md');
 
     // then
     expect(made).toHaveLength(1);
+    expect(added).toEqual([{ win: made[0], path: 'personal/b.md' }]);
     expect(window(0).focus).toHaveBeenCalled();
   });
 
-  test('opens a new window once the old one closed', () => {
+  test('opens a fresh window once the old one closed', () => {
     // given
     const { notes } = setup();
     notes.open('personal/a.md');
     close(window(0));
 
     // when
-    notes.open('personal/a.md');
+    notes.open('personal/b.md');
 
     // then
     expect(made).toHaveLength(2);
-    expect(notes.all()).toEqual([made[1]]);
+    expect(notes.current()).toBe(made[1]);
   });
 
-  test('saves each open window and where it is', () => {
+  test('saves where the window is when it opens', () => {
     // given
     const { notes, last } = setup();
 
     // when
-    notes.open('personal/a.md', { x: 100, y: 50, width: 700, height: 900 });
-    notes.open('personal/b.md');
+    notes.open('personal/a.md');
 
     // then
-    expect(last()).toEqual([
-      { path: 'personal/a.md', bounds: { x: 100, y: 50, width: 700, height: 900 } },
-      { path: 'personal/b.md', bounds: { x: 0, y: 0, width: 760, height: 960 } },
-    ]);
+    expect(last()).toEqual({ x: 0, y: 0, width: 900, height: 1000 });
   });
 
-  test('forgets a window you close', () => {
+  test('forgets the window when you close it', () => {
     // given
     const { notes, last } = setup();
     notes.open('personal/a.md');
-    notes.open('personal/b.md');
 
     // when
     close(window(0));
 
     // then
-    expect(last()).toEqual([{ path: 'personal/b.md', bounds: { x: 0, y: 0, width: 760, height: 960 } }]);
+    expect(last()).toBeNull();
   });
 
-  test('keeps windows that close because Maple quits', () => {
+  test('keeps the window when it closes because Maple quits', () => {
     // given
     const { notes, quit, last } = setup();
     notes.open('personal/a.md');
-    quit.value = true;
-
-    // when
-    close(window(0));
-
-    // then
-    expect(last()).toEqual([{ path: 'personal/a.md', bounds: { x: 0, y: 0, width: 760, height: 960 } }]);
-  });
-
-  test('keeps every window when Maple quits right after one moved', () => {
-    // given
-    const { notes, quit, last } = setup();
-    notes.open('personal/a.md');
-    notes.open('personal/b.md');
     vi.useFakeTimers();
-    window(1).emit('move');
+    window(0).emit('move');
     quit.value = true;
 
     // when
     close(window(0));
-    close(window(1));
     vi.runAllTimers();
 
     // then
-    expect(last()?.map((w) => w.path)).toEqual(['personal/a.md', 'personal/b.md']);
+    expect(last()).toEqual({ x: 0, y: 0, width: 900, height: 1000 });
   });
 
   test('saves a moved window once it stops moving', () => {
@@ -216,28 +200,17 @@ describe('noteWindows', () => {
   test.each([
     { name: 'on screen', bounds: { x: 300, y: 200, width: 700, height: 900 }, want: { x: 300, y: 200 } },
     { name: 'off every screen', bounds: { x: 6000, y: 200, width: 700, height: 900 }, want: {} },
-  ])('places a window that was $name', ({ bounds, want }) => {
+  ])('restores a window that was $name and loads its saved tabs', ({ bounds, want }) => {
     // given
     const { notes } = setup();
 
     // when
-    notes.open('personal/a.md', bounds);
+    notes.restore(bounds);
 
     // then
     expect(window(0).options.x).toBe(want.x);
     expect(window(0).options.y).toBe(want.y);
     expect(window(0).options.width).toBe(700);
-  });
-
-  test.each([
-    { path: 'personal/a.md', title: 'a · personal — Maple' },
-    { path: 'notes.md', title: 'notes — Maple' },
-    { path: 'personal/Projects/todo.txt', title: 'todo.txt · personal/Projects — Maple' },
-  ])('titles $path as $title', ({ path, title }) => {
-    // when
-    const got = noteTitle(path);
-
-    // then
-    expect(got).toBe(title);
+    expect(window(0).loadFile).toHaveBeenCalledWith('/app/renderer/index.html', { hash: 'notes' });
   });
 });

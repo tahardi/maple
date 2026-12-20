@@ -32,7 +32,7 @@ export type SavedState = {
   queue: QueuedCard[];
   channel: Channel;
   dictation: DictationChoice;
-  noteWindows: SavedNoteWindow[];
+  noteWindow: SavedNoteWindow | null;
 };
 
 function dropLearningTabs(tabs: unknown): unknown {
@@ -74,14 +74,10 @@ const stateSchema = z.object({
   dictation: z
     .object({ transcriber: z.string().nullable(), autoSend: z.boolean() })
     .catch({ transcriber: null, autoSend: true }),
-  noteWindows: z
-    .array(
-      z.object({
-        path: z.string(),
-        bounds: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }),
-      }),
-    )
-    .catch([]),
+  noteWindow: z
+    .object({ bounds: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }) })
+    .nullable()
+    .catch(null),
 });
 
 function emptyState(): SavedState {
@@ -97,7 +93,7 @@ function emptyState(): SavedState {
     queue: [],
     channel: 'release',
     dictation: { transcriber: null, autoSend: true },
-    noteWindows: [],
+    noteWindow: null,
   };
 }
 

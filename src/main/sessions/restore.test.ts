@@ -21,7 +21,7 @@ function saved(tabs: TabState[]): SavedState {
     queue: [],
     channel: 'release',
     dictation: { transcriber: null, autoSend: true },
-    noteWindows: [],
+    noteWindow: null,
   };
 }
 

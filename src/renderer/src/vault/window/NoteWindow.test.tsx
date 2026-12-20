@@ -1,158 +1,119 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
-import { NoteWindow } from './NoteWindow';
-import { SAVE_DELAY_MS } from './useNoteFile';
+import { useMaple } from '@renderer/store';
+import { NOTE_WINDOW_TAB, NoteWindow } from './NoteWindow';
 
 vi.mock('@renderer/card/viewer/editor/monacoSetup', () => ({}));
 
 vi.mock('@monaco-editor/react', () => ({
-  Editor: ({ value, onChange }: { value: string; onChange: (next: string) => void }) => (
-    <textarea
-      aria-label="Note text"
-      value={value}
-      onChange={(e) => {
-        onChange(e.target.value);
-      }}
-    />
-  ),
+  useMonaco: () => null,
+  Editor: () => <div data-testid="editor" />,
+  DiffEditor: () => <div data-testid="diff-editor" />,
 }));
 
-function fakeNote(text = '- buy milk') {
-  const changed: { value: () => void } = { value: () => undefined };
-  const read = vi.fn(() => Promise.resolve(text));
+function fakeNotes() {
+  const poppedIn: { value: (path: string) => void } = { value: () => undefined };
+  const read = vi.fn((path: string) => Promise.resolve(`# ${path}`));
   const write = vi.fn(() => Promise.resolve());
   fakeMaple({
     vault: {
       read,
       write,
-      onChanged: vi.fn((cb: () => void) => {
-        changed.value = cb;
+      onPopIn: vi.fn((cb: (path: string) => void) => {
+        poppedIn.value = cb;
         return () => undefined;
       }),
     },
   });
-  return { read, write, changed };
+  return { read, write, poppedIn };
 }
 
 describe('NoteWindow', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useMaple.setState({ drafts: {} });
+    vi.stubGlobal(
+      'ResizeObserver',
+      vi.fn(function ResizeObserver() {
+        return { observe: vi.fn(), disconnect: vi.fn() };
+      }),
+    );
+  });
+
   afterEach(() => {
-    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  test('shows the note name, its folder, and its text', async () => {
+  test('opens the first note as a tab with Edit and Wrap', async () => {
     // given
-    fakeNote();
+    fakeNotes();
 
     // when
-    render(<NoteWindow path="personal/Inbox/Scratch.md" />);
+    render(<NoteWindow first="personal/Scratch.md" />);
 
     // then
-    expect(screen.getByRole('heading', { name: 'Scratch' })).toBeInTheDocument();
-    expect(screen.getByText('personal / Inbox')).toBeInTheDocument();
-    expect(await screen.findByLabelText('Note text')).toHaveValue('- buy milk');
-    expect(screen.getByRole('status')).toHaveTextContent('Saved');
+    expect(screen.getByRole('tab', { name: 'Scratch.md' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('heading', { name: 'personal/Scratch.md' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Wrap/ })).toBeInTheDocument();
   });
 
-  test('saves the note once typing pauses', async () => {
+  test('adds a popped-out note as a new tab and shows it', async () => {
     // given
-    const { write } = fakeNote();
-    render(<NoteWindow path="personal/Scratch.md" />);
-    const box = await screen.findByLabelText('Note text');
-    vi.useFakeTimers();
-
-    // when
-    fireEvent.change(box, { target: { value: '- buy milk\n- walk Maple' } });
-    fireEvent.change(box, { target: { value: '- buy milk\n- walk Maple!' } });
-
-    // then
-    expect(screen.getByRole('status')).toHaveTextContent('Unsaved');
-    expect(write).not.toHaveBeenCalled();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
-    });
-    expect(write).toHaveBeenCalledTimes(1);
-    expect(write).toHaveBeenCalledWith('personal/Scratch.md', '- buy milk\n- walk Maple!');
-    expect(screen.getByRole('status')).toHaveTextContent('Saved');
-  });
-
-  test('Ctrl+S saves right away', async () => {
-    // given
-    const { write } = fakeNote();
-    render(<NoteWindow path="personal/Scratch.md" />);
-    const box = await screen.findByLabelText('Note text');
-    fireEvent.change(box, { target: { value: 'now' } });
-
-    // when
-    fireEvent.keyDown(box, { key: 's', ctrlKey: true });
-
-    // then
-    expect(write).toHaveBeenCalledWith('personal/Scratch.md', 'now');
-  });
-
-  test('reloads the note when it changes on disk and nothing is unsaved', async () => {
-    // given
-    const { read, changed } = fakeNote();
-    render(<NoteWindow path="personal/Scratch.md" />);
-    await screen.findByLabelText('Note text');
-    read.mockResolvedValue('- written by Claude');
+    const { poppedIn } = fakeNotes();
+    render(<NoteWindow first="personal/Scratch.md" />);
 
     // when
     act(() => {
-      changed.value();
+      poppedIn.value('personal/Projects/Plan.md');
     });
 
     // then
-    expect(await screen.findByDisplayValue('- written by Claude')).toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Scratch.md', 'Plan.md']);
+    expect(screen.getByRole('tab', { name: 'Plan.md' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('heading', { name: 'personal/Projects/Plan.md' })).toBeInTheDocument();
   });
 
-  test('reloads the note when the window gets focus', async () => {
+  test('brings back its tabs when it reopens without a note', () => {
     // given
-    const { read } = fakeNote();
-    render(<NoteWindow path="personal/Scratch.md" />);
-    await screen.findByLabelText('Note text');
-    read.mockResolvedValue('- changed while away');
-
-    // when
+    const { poppedIn } = fakeNotes();
+    const first = render(<NoteWindow first="personal/Scratch.md" />);
     act(() => {
-      window.dispatchEvent(new Event('focus'));
+      poppedIn.value('personal/Plan.md');
     });
-
-    // then
-    expect(await screen.findByDisplayValue('- changed while away')).toBeInTheDocument();
-  });
-
-  test('keeps unsaved typing when the note changes on disk', async () => {
-    // given
-    const { read, changed } = fakeNote();
-    render(<NoteWindow path="personal/Scratch.md" />);
-    const box = await screen.findByLabelText('Note text');
-    fireEvent.change(box, { target: { value: 'mine' } });
-    read.mockResolvedValue('theirs');
+    first.unmount();
 
     // when
-    await act(async () => {
-      changed.value();
-      await Promise.resolve();
-    });
+    render(<NoteWindow first={null} />);
 
     // then
-    expect(box).toHaveValue('mine');
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Scratch.md', 'Plan.md']);
+    expect(screen.getByRole('tab', { name: 'Plan.md' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  test('shows why a save failed and keeps the text', async () => {
+  test('says how to add notes when it has none', () => {
     // given
-    const { write } = fakeNote();
-    write.mockRejectedValue(new Error('disk full'));
-    render(<NoteWindow path="personal/Scratch.md" />);
-    const box = await screen.findByLabelText('Note text');
-    fireEvent.change(box, { target: { value: 'keep me' } });
+    fakeNotes();
 
     // when
-    fireEvent.keyDown(box, { key: 's', ctrlKey: true });
+    render(<NoteWindow first={null} />);
 
     // then
-    expect(await screen.findByText('saving note: disk full')).toBeInTheDocument();
-    expect(box).toHaveValue('keep me');
-    expect(screen.getByRole('status')).toHaveTextContent('Unsaved');
+    expect(screen.getByText('Open a note here from the Vaults page with its ↗ button.')).toBeInTheDocument();
+  });
+
+  test('saves unsaved edits when the window closes', () => {
+    // given
+    const { write } = fakeNotes();
+    render(<NoteWindow first="personal/Scratch.md" />);
+    act(() => {
+      useMaple.getState().setDraft(NOTE_WINDOW_TAB, 'vault:personal/Scratch.md', { text: '- milk', disk: '' });
+    });
+
+    // when
+    window.dispatchEvent(new Event('beforeunload'));
+
+    // then
+    expect(write).toHaveBeenCalledWith('personal/Scratch.md', '- milk');
   });
 });

@@ -79,9 +79,8 @@ import { notifyTab } from '@main/app/notify/notify';
 import { notifyIfNeeded, type NotifyDeps } from '@main/app/notify/notifyIfNeeded';
 import { restoreTabs } from '@main/sessions/restore';
 import { reloadOnCrash } from '@main/app/window/reloadOnCrash';
-import { noteWindows } from '@main/app/window/notes/noteWindows';
+import { noteWindow } from '@main/app/window/notes/noteWindow';
 import { currentVaults } from '@main/vault/anchorhold/vaultCatalog';
-import type { WindowBounds } from '@main/app/window/notes/savedNoteWindow';
 import { lockDown, webPreferences } from '@main/app/window/security';
 import { showStartupFailure } from '@main/app/startupFailure';
 import { SessionManager } from '@main/sessions/SessionManager';
@@ -687,7 +686,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     transcribe: (transcriber, audioPath) => whisperCli(transcriber, audioPath, defaultRunner),
     log: appLogger,
   });
-  const notes = noteWindows({
+  const notes = noteWindow({
     preload: join(import.meta.dirname, '../preload/index.cjs'),
     packaged: app.isPackaged,
     rendererUrl: app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL,
@@ -695,18 +694,18 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     zoomLevel: () => zoom.level(),
     workAreas: () => screen.getAllDisplays().map((display) => display.workArea),
     quitting: () => quitting,
-    save: (windows) => {
-      void store.patch({ noteWindows: windows });
+    save: (bounds) => {
+      void store.patch({ noteWindow: bounds === null ? null : { bounds } });
+    },
+    addNote: (win, path) => {
+      emit(win, 'vault', 'onPopIn', path);
     },
   });
   const watchVault = vaultWatcher(() => {
     emit(mainWindow, 'vault', 'onChanged');
-    notes.all().forEach((win) => {
-      emit(win, 'vault', 'onChanged');
-    });
+    emit(notes.current(), 'vault', 'onChanged');
   }, appLogger);
-  const openNoteWindow = (path: string, bounds?: WindowBounds) => {
-    notes.open(path, bounds);
+  const watchAllVaults = () => {
     currentVaults().then(
       ({ vaults }) => {
         watchVault(vaults.filter((v) => v.exists).map((v) => v.path));
@@ -716,9 +715,15 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       },
     );
   };
-  store.current().noteWindows.forEach(({ path, bounds }) => {
-    openNoteWindow(path, bounds);
-  });
+  const openNoteWindow = (path: string) => {
+    notes.open(path);
+    watchAllVaults();
+  };
+  const savedNotes = store.current().noteWindow;
+  if (savedNotes !== null) {
+    notes.restore(savedNotes.bounds);
+    watchAllVaults();
+  }
   registerIpc({
     dictation,
     window: () => mainWindow,

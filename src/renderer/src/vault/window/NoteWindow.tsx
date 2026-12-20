@@ -1,70 +1,44 @@
-import { Editor } from '@monaco-editor/react';
-import '@renderer/card/viewer/editor/monacoSetup';
-import { isSaveKey } from '@renderer/card/viewer/draft/isSaveKey';
-import { Notice } from '@renderer/shell/blocks/Notice';
-import type { NoteFileStatus } from './noteFileStatus';
-import { useNoteFile } from './useNoteFile';
+import { useEffect } from 'react';
+import { VAULT_PREFIX } from '@renderer/card/vault/VaultSwitch';
+import { FileViewer } from '@renderer/card/viewer/FileViewer';
+import { useMaple } from '@renderer/store';
+import { useWindowNotes } from './useWindowNotes';
 import styles from './NoteWindow.module.css';
 
-const STATUS_TEXT: Record<NoteFileStatus, string> = {
-  loading: 'Opening…',
-  saved: 'Saved',
-  unsaved: 'Unsaved',
-  saving: 'Saving…',
-};
+export const NOTE_WINDOW_TAB = 'note-window';
 
-const OPTIONS = {
-  wordWrap: 'on',
-  minimap: { enabled: false },
-  lineNumbers: 'off',
-  folding: false,
-  glyphMargin: false,
-  lineDecorationsWidth: 16,
-  renderLineHighlight: 'none',
-  scrollBeyondLastLine: false,
-  fontSize: 15,
-  lineHeight: 24,
-  padding: { top: 16, bottom: 16 },
-} as const;
+export function NoteWindow({ first }: { first: string | null }) {
+  const notes = useWindowNotes(first);
 
-export function NoteWindow({ path }: { path: string }) {
-  const { text, status, error, edit, flush } = useNoteFile(path);
-  const slash = path.lastIndexOf('/');
-  const name = path.slice(slash + 1).replace(/\.md$/, '');
-  const folder = slash === -1 ? '' : path.slice(0, slash).replaceAll('/', ' / ');
+  useEffect(() => {
+    const saveDrafts = () => {
+      const drafts = useMaple.getState().drafts[NOTE_WINDOW_TAB] ?? {};
+      Object.entries(drafts).forEach(([file, draft]) => {
+        void window.maple.vault.write(file.slice(VAULT_PREFIX.length), draft.text);
+      });
+    };
+    window.addEventListener('beforeunload', saveDrafts);
+    return () => {
+      window.removeEventListener('beforeunload', saveDrafts);
+    };
+  }, []);
 
   return (
-    <div
-      className={styles.window}
-      onKeyDown={(e) => {
-        if (isSaveKey(e)) {
-          flush();
-        }
-      }}
-    >
-      <header className={styles.header}>
-        <div className={styles.title}>
-          <h1 className={styles.name}>{name}</h1>
-          {folder !== '' && <span className={styles.folder}>{folder}</span>}
-        </div>
-        <span className={styles.status} role="status" data-status={status}>
-          {STATUS_TEXT[status]}
-        </span>
-      </header>
-      {error !== null && <Notice tone="danger">{error}</Notice>}
-      {text !== null && (
-        <div className={styles.editor}>
-          <Editor
-            value={text}
-            language="markdown"
-            theme="vs-dark"
-            height="100%"
-            options={OPTIONS}
-            onChange={(next) => {
-              edit(next ?? '');
-            }}
-          />
-        </div>
+    <div className={styles.window}>
+      {notes.openFiles.length === 0 ? (
+        <p className={styles.empty}>Open a note here from the Vaults page with its ↗ button.</p>
+      ) : (
+        <FileViewer
+          tabId={NOTE_WINDOW_TAB}
+          openFiles={notes.openFiles}
+          activeFile={notes.activeFile}
+          onActivate={notes.activate}
+          onCloseFiles={notes.close}
+          prBody={null}
+          canComment={false}
+          prFetchedAt={null}
+          line={null}
+        />
       )}
     </div>
   );

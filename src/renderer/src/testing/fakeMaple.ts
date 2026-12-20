@@ -217,6 +217,7 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       duplicate: vi.fn((path: string) => Promise.resolve(path.replace(/\.md$/, ' 1.md'))),
       openInObsidian: vi.fn(() => Promise.resolve()),
       popOut: vi.fn(() => Promise.resolve()),
+      onPopIn: vi.fn(unsubscribe),
       onChanged: vi.fn(unsubscribe),
       ...overrides.vault,
     },
