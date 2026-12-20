@@ -130,7 +130,12 @@ describe('notifyTab', () => {
       tab: { ...cardTab, kind: 'planner', cardKey: null },
       title: 'Dig Days planner needs you',
     },
-    { name: 'a vault tab', tab: { ...cardTab, kind: 'vault', cardKey: null }, title: 'Dig Days vault needs you' },
+    {
+      name: 'a vault tab',
+      tab: { ...cardTab, kind: 'vault', cardKey: null },
+      title: 'Vault needs you',
+      body: 'Vaults',
+    },
     {
       name: 'a beta tab',
       tab: { ...cardTab, kind: 'beta', cardKey: null, name: 'Beta: fix tabs' },
