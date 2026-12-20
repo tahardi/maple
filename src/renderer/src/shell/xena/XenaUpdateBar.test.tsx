@@ -46,6 +46,7 @@ describe('XenaUpdateBar', () => {
     // then
     expect(run).toHaveBeenCalledWith('update');
     expect(await screen.findByText(/Xena VM updated/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Restart idle sessions' })).toBeInTheDocument();
   });
 
   test('shows why the update failed', async () => {

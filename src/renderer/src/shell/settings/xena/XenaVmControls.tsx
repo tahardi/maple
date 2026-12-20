@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Notice } from '../../blocks/Notice';
 import { XenaActionButton } from '../../xena/XenaActionButton';
+import { RestartSessionsButton } from '../../xena/RestartSessionsButton';
 import type { XenaStatus } from '@shared/types/app/xenaStatus';
 import type { XenaActionResult } from '@shared/types/xena/xenaActionResult';
 import type { XenaChecked } from '@shared/types/xena/xenaChecked';
@@ -70,6 +71,7 @@ export function XenaVmControls() {
           busyLabel="Sending; approve the password prompt…"
           onDone={done}
         />
+        <RestartSessionsButton />
       </div>
       {result?.error != null && <Notice tone="danger">{result.error}</Notice>}
       {result !== null && result.output.length > 0 && <pre className={styles.output}>{result.output.join('\n')}</pre>}

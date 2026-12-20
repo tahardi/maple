@@ -1,0 +1,53 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { parse } from 'yaml';
+import { z } from 'zod';
+import { errorText } from '@shared/errors/errorText';
+import type { XenaGuardrails } from '@shared/types/xena/xenaGuardrails';
+
+const CONFIG_DIR = '/usr/local/share/xena/config';
+const PROXY_DIR = '/var/lib/xena-proxy';
+
+const allowlistSchema = z.object({
+  hosts: z.array(z.object({ host: z.string(), ports: z.array(z.number()).optional() })).nullish(),
+});
+
+function hostText({ host, ports }: { host: string; ports?: number[] }): string {
+  if (ports === undefined || ports.length === 0) {
+    return host;
+  }
+  return `${host} (${ports.length === 1 ? 'port' : 'ports'} ${ports.join(', ')})`;
+}
+
+export async function readXenaGuardrails(configDir = CONFIG_DIR, proxyDir = PROXY_DIR): Promise<XenaGuardrails> {
+  const errors: string[] = [];
+  const read = async (path: string): Promise<unknown> => {
+    try {
+      return parse(await readFile(path, 'utf8')) as unknown;
+    } catch (err) {
+      errors.push(`reading ${path}: ${errorText(err)}`);
+      return null;
+    }
+  };
+  const hosts = async (path: string): Promise<string[]> => {
+    const raw = await read(path);
+    if (raw === null) {
+      return [];
+    }
+    const list = allowlistSchema.safeParse(raw);
+    if (!list.success) {
+      errors.push(`reading ${path}: the host list is unreadable`);
+      return [];
+    }
+    return (list.data.hosts ?? []).map(hostText);
+  };
+
+  const vm = await read(join(configDir, 'vm.yaml'));
+  return {
+    vm: typeof vm === 'object' && vm !== null && !Array.isArray(vm) ? (vm as Record<string, unknown>) : null,
+    hosts: await hosts(join(configDir, 'allowlist.yaml')),
+    tokenHosts: await hosts(join(configDir, 'tokend-allowlist.yaml')),
+    alwaysHosts: await hosts(join(proxyDir, 'overlay.yaml')),
+    errors,
+  };
+}

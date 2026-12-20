@@ -14,6 +14,7 @@ import { SettingsNav, type NavGroup } from './SettingsNav';
 import { ActiveSection } from './activeSection';
 import { XenaSettingsGroups } from './xena/XenaSettingsGroups';
 import { XenaVmControls } from './xena/XenaVmControls';
+import { XenaGuardrailsView } from './xena/XenaGuardrailsView';
 import { XENA_SECTIONS } from './xena/xenaFields';
 import { XENA_FILES, type XenaFile } from '@shared/types/xena/xenaFile';
 import type { XenaSettings } from '@shared/types/xena/xenaSettings';
@@ -78,7 +79,11 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       titles:
         xena === null || xena.error !== null
           ? []
-          : [XENA_SECTIONS.vm, ...XENA_FILES.filter((f) => xena.files[f] !== undefined).map((f) => XENA_SECTIONS[f])],
+          : [
+              XENA_SECTIONS.vm,
+              XENA_SECTIONS.setup,
+              ...XENA_FILES.filter((f) => xena.files[f] !== undefined).map((f) => XENA_SECTIONS[f]),
+            ],
     },
   ];
   const titles = navGroups.flatMap((g) => g.titles);
@@ -244,6 +249,12 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                       about="Update, start or stop the VM. Updating asks for your password; starting asks for a YubiKey touch."
                     >
                       <XenaVmControls />
+                    </SettingsGroup>
+                    <SettingsGroup
+                      title={XENA_SECTIONS.setup}
+                      about="Read only. These change only through a reviewed Xena pull request, then make install."
+                    >
+                      <XenaGuardrailsView />
                     </SettingsGroup>
                     <XenaSettingsGroups
                       files={xena.files}

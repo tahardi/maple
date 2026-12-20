@@ -285,4 +285,37 @@ describe('SettingsDialog', () => {
     // then
     expect(within(nav).queryByRole('button', { name: 'Xena VM' })).not.toBeInTheDocument();
   });
+  test('shows the VM setup read only with when each change applies', async () => {
+    // given
+    setup();
+    window.maple.xena.guardrails = vi.fn(() =>
+      Promise.resolve({
+        vm: { cpus: 8, repos: ['tahardi/maple', 'tahardi/xena'] },
+        hosts: ['github.com'],
+        tokenHosts: [],
+        alwaysHosts: ['motd.ubuntu.com (port 443)'],
+        errors: [],
+      }),
+    );
+    // when
+    await goTo('Xena VM setup');
+    // then
+    const cpus = await screen.findByRole('row', { name: /CPUs/ });
+    expect(cpus).toHaveTextContent('8');
+    expect(cpus).toHaveTextContent('Needs a rebuild');
+    expect(screen.getByRole('row', { name: /Repos cloned/ })).toHaveTextContent('tahardi/maple, tahardi/xena');
+    expect(screen.getByText('motd.ubuntu.com (port 443)')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  test('restarts idle sessions and says how many are still busy', async () => {
+    // given
+    setup();
+    window.maple.xena.restartSessions = vi.fn(() => Promise.resolve({ restarted: 3, busy: 1 }));
+    await goTo('Xena VM');
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Restart idle sessions' }));
+    // then
+    expect(await screen.findByText(/Restarted 3 sessions. 1 session still working/)).toBeInTheDocument();
+  });
 });

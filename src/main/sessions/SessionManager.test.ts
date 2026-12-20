@@ -324,6 +324,18 @@ describe('SessionManager', () => {
     expect(ptys[0].resized).toEqual([]);
   });
 
+  test('restart ends the running session and resumes it with the same id', async () => {
+    // given
+    const { manager, ptys, endTmux } = setup();
+    const tab = manager.startCard('DIG', 'DIG-44');
+    // when
+    await manager.restart(tab.id);
+    // then
+    expect(endTmux).toHaveBeenCalledWith(`maple-${tab.id}`);
+    expect(spawned(ptys[1])).toEqual(wrappedCard(tab.id, [...base, '--resume', tab.sessionId]));
+    expect(manager.get(tab.id)?.sessionId).toBe(tab.sessionId);
+  });
+
   test('resume respawns the tab with its session id', () => {
     // given
     const { manager, ptys } = setup();

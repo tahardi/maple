@@ -4,6 +4,7 @@ import type { XenaActionResult } from '@shared/types/xena/xenaActionResult';
 import type { XenaCheck } from '@shared/types/xena/xenaCheck';
 import type { XenaRelease } from '@shared/types/xena/xenaRelease';
 import { XenaActionButton } from './XenaActionButton';
+import { RestartSessionsButton } from './RestartSessionsButton';
 
 export const XENA_CHECK_MS = 15 * 60_000;
 
@@ -81,7 +82,8 @@ export function XenaUpdateBar() {
               setResult(null);
             }}
           >
-            Xena VM updated. Claude sessions already open keep the old Claude Code until you restart them.
+            Xena VM updated. Claude sessions already open keep the old Claude Code until you restart them.{' '}
+            <RestartSessionsButton />
           </Notice>
         ))}
     </>
