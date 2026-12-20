@@ -112,7 +112,9 @@ describe('MarkdownText', () => {
     { reading: undefined, has: false },
   ])('adds the reading style only when reading is $reading', ({ reading, has }) => {
     // given
-    const { container } = render(<MarkdownText text="Notes" reading={reading} />);
+    const text = 'Notes';
+    // when
+    const { container } = render(<MarkdownText text={text} reading={reading} />);
     // then
     expect(container.firstElementChild?.classList.contains(styles.reading)).toBe(has);
   });
