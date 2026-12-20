@@ -57,10 +57,10 @@ xena display
 
 Maple shows on the VM's virtual display, `:1`, unless `DISPLAY` is already set, and runs its sessions right there in the VM.
 
-The VM's config lives at `/home/dev/.config/maple/config.json`, and its project paths point under `/home/dev/Documents/code`. A fresh or rebuilt VM does not have this file. Create it once from the desktop, by copying your VM config without its `remote` section:
+The VM's config lives at `/home/dev/.config/maple/config.json`, and its project paths point under `/home/dev/Documents/code`. A fresh or rebuilt VM does not have this file. Create it once from the desktop, by merging your VM config onto its base and leaving out `base` and `remote`:
 
 ```bash
-config=$(jq 'del(.remote)' ~/.config/maple-vm/config.json) && printf '%s\n' "$config" | ssh \
+config=$(jq -s '.[0] + .[1] | del(.base, .remote)' ~/.config/maple/config.json ~/.config/maple-vm/config.json) && printf '%s\n' "$config" | ssh \
     -F ~/.config/xena/ssh_config \
     xena-dev \
     'mkdir -p ~/.config/maple && set -C && cat > ~/.config/maple/config.json'
@@ -75,6 +75,17 @@ The clipboard does not cross the viewer. You cannot try approving or merging in 
 ### On the desktop
 
 `make try` copies the VM config from `~/.config/maple-vm/config.json`, so the branch build runs on the desktop and its sessions run in the VM. Pass `try_config_src=<path>` to copy another config, such as `make try try_config_src=$HOME/.config/maple/config.json` for the desktop one. Branches belong in the VM: XENA-228 will retire this as a normal path and keep it only for emergencies.
+
+`~/.config/maple-vm/config.json` holds only what differs for the VM and takes the rest from the desktop config, so both list the same projects:
+
+```json
+{
+  "base": "~/.config/maple/config.json",
+  "remote": { "host": "…", "user": "dev", "keyPath": "…", "knownHostsPath": "~/.config/xena/known_hosts" }
+}
+```
+
+Each top-level key in the VM config replaces the same key in the base whole, so `remote` and any other VM-only key go there. A base cannot name its own base. With `remote` set, `worktreesDir` and each `plannerDir` that start with `~/` resolve to the VM home, `/home/<user>`, while the `remote` paths stay on the desktop home.
 
 The SSH master socket lives in `$XDG_RUNTIME_DIR`, so its path stays inside the 108-byte Unix socket limit and the try build shares the connection a running VM Maple already holds, with no extra YubiKey touch, once that VM Maple is installed from a build with this socket path. An older installed VM Maple keeps its socket in its config dir, so the try build asks for one more touch and takes over the VM's vault socket; when the try build's connection closes, the installed Maple's sessions lose the vault until it restarts, so quit the installed VM Maple before `make try` until it is updated.
 
@@ -173,7 +184,7 @@ Maple saves open tabs in `state.json` in `MAPLE_CONFIG_DIR`. At each launch, if 
 }
 ```
 
-With `remote` set, `worktreesDir` and every `plannerDir` are paths inside the VM and must be absolute, because `~` would expand to the desktop home. `knownHostsPath` is the VM host key Xena pinned when it built the VM, at `~/.config/xena/known_hosts`; Maple accepts no other file and refuses any other key. `vaultSocket` is the desktop vault gateway socket that Maple forwards into the VM, and Maple accepts only `~/.local/state/xena/vault.sock`; leave it out to skip the forward. Changing `remote` needs a Maple restart.
+With `remote` set, `worktreesDir` and every `plannerDir` are paths inside the VM: absolute, or `~/` paths that resolve to the VM home, `/home/<user>`. The `remote` paths stay on the desktop home. A config may name another config file in `base`; it then takes every top-level key it leaves out from that file, as "Trying a branch" describes for the VM config. `knownHostsPath` is the VM host key Xena pinned when it built the VM, at `~/.config/xena/known_hosts`; Maple accepts no other file and refuses any other key. `vaultSocket` is the desktop vault gateway socket that Maple forwards into the VM, and Maple accepts only `~/.local/state/xena/vault.sock`; leave it out to skip the forward. Changing `remote` needs a Maple restart.
 
 ## Status
 

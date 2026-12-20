@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -77,6 +77,19 @@ describe('expandHome', () => {
     const path = input;
     // when
     const expanded = expandHome(path);
+    // then
+    expect(expanded).toBe(expected);
+  });
+
+  test.each([
+    { input: '~/code', home: '/home/dev', expected: '/home/dev/code' },
+    { input: '~', home: '/home/dev', expected: '/home/dev' },
+    { input: '/abs', home: '/home/dev', expected: '/abs' },
+  ])('expands $input against $home', ({ input, home, expected }) => {
+    // given
+    const path = input;
+    // when
+    const expanded = expandHome(path, home);
     // then
     expect(expanded).toBe(expected);
   });
@@ -421,14 +434,20 @@ describe('loadConfig', () => {
     {
       name: 'relative worktreesDir',
       remote: vmRemote,
-      worktreesDir: '~/wts',
-      want: { error: 'worktreesDir: must be an absolute VM path when remote is set' },
+      worktreesDir: 'wts',
+      want: { error: 'worktreesDir: must be an absolute or ~/ VM path when remote is set' },
+    },
+    {
+      name: 'bare ~ worktreesDir',
+      remote: vmRemote,
+      worktreesDir: '~',
+      want: { error: 'worktreesDir: must be an absolute or ~/ VM path when remote is set' },
     },
     {
       name: 'relative plannerDir',
       remote: vmRemote,
       plannerDir: 'code',
-      want: { error: 'projects.1.plannerDir: must be an absolute VM path when remote is set' },
+      want: { error: 'projects.1.plannerDir: must be an absolute or ~/ VM path when remote is set' },
     },
   ])('parses remote: $name', async ({ remote, worktreesDir, plannerDir, want }) => {
     // given
@@ -452,6 +471,36 @@ describe('loadConfig', () => {
       expect(result.error).toBeNull();
       expect(result.data?.remote).toEqual(want.data);
     }
+  });
+
+  test.each([
+    {
+      name: '~/ paths',
+      worktreesDir: '~/Documents/code/wts',
+      plannerDir: '~/Documents/code/bearclave',
+      want: { worktreesDir: '/home/dev/Documents/code/wts', plannerDir: '/home/dev/Documents/code/bearclave' },
+    },
+    {
+      name: 'absolute paths',
+      worktreesDir: '/home/dev/Documents/code/wts',
+      plannerDir: '/home/dev/Documents/code/bearclave',
+      want: { worktreesDir: '/home/dev/Documents/code/wts', plannerDir: '/home/dev/Documents/code/bearclave' },
+    },
+  ])('resolves $name against the VM home when remote is set', async ({ worktreesDir, plannerDir, want }) => {
+    // given
+    const config = {
+      ...vmConfig,
+      remote: vmRemote,
+      worktreesDir,
+      projects: [vmConfig.projects[0], { ...vmConfig.projects[1], plannerDir }],
+    };
+    await writeFile(join(dir, 'config.json'), JSON.stringify(config));
+    // when
+    const result = await loadConfig(dir);
+    // then
+    expect(result.error).toBeNull();
+    expect(result.data?.worktreesDir).toBe(want.worktreesDir);
+    expect(result.data?.projects[1]?.plannerDir).toBe(want.plannerDir);
   });
 
   test.each([
@@ -483,6 +532,102 @@ describe('loadConfig', () => {
     expect(result.error).toBe(want);
     expect(result.data?.remote ?? null).toBeNull();
     expect(result.data === null).toBe(want !== null);
+  });
+
+  test('takes every key the config leaves out from its base', async () => {
+    // given
+    const base = join(dir, 'base.json');
+    await writeFile(base, JSON.stringify({ ...vmConfig, maxWorking: 3 }));
+    await writeFile(join(dir, 'config.json'), JSON.stringify({ base, maxWorking: 5, remote: vmRemote }));
+    // when
+    const result = await loadConfig(dir);
+    // then
+    expect(result.error).toBeNull();
+    expect(result.data?.projects.map((project) => project.jiraKey)).toEqual(['DIG', 'BEAR']);
+    expect(result.data?.maxWorking).toBe(5);
+    expect(result.data?.remote?.host).toBe(vmRemote.host);
+  });
+
+  test('replaces nested objects from the base whole', async () => {
+    // given
+    const base = join(dir, 'base.json');
+    await writeFile(base, JSON.stringify({ ...vmConfig, remote: { ...vmRemote, host: '10.0.0.1', user: 'other' } }));
+    const remote = { ...vmRemote, vaultSocket: undefined };
+    await writeFile(join(dir, 'config.json'), JSON.stringify({ base, remote }));
+    // when
+    const result = await loadConfig(dir);
+    // then
+    expect(result.error).toBeNull();
+    expect(result.data?.remote).toEqual({
+      host: '192.168.150.10',
+      user: 'dev',
+      keyPath: join(homedir(), '.ssh/id_ed25519_sk'),
+      knownHostsPath: join(homedir(), '.config/xena/known_hosts'),
+      vaultSocket: null,
+    });
+  });
+
+  test.each([
+    { name: 'does not exist', content: null, want: 'reading config: base <path> does not exist' },
+    { name: 'is not JSON', content: '{', want: /^parsing config: base / },
+    { name: 'is not an object', content: '[]', want: 'reading config: base <path> is not a JSON object' },
+    {
+      name: 'has its own base',
+      content: JSON.stringify({ ...vmConfig, base: '/elsewhere.json' }),
+      want: 'reading config: base <path> has its own base',
+    },
+    { name: 'is a directory', content: 'directory', want: /^reading config: base \/.+\/base\.json: / },
+  ])('refuses a base that $name', async ({ content, want }) => {
+    // given
+    const base = join(dir, 'base.json');
+    if (content === 'directory') {
+      await mkdir(base);
+    } else if (content !== null) {
+      await writeFile(base, content);
+    }
+    await writeFile(join(dir, 'config.json'), JSON.stringify({ base, remote: vmRemote }));
+    // when
+    const result = await loadConfig(dir, silentLogger);
+    // then
+    expect(result.data).toBeNull();
+    if (typeof want === 'string') {
+      expect(result.error).toBe(want.replace('<path>', base));
+    } else {
+      expect(result.error).toMatch(want);
+    }
+  });
+
+  test.each([
+    { name: 'a number', base: 5 },
+    { name: 'null', base: null },
+    { name: 'an empty string', base: '' },
+    { name: 'a relative path', base: 'base.json' },
+  ])('refuses a base given as $name', async ({ base }) => {
+    // given
+    await writeFile(join(dir, 'config.json'), JSON.stringify({ ...vmConfig, base, remote: vmRemote }));
+    // when
+    const result = await loadConfig(dir, silentLogger);
+    // then
+    expect(result.data).toBeNull();
+    expect(result.error).toBe('reading config: base must be a path');
+  });
+
+  test('reads a ~/ base from the desktop home and resolves its ~/ paths against the VM home', async () => {
+    // given
+    vi.stubEnv('HOME', dir);
+    const base = {
+      ...vmConfig,
+      worktreesDir: '~/Documents/code/wts',
+      projects: [vmConfig.projects[0], { ...vmConfig.projects[1], plannerDir: '~/Documents/code/bearclave' }],
+    };
+    await writeFile(join(dir, 'base.json'), JSON.stringify(base));
+    await writeFile(join(dir, 'config.json'), JSON.stringify({ base: '~/base.json', remote: vmRemote }));
+    // when
+    const result = await loadConfig(dir);
+    // then
+    expect(result.error).toBeNull();
+    expect(result.data?.worktreesDir).toBe('/home/dev/Documents/code/wts');
+    expect(result.data?.projects[1]?.plannerDir).toBe('/home/dev/Documents/code/bearclave');
   });
 
   test('logs the error when loading fails', async () => {
