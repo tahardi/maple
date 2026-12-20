@@ -112,6 +112,18 @@ describe('vaultWrites', () => {
     expect(paths).toEqual(['infra/Ops.md']);
   });
 
+  test('puts an anchorhold save that names a vault there when anchorhold has no default save vault', async () => {
+    // given
+    await writeFile(
+      join(dir, `${S1}.jsonl`),
+      toolUse('mcp__plugin_anchorhold_anchorhold__anchorhold_write_note', { path: 'Ops.md', vault: 'infra' }),
+    );
+    // when
+    const paths = await vaultWrites(runner, S1, { ...vault, saveVault: null }, root);
+    // then
+    expect(paths).toEqual(['infra/Ops.md']);
+  });
+
   test('skips an anchorhold save to a vault anchorhold does not list', async () => {
     // given
     await writeFile(

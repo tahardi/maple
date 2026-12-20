@@ -43,22 +43,22 @@ function Harness({
 }
 
 describe('FileTree', () => {
-  test('shows the badge given for a folder after its name', () => {
+  test.each([
+    { name: 'shows the badge given for a folder after its name', badged: 'src', row: 'src', text: 'srcShared' },
+    { name: 'shows no badge on a folder without one', badged: 'docs', row: 'src', text: 'src' },
+    {
+      name: 'shows no badge on a file even when one is given for it',
+      badged: 'README.md',
+      row: 'README.md',
+      text: 'README.md',
+    },
+  ])('$name', ({ badged, row, text }) => {
     // given
-    const badges = new Map([['src', 'Shared']]);
+    const badges = new Map([[badged, 'Shared']]);
     // when
     render(<FileTree nodes={buildTree(paths, [], false)} selected={null} onSelect={vi.fn()} folderBadges={badges} />);
     // then
-    expect(screen.getByText('src').parentElement).toHaveTextContent('srcShared');
-  });
-
-  test('shows no badge on a folder without one', () => {
-    // given
-    const badges = new Map([['docs', 'Shared']]);
-    // when
-    render(<FileTree nodes={buildTree(paths, [], false)} selected={null} onSelect={vi.fn()} folderBadges={badges} />);
-    // then
-    expect(screen.queryByText('Shared')).not.toBeInTheDocument();
+    expect(screen.getByText(row).closest('li')?.textContent).toBe(text);
   });
 
   test('toggle switches between all files and changed files', async () => {
