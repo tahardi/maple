@@ -2,21 +2,26 @@ import type { BrowserWindow } from 'electron';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
-import { notifyTab, shouldNotify } from './notify';
+import { notifyTab, shouldNotify, shownNotifications } from './notify';
 
 const { notifications } = vi.hoisted(() => ({
-  notifications: [] as { options: { title: string; body: string }; shown: boolean; click: () => void }[],
+  notifications: [] as {
+    options: { title: string; body: string };
+    shown: boolean;
+    click: () => void;
+    close: () => void;
+  }[],
 }));
 
 vi.mock('electron', () => ({
   Notification: class {
     private readonly record: (typeof notifications)[number];
     constructor(options: { title: string; body: string }) {
-      this.record = { options, shown: false, click: () => undefined };
+      this.record = { options, shown: false, click: () => undefined, close: () => undefined };
       notifications.push(this.record);
     }
-    on(_event: 'click', cb: () => void) {
-      this.record.click = cb;
+    on(event: 'click' | 'close', cb: () => void) {
+      this.record[event] = cb;
     }
     show() {
       this.record.shown = true;
@@ -115,6 +120,7 @@ describe('shouldNotify', () => {
 describe('notifyTab', () => {
   beforeEach(() => {
     notifications.length = 0;
+    shownNotifications.clear();
   });
 
   test.each<{ name: string; tab: TabState; title: string; body?: string }>([
@@ -143,7 +149,36 @@ describe('notifyTab', () => {
     // when
     notifyTab(() => asWindow, tab, 'Dig Days');
     // then
-    expect(notifications).toEqual([{ options: { title, body }, shown: true, click: expect.any(Function) as unknown }]);
+    expect(notifications).toEqual([
+      {
+        options: { title, body },
+        shown: true,
+        click: expect.any(Function) as unknown,
+        close: expect.any(Function) as unknown,
+      },
+    ]);
+  });
+
+  test('keeps the notification while it is on screen', () => {
+    // given
+    const { asWindow } = fakeWindow(false);
+    // when
+    notifyTab(() => asWindow, cardTab, 'Dig Days');
+    // then
+    expect(shownNotifications.size).toBe(1);
+  });
+
+  test.each<{ name: string; event: 'click' | 'close' }>([
+    { name: 'clicked', event: 'click' },
+    { name: 'closed', event: 'close' },
+  ])('lets the notification go once it is $name', ({ event }) => {
+    // given
+    const { asWindow } = fakeWindow(false);
+    notifyTab(() => asWindow, cardTab, 'Dig Days');
+    // when
+    notifications[0]?.[event]();
+    // then
+    expect(shownNotifications.size).toBe(0);
   });
 
   test('clicking the notification focuses the window and activates the tab', () => {
