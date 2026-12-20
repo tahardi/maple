@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Badge } from '@renderer/shell/blocks/Badge';
 import type { TreeNode } from './buildTree';
 import styles from './FileTree.module.css';
 
@@ -20,6 +21,7 @@ type Props = {
   renaming?: { path: string; box: ReactNode };
   targetFolder?: string;
   drag?: { start: (path: string, dir: boolean) => boolean; end: () => void; drop: (folder: string) => void };
+  folderBadges?: ReadonlyMap<string, string>;
 };
 
 export function FileTree({
@@ -40,6 +42,7 @@ export function FileTree({
   renaming,
   targetFolder,
   drag,
+  folderBadges,
 }: Props) {
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   const [over, setOver] = useState<string | null>(null);
@@ -139,6 +142,7 @@ export function FileTree({
         ) : (
           <span className={node.dir ? styles.dir : undefined}>{node.name}</span>
         )}
+        {node.dir && folderBadges?.has(node.path) && <Badge tone="warning">{folderBadges.get(node.path)}</Badge>}
         {commented?.has(node.path) && (
           <span className={styles.commented} role="img" aria-label="Has review comments" title="Has review comments">
             💬

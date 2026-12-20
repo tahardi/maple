@@ -1984,6 +1984,28 @@ describe('CardTab', () => {
     expect(tree.getByText('personal')).toBeInTheDocument();
   });
 
+  test('marks a shared vault folder with a Shared badge in the vault view', async () => {
+    // given
+    const list = vi.fn(() =>
+      Promise.resolve({
+        vaults: [
+          { name: 'personal', shared: false, save: true },
+          { name: 'tech', shared: true, save: false },
+        ],
+        notes: [],
+      }),
+    );
+    fakeMaple({ vault: { list } });
+    render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    const tree = within(screen.getByTestId('tree-slot'));
+    // when
+    await userEvent.click(await tree.findByRole('button', { name: 'All files' }));
+    // then
+    expect(await tree.findByText('Shared')).toBeInTheDocument();
+    expect(tree.getByText('tech').parentElement).toHaveTextContent('techShared');
+    expect(tree.getByText('personal').parentElement).not.toHaveTextContent('Shared');
+  });
+
   test('shows why the vaults cannot be read in the vault view', async () => {
     // given
     const list = vi.fn(() =>

@@ -88,6 +88,63 @@ describe('vaultWrites', () => {
     expect(paths).toEqual(['personal/Projects/Xena/Notes.md']);
   });
 
+  test('counts a save from the anchorhold plugin tool', async () => {
+    // given
+    await writeFile(
+      join(dir, `${S1}.jsonl`),
+      toolUse('mcp__plugin_anchorhold_anchorhold__anchorhold_write_note', { path: 'Daily/x' }),
+    );
+    // when
+    const paths = await vaultWrites(runner, S1, vault, root);
+    // then
+    expect(paths).toEqual(['personal/Daily/x.md']);
+  });
+
+  test.each([
+    { tool: 'mcp__anchorhold__anchorhold_write_note' },
+    { tool: 'mcp__plugin_anchorhold_anchorhold__anchorhold_write_note' },
+  ])('puts an anchorhold save from $tool in the vault it names', async ({ tool }) => {
+    // given
+    await writeFile(join(dir, `${S1}.jsonl`), toolUse(tool, { path: 'Ops.md', vault: 'infra' }));
+    // when
+    const paths = await vaultWrites(runner, S1, vault, root);
+    // then
+    expect(paths).toEqual(['infra/Ops.md']);
+  });
+
+  test('puts an anchorhold save that names a vault there when anchorhold has no default save vault', async () => {
+    // given
+    await writeFile(
+      join(dir, `${S1}.jsonl`),
+      toolUse('mcp__plugin_anchorhold_anchorhold__anchorhold_write_note', { path: 'Ops.md', vault: 'infra' }),
+    );
+    // when
+    const paths = await vaultWrites(runner, S1, { ...vault, saveVault: null }, root);
+    // then
+    expect(paths).toEqual(['infra/Ops.md']);
+  });
+
+  test('skips an anchorhold save to a vault anchorhold does not list', async () => {
+    // given
+    await writeFile(
+      join(dir, `${S1}.jsonl`),
+      toolUse('mcp__plugin_anchorhold_anchorhold__anchorhold_write_note', { path: 'Ops.md', vault: 'missing' }),
+    );
+    // when
+    const paths = await vaultWrites(runner, S1, vault, root);
+    // then
+    expect(paths).toEqual([]);
+  });
+
+  test('keeps a VM vault tool save in the default save vault even when it names a vault', async () => {
+    // given
+    await writeFile(join(dir, `${S1}.jsonl`), toolUse('mcp__vault__write_note', { path: 'Ops.md', vault: 'infra' }));
+    // when
+    const paths = await vaultWrites(runner, S1, vault, root);
+    // then
+    expect(paths).toEqual(['personal/Ops.md']);
+  });
+
   test('puts a file tool write in the vault that holds it', async () => {
     // given
     await writeFile(join(dir, `${S1}.jsonl`), toolUse('Write', { file_path: '/home/me/infra/Ops.md', content: '' }));
