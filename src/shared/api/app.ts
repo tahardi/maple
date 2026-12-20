@@ -7,6 +7,7 @@ import type { Channel } from '../types/app/channel';
 import type { ChannelInfo } from '../types/app/channelInfo';
 import type { BetaMoves } from '../types/app/betaMoves';
 import type { BetaBehind } from '../types/app/betaBehind';
+import type { BetaPhase } from '../types/app/betaPhase';
 
 export type AppApi = {
   setNotifications(on: boolean): Promise<void>;
@@ -31,6 +32,9 @@ export type AppApi = {
   betaBehind(): Promise<BetaBehind | null>;
   onBetaBehind(cb: (b: BetaBehind) => void): Unsubscribe;
   mergeMain(): Promise<void>;
+  betaPhase(): Promise<BetaPhase>;
+  onBetaPhase(cb: (p: BetaPhase) => void): Unsubscribe;
+  onBetaRestartFailed(cb: (error: string) => void): Unsubscribe;
   releaseBehind(): Promise<BetaMoves | null>;
   onReleaseBehind(cb: (b: BetaMoves) => void): Unsubscribe;
   updateRelease(): Promise<void>;
@@ -59,6 +63,9 @@ export const APP_CHANNELS = {
   betaBehind: 'invoke',
   onBetaBehind: 'event',
   mergeMain: 'invoke',
+  betaPhase: 'invoke',
+  onBetaPhase: 'event',
+  onBetaRestartFailed: 'event',
   releaseBehind: 'invoke',
   onReleaseBehind: 'event',
   updateRelease: 'invoke',

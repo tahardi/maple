@@ -3,7 +3,9 @@ import type { BetaBehind } from '@shared/types/app/betaBehind';
 
 const TIMEOUT_MS = 10_000;
 
-async function checkRepo(run: Runner, repo: string): Promise<number | string> {
+type Check = { name: string; count: number; reason: string | null };
+
+async function checkRepo(run: Runner, repo: string): Promise<Check> {
   const name = repo.slice(repo.indexOf('/') + 1);
   const result = await run(
     'gh',
@@ -12,21 +14,23 @@ async function checkRepo(run: Runner, repo: string): Promise<number | string> {
     TIMEOUT_MS,
   );
   if (result.code !== 0) {
-    const reason = result.stderr.trim() || `exiting with code ${String(result.code)}`;
-    return `checking beta against main in ${name}: ${reason}`;
+    return { name, count: 0, reason: result.stderr.trim() || `exiting with code ${String(result.code)}` };
   }
   const text = result.stdout.trim();
   if (!/^\d+$/.test(text)) {
-    return `checking beta against main in ${name}: reading "${text}"`;
+    return { name, count: 0, reason: `reading "${text}"` };
   }
-  return Number(text);
+  return { name, count: Number(text), reason: null };
 }
 
 export async function betaBehindMain(run: Runner): Promise<{ behind: BetaBehind; errors: string[] }> {
   const [maple, dotclaude] = await Promise.all([checkRepo(run, 'tahardi/maple'), checkRepo(run, 'tahardi/dotclaude')]);
-  const count = (result: number | string): number => (typeof result === 'number' ? result : 0);
-  return {
-    behind: { maple: count(maple), dotclaude: count(dotclaude) },
-    errors: [maple, dotclaude].filter((result) => typeof result === 'string'),
-  };
+  const behind = { maple: maple.count, dotclaude: dotclaude.count };
+  if (maple.reason !== null && maple.reason === dotclaude.reason) {
+    return { behind, errors: [`checking beta against main in maple and dotclaude: ${maple.reason}`] };
+  }
+  const errors = [maple, dotclaude].flatMap((c) =>
+    c.reason === null ? [] : [`checking beta against main in ${c.name}: ${c.reason}`],
+  );
+  return { behind, errors };
 }
