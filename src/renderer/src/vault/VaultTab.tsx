@@ -1,6 +1,6 @@
 import { errorText } from '@shared/errors/errorText';
 import type { TabState } from '@shared/types/tabs/tabState';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
 import { ClaudePane } from '@renderer/claude/ClaudePane';
 import { buildTree } from '@renderer/card/viewer/tree/buildTree';
 import { closeFiles } from '@renderer/card/viewer/tabs/closeFiles';
@@ -45,10 +45,15 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragged, setDragged] = useState<{ path: string; dir: boolean } | null>(null);
-  const [quickOpen, setQuickOpen] = useState<QuickOpenMode | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
   const active = useMaple((s) => s.activeTabId === tab.id);
   const recent = useRecentNotes();
-  useQuickOpenKeys(active ? setQuickOpen : null);
+  const openFinder = useCallback((mode: QuickOpenMode) => {
+    if (mode === 'files') {
+      setQuickOpen(true);
+    }
+  }, []);
+  useQuickOpenKeys(active ? openFinder : null);
   const body = useRef<HTMLDivElement>(null);
   const left = useColumnDrag(body, {
     storageKey: 'maple.split.vaultTree',
@@ -440,17 +445,17 @@ export function VaultTab({ tab }: { tab: TabState }) {
           />
         )}
       </div>
-      {quickOpen === 'files' && (
+      {quickOpen && (
         <QuickOpen
           tabId={tab.id}
           files={vault.notes.map((note) => note.path)}
           mode="files"
           onOpen={(path) => {
-            setQuickOpen(null);
+            setQuickOpen(false);
             selectNote(path);
           }}
           onClose={() => {
-            setQuickOpen(null);
+            setQuickOpen(false);
           }}
         />
       )}

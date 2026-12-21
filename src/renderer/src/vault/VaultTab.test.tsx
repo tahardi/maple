@@ -773,6 +773,20 @@ describe('VaultTab', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
+  test('Ctrl+Shift+F leaves an open note finder as it is', async () => {
+    // given
+    fakeVault();
+    useMaple.setState({ activeTabId: vaultTab.id });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    await userEvent.keyboard('{Control>}p{/Control}');
+    await userEvent.keyboard('spike');
+    // when
+    await userEvent.keyboard('{Control>}{Shift>}f{/Shift}{/Control}');
+    // then
+    expect(within(screen.getByRole('dialog', { name: 'Quick open' })).getByRole('textbox')).toHaveValue('spike');
+  });
+
   test('shows no Recent list before any note is opened', async () => {
     // given
     fakeVault();
