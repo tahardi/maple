@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ClaudePane } from '../claude/ClaudePane';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
+import { NEW_CARD_LIMITS } from '@shared/jira/newCardLimits';
+import { NewCardForm, type NewCardDraft } from '@renderer/home/newCard/NewCardForm';
 import styles from './PlannerPane.module.css';
 
 type Props = {
@@ -17,6 +19,12 @@ type Props = {
   rework: readonly string[];
   drop: readonly string[];
   onDelete: () => void;
+  onNewCard: (draft: NewCardDraft) => Promise<string | null>;
+  onRefine: () => void;
+  refinedCount: number;
+  onAddRefined: () => void;
+  testCount: number;
+  onCloseTests: () => void;
   onBatch: (keys: string[]) => void;
   selected: readonly string[];
   readyCount: number;
@@ -30,9 +38,15 @@ type Props = {
   onAccept: () => void;
   onAcceptAndStart: () => void;
   failure: string | null;
-  busy: 'start' | 'accept' | 'acceptAndStart' | 'add' | null;
+  busy: 'start' | 'accept' | 'acceptAndStart' | 'add' | 'addRefined' | null;
   width: number;
 };
+
+const NO_CARD: NewCardDraft = { summary: '', note: '' };
+
+function addWords(now: string, words: string, limit: number): string {
+  return (now.trim() === '' ? words : `${now.trimEnd()} ${words}`).slice(0, limit);
+}
 
 export function PlannerPane({
   projectKey,
@@ -43,6 +57,12 @@ export function PlannerPane({
   rework,
   drop,
   onDelete,
+  onNewCard,
+  onRefine,
+  refinedCount,
+  onAddRefined,
+  testCount,
+  onCloseTests,
   onBatch,
   selected,
   readyCount,
@@ -64,7 +84,9 @@ export function PlannerPane({
   const [draft, setDraft] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const [saved, setSaved] = useState(direction);
-  const [box, setBox] = useState<'plan' | null>(null);
+  const [box, setBox] = useState<'plan' | 'card' | null>(null);
+  const [newCard, setNewCard] = useState(NO_CARD);
+  const [creating, setCreating] = useState(false);
   const seenBatches = useRef(new Set<string>());
 
   useEffect(() => {
@@ -118,7 +140,30 @@ export function PlannerPane({
     if (tabId === null) {
       return;
     }
+    onRefine();
     window.maple.session.sendPrompt(tabId, refinePrompt(projectKey, rework, goal));
+  };
+
+  const create = async () => {
+    if (tabId === null) {
+      return;
+    }
+    setCreating(true);
+    const key = await onNewCard(newCard);
+    setCreating(false);
+    if (key !== null) {
+      setBox(null);
+      setNewCard(NO_CARD);
+      window.maple.session.sendPrompt(tabId, refinePrompt(projectKey, [key], goal));
+    }
+  };
+
+  const addSpoken = (words: string) => {
+    if (box === 'card') {
+      setNewCard((now) => ({ ...now, note: addWords(now.note, words, NEW_CARD_LIMITS.note) }));
+    } else {
+      setDraft((now) => addWords(now ?? goal, words, DIRECTION_LIMIT));
+    }
   };
 
   const running = busy !== null;
@@ -128,6 +173,7 @@ export function PlannerPane({
     setBox(null);
   };
   const hasText = text.trim() !== '';
+  const hasSummary = newCard.summary.trim() !== '';
   const nothingToRefine = refineCount === 0 && rework.length === 0;
   const opening = tabId === null ? 'Planner is opening' : null;
 
@@ -135,14 +181,24 @@ export function PlannerPane({
     <>
       <div role="group" aria-label="Plan" className={styles.group}>
         {box === null && (
-          <Button
-            label="Plan"
-            onClick={() => {
-              setBox('plan');
-            }}
-            disabled={tabId === null || planBlocked !== null}
-            reason={opening ?? planBlocked}
-          />
+          <>
+            <Button
+              label="Plan"
+              onClick={() => {
+                setBox('plan');
+              }}
+              disabled={tabId === null || planBlocked !== null}
+              reason={opening ?? planBlocked}
+            />
+            <Button
+              label="New card"
+              onClick={() => {
+                setBox('card');
+              }}
+              disabled={tabId === null}
+              reason={opening}
+            />
+          </>
         )}
         <Button
           label="Refine"
@@ -152,6 +208,12 @@ export function PlannerPane({
         />
         {drop.length > 0 && (
           <Button label={`Delete ${String(drop.length)} dropped…`} variant="danger" onClick={onDelete} />
+        )}
+        {testCount > 0 && (
+          <Button
+            label={`Move ${String(testCount)} ${testCount === 1 ? 'test card' : 'test cards'} to Done…`}
+            onClick={onCloseTests}
+          />
         )}
       </div>
       <div role="group" aria-label="Batch" className={styles.group}>
@@ -166,6 +228,16 @@ export function PlannerPane({
             disabled={running}
             busy={busy === 'start'}
             busyLabel="Starting…"
+          />
+        )}
+        {refinedCount > 0 && (
+          <Button
+            label={`Add ${String(refinedCount)} refined to sprint`}
+            onClick={onAddRefined}
+            disabled={running}
+            reason={running && busy !== 'addRefined' ? 'Wait for the current action' : null}
+            busy={busy === 'addRefined'}
+            busyLabel="Adding…"
           />
         )}
         {adding.length > 0 && (
@@ -235,6 +307,30 @@ export function PlannerPane({
           </div>
         </>
       )}
+      {box === 'card' && (
+        <>
+          <NewCardForm draft={newCard} busy={creating} onChange={setNewCard} onCancel={close} />
+          <div className={styles.formButtons}>
+            <Button
+              label="Cancel"
+              onClick={close}
+              disabled={creating}
+              reason={creating ? 'Wait for this to finish' : null}
+            />
+            <Button
+              label="Create card"
+              variant="primary"
+              onClick={() => {
+                void create();
+              }}
+              disabled={!hasSummary || planBlocked !== null}
+              reason={hasSummary ? planBlocked : 'Give the card a summary'}
+              busy={creating}
+              busyLabel="Creating…"
+            />
+          </div>
+        </>
+      )}
       {(nothingToStart || failure !== null) && (
         <div className={styles.status}>
           {nothingToStart && <span className={styles.nothing}>Nothing to start right now</span>}
@@ -246,7 +342,11 @@ export function PlannerPane({
 
   return (
     <div className={styles.planner} style={{ width: `${String(width)}%` }} data-testid="planner">
-      {tabId === null ? <div className={styles.bar}>{bar}</div> : <ClaudePane tabId={tabId} actions={[]} bar={bar} />}
+      {tabId === null ? (
+        <div className={styles.bar}>{bar}</div>
+      ) : (
+        <ClaudePane tabId={tabId} actions={[]} bar={bar} dictateInto={box === null ? null : addSpoken} />
+      )}
     </div>
   );
 }

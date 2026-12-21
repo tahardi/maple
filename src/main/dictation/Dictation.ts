@@ -44,27 +44,32 @@ export class Dictation {
     await this.save({ ...this.deps.choice(), autoSend: on });
   }
 
-  async dictate(tabId: string, audio: Uint8Array): Promise<string> {
+  async transcribe(audio: Uint8Array, tabId: string | null = null): Promise<string> {
     const transcriber = this.selected();
     if (transcriber === null) {
       throw new Error('transcribing: no transcribers are set up in config');
     }
     const fields = { operation: 'dictate', tabId, transcriber: transcriber.name };
-    const text = await logFailure(this.deps.log, 'session', fields, async () => {
-      const heard = await this.transcribe(transcriber, audio);
-      if (heard !== '' && !this.deps.sessions.isAlive(tabId)) {
-        throw new Error('sending dictation: the session has ended');
-      }
-      return heard;
-    });
+    const text = await logFailure(this.deps.log, 'session', fields, () => this.hear(transcriber, audio));
     this.deps.log.info('session', 'dictation transcribed', {
       tabId,
       transcriber: transcriber.name,
       length: text.length,
     });
+    return text;
+  }
+
+  async dictate(tabId: string, audio: Uint8Array): Promise<string> {
+    const text = await this.transcribe(audio, tabId);
     if (text === '') {
       return text;
     }
+    const fields = { operation: 'dictate', tabId, transcriber: this.selected()?.name };
+    logFailure(this.deps.log, 'session', fields, () => {
+      if (!this.deps.sessions.isAlive(tabId)) {
+        throw new Error('sending dictation: the session has ended');
+      }
+    });
     if (this.deps.choice().autoSend) {
       this.deps.sessions.sendPrompt(tabId, text);
     } else {
@@ -99,7 +104,7 @@ export class Dictation {
     ];
   }
 
-  private async transcribe(transcriber: TranscriberConfig, audio: Uint8Array): Promise<string> {
+  private async hear(transcriber: TranscriberConfig, audio: Uint8Array): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), 'maple-dictation-'));
     try {
       const path = join(dir, 'audio.webm');

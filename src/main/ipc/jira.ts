@@ -8,11 +8,14 @@ import type { Report } from '@shared/types/jira/report';
 import type { Sprint } from '@shared/types/jira/sprint';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
+import type { JiraClient } from '@main/jira/JiraClient';
+import { newCardLabels } from '@main/jira/newCardLabels';
 import type { JiraCreds } from '@main/jira/readCreds';
 import { appLogger, logFailure, logsDir, type Logger } from '@main/app/log/log';
 import { logTail, reportDescription } from '@main/jira/report';
 import { SprintCache } from '@main/jira/SprintCache';
 import type { IpcDeps } from './index';
+import { NEW_CARD_LIMITS } from '@shared/jira/newCardLimits';
 import { cardKeyArg, projectKeyArg } from './args';
 import { handle } from './handle';
 import { errorText } from '@shared/errors/errorText';
@@ -20,6 +23,13 @@ import { errorText } from '@shared/errors/errorText';
 type Caches = { sprint: SprintCache<Sprint>; backlog: SprintCache<BacklogGroup[]>; people: SprintCache<Assignee[]> };
 
 const PEOPLE_TTL_MS = 600_000;
+
+const cardKeysArg = z.array(cardKeyArg).min(1).max(50);
+
+const newCardArg = z.object({
+  summary: z.string().trim().min(1).max(NEW_CARD_LIMITS.summary),
+  note: z.string().max(NEW_CARD_LIMITS.note),
+});
 
 const reportArg = z.object({
   kind: z.enum(['bug', 'feature']),
@@ -80,35 +90,38 @@ export function registerJira(deps: IpcDeps, logger: Logger = appLogger): void {
       return null;
     }
   });
-  handle(
-    'jira',
-    'moveToSprint',
-    z.tuple([z.number().int().positive(), z.array(cardKeyArg).min(1).max(50)]),
-    (sprintId, keys) =>
-      logFailure(logger, 'jira', { operation: 'jira:moveToSprint' }, async () => {
-        const { caches, client, error } = await ready;
-        if (!client) {
-          throw new Error(error);
-        }
-        try {
-          await client.moveToSprint(sprintId, keys);
-        } finally {
-          caches.sprint.clear();
-          caches.backlog.clear();
-        }
-      }),
-  );
-  handle('jira', 'deleteCards', z.tuple([z.array(cardKeyArg).min(1).max(50)]), (keys) =>
-    logFailure(logger, 'jira', { operation: 'jira:deleteCards' }, async () => {
+  const change = <T>(operation: string, act: (client: JiraClient) => Promise<T>): Promise<T> =>
+    logFailure(logger, 'jira', { operation }, async () => {
       const { caches, client, error } = await ready;
       if (!client) {
         throw new Error(error);
       }
       try {
-        await client.deleteCards(keys);
+        return await act(client);
       } finally {
         caches.sprint.clear();
         caches.backlog.clear();
+      }
+    });
+  handle('jira', 'moveToSprint', z.tuple([z.number().int().positive(), cardKeysArg]), (sprintId, keys) =>
+    change('jira:moveToSprint', (client) => client.moveToSprint(sprintId, keys)),
+  );
+  handle('jira', 'deleteCards', z.tuple([cardKeysArg]), (keys) =>
+    change('jira:deleteCards', (client) => client.deleteCards(keys)),
+  );
+  handle('jira', 'closeCards', z.tuple([cardKeysArg]), (keys) =>
+    change('jira:closeCards', (client) => client.moveToDone(keys)),
+  );
+  handle('jira', 'newCard', z.tuple([projectKeyArg, newCardArg]), (projectKey, { summary, note }) =>
+    change('jira:newCard', async (client): Promise<Filed> => {
+      try {
+        const description = reportDescription(note, null);
+        const labels = newCardLabels(summary);
+        const filed = await client.createIssue({ projectKey, summary, description, parentKey: null, labels });
+        logger.info('jira', 'filed', { key: filed.key });
+        return filed;
+      } catch (err) {
+        throw new Error(`creating card: ${errorText(err)}`, { cause: err });
       }
     }),
   );

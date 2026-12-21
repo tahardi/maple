@@ -20,6 +20,8 @@ const RECORDED_CHANNELS: ReadonlySet<string> = new Set([
   'dictation:prompt',
   'jira:moveToSprint',
   'jira:deleteCards',
+  'jira:closeCards',
+  'jira:newCard',
   'jira:report',
 ]);
 
@@ -74,7 +76,7 @@ export function uiActionRecorder(
       const action = matchedAction(deps.actions(), text, tab?.cardKey ?? null);
       return [[tabRefs(first, tab), { channel, action, length: text.length }]];
     }
-    if (channel === 'jira:moveToSprint' || channel === 'jira:deleteCards') {
+    if (channel === 'jira:moveToSprint' || channel === 'jira:deleteCards' || channel === 'jira:closeCards') {
       const arg = channel === 'jira:moveToSprint' ? args[1] : args[0];
       const keys: readonly unknown[] = Array.isArray(arg) ? arg : [];
       return keys.flatMap((k) => asString(k) ?? []).map((key) => [cardRefs(key), plain]);
@@ -85,7 +87,7 @@ export function uiActionRecorder(
     if (channel === 'tabs:close' && first !== null && deps.closeNeedsConfirm(first, args[1] === true)) {
       return [];
     }
-    if (channel === 'tabs:openVault') {
+    if (channel === 'tabs:openVault' || channel === 'jira:newCard') {
       return [[{ ...NO_REFS, project: first }, plain]];
     }
     return [[channel === 'jira:report' ? NO_REFS : tabRefs(first, lookup(first)), plain]];

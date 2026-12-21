@@ -13,6 +13,8 @@ export type JiraApi = {
   me(): Promise<string | null>;
   moveToSprint(sprintId: number, keys: readonly string[]): Promise<void>;
   deleteCards(keys: readonly string[]): Promise<void>;
+  closeCards(keys: readonly string[]): Promise<void>;
+  newCard(projectKey: string, card: { summary: string; note: string }): Promise<Filed>;
   report(report: Report): Promise<Filed>;
 };
 
@@ -23,5 +25,7 @@ export const JIRA_CHANNELS = {
   me: 'invoke',
   moveToSprint: 'invoke',
   deleteCards: 'invoke',
+  closeCards: 'invoke',
+  newCard: 'invoke',
   report: 'invoke',
 } as const satisfies { [M in keyof JiraApi]: ChannelKind };
