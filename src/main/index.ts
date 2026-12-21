@@ -15,6 +15,8 @@ import {
   DEFAULT_START_AT_ONCE,
   DEFAULT_START_GAP_SECONDS,
   DEFAULT_WAIT_MINUTES,
+  DEFAULT_LIMIT_RETRY_MINUTES,
+  DEFAULT_LIMIT_GIVE_UP_HOURS,
   loadConfig,
 } from '@main/app/config/config';
 import { followHookEvents } from '@main/sessions/hooks/hookEvents';
@@ -506,7 +508,11 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     transcriptOffset: (id) => transcriptOffset(runner, id, projectsDir(home)),
     headSha: (worktree) => headSha(runner, worktree),
   });
-  const limitResume = new LimitResume({ sessions });
+  const limitResume = new LimitResume({
+    sessions,
+    retryMs: () => (config()?.limitRetryMinutes ?? DEFAULT_LIMIT_RETRY_MINUTES) * 60_000,
+    giveUpMs: () => (config()?.limitGiveUpHours ?? DEFAULT_LIMIT_GIVE_UP_HOURS) * 60 * 60_000,
+  });
   const stopHooks = followHookEvents(
     runner,
     eventsFile,

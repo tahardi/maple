@@ -6,6 +6,8 @@ export type MapleConfig = {
   worktreesDir: string;
   notifications: boolean;
   backgroundWaitMinutes: number;
+  limitRetryMinutes: number;
+  limitGiveUpHours: number;
   eventKeepDays: number;
   eventMaxMegabytes: number;
   stateBackups: number;
