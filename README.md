@@ -147,7 +147,7 @@ Maple reads `config.json` from `MAPLE_CONFIG_DIR` (default `~/.config/maple`). `
 
 File > Settings… (Ctrl+,) edits the general, card-starting, storage, card button, dictation, and VM connection settings in a dialog. Save checks the values, keeps the old file as `config.json.bak`, and reloads. Any save that changes `remote`, `transcribers`, or `base` first asks for your password and then for a YubiKey touch, so it needs Xena installed with its `touch-check` secret saved (`xena secrets put touch-check`).
 
-The same dialog edits Anchorhold's vaults, recall, and index and search settings. Maple reads and saves them through the `anchorhold` command, so Anchorhold checks the values and writes its own config file. Adding a vault, changing a vault's folder, sharing a vault, moving the index file, or turning recall on asks for your password first. After a save Maple refreshes the vault list, and when Anchorhold needs a re-index Maple runs it in the background.
+The same dialog edits Anchorhold's vaults, recall, and index and search settings. Maple reads and saves them through the `anchorhold` command, so Anchorhold checks the values and writes its own config file. Adding a vault, changing a vault's folder, sharing a vault, moving the index file, or turning recall on first asks for your password and then for a YubiKey touch, like the risky Maple settings above. After a save Maple refreshes the vault list, and when Anchorhold needs a re-index Maple runs it in the background.
 
 ```json
 {

@@ -84,6 +84,18 @@ describe('saveAnchorholdSettings', () => {
     expect(exec).toHaveBeenCalledTimes(allowed ? 2 : 1);
   });
 
+  test('saves nothing and says why when authorizing fails', async () => {
+    // given
+    const exec = fakeExec(saved);
+    const error = 'authorizing settings change: Xena is not installed, so Maple cannot check your YubiKey';
+    const next = { ...current, vaults: [{ ...current.vaults[0], shared: true }] };
+    // when
+    const result = await saveAnchorholdSettings(next, () => Promise.reject(new Error(error)), exec);
+    // then
+    expect(result).toEqual({ error, reindex: false });
+    expect(exec).toHaveBeenCalledOnce();
+  });
+
   test.each([
     {
       name: 'the reason anchorhold refused the settings',

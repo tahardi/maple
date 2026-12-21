@@ -81,7 +81,7 @@ export function registerConfig(deps: IpcDeps): void {
   });
   handle('config', 'anchorhold', z.tuple([]), () => readAnchorholdSettings());
   handle('config', 'saveAnchorhold', z.tuple([z.record(z.string(), z.unknown())]), async (raw) => {
-    const saved = await saveAnchorholdSettings(raw, polkitAuthorize);
+    const saved = await saveAnchorholdSettings(raw, authorizeChange);
     if (saved.error === null) {
       await refreshVaults();
       if (saved.reindex) {

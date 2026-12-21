@@ -496,9 +496,15 @@ describe('SettingsDialog', () => {
   });
 
   test.each([
-    { section: 'Anchorhold vaults', badge: 'Adding, moving, sharing or recalling asks for your password' },
-    { section: 'Anchorhold recall', badge: 'Turning recall on asks for your password' },
-    { section: 'Anchorhold index and search', badge: 'Moving the index file asks for your password' },
+    {
+      section: 'Anchorhold vaults',
+      badge: 'Adding, moving, sharing or recalling asks for your password and a YubiKey touch',
+    },
+    { section: 'Anchorhold recall', badge: 'Turning recall on asks for your password and a YubiKey touch' },
+    {
+      section: 'Anchorhold index and search',
+      badge: 'Moving the index file asks for your password and a YubiKey touch',
+    },
   ])('says what asks for a password in $section', async ({ section, badge }) => {
     // given
     setup();

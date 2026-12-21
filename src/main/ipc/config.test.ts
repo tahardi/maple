@@ -34,7 +34,7 @@ const {
   runAnchorhold,
 } = vi.hoisted(() => ({
   reloadVaults: vi.fn<() => Promise<unknown>>(),
-  saveAnchorholdSettings: vi.fn<() => Promise<AnchorholdSaved>>(),
+  saveAnchorholdSettings: vi.fn<(next: unknown, authorize: unknown) => Promise<AnchorholdSaved>>(),
   runAnchorhold: vi.fn<ExecInput>(),
   pathChoices: vi.fn<(text: string) => Promise<string[]>>(),
   pickPath: vi.fn<(window: BrowserWindow | null, kind: string, start: string) => Promise<string | null>>(),
@@ -516,6 +516,16 @@ describe('registerConfig anchorhold', () => {
       expect(given.vaultsChanged).toHaveBeenCalledTimes(2);
     });
     expect(warn.mock.calls).toEqual(warned);
+  });
+
+  test('config:saveAnchorhold asks for the password and then a touch', async () => {
+    // given
+    saveAnchorholdSettings.mockClear().mockResolvedValue({ error: null, reindex: false });
+    registerConfig(deps());
+    // when
+    await handler('config:saveAnchorhold')(event, { vaults: [] });
+    // then
+    expect(saveAnchorholdSettings).toHaveBeenCalledExactlyOnceWith({ vaults: [] }, authorizeChange);
   });
 
   test('a refused saveAnchorhold refreshes nothing', async () => {
