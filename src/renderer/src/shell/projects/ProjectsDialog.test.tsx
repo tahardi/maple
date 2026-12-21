@@ -9,6 +9,7 @@ const digDays = { name: 'Dig Days', jiraKey: 'DIG', jiraBoardId: 2, repo: 'tahar
 const halo = { name: 'Halo', jiraKey: 'HALO', jiraBoardId: 7, repo: 'tahardi/halo', plannerDir: '~/code/halo' };
 const both = { worktreesDir: '~/wts', projects: [maple, digDays] };
 const remote = { host: '192.0.2.5', user: 'dev', keyPath: '~/.ssh/id', knownHostsPath: '~/kh' };
+const unreadable: RawConfig = { raw: null, error: 'reading config: bad JSON' };
 
 type Raw = Record<string, unknown>;
 
@@ -211,19 +212,41 @@ describe('ProjectsDialog', () => {
     expect(await addButton()).toBeEnabled();
   });
 
-  test('a config that cannot be read shows only the error and Close', async () => {
+  test('a config that cannot be read shows only the error', async () => {
     // given
-    const read = () => Promise.resolve({ raw: null, error: 'reading config: bad JSON' });
-    fakeMaple({ config: { raw: read } });
+    fakeMaple({ config: { raw: () => Promise.resolve(unreadable) } });
+    // when
+    render(<ProjectsDialog onClose={vi.fn()} />);
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('reading config: bad JSON');
+    expect(screen.queryByRole('heading', { name: 'Your projects' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add project' })).not.toBeInTheDocument();
+  });
+
+  test('Close works when the config cannot be read', async () => {
+    // given
+    fakeMaple({ config: { raw: () => Promise.resolve(unreadable) } });
     const onClose = vi.fn();
     render(<ProjectsDialog onClose={onClose} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('reading config: bad JSON');
+    await screen.findByRole('alert');
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     // then
-    expect(screen.queryByRole('heading', { name: 'Your projects' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add project' })).not.toBeInTheDocument();
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  test('a config that turns unreadable stops the save and keeps the form', async () => {
+    // given
+    const { save, read } = setup();
+    await fill(halo);
+    read.mockResolvedValue(unreadable);
+    // when
+    await userEvent.click(await addButton());
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('reading config: bad JSON');
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Name')).toHaveValue('Halo');
+    expect(await addButton()).toBeEnabled();
   });
 
   test.each(['mpl', 'MY_KEY', 'M', '1MP'])('keeps Add project off for the Jira key %s', async (jiraKey) => {
