@@ -43,11 +43,12 @@ function epicCounts(
 }
 
 export function Backlog({ sprint, groups, highlighted = [], queued = [], picked = [], onSelect, onToggle }: Props) {
-  const [pickedEpic, setPickedEpic] = useState<string | null>(null);
+  const [lastPicked, setLastPicked] = useState<string | null>(null);
   const [statuses, setStatuses] = useState<ReadonlySet<JiraStatus>>(new Set(['To Do']));
   const sprintCards = sprint?.cards ?? [];
   const backlogCards = groups.flatMap((g) => g.cards);
   const allCards = [...sprintCards, ...backlogCards];
+  const pickedEpic = allCards.some((c) => epicKey(c) === lastPicked) ? lastPicked : null;
   const isShown = (card: Card) => statuses.has(card.status) && (pickedEpic === null || epicKey(card) === pickedEpic);
   const inSprint = sprintCards.filter(isShown);
   const inBacklog = backlogCards.filter(isShown);
@@ -76,7 +77,7 @@ export function Backlog({ sprint, groups, highlighted = [], queued = [], picked 
         epics={epicCounts(allCards, statuses, pickedEpic)}
         total={allCards.filter((c) => statuses.has(c.status)).length}
         picked={pickedEpic}
-        onPick={setPickedEpic}
+        onPick={setLastPicked}
       />
       <div className={styles.lists}>
         <fieldset className={styles.statuses}>
@@ -97,7 +98,10 @@ export function Backlog({ sprint, groups, highlighted = [], queued = [], picked 
         {sprint && (
           <section aria-label={sprint.name} className={styles.block}>
             <h3 className={styles.heading}>
-              {sprint.name} <span className={styles.count}>{`${String(inSprint.length)} cards`}</span>
+              {sprint.name}{' '}
+              <span
+                className={styles.count}
+              >{`${String(inSprint.length)} ${inSprint.length === 1 ? 'card' : 'cards'}`}</span>
             </h3>
             {inSprint.length === 0 ? (
               <p className={styles.empty}>No sprint cards here</p>

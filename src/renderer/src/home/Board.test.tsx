@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { card, SPRINT } from '../testing/sprintFixture';
 import { useMaple } from '../store';
+import { fakeMaple } from '../testing/fakeMaple';
 import { Board } from './Board';
 
 const START = {
@@ -18,6 +19,7 @@ describe('Board', () => {
   beforeEach(() => {
     localStorage.clear();
     useMaple.setState(useMaple.getInitialState(), true);
+    fakeMaple();
   });
 
   test.each([
@@ -37,11 +39,18 @@ describe('Board', () => {
     expect(tiles.map((t) => t.dataset.key)).toEqual(keys);
   });
 
-  test('In Progress puts cards whose session needs you first', () => {
+  test.each([
+    {
+      name: 'In Progress puts cards whose session needs you first',
+      column: 'In Progress' as const,
+      want: ['DIG-62', 'DIG-60', 'DIG-61'],
+    },
+    { name: 'In Review keeps sprint order', column: 'In Review' as const, want: ['DIG-60', 'DIG-61', 'DIG-62'] },
+  ])('$name', ({ column, want }) => {
     // given
     const sprint = {
       ...SPRINT,
-      cards: [card('DIG-60', 'In Progress'), card('DIG-61', 'In Progress'), card('DIG-62', 'In Progress')],
+      cards: [card('DIG-60', column), card('DIG-61', column), card('DIG-62', column)],
     };
     const tab = (id: string, cardKey: string) => ({
       id,
@@ -69,8 +78,8 @@ describe('Board', () => {
       <Board projectKey="DIG" sprint={sprint} selected={new Set()} onSelect={vi.fn()} onToggle={vi.fn()} {...START} />,
     );
     // then
-    const tiles = within(screen.getByRole('region', { name: 'In Progress' })).getAllByRole('button');
-    expect(tiles.map((t) => t.dataset.key)).toEqual(['DIG-62', 'DIG-60', 'DIG-61']);
+    const tiles = within(screen.getByRole('region', { name: column })).getAllByRole('button');
+    expect(tiles.map((t) => t.dataset.key)).toEqual(want);
   });
 
   test('every column header shows its card count', () => {

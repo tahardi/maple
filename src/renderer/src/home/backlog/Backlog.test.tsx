@@ -105,6 +105,18 @@ describe('Backlog', () => {
     expect(items.map((i) => i.textContent)).toEqual(['All cards0', 'Search0']);
   });
 
+  test('a picked epic whose last card leaves shows every card again', async () => {
+    // given
+    const { rerender } = render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    await userEvent.click(epics().getByRole('button', { name: /^Auth/ }));
+    expect(screen.getByRole('heading', { name: 'HALO Sprint 4 1 card' })).toBeInTheDocument();
+    // when
+    rerender(<Backlog sprint={{ ...SPRINT, cards: [] }} groups={GROUPS} onSelect={vi.fn()} />);
+    // then
+    expect(epics().getByRole('button', { pressed: true })).toHaveTextContent('All cards3');
+    expect(keysIn('Backlog')).toEqual(['HALO-19', 'HALO-11', 'HALO-13']);
+  });
+
   test('each row shows its key, summary, epic, status, and points', () => {
     // given
     render(<Backlog sprint={null} groups={GROUPS} onSelect={vi.fn()} />);
