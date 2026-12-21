@@ -42,13 +42,13 @@ type Tracked = {
 
 export class StatusEngine extends EventEmitter<Events> {
   private readonly tabs = new Map<string, Tracked>();
-  private readonly saved: Map<string, Dot>;
   private readonly log: Logger;
+  private readonly savedDots: Map<string, Dot>;
 
   constructor(private readonly deps: StatusDeps) {
     super();
     this.log = deps.logger ?? appLogger;
-    this.saved = new Map(Object.entries(deps.savedDots));
+    this.savedDots = new Map(Object.entries(deps.savedDots));
     const { sessions } = deps;
     sessions.on('spawn', (tabId, prompted, resumed) => {
       const prev = this.tabs.get(tabId);
@@ -169,12 +169,11 @@ export class StatusEngine extends EventEmitter<Events> {
     return [...this.tabs.values()].map((t) => t.status);
   }
 
-  private startDot(tabId: string, resumed: boolean): Dot {
-    const saved = this.saved.get(tabId);
-    this.saved.delete(tabId);
-    const kind = this.deps.sessions.get(tabId)?.kind;
-    const restorable = resumed && kind !== undefined && kind !== 'card' && saved !== undefined;
-    return restorable && SETTLED_DOTS.includes(saved) ? saved : 'idle';
+  dots(): Record<string, Dot> {
+    return {
+      ...Object.fromEntries(this.savedDots),
+      ...Object.fromEntries(this.statuses().map((s) => [s.tabId, s.dot])),
+    };
   }
 
   private stopped(e: HookEvent): void {
@@ -257,6 +256,19 @@ export class StatusEngine extends EventEmitter<Events> {
     if (tracked?.seq === seq) {
       this.setDot(tracked, input === null ? 'waiting' : nextDot(input), this.inputFields(input));
     }
+  }
+
+  private startDot(tabId: string, resumed: boolean): Dot {
+    const saved = this.savedDots.get(tabId);
+    this.savedDots.delete(tabId);
+    const kind = this.deps.sessions.get(tabId)?.kind;
+    if (resumed && kind !== undefined && kind !== 'card' && saved !== undefined && SETTLED_DOTS.includes(saved)) {
+      if (saved !== 'idle') {
+        this.log.info('dot', 'changed', { tabId, from: 'idle', to: saved, input: 'saved' });
+      }
+      return saved;
+    }
+    return 'idle';
   }
 
   private async restoreDot(tabId: string, resumed: boolean): Promise<void> {

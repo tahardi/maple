@@ -69,9 +69,10 @@ describe('CardTile', () => {
   });
 
   test.each([
-    ['open tab', 'DIG-44', 'Needs you'],
-    ['other card', 'DIG-45', null],
-  ])('shows the session dot for a card with an %s', (_case, cardKey, label) => {
+    ['open tab', 'DIG-44', 'tab-1', 'Needs you'],
+    ['other card', 'DIG-45', 'tab-1', null],
+    ['open tab and no status yet', 'DIG-44', 'tab-2', null],
+  ])('shows the session dot for a card with an %s', (_name, cardKey, statusTab, label) => {
     // given
     useMaple.setState({
       tabs: [
@@ -80,14 +81,14 @@ describe('CardTile', () => {
           projectKey: 'DIG',
           kind: 'card',
           cardKey,
-          sessionId: 's-1',
+          sessionId: 's1',
           worktreePath: null,
           worktreePaths: [],
         },
       ],
       statuses: {
-        'tab-1': {
-          tabId: 'tab-1',
+        [statusTab]: {
+          tabId: statusTab,
           dot: 'waiting',
           sessionAlive: true,
           exitCode: null,
@@ -109,11 +110,10 @@ describe('CardTile', () => {
       />,
     );
     // then
-    const dot = screen.queryByRole('img');
     if (label === null) {
-      expect(dot).not.toBeInTheDocument();
+      expect(screen.queryByRole('img')).not.toBeInTheDocument();
     } else {
-      expect(dot).toHaveAccessibleName(label);
+      expect(screen.getByRole('img', { name: label })).toBeInTheDocument();
     }
   });
 

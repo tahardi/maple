@@ -423,6 +423,11 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     waitLimitMs: () => (config()?.backgroundWaitMinutes ?? DEFAULT_WAIT_MINUTES) * 60_000,
     savedDots: state.dots,
   });
+  status.on('status', () => {
+    store.patch({ dots: status.dots() }).catch((err: unknown) => {
+      appLogger.warn('app', 'failed', { operation: 'saveDots', error: errorText(err) });
+    });
+  });
   const worktreesDir = (): string => {
     const current = config();
     if (!current) {
@@ -540,9 +545,6 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const stopPrPoller = prPoller.start();
   status.on('status', (s, prev) => {
     prPoller.dotChanged(s.dot, prev);
-  });
-  status.on('status', () => {
-    void store.patch({ dots: Object.fromEntries(status.statuses().map((s) => [s.tabId, s.dot])) });
   });
   app.on('will-quit', (event) => {
     event.preventDefault();

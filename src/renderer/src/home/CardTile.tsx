@@ -1,11 +1,11 @@
-import { DOT_LABELS } from '@shared/status/dots';
 import type { Card } from '@shared/types/jira/card';
 import { EpicLozenge } from './EpicLozenge';
 import { Badge } from '@renderer/shell/blocks/Badge';
 import { Button } from '@renderer/shell/blocks/Button';
 import { QueueControls } from '@renderer/home/startQueue/QueueControls';
-import tabStyles from '@renderer/shell/tabs/TabBar.module.css';
+import { DOT_LABELS } from '@shared/status/dots';
 import { useMaple } from '@renderer/store';
+import tabStyles from '@renderer/shell/tabs/TabBar.module.css';
 import styles from './CardTile.module.css';
 import { usePrBadge } from '@renderer/home/prBadge/usePrBadge';
 
@@ -20,10 +20,10 @@ type Props = {
 };
 
 export function CardTile({ card, selected, onSelect, onToggle, onStart, starting, queued }: Props) {
+  const tabId = useMaple((s) => s.tabs.find((t) => t.kind === 'card' && t.cardKey === card.key)?.id ?? null);
+  const dot = useMaple((s) => (tabId !== null && Object.hasOwn(s.statuses, tabId) ? s.statuses[tabId].dot : null));
   const place = queued.indexOf(card.key);
-  const tabId = useMaple((s) => s.tabs.find((t) => t.kind === 'card' && t.cardKey === card.key)?.id);
-  const dot = useMaple((s) => (tabId !== undefined && Object.hasOwn(s.statuses, tabId) ? s.statuses[tabId].dot : null));
-  const pr = usePrBadge(card.status === 'In Review' ? (tabId ?? null) : null);
+  const pr = usePrBadge(card.status === 'In Review' ? tabId : null);
   const blockers = card.blockedBy.filter((b) => b.status !== 'Done').map((b) => b.key);
 
   const tile = (

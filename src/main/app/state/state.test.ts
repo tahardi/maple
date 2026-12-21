@@ -249,7 +249,7 @@ describe('state', () => {
     // when
     const result = await loadState(dir);
     // then
-    expect(result.state).toEqual({ ...savedState, dots: {} });
+    expect(result).toEqual({ state: { ...savedState, dots: {} }, warning: null, readOnly: false });
   });
 
   test('defaults the channel to release when state.json has none', async () => {
