@@ -10,8 +10,11 @@ import { RecordFields } from '../settings/fields/RecordFields';
 import { records } from '../settings/sections/records';
 import { vmFolderHint } from '../settings/sections/vmFolderHint';
 import styles from '../settings/SettingsDialog.module.css';
+import { useMaple } from '../../store';
+import { closeProjectTabs } from './closeProjectTabs';
 import { projectError } from './projectError';
 import { PROJECT_FIELDS } from './projectFields';
+import { projectTabs } from './projectTabs';
 
 type Raw = Record<string, unknown>;
 
@@ -23,6 +26,18 @@ function text(value: unknown): string {
 
 function title(project: Raw): string {
   return `${text(project.name)} (${text(project.jiraKey)})`;
+}
+
+function removeBody(sessions: number): string {
+  const body = 'Maple stops showing this project. Its repo, worktrees and Jira space are not touched.';
+  if (sessions === 0) {
+    return body;
+  }
+  const stops =
+    sessions === 1
+      ? 'Its open Claude session stops and its tab closes, even if it is still working.'
+      : `Its ${String(sessions)} open Claude sessions stop and their tabs close, even ones still working.`;
+  return `${body}\n\n${stops}`;
 }
 
 function draftProblem(draft: Raw): string | null {
@@ -42,6 +57,8 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
   const [removing, setRemoving] = useState<Raw | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const tabs = useMaple((s) => s.tabs);
 
   useEffect(() => {
     void window.maple.config.raw().then((result) => {
@@ -51,7 +68,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
     });
   }, []);
 
-  const change = async (edit: (projects: Raw[]) => Raw[]): Promise<boolean> => {
+  const change = async (edit: (projects: Raw[]) => Raw[], after?: () => Promise<void>): Promise<boolean> => {
     setError(null);
     setSaving(true);
     try {
@@ -69,6 +86,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
         return false;
       }
       setRaw(next);
+      await after?.();
       return true;
     } catch (err) {
       setError(errorText(err));
@@ -86,8 +104,19 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
   };
 
   const remove = async (project: Raw) => {
-    await change((projects) => projects.filter((p) => p.jiraKey !== project.jiraKey));
+    await change(
+      (projects) => projects.filter((p) => p.jiraKey !== project.jiraKey),
+      () => closeProjectTabs(project.jiraKey),
+    );
     setRemoving(null);
+  };
+
+  const leave = () => {
+    if (Object.keys(draft).length === 0) {
+      onClose();
+    } else {
+      setDiscarding(true);
+    }
   };
 
   const shown: Raw = { ...inherited, ...raw };
@@ -99,7 +128,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
   const locked = saving ? WAIT : last;
 
   return (
-    <Dialog title="Projects" onClose={onClose} busy={saving} dismissable>
+    <Dialog title="Projects" onClose={leave} busy={saving} dismissable>
       <div className={styles.form}>
         {raw === null && error === null && <p>Loading projects…</p>}
         {raw !== null && (
@@ -161,13 +190,13 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
         )}
         {error !== null && <Notice tone="danger">{error}</Notice>}
         <div className={styles.buttons}>
-          <Button label="Close" onClick={onClose} disabled={saving} reason={saving ? WAIT : null} />
+          <Button label="Close" onClick={leave} disabled={saving} reason={saving ? WAIT : null} />
         </div>
       </div>
       {removing !== null && (
         <ConfirmDialog
           title={`Remove ${title(removing)}?`}
-          body="Maple stops showing this project. Its repo, worktrees and Jira space are not touched."
+          body={removeBody(projectTabs(tabs, removing.jiraKey).length)}
           confirmLabel="Remove from Maple"
           danger
           busy={saving}
@@ -177,6 +206,21 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
           }}
           onConfirm={() => {
             void remove(removing);
+          }}
+        />
+      )}
+      {discarding && (
+        <ConfirmDialog
+          title="Discard this project?"
+          body="The project you are adding is not saved yet."
+          confirmLabel="Discard"
+          danger
+          onCancel={() => {
+            setDiscarding(false);
+          }}
+          onConfirm={() => {
+            setDiscarding(false);
+            onClose();
           }}
         />
       )}

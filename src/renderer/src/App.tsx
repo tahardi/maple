@@ -25,6 +25,7 @@ const RELOAD_HINT = 'Fix it in Settings (Ctrl+,), or edit ~/.config/maple/config
 export function App() {
   const init = useMaple((s) => s.init);
   const configError = useMaple((s) => s.config?.error ?? null);
+  const projects = useMaple((s) => s.config?.data?.projects);
   const problems = useMaple((s) => s.problems);
   const warnings = useMaple((s) => s.warnings);
   const xenaStatus = useMaple((s) => s.xenaStatus);
@@ -44,6 +45,7 @@ export function App() {
     void init();
   }, [init]);
 
+  const homes = visited.filter((key) => projects?.some((p) => p.jiraKey === key) ?? true);
   const cardTabs = tabs.filter((t) => t.kind === 'card');
   const vaultTabs = tabs.filter((t) => t.kind === 'vault');
   const shown = shownPage(tabs, activeTabId, page);
@@ -110,7 +112,7 @@ export function App() {
           </TabErrorBoundary>
         </div>
       ))}
-      {visited.map((key) => (
+      {homes.map((key) => (
         <div key={key} className={styles.slot} hidden={key !== projectKey || tabActive}>
           <TabErrorBoundary>
             <HomeTab projectKey={key} />

@@ -1,6 +1,9 @@
+import type { TabsApi } from '@shared/api/tabs';
+import type { TabState } from '@shared/types/tabs/tabState';
 import type { RawConfig } from '@shared/types/config/rawConfig';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useMaple } from '../../store';
 import { fakeMaple } from '../../testing/fakeMaple';
 import { ProjectsDialog } from './ProjectsDialog';
 
@@ -16,10 +19,20 @@ type Raw = Record<string, unknown>;
 function setup(raw: Raw = both, result: string | null = null, inherited?: Raw) {
   const save = vi.fn<(next: Raw) => Promise<string | null>>(() => Promise.resolve(result));
   const read = vi.fn<() => Promise<RawConfig>>(() => Promise.resolve({ raw, error: null, inherited }));
-  fakeMaple({ config: { raw: read, save } });
+  const close = vi.fn<TabsApi['close']>(() => Promise.resolve({ closed: true, needsConfirm: false }));
+  const unqueue = vi.fn<TabsApi['unqueue']>(() => Promise.resolve());
+  const queue = { working: 0, limit: 4, waitingFor: null, gapSeconds: 90, failure: null };
+  const queued = [
+    { projectKey: 'MPL', cardKey: 'MPL-7' },
+    { projectKey: 'DIG', cardKey: 'DIG-7' },
+  ];
+  fakeMaple({
+    config: { raw: read, save },
+    tabs: { close, unqueue, startQueue: () => Promise.resolve({ ...queue, cards: queued }) },
+  });
   const onClose = vi.fn();
   render(<ProjectsDialog onClose={onClose} />);
-  return { save, read, onClose };
+  return { save, read, close, unqueue, onClose };
 }
 
 const cards = async () => (await screen.findAllByRole('listitem')).map((item) => item.getAttribute('aria-label'));
@@ -39,7 +52,39 @@ async function fill(project: typeof halo) {
   await userEvent.type(screen.getByLabelText('Planner folder'), project.plannerDir);
 }
 
+function tab(id: string, projectKey: string, kind: TabState['kind']): TabState {
+  return { id, projectKey, kind, cardKey: null, sessionId: id, worktreePath: null, worktreePaths: [] };
+}
+
+const openTabs = [
+  tab('maple-card', 'MPL', 'card'),
+  tab('dig-card', 'DIG', 'card'),
+  tab('dig-planner', 'DIG', 'planner'),
+  tab('vault', 'DIG', 'vault'),
+];
+
+const projectsDialog = () => screen.getByRole('dialog', { name: 'Projects' });
+
+const leaving = [
+  { name: 'Close', leave: () => userEvent.click(screen.getByRole('button', { name: 'Close' })) },
+  {
+    name: 'Escape',
+    leave: () => Promise.resolve(fireEvent(projectsDialog(), new Event('cancel', { cancelable: true }))),
+  },
+  {
+    name: 'a click outside',
+    leave: () => {
+      fireEvent.mouseDown(projectsDialog(), { clientX: 500, clientY: 500 });
+      return Promise.resolve(fireEvent.click(projectsDialog(), { clientX: 500, clientY: 500 }));
+    },
+  },
+];
+
 describe('ProjectsDialog', () => {
+  beforeEach(() => {
+    useMaple.setState(useMaple.getInitialState(), true);
+  });
+
   test('lists every project with its Jira key and repo', async () => {
     // when
     setup();
@@ -286,5 +331,104 @@ describe('ProjectsDialog', () => {
     // then
     const description = (await screen.findByLabelText('Planner folder')).getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(description)?.textContent.includes('folder in the VM')).toBe(noted);
+  });
+
+  test('removing a project closes its tabs after the save and stops their sessions', async () => {
+    // given
+    const { save, close, unqueue } = setup();
+    useMaple.setState({ tabs: openTabs });
+    const calls: string[] = [];
+    save.mockImplementation(() => Promise.resolve(calls.push('save')).then(() => null));
+    unqueue.mockImplementation((key) => Promise.resolve(calls.push(`unqueue ${key}`)).then(() => undefined));
+    close.mockImplementation((id) =>
+      Promise.resolve(calls.push(`close ${id}`)).then(() => ({ closed: true, needsConfirm: false })),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Dig Days (DIG)' }));
+    const confirm = screen.getByRole('dialog', { name: 'Remove Dig Days (DIG)?' });
+    expect(confirm).toHaveTextContent('Its 2 open Claude sessions stop and their tabs close, even ones still working.');
+    // when
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Remove from Maple' }));
+    // then
+    await waitFor(() => {
+      expect(calls).toEqual(['save', 'unqueue DIG-7', 'close dig-card', 'close dig-planner']);
+    });
+    expect(close).toHaveBeenCalledWith('dig-card', true);
+  });
+
+  test.each([
+    { name: 'one open session', tabs: openTabs.slice(1, 2), want: /Its open Claude session stops and its tab closes/ },
+    { name: 'no open sessions', tabs: [], want: /Jira space are not touched\.$/ },
+  ])('the remove question fits $name', async ({ tabs, want }) => {
+    // given
+    setup();
+    useMaple.setState({ tabs });
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Dig Days (DIG)' }));
+    // then
+    expect(screen.getByText(want)).toBeInTheDocument();
+  });
+
+  test('a refused remove leaves the tabs open', async () => {
+    // given
+    const { close, unqueue } = setup(both, 'saving config: disk full');
+    useMaple.setState({ tabs: openTabs });
+    // when
+    await removeDigDays();
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('saving config: disk full');
+    expect(close).not.toHaveBeenCalled();
+    expect(unqueue).not.toHaveBeenCalled();
+  });
+
+  test('says when a tab of a removed project could not close', async () => {
+    // given
+    const { close } = setup();
+    useMaple.setState({ tabs: openTabs });
+    close.mockRejectedValue(new Error('closing tab: stuck'));
+    // when
+    await removeDigDays();
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('closing tab: stuck');
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(await cards()).toEqual(['Maple (MPL)']);
+  });
+
+  test.each(leaving)('$name asks before discarding a half-filled form', async ({ leave }) => {
+    // given
+    const { onClose } = setup();
+    await userEvent.type(await screen.findByLabelText('Name'), 'Halo');
+    // when
+    await leave();
+    // then
+    expect(screen.getByRole('dialog', { name: 'Discard this project?' })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test.each(leaving)('$name closes at once when the form is empty again', async ({ leave }) => {
+    // given
+    const { onClose } = setup();
+    await userEvent.type(await screen.findByLabelText('Name'), 'Halo');
+    await userEvent.clear(screen.getByLabelText('Name'));
+    // when
+    await leave();
+    // then
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  test.each([
+    { name: 'Discard closes the dialog', button: 'Discard', closes: 1 },
+    { name: 'Cancel keeps the form', button: 'Cancel', closes: 0 },
+  ])('$name', async ({ button, closes }) => {
+    // given
+    const { onClose } = setup();
+    await userEvent.type(await screen.findByLabelText('Name'), 'Halo');
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    const confirm = screen.getByRole('dialog', { name: 'Discard this project?' });
+    // when
+    await userEvent.click(within(confirm).getByRole('button', { name: button }));
+    // then
+    expect(onClose).toHaveBeenCalledTimes(closes);
+    expect(screen.queryByRole('dialog', { name: 'Discard this project?' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Halo');
   });
 });
