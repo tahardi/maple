@@ -776,6 +776,20 @@ describe('SettingsDialog', () => {
     expect(screen.queryByText(text)).not.toBeInTheDocument();
   });
 
+  test('offers only Close in the Xena VM section, which has nothing to save', async () => {
+    // given
+    const { save, saveXena, onClose } = setup();
+    await goTo('Xena VM');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    // then
+    expect(screen.queryByRole('button', { name: 'Save and reload' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(save).not.toHaveBeenCalled();
+    expect(saveXena).not.toHaveBeenCalled();
+  });
+
   test('shows nothing when the password prompt is cancelled', async () => {
     // given
     useMaple.setState({ xenaResult: { action: 'start', error: 'busy', output: [] } });

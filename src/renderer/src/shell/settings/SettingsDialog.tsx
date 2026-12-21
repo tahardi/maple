@@ -172,6 +172,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   }
 
   const folderHint = vmFolderHint({ ...inherited, ...draft });
+  const onVm = active === XENA_SECTIONS.vm;
 
   return (
     <Dialog title="Settings" onClose={onClose} busy={saving}>
@@ -235,12 +236,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         )}
         <div className={styles.buttons}>
           <Button
-            label={reindexing ? 'Close' : 'Cancel'}
+            label={reindexing || onVm ? 'Close' : 'Cancel'}
             onClick={onClose}
             disabled={saving}
             reason={saving ? 'Wait for the save to finish' : null}
           />
-          <Button label="Save and reload" type="submit" variant="primary" busy={saving} busyLabel="Saving…" />
+          {!onVm && (
+            <Button label="Save and reload" type="submit" variant="primary" busy={saving} busyLabel="Saving…" />
+          )}
         </div>
       </form>
     </Dialog>
