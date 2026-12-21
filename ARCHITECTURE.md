@@ -269,6 +269,8 @@ user switches away while it is still `queued`.
 
 - `config.json`: user config, read by `src/main/app/config/config.ts`. See the README's Config section. The Settings
   dialog also writes it (`src/main/app/config/saveConfig.ts`) and keeps the previous file as `config.json.bak`.
+  A risky change (`remote`, `transcribers`, `base`, or a risky Anchorhold setting) needs the password and then a
+  YubiKey touch, proved through `xena secrets verify touch-check` (`src/main/app/config/authorizeChange.ts`).
 - `state.json`: a format `version`, open tabs, closed sessions, the start queue, the notifications toggle, zoom,
   the last chosen project, seen dots, and the chosen channel (`src/main/app/state/state.ts`).
 - `state.json.1` to `.N`: launch backups, newest first, `stateBackups` kept (`src/main/app/state/backupState.ts`).

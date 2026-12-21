@@ -54,8 +54,12 @@ async function checkAndWrite(next: Record<string, unknown>, authorize: Authorize
   if (current.raw?.base !== next.base) {
     changed.push('base');
   }
-  if (changed.length > 0 && !(await authorize(changed))) {
-    return 'authorizing settings change: not authorized';
+  try {
+    if (changed.length > 0 && !(await authorize(changed))) {
+      return 'authorizing settings change: not authorized';
+    }
+  } catch (err) {
+    return errorText(err);
   }
   try {
     await copyFile(path, `${path}.bak`).catch((err: unknown) => {

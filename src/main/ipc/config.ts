@@ -1,7 +1,7 @@
+import { authorizeChange } from '@main/app/config/authorizeChange';
 import { currentConfig, reloadConfig } from '@main/app/config/configCache';
 import { pathChoices } from '@main/app/config/pathChoices';
 import { pickPath } from '@main/app/config/pickPath';
-import { polkitAuthorize } from '@main/app/config/polkitAuthorize';
 import { saveConfig } from '@main/app/config/saveConfig';
 import { shownConfig } from '@main/app/config/shownConfig';
 import { appLogger } from '@main/app/log/log';
@@ -69,7 +69,7 @@ export function registerConfig(deps: IpcDeps): void {
     pickPath(deps.window(), kind, start),
   );
   handle('config', 'save', z.tuple([z.record(z.string(), z.unknown())]), async (raw) => {
-    const error = await saveConfig(raw, polkitAuthorize);
+    const error = await saveConfig(raw, authorizeChange);
     if (error !== null) {
       return error;
     }
@@ -81,7 +81,7 @@ export function registerConfig(deps: IpcDeps): void {
   });
   handle('config', 'anchorhold', z.tuple([]), () => readAnchorholdSettings());
   handle('config', 'saveAnchorhold', z.tuple([z.record(z.string(), z.unknown())]), async (raw) => {
-    const saved = await saveAnchorholdSettings(raw, polkitAuthorize);
+    const saved = await saveAnchorholdSettings(raw, authorizeChange);
     if (saved.error === null) {
       await refreshVaults();
       if (saved.reindex) {
