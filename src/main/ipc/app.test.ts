@@ -117,6 +117,7 @@ function setup(
     terminals: {} as Terminals,
     status: { statuses: () => statuses } as unknown as StatusEngine,
     setActiveTab: () => undefined,
+    notificationsChoice: () => null,
     setNotifications,
     setZoom: () => Promise.resolve(),
     warnings: () => warnings,

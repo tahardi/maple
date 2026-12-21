@@ -30,7 +30,7 @@ export function ReportDialog({ onClose }: ReportDialogProps) {
   };
 
   return (
-    <Dialog title="Report a bug or feature" onClose={onClose}>
+    <Dialog title="Report a bug or feature" onClose={onClose} busy={sending}>
       {filed ? (
         <>
           <p>
@@ -88,9 +88,12 @@ export function ReportDialog({ onClose }: ReportDialogProps) {
           {kind === 'bug' && <p className={styles.note}>The recent log will be attached, with secrets removed.</p>}
           {error && <Notice tone="danger">{error}</Notice>}
           <div className={styles.buttons}>
-            <button type="button" onClick={onClose}>
-              Cancel
-            </button>
+            <Button
+              label="Cancel"
+              onClick={onClose}
+              disabled={sending}
+              reason={sending ? 'Wait for the report to be filed' : null}
+            />
             <Button
               label="Submit"
               type="submit"

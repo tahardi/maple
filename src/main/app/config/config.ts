@@ -170,7 +170,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-async function withBase(raw: unknown): Promise<unknown> {
+export async function withBase(raw: unknown): Promise<unknown> {
   if (!isObject(raw) || !('base' in raw)) {
     return raw;
   }
@@ -226,7 +226,10 @@ async function readConfig(dir: string): Promise<Fetched<MapleConfig>> {
   } catch (err) {
     return failed(errorText(err));
   }
+  return parseConfig(raw, path);
+}
 
+export function parseConfig(raw: unknown, path: string): Fetched<MapleConfig> {
   let upgraded: Upgraded;
   try {
     upgraded = upgrade(raw, CONFIG_VERSION, configUpgrades);

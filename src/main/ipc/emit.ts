@@ -14,7 +14,7 @@ type EmitPayload<A extends IpcArea, M extends MethodOf<A, 'event'>> =
 export type EmitArgs<A extends IpcArea, M extends MethodOf<A, 'event'>> = [...EmitKeys<A, M>, ...EmitPayload<A, M>];
 
 const KEY_COUNTS: { [A in IpcArea]: { [M in MethodOf<A, 'event'>]: EmitKeys<A, M>['length'] } } = {
-  config: { onChanged: 0 },
+  config: { onChanged: 0, onSettingsRequested: 0 },
   preflight: {},
   jira: {},
   tabs: { onStatus: 0, onChanged: 0, onActivate: 0, onQueue: 0 },

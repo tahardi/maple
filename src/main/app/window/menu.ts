@@ -15,12 +15,14 @@ export function setAppMenu(
   showShortcuts: () => void,
   mergeMain: (() => void) | null = null,
   dictation: MenuItemConstructorOptions[] = [],
+  openSettings: () => void = () => undefined,
 ): void {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
         label: 'File',
         submenu: [
+          { label: 'Settings…', accelerator: 'CommandOrControl+,', click: openSettings },
           { label: 'Reload config', accelerator: 'Ctrl+Shift+R', click: () => void reloadConfig() },
           ...(mergeMain === null ? [] : [{ label: 'Merge main into Vibemode', click: mergeMain }]),
           { type: 'separator' },
