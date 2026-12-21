@@ -17,7 +17,9 @@ import type { IpcDeps as ListsDeps } from './index';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
-const { handle, loadConfig, saveConfig, shownConfig, setAppMenu } = vi.hoisted(() => ({
+const { handle, loadConfig, saveConfig, shownConfig, setAppMenu, pathChoices, pickPath } = vi.hoisted(() => ({
+  pathChoices: vi.fn<(text: string) => Promise<string[]>>(),
+  pickPath: vi.fn<(window: BrowserWindow | null, kind: string, start: string) => Promise<string | null>>(),
   handle: vi.fn<(channel: string, handler: Handler) => void>(),
   loadConfig: vi.fn(),
   saveConfig: vi.fn<() => Promise<string | null>>(),
@@ -27,6 +29,8 @@ const { handle, loadConfig, saveConfig, shownConfig, setAppMenu } = vi.hoisted((
 
 vi.mock('electron', () => ({ ipcMain: { handle } }));
 vi.mock('@main/app/config/config', () => ({ loadConfig }));
+vi.mock('@main/app/config/pathChoices', () => ({ pathChoices }));
+vi.mock('@main/app/config/pickPath', () => ({ pickPath }));
 vi.mock('@main/app/config/saveConfig', () => ({ saveConfig }));
 vi.mock('@main/app/config/shownConfig', () => ({ shownConfig }));
 vi.mock('@main/app/window/menu', () => ({ setAppMenu }));
@@ -356,5 +360,48 @@ describe('registerConfig raw', () => {
     // then
     expect(result).toEqual(shown);
     expect(shownConfig).toHaveBeenCalledExactlyOnceWith(false);
+  });
+});
+
+describe('registerConfig paths', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    loadConfig.mockReset().mockResolvedValue(first);
+  });
+
+  test.each([
+    { name: 'pickPath rejects a kind other than file or folder', channel: 'pickPath', args: ['socket', '~/'] },
+    { name: 'pickPath rejects a path over 4096 characters', channel: 'pickPath', args: ['file', 'a'.repeat(4097)] },
+    { name: 'pathChoices rejects a path over 4096 characters', channel: 'pathChoices', args: ['a'.repeat(4097)] },
+  ])('config:$name', async ({ channel, args }) => {
+    // given
+    registerConfig(deps());
+    // when
+    const asking = async () => handler(`config:${channel}`)(event, ...args);
+    // then
+    await expect(asking).rejects.toThrow(`handling config:${channel}: arguments are invalid`);
+  });
+
+  test('config:pathChoices lists choices for the typed path', async () => {
+    // given
+    pathChoices.mockResolvedValue(['~/models/']);
+    registerConfig(deps());
+    // when
+    const choices = await handler('config:pathChoices')(event, '~/m');
+    // then
+    expect(choices).toEqual(['~/models/']);
+    expect(pathChoices).toHaveBeenCalledExactlyOnceWith('~/m');
+  });
+
+  test('config:pickPath opens the picker over the window', async () => {
+    // given
+    pickPath.mockResolvedValue('~/wts');
+    const { win } = fakeWindow(false);
+    registerConfig(deps(() => win));
+    // when
+    const picked = await handler('config:pickPath')(event, 'folder', '~/');
+    // then
+    expect(picked).toBe('~/wts');
+    expect(pickPath).toHaveBeenCalledExactlyOnceWith(win, 'folder', '~/');
   });
 });
