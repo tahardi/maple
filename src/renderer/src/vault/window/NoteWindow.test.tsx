@@ -100,9 +100,7 @@ describe('NoteWindow', () => {
     render(<NoteWindow first={null} />);
 
     // then
-    expect(
-      screen.getByText('Right-click a note on the Vaults page and pick Open in notes window.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Open a note here from the Vaults page with its ↗ button.')).toBeInTheDocument();
   });
 
   test('saves unsaved edits when the window closes', () => {
@@ -148,9 +146,7 @@ describe('NoteWindow', () => {
     render(<NoteWindow first={null} />);
 
     // then
-    expect(
-      screen.getByText('Right-click a note on the Vaults page and pick Open in notes window.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Open a note here from the Vaults page with its ↗ button.')).toBeInTheDocument();
   });
 
   test('selects a popped-in note that is already open without a second tab', () => {
@@ -180,9 +176,7 @@ describe('NoteWindow', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Close / }));
 
     // then
-    expect(
-      screen.getByText('Right-click a note on the Vaults page and pick Open in notes window.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Open a note here from the Vaults page with its ↗ button.')).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem('maple.noteWindow') ?? 'null')).toEqual({ openFiles: [], activeFile: null });
   });
 

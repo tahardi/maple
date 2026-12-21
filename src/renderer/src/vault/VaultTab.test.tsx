@@ -693,6 +693,52 @@ describe('VaultTab', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
+  test('the button on a note row adds it to the notes window', async () => {
+    // given
+    const popOut = vi.fn(() => Promise.resolve());
+    fakeVault({ popOut });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Inbox in notes window' }));
+    // then
+    expect(popOut).toHaveBeenCalledWith('personal/Inbox.md');
+    expect(screen.queryByRole('tab', { name: 'Inbox.md' })).not.toBeInTheDocument();
+  });
+
+  test('lists notes you opened under Recent, newest first, and reopens them from there', async () => {
+    // given
+    fakeVault();
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    await userEvent.click(await screen.findByText('Inbox.md'));
+    await userEvent.click(screen.getByText('Projects'));
+    await userEvent.click(screen.getByText('Maple'));
+    await userEvent.click(screen.getByText('Spike.md', { selector: 'li span' }));
+    const recent = within(screen.getByRole('region', { name: 'Recent notes' }));
+    // when
+    await userEvent.click(recent.getByRole('button', { name: 'Inbox in personal' }));
+    // then
+    expect(recent.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Inboxpersonal↗',
+      'Spikepersonal/Projects/Maple↗',
+    ]);
+    expect(screen.getByRole('tab', { name: 'Inbox.md' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('Ctrl+P opens a note by name', async () => {
+    // given
+    fakeVault();
+    useMaple.setState({ activeTabId: vaultTab.id });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    // when
+    await userEvent.keyboard('{Control>}p{/Control}');
+    await userEvent.keyboard('spike{Enter}');
+    // then
+    expect(await screen.findByRole('tab', { name: 'Spike.md' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('Open in notes window shows why when it fails', async () => {
     // given
     const popOut = vi.fn(() => Promise.reject(new Error('reading vault: no vault named Inbox.md')));
@@ -828,7 +874,7 @@ describe('VaultTab', () => {
         'personal',
         'Projects',
         'Maple',
-        'Inbox.md',
+        'Inbox.md↗',
         'techShared',
       ]);
     });

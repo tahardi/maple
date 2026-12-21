@@ -5,6 +5,8 @@ import { ClaudePane } from '@renderer/claude/ClaudePane';
 import { buildTree } from '@renderer/card/viewer/tree/buildTree';
 import { closeFiles } from '@renderer/card/viewer/tabs/closeFiles';
 import { FileTree } from '@renderer/card/viewer/tree/FileTree';
+import { QuickOpen } from '@renderer/card/viewer/quickOpen/QuickOpen';
+import { useQuickOpenKeys, type QuickOpenMode } from '@renderer/card/viewer/quickOpen/useQuickOpenKeys';
 import { FileViewer } from '@renderer/card/viewer/FileViewer';
 import { useVault } from '@renderer/card/vault/useVault';
 import { vaultBadges } from '@renderer/card/vault/vaultBadges';
@@ -17,10 +19,13 @@ import { splitSize } from '@renderer/shell/split/splitSize';
 import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
 import { NameBox } from './NameBox';
 import { NoteMenu } from './NoteMenu';
+import { PopOutButton } from './PopOutButton';
 import { inFolder } from './path/inFolder';
 import { movedPath } from './path/movedPath';
 import { parentOf } from './path/parentOf';
 import type { VaultMove } from './path/vaultMove';
+import { RecentNotes } from './recent/RecentNotes';
+import { useRecentNotes } from './recent/useRecentNotes';
 import styles from './VaultTab.module.css';
 
 export function VaultTab({ tab }: { tab: TabState }) {
@@ -40,6 +45,10 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragged, setDragged] = useState<{ path: string; dir: boolean } | null>(null);
+  const [quickOpen, setQuickOpen] = useState<QuickOpenMode | null>(null);
+  const active = useMaple((s) => s.activeTabId === tab.id);
+  const recent = useRecentNotes();
+  useQuickOpenKeys(active ? setQuickOpen : null);
   const body = useRef<HTMLDivElement>(null);
   const left = useColumnDrag(body, {
     storageKey: 'maple.split.vaultTree',
@@ -62,6 +71,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const target = folder === '' ? (vault.vaults.find((v) => v.save)?.name ?? null) : folder;
 
   const openNote = (path: string) => {
+    recent.add(path);
     const file = `${VAULT_PREFIX}${path}`;
     setOpenFiles((files) => (files.includes(file) ? files : [...files, file]));
     setActiveFile(file);
@@ -150,6 +160,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
     setEditFile(file);
     setMadeFolders((folders) => folders.map((made) => movedPath(made, from, to)));
     setFolder((current) => movedPath(current, from, to));
+    recent.move(from, to);
   };
 
   if (applied !== moves.length) {
@@ -342,6 +353,12 @@ export function VaultTab({ tab }: { tab: TabState }) {
             {error ?? vault.error}
           </Notice>
         )}
+        <RecentNotes
+          paths={recent.recent.filter((path) => vault.notes.some((note) => note.path === path))}
+          selected={activeNote}
+          onOpen={selectNote}
+          onPopOut={popOut}
+        />
         <FileTree
           nodes={buildTree(
             [
@@ -385,6 +402,14 @@ export function VaultTab({ tab }: { tab: TabState }) {
           drag={drag}
           collapsedByDefault
           roomy
+          fileExtra={(path, name) => (
+            <PopOutButton
+              name={name.replace(/\.md$/, '')}
+              onClick={() => {
+                popOut(path);
+              }}
+            />
+          )}
         />
         {menu !== null && (
           <NoteMenu
@@ -415,6 +440,20 @@ export function VaultTab({ tab }: { tab: TabState }) {
           />
         )}
       </div>
+      {quickOpen !== null && (
+        <QuickOpen
+          tabId={tab.id}
+          files={vault.notes.map((note) => note.path)}
+          mode="files"
+          onOpen={(path) => {
+            setQuickOpen(null);
+            selectNote(path);
+          }}
+          onClose={() => {
+            setQuickOpen(null);
+          }}
+        />
+      )}
       <SplitHandle drag={left} axis="x" label="Resize file tree" />
       <div className={styles.middle}>
         <FileViewer
