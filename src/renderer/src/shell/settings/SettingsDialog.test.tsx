@@ -897,16 +897,23 @@ describe('SettingsDialog', () => {
       name: 'how many are still busy',
       result: { restarted: 3, busy: 1, failed: 0 },
       text: 'Restarted 3 sessions. 1 session still working or waiting on you; restart again once they finish.',
+      tone: 'info',
     },
-    { name: 'one session and none busy', result: { restarted: 1, busy: 0, failed: 0 }, text: 'Restarted 1 session.' },
+    {
+      name: 'one session and none busy',
+      result: { restarted: 1, busy: 0, failed: 0 },
+      text: 'Restarted 1 session.',
+      tone: 'info',
+    },
     {
       name: 'how many failed',
       result: { restarted: 0, busy: 2, failed: 1 },
       text:
         'Restarted 0 sessions. 2 sessions still working or waiting on you; restart again once they finish. ' +
         '1 session could not restart; see main.log.',
+      tone: 'warning',
     },
-  ])('restarts idle sessions and says $name', async ({ result, text }) => {
+  ])('restarts idle sessions and says $name', async ({ result, text, tone }) => {
     // given
     setup();
     window.maple.xena.restartSessions = vi.fn(() => Promise.resolve(result));
@@ -914,7 +921,7 @@ describe('SettingsDialog', () => {
     // when
     await userEvent.click(await screen.findByRole('button', { name: 'Restart idle sessions' }));
     // then
-    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(await screen.findByText(text)).toHaveAttribute('data-tone', tone);
   });
 
   test('says why restarting sessions failed', async () => {

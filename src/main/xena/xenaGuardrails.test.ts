@@ -61,7 +61,7 @@ describe('readXenaGuardrails', () => {
       file: 'vm.yaml',
       text: '- cpus\n',
       want: { hosts: ['github.com', 'archive.ubuntu.com (ports 80, 443)'], vm: null },
-      error: null,
+      error: /vm\.yaml: the VM settings are unreadable$/,
     },
     {
       name: 'an empty host list',

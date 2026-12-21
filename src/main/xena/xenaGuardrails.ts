@@ -47,9 +47,14 @@ export async function readXenaGuardrails(configDir = CONFIG_DIR, proxyDir = PROX
     return (list.data.hosts ?? []).map(hostText);
   };
 
-  const vm = await read(join(configDir, 'vm.yaml'));
+  const vmPath = join(configDir, 'vm.yaml');
+  const raw = await read(vmPath);
+  const vm = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+  if (vm === null && raw !== null) {
+    fail(`reading ${vmPath}: the VM settings are unreadable`);
+  }
   return {
-    vm: typeof vm === 'object' && vm !== null && !Array.isArray(vm) ? (vm as Record<string, unknown>) : null,
+    vm,
     hosts: await hosts(join(configDir, 'allowlist.yaml')),
     tokenHosts: await hosts(join(configDir, 'tokend-allowlist.yaml')),
     alwaysHosts: await hosts(join(proxyDir, 'overlay.yaml')),

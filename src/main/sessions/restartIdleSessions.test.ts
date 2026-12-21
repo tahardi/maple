@@ -3,6 +3,10 @@ import type { Dot } from '@shared/types/tabs/dot';
 import type { TabStatus } from '@shared/types/tabs/tabStatus';
 import { restartIdleSessions } from './restartIdleSessions';
 
+const { warn } = vi.hoisted(() => ({ warn: vi.fn() }));
+
+vi.mock('@main/app/log/log', () => ({ appLogger: { info: vi.fn(), warn, error: vi.fn() } }));
+
 function status(tabId: string, dot: Dot, sessionAlive = true): TabStatus {
   return { tabId, dot, sessionAlive, exitCode: null, resumeFailed: false, sync: null };
 }
@@ -50,5 +54,10 @@ describe('restartIdleSessions', () => {
     // then
     expect(got).toEqual({ restarted: 2, busy: 0, failed: 1 });
     expect(restart.mock.calls).toEqual([['a'], ['b'], ['c']]);
+    expect(warn).toHaveBeenCalledExactlyOnceWith('session', 'failed', {
+      operation: 'restartIdleSessions',
+      tabId: 'b',
+      error: 'requiring tab b: closed',
+    });
   });
 });
