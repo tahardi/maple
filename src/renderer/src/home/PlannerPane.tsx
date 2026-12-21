@@ -235,6 +235,7 @@ export function PlannerPane({
             label={`Add ${String(refinedCount)} refined to sprint`}
             onClick={onAddRefined}
             disabled={running}
+            reason={running && busy !== 'addRefined' ? 'Wait for the current action' : null}
             busy={busy === 'addRefined'}
             busyLabel="Adding…"
           />

@@ -35,10 +35,15 @@ function moveFetch(status: (path: string) => number): typeof fetch {
   });
 }
 
-function transitionsFetch(transitions: { id: string; to: { name: string } }[]): typeof fetch {
-  return vi.fn<typeof fetch>((_input, init) =>
+function transitionsFetch(
+  transitions: { id: string; to: { name: string } }[],
+  status: (path: string) => number = () => 204,
+): typeof fetch {
+  return vi.fn<typeof fetch>((input, init) =>
     Promise.resolve(
-      init?.method === 'POST' ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ transitions })),
+      init?.method === 'POST'
+        ? new Response(null, { status: status(urlOf(input)) })
+        : new Response(JSON.stringify({ transitions })),
     ),
   );
 }
@@ -451,6 +456,21 @@ describe('JiraClient', () => {
       ['jira', 'moved to Done', { key: 'HALO-20' }],
       ['jira', 'moved to Done', { key: 'HALO-21' }],
     ]);
+  });
+
+  test('moveToDone stops at the first failure, names the card, and logs the ones already moved', async () => {
+    // given
+    const fetchFn = transitionsFetch([{ id: '41', to: { name: 'Done' } }], (path) =>
+      path.includes('HALO-21') ? 400 : 204,
+    );
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const client = new JiraClient(creds, fetchFn, logger);
+    // when
+    const result = client.moveToDone(['HALO-20', 'HALO-21', 'HALO-22']);
+    // then
+    await expect(result).rejects.toThrow('moving HALO-21 to Done: Jira returned 400');
+    expect(logger.info.mock.calls).toEqual([['jira', 'moved to Done', { key: 'HALO-20' }]]);
+    expect(vi.mocked(fetchFn).mock.calls.some(([url]) => urlOf(url).includes('HALO-22'))).toBe(false);
   });
 
   test('moveToDone says so when a card has no way to Done', async () => {

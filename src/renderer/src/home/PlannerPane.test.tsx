@@ -537,6 +537,17 @@ describe('PlannerPane', () => {
     expect(screen.getByRole('button', { name: 'Adding…' })).toBeDisabled();
   });
 
+  test('Add refined to sprint says to wait while another action runs', async () => {
+    // given
+    setup({ refinedCount: 2, busy: 'add', adding: ['DIG-50'] });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    const add = screen.getByRole('button', { name: 'Add 2 refined to sprint' });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAccessibleDescription('Wait for the current action');
+  });
+
   test('with nothing refined and no test cards neither button shows', async () => {
     // given
     setup();

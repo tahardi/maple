@@ -504,6 +504,32 @@ describe('registerJira', () => {
     expect(fetchFn.mock.calls.filter(([url]) => pathOf(url).endsWith('/search/jql'))).toHaveLength(2);
   });
 
+  test.each([
+    { name: 'no cards', channel: 'jira:closeCards', args: [[]] },
+    {
+      name: '51 cards',
+      channel: 'jira:closeCards',
+      args: [Array.from({ length: 51 }, (_, i) => `HALO-${String(i + 1)}`)],
+    },
+    {
+      name: 'a summary over 255 characters',
+      channel: 'jira:newCard',
+      args: ['HALO', { summary: 'x'.repeat(256), note: '' }],
+    },
+    {
+      name: 'a note over 10,000 characters',
+      channel: 'jira:newCard',
+      args: ['HALO', { summary: 'Vault', note: 'x'.repeat(10_001) }],
+    },
+  ])('$channel refuses $name', async ({ channel, args }) => {
+    // given
+    registerJira(withoutCreds(), logger);
+    // when
+    const got = Promise.resolve().then(() => handler(channel)({} as IpcMainInvokeEvent, ...args));
+    // then
+    await expect(got).rejects.toThrow(`handling ${channel}: arguments are invalid`);
+  });
+
   describe('jira:newCard', () => {
     type Posted = { fields: { summary: string; labels: string[]; project: { key: string }; description: unknown } };
 

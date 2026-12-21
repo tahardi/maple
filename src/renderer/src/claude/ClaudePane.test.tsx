@@ -871,6 +871,7 @@ describe('ClaudePane', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Dictate' }));
     // then
     expect(await screen.findByText('Listening. Double-tap Ctrl to finish, Esc to cancel')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel dictation' })).toBeInTheDocument();
     expect(box).toHaveFocus();
     expect(xterm.terminal.focus).not.toHaveBeenCalled();
   });

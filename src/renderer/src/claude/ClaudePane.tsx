@@ -90,7 +90,12 @@ export function ClaudePane({ tabId, actions, approve, bar, focusRequest = 0, dic
               e.preventDefault();
             }}
           >
-            <DictateButton dictation={dictation} settings={{ ...settings, autoSend: false }} ended={false} />
+            <DictateButton
+              dictation={dictation}
+              settings={{ ...settings, autoSend: false }}
+              ended={false}
+              cancelLabel="Cancel dictation"
+            />
           </span>
         )}
         <ScrollSpeed value={wheelLines} onChange={setWheelLines} onClose={focusTerminal} />

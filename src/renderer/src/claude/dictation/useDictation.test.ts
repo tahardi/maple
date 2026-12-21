@@ -7,6 +7,7 @@ class FakeRecorder {
   static readonly all: FakeRecorder[] = [];
   static startError: Error | null = null;
   static bytes = [1, 2, 3];
+  static slowStop = false;
   ondataavailable: ((e: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
   mimeType = 'audio/webm';
@@ -24,6 +25,12 @@ class FakeRecorder {
   }
 
   stop(): void {
+    if (!FakeRecorder.slowStop) {
+      this.finish();
+    }
+  }
+
+  finish(): void {
     this.ondataavailable?.({ data: new Blob([new Uint8Array(FakeRecorder.bytes)]) });
     this.onstop?.();
   }
@@ -37,15 +44,16 @@ type Into = ((text: string) => void) | null;
 type Overrides = {
   getUserMedia?: () => Promise<unknown>;
   dictate?: () => Promise<string>;
+  transcribe?: () => Promise<string>;
   into?: Into;
   strict?: boolean;
 };
 
-function setup({ getUserMedia, dictate, into = null, strict = false }: Overrides = {}) {
+function setup({ getUserMedia, dictate, transcribe, into = null, strict = false }: Overrides = {}) {
   const fakeDictate = vi.fn(dictate ?? (() => Promise.resolve('hello')));
   const fakeGetUserMedia = vi.fn(getUserMedia ?? (() => Promise.resolve(stream)));
-  const transcribe = vi.fn(() => Promise.resolve('plan the vault'));
-  fakeMaple({ dictation: { dictate: fakeDictate, transcribe } });
+  const fakeTranscribe = vi.fn(transcribe ?? (() => Promise.resolve('plan the vault')));
+  fakeMaple({ dictation: { dictate: fakeDictate, transcribe: fakeTranscribe } });
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
     value: { getUserMedia: fakeGetUserMedia },
@@ -57,7 +65,7 @@ function setup({ getUserMedia, dictate, into = null, strict = false }: Overrides
   });
   return {
     dictate: fakeDictate,
-    transcribe,
+    transcribe: fakeTranscribe,
     getUserMedia: fakeGetUserMedia,
     hook,
     press: (name: 'toggle' | 'cancel' | 'dismiss') => {
@@ -93,6 +101,7 @@ describe('useDictation', () => {
     FakeRecorder.all.length = 0;
     FakeRecorder.startError = null;
     FakeRecorder.bytes = [1, 2, 3];
+    FakeRecorder.slowStop = false;
   });
 
   afterEach(() => {
@@ -169,6 +178,69 @@ describe('useDictation', () => {
     expect(stopTrack).toHaveBeenCalledTimes(1);
     expect(transcribe).not.toHaveBeenCalled();
     expect(dictate).not.toHaveBeenCalled();
+  });
+
+  test('closing the text target before the recorder finishes never sends the words to the session', async () => {
+    // given
+    FakeRecorder.slowStop = true;
+    const { dictate, hook, press, reach } = setup({ into: vi.fn() });
+    press('toggle');
+    await reach('listening');
+    press('toggle');
+    hook.rerender({ into: null });
+    // when
+    act(() => {
+      FakeRecorder.all[0]?.finish();
+    });
+    // then
+    await reach('idle');
+    expect(dictate).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { name: 'closed', reopen: false },
+    { name: 'closed and another one opened', reopen: true },
+  ])('words transcribed after the text target $name are dropped', async ({ reopen }) => {
+    // given
+    let finish: (text: string) => void = () => undefined;
+    const into = vi.fn();
+    const next = vi.fn();
+    const { transcribe, hook, press, reach } = setup({
+      into,
+      transcribe: () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    });
+    press('toggle');
+    await reach('listening');
+    press('toggle');
+    await waitFor(() => {
+      expect(transcribe).toHaveBeenCalledTimes(1);
+    });
+    hook.rerender({ into: null });
+    hook.rerender({ into: reopen ? next : null });
+    // when
+    finish('too late');
+    // then
+    await reach('idle');
+    expect(into).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  test('a recorder that stops by itself still gives its words to the text target', async () => {
+    // given
+    const into = vi.fn();
+    const { press, reach } = setup({ into });
+    press('toggle');
+    await reach('listening');
+    // when
+    act(() => {
+      FakeRecorder.all[0]?.finish();
+    });
+    // then
+    await reach('idle');
+    expect(into).toHaveBeenCalledWith('plan the vault');
   });
 
   test('cancel stops listening without transcribing', async () => {
