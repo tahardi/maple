@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import { useMaple } from '@renderer/store';
-import type { XenaActionResult } from '@shared/types/xena/xenaActionResult';
 import type { XenaRelease } from '@shared/types/xena/xenaRelease';
 import { recipeNeed } from './recipeNeed';
 import { XenaActionButton } from './XenaActionButton';
@@ -11,7 +10,8 @@ export const XENA_RELEASE_MS = 15 * 60_000;
 export function XenaUpdateBar() {
   const recipe = useMaple((s) => s.xenaStatus?.vmRecipe);
   const [release, setRelease] = useState<XenaRelease | null>(null);
-  const [result, setResult] = useState<XenaActionResult | null>(null);
+  const result = useMaple((s) => s.xenaResult);
+  const [lastResult, setLastResult] = useState(result);
   const [lastDetail, setLastDetail] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const [hiddenRelease, setHiddenRelease] = useState<string | null>(null);
@@ -33,12 +33,19 @@ export function XenaUpdateBar() {
     setLastDetail(recipe.detail);
     setHidden(false);
   }
+  const updated = result !== null && result.action === 'update' && result.error === null;
+  if (result !== lastResult) {
+    setLastResult(result);
+    if (updated) {
+      setHidden(true);
+    }
+  }
 
   const hide = () => {
     setHidden(true);
   };
   const clearResult = () => {
-    setResult(null);
+    useMaple.setState({ xenaResult: null });
   };
 
   return (
@@ -51,12 +58,6 @@ export function XenaUpdateBar() {
             label="Update VM"
             variant="primary"
             busyLabel="Updating the VM; approve the password prompt…"
-            onDone={(done) => {
-              setResult(done);
-              if (done.error === null) {
-                hide();
-              }
-            }}
           />
         </Notice>
       )}
@@ -82,7 +83,7 @@ export function XenaUpdateBar() {
           {result.error}
         </Notice>
       )}
-      {result !== null && result.error === null && (
+      {updated && (
         <Notice tone="info" onDismiss={clearResult}>
           Xena VM updated. Claude sessions already open keep the old Claude Code until you restart them.
         </Notice>

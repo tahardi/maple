@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { errorText } from '@shared/errors/errorText';
-import type { XenaActionResult } from '@shared/types/xena/xenaActionResult';
+import type { XenaAction } from '@shared/types/xena/xenaAction';
 import type { XenaChecked } from '@shared/types/xena/xenaChecked';
 import type { XenaRelease } from '@shared/types/xena/xenaRelease';
 import { useMaple } from '../../../store';
@@ -26,9 +26,16 @@ function releaseText(release: XenaRelease | null): string {
   return `${release.installed === '' ? 'unknown' : release.installed}${newest === null ? '' : ` (${newest})`}`;
 }
 
-type XenaVmControlsProps = { result: XenaActionResult | null; onResult: (result: XenaActionResult) => void };
+const DONE: Record<XenaAction, string> = { update: 'VM updated.', start: 'VM started.', stop: 'VM stopped.' };
 
-export function XenaVmControls({ result, onResult }: XenaVmControlsProps) {
+const CONFIRM_STOP = {
+  title: 'Stop the Xena VM?',
+  body: 'Every Claude session and terminal running in the VM stops with it.',
+  label: 'Stop the VM',
+};
+
+export function XenaVmControls() {
+  const result = useMaple((s) => s.xenaResult);
   const vm = useMaple((s) => s.xenaStatus?.vmVersions);
   const idle = useMaple((s) => s.xenaRunning === null);
   const [checked, setChecked] = useState<XenaChecked | null>(null);
@@ -77,12 +84,12 @@ export function XenaVmControls({ result, onResult }: XenaVmControlsProps) {
           label="Update VM"
           variant="primary"
           busyLabel="Updating; approve the password prompt…"
-          onDone={onResult}
         />
-        <XenaActionButton action="start" label="Start" busyLabel="Starting; touch your YubiKey…" onDone={onResult} />
-        <XenaActionButton action="stop" label="Stop" busyLabel="Stopping…" onDone={onResult} />
+        <XenaActionButton action="start" label="Start" busyLabel="Starting; touch your YubiKey…" />
+        <XenaActionButton action="stop" label="Stop" busyLabel="Stopping…" confirm={CONFIRM_STOP} />
       </div>
       {result !== null && result.error !== null && <Notice tone="danger">{result.error}</Notice>}
+      {result !== null && result.error === null && <Notice tone="info">{DONE[result.action]}</Notice>}
       {result !== null && result.output.length > 0 && <pre className={styles.output}>{result.output.join('\n')}</pre>}
       <p className={styles.note}>
         Update VM also sends Maple&apos;s settings to the VM. A rebuild replaces the VM and its disk, so run{' '}

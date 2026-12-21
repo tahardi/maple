@@ -33,7 +33,7 @@ const outOfDate = () => screen.queryByText(/Xena VM is out of date/);
 
 describe('XenaUpdateBar', () => {
   beforeEach(() => {
-    useMaple.setState({ xenaStatus: null, xenaRunning: null });
+    useMaple.setState({ xenaStatus: null, xenaRunning: null, xenaResult: null });
   });
 
   afterEach(() => {
@@ -111,7 +111,7 @@ describe('XenaUpdateBar', () => {
     expect(notice).toHaveTextContent('make install');
   });
 
-  test('checks for a release again every fifteen minutes and keeps a dismissed one hidden', async () => {
+  test('keeps a dismissed release hidden at the next check fifteen minutes later', async () => {
     // given
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { askRelease } = setup(null, newer);
@@ -121,8 +121,17 @@ describe('XenaUpdateBar', () => {
     // then
     expect(askRelease).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(/is out/)).not.toBeInTheDocument();
+  });
+
+  test('shows a later release after an earlier one was dismissed', async () => {
+    // given
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { askRelease } = setup(null, newer);
+    await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
+    // when
     askRelease.mockResolvedValue({ ...newer, latest: 'v0.7.0' });
     await act(() => vi.advanceTimersByTimeAsync(XENA_RELEASE_MS));
+    // then
     expect(screen.getByText(/Xena v0.7.0 is out/)).toBeInTheDocument();
   });
 
@@ -146,6 +155,21 @@ describe('XenaUpdateBar', () => {
     poll(UPDATE);
     // then
     expect(outOfDate()).toBeInTheDocument();
+  });
+
+  test.each([
+    { name: 'a failed start', action: 'start' as const, error: 'running xena vm start: no touch', shown: 1 },
+    { name: 'no successful start', action: 'start' as const, error: null, shown: 0 },
+  ])('shows $name from Settings', ({ action, error, shown }) => {
+    // given
+    setup(null);
+    // when
+    act(() => {
+      useMaple.setState({ xenaResult: { action, error, output: [] } });
+    });
+    // then
+    expect(screen.queryAllByRole('alert')).toHaveLength(shown);
+    expect(screen.queryByText(/Xena VM updated/)).not.toBeInTheDocument();
   });
 
   test('runs no VM check of its own', async () => {

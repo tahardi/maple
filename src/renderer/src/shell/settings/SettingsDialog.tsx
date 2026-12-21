@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@shared/errors/errorText';
 import type { AnchorholdSaved } from '@shared/types/config/anchorholdSaved';
 import type { RawConfig } from '@shared/types/config/rawConfig';
-import type { XenaActionResult } from '@shared/types/xena/xenaActionResult';
 import { XENA_FILES } from '@shared/types/xena/xenaFile';
 import type { XenaSettings } from '@shared/types/xena/xenaSettings';
 import { Button } from '../blocks/Button';
@@ -79,7 +78,6 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [active, setActive] = useState(SETTING_GROUPS[0].title);
   const loaded = useRef({ maple: '', anchorhold: '' });
   const xena = useXenaSettings();
-  const [vmResult, setVmResult] = useState<XenaActionResult | null>(null);
 
   useEffect(() => {
     void window.maple.config.raw().then((result) => {
@@ -218,7 +216,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                     title={XENA_SECTIONS.vm}
                     about="Update, start or stop the VM. Updating asks for your password; starting asks for a YubiKey touch."
                   >
-                    <XenaVmControls result={vmResult} onResult={setVmResult} />
+                    <XenaVmControls />
                   </SettingsGroup>
                   <XenaSettingsGroups
                     files={xena.files}

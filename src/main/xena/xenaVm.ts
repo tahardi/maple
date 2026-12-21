@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { appLogger } from '@main/app/log/log';
 import { execInput, type ExecInput, type ExecResult } from '@main/util/execInput';
 import type { XenaAction } from '@shared/types/xena/xenaAction';
 import type { XenaActionResult } from '@shared/types/xena/xenaActionResult';
 import type { XenaChecked } from '@shared/types/xena/xenaChecked';
 import type { XenaRelease } from '@shared/types/xena/xenaRelease';
+import { logXenaFailure } from './logXenaFailure';
 import { parseXena } from './parseXena';
 import { xenaFailure } from './xenaFailure';
 
@@ -41,7 +43,9 @@ export async function checkXenaVm(exec: ExecInput = execInput('xena')): Promise<
   const result = await exec(['vm', 'check', '--json'], null, CHECK_TIMEOUT_MS);
   const c = parseXena(checkSchema, result.stdout);
   if (c === null) {
-    return { check: null, error: `checking the Xena VM: ${xenaFailure(result)}` };
+    const error = `checking the Xena VM: ${xenaFailure(result)}`;
+    logXenaFailure('checkXenaVm', error);
+    return { check: null, error };
   }
   return {
     check: {
@@ -63,7 +67,7 @@ function updated(result: ExecResult): XenaActionResult {
   return { error: failed === null ? null : `updating the Xena VM: ${failed}`, output: u.output };
 }
 
-export async function runXenaVm(action: XenaAction, exec: ExecInput = execInput('xena')): Promise<XenaActionResult> {
+async function run(action: XenaAction, exec: ExecInput): Promise<XenaActionResult> {
   if (action === 'update') {
     return updated(await exec(['vm', 'update', '--yes', '--json'], null, UPDATE_TIMEOUT_MS));
   }
@@ -74,12 +78,26 @@ export async function runXenaVm(action: XenaAction, exec: ExecInput = execInput(
   };
 }
 
+export async function runXenaVm(action: XenaAction, exec: ExecInput = execInput('xena')): Promise<XenaActionResult> {
+  const result = await run(action, exec);
+  if (result.error === null) {
+    appLogger.info('xena', 'vm command done', { action });
+  } else {
+    logXenaFailure('runXenaVm', result.error);
+  }
+  return result;
+}
+
 export async function xenaRelease(exec: ExecInput = execInput('xena')): Promise<XenaRelease> {
   const result = await exec(['version', '--json'], null, CHECK_TIMEOUT_MS);
   const r = parseXena(releaseSchema, result.stdout);
   if (r === null) {
     const error = `checking for a Xena release: ${xenaFailure(result)}`;
+    logXenaFailure('xenaRelease', error);
     return { installed: '', latest: '', updateAvailable: false, error };
+  }
+  if (r.error !== undefined) {
+    logXenaFailure('xenaRelease', r.error);
   }
   return { installed: r.installed, latest: r.latest, updateAvailable: r.update_available, error: r.error ?? null };
 }

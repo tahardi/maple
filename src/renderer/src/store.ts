@@ -4,6 +4,7 @@ import type { PreflightProblem } from '@shared/types/app/preflightProblem';
 import type { Unsubscribe } from '@shared/types/app/unsubscribe';
 import type { XenaStatus } from '@shared/types/app/xenaStatus';
 import type { XenaAction } from '@shared/types/xena/xenaAction';
+import type { XenaActionResult } from '@shared/types/xena/xenaActionResult';
 import type { ChannelInfo } from '@shared/types/app/channelInfo';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { Dot } from '@shared/types/tabs/dot';
@@ -21,6 +22,7 @@ type MapleState = {
   warnings: string[];
   xenaStatus: XenaStatus | null;
   xenaRunning: XenaAction | null;
+  xenaResult: (XenaActionResult & { action: XenaAction }) | null;
   channel: ChannelInfo | null;
   keptTabs: KeptTab[];
   projectKey: string | null;
@@ -86,6 +88,7 @@ export const useMaple = create<MapleState>()((set, get) => ({
   warnings: [],
   xenaStatus: null,
   xenaRunning: null,
+  xenaResult: null,
   channel: null,
   keptTabs: [],
   projectKey: null,

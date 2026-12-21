@@ -1,4 +1,6 @@
-import { describe, expect, test, vi } from 'vitest';
+import { homedir } from 'node:os';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { appLogger } from '@main/app/log/log';
 import type { ExecInput } from '@main/util/execInput';
 import { readXenaSettings, saveXenaSettings } from './xenaSettings';
 
@@ -17,6 +19,15 @@ const shown = {
 function ok(stdout: string) {
   return vi.fn<ExecInput>(() => Promise.resolve({ code: 0, stdout, stderr: '' }));
 }
+
+beforeEach(() => {
+  vi.spyOn(appLogger, 'info').mockImplementation(() => undefined);
+  vi.spyOn(appLogger, 'warn').mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('readXenaSettings', () => {
   test('returns each file with the audit timeout in seconds', async () => {
@@ -53,6 +64,7 @@ describe('readXenaSettings', () => {
     const read = await readXenaSettings(exec);
     // then
     expect(read).toEqual({ files: {}, error: want });
+    expect(appLogger.warn).toHaveBeenCalledWith('xena', 'failed', { operation: 'readXenaSettings', error: want });
   });
 });
 
@@ -69,6 +81,20 @@ describe('saveXenaSettings', () => {
       JSON.stringify({ version: 1, vault: '/v', check_timeout: 90_000_000_000 }),
       120_000,
     );
+    expect(appLogger.info).toHaveBeenCalledWith('xena', 'settings saved', { file: 'audit' });
+  });
+
+  test.each([
+    { file: 'audit', key: 'vault' },
+    { file: 'backup', key: 'mount' },
+  ] as const)('sends the $file $key folder without a ~', async ({ file, key }) => {
+    // given
+    const exec = ok('{"version":1}');
+    // when
+    await saveXenaSettings(file, { version: 1, [key]: '~/notes' }, exec);
+    // then
+    const sent = JSON.stringify({ version: 1, [key]: `${homedir()}/notes` });
+    expect(exec).toHaveBeenCalledWith(['config', 'set', file], sent, 120_000);
   });
 
   test('adds the version to a new file', async () => {
@@ -80,14 +106,23 @@ describe('saveXenaSettings', () => {
     expect(exec).toHaveBeenCalledWith(['config', 'set', 'backup'], '{"version":1,"mount":"/media/b"}', 120_000);
   });
 
-  test('returns the last error line', async () => {
+  test('returns why Xena refused the settings', async () => {
     // given
     const exec = vi.fn<ExecInput>(() =>
-      Promise.resolve({ code: 1, stdout: '', stderr: 'checking backup settings: mount is not absolute\n' }),
+      Promise.resolve({
+        code: 1,
+        stdout: '',
+        stderr: JSON.stringify({
+          level: 'ERROR',
+          msg: 'running xena',
+          error: 'checking backup settings: mount is not absolute',
+        }),
+      }),
     );
     // when
     const error = await saveXenaSettings('backup', { mount: 'b' }, exec);
     // then
     expect(error).toBe('saving Xena backup settings: checking backup settings: mount is not absolute');
+    expect(appLogger.warn).toHaveBeenCalledWith('xena', 'failed', { operation: 'saveXenaSettings', error });
   });
 });

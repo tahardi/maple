@@ -149,6 +149,8 @@ File > Settings… (Ctrl+,) edits the general, card-starting, storage, card butt
 
 The same dialog edits Anchorhold's vaults, recall, and index and search settings. Maple reads and saves them through the `anchorhold` command, so Anchorhold checks the values and writes its own config file. Adding a vault, changing a vault's folder, sharing a vault, moving the index file, or turning recall on asks for your password first. After a save Maple refreshes the vault list, and when Anchorhold needs a re-index Maple runs it in the background.
 
+When Xena is installed, the dialog also shows the Xena versions here and in the VM, updates, starts, and stops the VM, and edits Xena's audit, backup, key reminder, and GitHub App settings. Maple reads and saves them through the `xena` command, so Xena checks the values and keeps the old file with `.bak` added. Updating the VM asks for your password, starting it asks for a YubiKey touch, and saving the GitHub App settings asks for YubiKey touches.
+
 ```json
 {
   "version": 1,
