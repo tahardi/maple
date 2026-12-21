@@ -19,6 +19,7 @@ const RECORDED_CHANNELS: ReadonlySet<string> = new Set([
   'session:sendPrompt',
   'dictation:prompt',
   'jira:moveToSprint',
+  'jira:deleteCards',
   'jira:report',
 ]);
 
@@ -73,8 +74,9 @@ export function uiActionRecorder(
       const action = matchedAction(deps.actions(), text, tab?.cardKey ?? null);
       return [[tabRefs(first, tab), { channel, action, length: text.length }]];
     }
-    if (channel === 'jira:moveToSprint') {
-      const keys: readonly unknown[] = Array.isArray(args[1]) ? args[1] : [];
+    if (channel === 'jira:moveToSprint' || channel === 'jira:deleteCards') {
+      const arg = channel === 'jira:moveToSprint' ? args[1] : args[0];
+      const keys: readonly unknown[] = Array.isArray(arg) ? arg : [];
       return keys.flatMap((k) => asString(k) ?? []).map((key) => [cardRefs(key), plain]);
     }
     if (channel === 'tabs:startCard' || channel === 'tabs:openCard' || channel === 'tabs:reviewCard') {

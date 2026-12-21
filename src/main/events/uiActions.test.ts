@@ -139,15 +139,18 @@ describe('uiActionRecorder', () => {
     ]);
   });
 
-  test('records one event per card moved to the sprint', () => {
+  test.each([
+    { channel: 'jira:moveToSprint', args: [5, ['MPL-1', 'ABC-2']] },
+    { channel: 'jira:deleteCards', args: [['MPL-1', 'ABC-2']] },
+  ])('records one event per card for $channel', ({ channel, args }) => {
     // given
     const { append, record } = setup();
 
     // when
-    record('jira:moveToSprint', [5, ['MPL-1', 'ABC-2']]);
+    record(channel, args);
 
     // then
-    const data = { channel: 'jira:moveToSprint', action: null, length: null };
+    const data = { channel, action: null, length: null };
     expect(append.mock.calls).toEqual([
       [{ project: 'MPL', card: 'MPL-1', tab: null, session: null }, data],
       [{ project: 'ABC', card: 'ABC-2', tab: null, session: null }, data],

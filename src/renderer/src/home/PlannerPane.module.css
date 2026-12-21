@@ -25,10 +25,32 @@
 
 .status {
   display: flex;
+  flex-basis: 100%;
+  order: 1;
   gap: var(--space-2);
-  padding: 0 var(--space-2) var(--space-2);
 }
 
 .nothing {
   color: var(--text-muted);
+}
+
+.direction {
+  display: flex;
+  flex-basis: 100%;
+  order: 1;
+}
+
+.direction textarea {
+  flex: 1;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.formButtons {
+  display: flex;
+  flex-basis: 100%;
+  order: 1;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
 }

@@ -107,6 +107,26 @@ describe('loadConfig', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  test("defaults a project's direction to empty", async () => {
+    // given
+    await writeFile(join(dir, 'config.json'), JSON.stringify(validConfig));
+    // when
+    const result = await loadConfig(dir);
+    // then
+    expect(result.data?.projects.map((p) => p.direction)).toEqual(['', '']);
+  });
+
+  test('rejects a direction over 4000 characters', async () => {
+    // given
+    const projects = [{ ...validConfig.projects[0], direction: 'a'.repeat(4001) }];
+    await writeFile(join(dir, 'config.json'), JSON.stringify({ ...validConfig, projects }));
+    // when
+    const result = await loadConfig(dir);
+    // then
+    expect(result.data).toBeNull();
+    expect(result.error).toContain('reading config: projects.0.direction:');
+  });
+
   test('loads a valid config with expanded paths', async () => {
     // given
     await writeFile(join(dir, 'config.json'), JSON.stringify(validConfig));

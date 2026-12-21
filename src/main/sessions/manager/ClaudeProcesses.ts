@@ -1,7 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { stripVTControlCharacters } from 'node:util';
 import type { IPty } from 'node-pty';
-import { parseSuggestedBatch } from '@shared/prompts/suggestedBatch';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import { errorText } from '@shared/errors/errorText';
@@ -15,7 +13,6 @@ import { writeHooksFile } from '../hooks/hooksFile';
 import type { SessionDeps } from '../SessionManager';
 
 const BACKLOG_CHARS = 200_000;
-const LINE_CHARS = 10_000;
 const REATTACH_DELAY_MS = 5000;
 const REATTACH_LIMIT = 3;
 const REATTACH_RESET_MS = 10_000;
@@ -27,14 +24,12 @@ type Events = {
   exit: [tabId: string, code: number];
   input: [tabId: string];
   interrupt: [tabId: string];
-  batch: [projectKey: string, keys: string[]];
 };
 
 type Process = {
   pty: IPty | null;
   alive: boolean;
   backlog: string;
-  line: string;
   reattaches: number;
   launchedAt: number;
   resumed: boolean;
@@ -60,7 +55,6 @@ export class ClaudeProcesses extends EventEmitter<Events> {
       pty: null,
       alive: false,
       backlog: '',
-      line: '',
       reattaches: 0,
       launchedAt: 0,
       resumed: false,
@@ -290,16 +284,5 @@ export class ClaudeProcesses extends EventEmitter<Events> {
 
     proc.backlog = (proc.backlog + data).slice(-BACKLOG_CHARS);
     this.emit('data', tab.id, data);
-    if (tab.kind !== 'planner') {
-      return;
-    }
-    const lines = (proc.line + data).split('\n');
-    proc.line = (lines.pop() ?? '').slice(-LINE_CHARS);
-    for (const line of lines) {
-      const keys = parseSuggestedBatch(stripVTControlCharacters(line).replace(/\r$/, ''));
-      if (keys !== null) {
-        this.emit('batch', tab.projectKey, keys);
-      }
-    }
   }
 }

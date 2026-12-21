@@ -67,6 +67,7 @@ function setup() {
     jiraCreds: new Promise<never>(() => undefined),
     watchVault: () => undefined,
     openNoteWindow: () => undefined,
+    vaultsChanged: () => undefined,
     reviewsDir: '/tmp/maple/reviews',
     runner: fakeRunner(),
     home: '/home/dev',
@@ -121,5 +122,15 @@ describe('registerSession', () => {
     sessions.emit(event, ...args);
     // then
     expect(sendToWindow).toHaveBeenCalledWith(channel, payload);
+  });
+
+  test('forwards planner triage marks to the window', () => {
+    // given
+    const { sessions, sendToWindow } = setup();
+    const mark = { kind: 'drop', key: 'DIG-1' };
+    // when
+    sessions.emit('triage', 'DIG', mark);
+    // then
+    expect(sendToWindow).toHaveBeenCalledWith('session:triage:DIG', mark);
   });
 });
