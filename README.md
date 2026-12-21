@@ -25,6 +25,7 @@ make test-all  # run test-unit, test-live, and test-e2e
 make clean  # delete node_modules and build and test output
 make run     # start the app in development mode (needs a display, so not in the sandbox)
 make try  # start a separate Maple with its own tabs and sessions, safe to close next to your main one; see "Trying a branch"
+make try-clean  # stop anything `make try` left running in this worktree and delete its config copy
 make beta  # fetch, build, and open the beta branch the way Maple (H) runs; quit Maple (H) first; see "Beta"
 make test-live  # check Maple's assumptions against the real claude, Jira, and GitHub
 make install-apparmor  # install the AppArmor profile Maple needs, with sudo
@@ -39,7 +40,9 @@ Only one Maple runs per config dir: opening a second one, from the launcher or `
 
 ## Trying a branch
 
-To test a card's branch, run `make try` in its worktree. It copies this machine's Maple config into `.maple-try/` in the worktree and keeps that copy's tabs, sessions, and settings there, so closing it never touches your main Maple's sessions. Like `make run`, it needs a display, so it does not run in the Claude sandbox.
+To test a card's branch, run `make try` in its worktree. It copies this machine's Maple config into `.maple-try/` in the worktree and keeps that copy's tabs, sessions, and settings there, so closing it never touches your main Maple's sessions. When it closes, `make try` stops the sessions it started; its tabs resume them the next time you run it. Like `make run`, it needs a display, so it does not run in the Claude sandbox.
+
+When you are done with the branch, close the window and run `make try-clean`. It stops anything `make try` left running in this worktree and deletes `.maple-try/`.
 
 It uses your real Jira projects, so give every made-up test card the `test-card` label and a `[TEST]` summary prefix.
 
@@ -74,7 +77,17 @@ The clipboard does not cross the viewer. You cannot try approving or merging in 
 
 ### On the desktop
 
-`make try` copies the VM config from `~/.config/maple-vm/config.json`, so the branch build runs on the desktop and its sessions run in the VM. Pass `try_config_src=<path>` to copy another config, such as `make try try_config_src=$HOME/.config/maple/config.json` for the desktop one. Branches belong in the VM: XENA-228 will retire this as a normal path and keep it only for emergencies.
+`make try` copies the desktop config from `~/.config/maple/config.json` and runs its sessions on this machine, outside the VM. Branches belong in the VM: XENA-228 will retire this as a normal path and keep it only for emergencies.
+
+To run the branch's sessions in the VM instead, pass the VM config, which needs its `base` key (see below):
+
+```bash
+make try \
+    try_config_src=$HOME/.config/maple-vm/config.json \
+    try_env=
+```
+
+Those sessions share the VM's tmux server, so neither `make try` nor `make try-clean` stops them: close their tabs before you close the window.
 
 `~/.config/maple-vm/config.json` holds only what differs for the VM and takes the rest from the desktop config, so both list the same projects:
 

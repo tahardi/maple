@@ -11,13 +11,15 @@ type Props = {
   mode: QuickOpenMode;
   onOpen: (path: string, line: number | null) => void;
   onClose: () => void;
+  label?: string;
+  placeholder?: string;
 };
 
 type Row = { path: string; line: number | null; label: string };
 
 type Results = { query: string; hits: SearchHit[] } | { query: string; error: string };
 
-export function QuickOpen({ tabId, files, mode, onOpen, onClose }: Props) {
+export function QuickOpen({ tabId, files, mode, onOpen, onClose, label, placeholder }: Props) {
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
   const [results, setResults] = useState<Results | null>(null);
@@ -84,7 +86,7 @@ export function QuickOpen({ tabId, files, mode, onOpen, onClose }: Props) {
     <div className={styles.backdrop} onMouseDown={onClose}>
       <div
         role="dialog"
-        aria-label={mode === 'files' ? 'Quick open' : 'Search text'}
+        aria-label={label ?? (mode === 'files' ? 'Quick open' : 'Search text')}
         className={styles.box}
         onMouseDown={(e) => {
           e.stopPropagation();
@@ -94,7 +96,7 @@ export function QuickOpen({ tabId, files, mode, onOpen, onClose }: Props) {
           className={styles.input}
           autoFocus
           value={query}
-          placeholder={mode === 'files' ? 'Find a file by name' : 'Search text, press Enter'}
+          placeholder={placeholder ?? (mode === 'files' ? 'Find a file by name' : 'Search text, press Enter')}
           onChange={(e) => {
             setQuery(e.target.value);
             setHighlight(0);
