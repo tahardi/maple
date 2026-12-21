@@ -30,9 +30,9 @@ const COMPONENTS: Components = {
   pre: Pre,
 };
 
-export function MarkdownText({ text }: { text: string }) {
+export function MarkdownText({ text, reading = false }: { text: string; reading?: boolean }) {
   return (
-    <div className={styles.markdown}>
+    <div className={reading ? `${styles.markdown} ${styles.reading}` : styles.markdown}>
       <Markdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
         {text}
       </Markdown>

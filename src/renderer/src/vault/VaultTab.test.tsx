@@ -209,6 +209,7 @@ describe('VaultTab', () => {
       'creating note: anchorhold lists no private vault, so pick a vault folder first',
     );
     expect(createNote).not.toHaveBeenCalled();
+    expect(document.querySelector('li[aria-current]')).toBeNull();
   });
 
   test('opens a note with no Changes button, ready to edit', async () => {
@@ -501,6 +502,10 @@ describe('VaultTab', () => {
     // then
     expect(await screen.findByText('New items go in personal')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Use default vault' })).not.toBeInTheDocument();
+    expect(screen.getByText('personal', { selector: 'li span' }).parentElement).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
   });
 
   test('clicking a folder highlights it and names it as where new items go', async () => {
@@ -513,6 +518,7 @@ describe('VaultTab', () => {
     // then
     expect(screen.getByText('New items go in personal/Projects')).toBeInTheDocument();
     expect(screen.getByText('Projects').parentElement).toHaveAttribute('aria-current', 'location');
+    expect(screen.getByText('personal', { selector: 'li span' }).parentElement).not.toHaveAttribute('aria-current');
   });
 
   test('clicking a note makes its folder the target', async () => {
@@ -542,6 +548,10 @@ describe('VaultTab', () => {
     await userEvent.keyboard('Plan{Enter}');
     // then
     expect(screen.getByText('Projects').parentElement).not.toHaveAttribute('aria-current');
+    expect(screen.getByText('personal', { selector: 'li span' }).parentElement).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
     expect(createNote).toHaveBeenCalledWith('personal/Plan.md');
   });
 

@@ -381,9 +381,10 @@ export function VaultTab({ tab }: { tab: TabState }) {
                   ),
                 }
           }
-          targetFolder={folder}
+          targetFolder={target ?? ''}
           drag={drag}
           collapsedByDefault
+          roomy
         />
         {menu !== null && (
           <NoteMenu
