@@ -244,6 +244,17 @@ describe('useMaple', () => {
     ]);
   });
 
+  test('requestMergeMain counts each request', () => {
+    // given
+    const before = useMaple.getState().mergeMainRequests;
+    // when
+    useMaple.getState().requestMergeMain();
+    useMaple.getState().requestMergeMain();
+    // then
+    expect(before).toBe(0);
+    expect(useMaple.getState().mergeMainRequests).toBe(2);
+  });
+
   test('tabs:changed replaces the tabs and returns to Home when the active tab closes', async () => {
     // given
     const { events } = setup();

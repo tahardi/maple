@@ -10,7 +10,7 @@ import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import type { RawConfig } from '@shared/types/config/rawConfig';
 import { registerConfig } from './config';
 import type { Dictation } from '@main/dictation/Dictation';
-import type { ZoomChange } from '@main/app/window/zoom/zoom';
+import type { MenuActions } from '@main/app/window/menu';
 import type { StartQueue } from '@main/sessions/StartQueue';
 import { fakeRunner } from '@main/testing/fakeRunner';
 import type { IpcDeps as ListsDeps } from './index';
@@ -22,19 +22,7 @@ const { handle, loadConfig, saveConfig, shownConfig, setAppMenu } = vi.hoisted((
   loadConfig: vi.fn(),
   saveConfig: vi.fn<() => Promise<string | null>>(),
   shownConfig: vi.fn<(choice: boolean | null) => Promise<RawConfig>>(),
-  setAppMenu:
-    vi.fn<
-      (
-        reload: () => Promise<unknown>,
-        setNotifications: (on: boolean) => Promise<void>,
-        setZoom: (change: ZoomChange) => Promise<void>,
-        reportBug: () => void,
-        showShortcuts: () => void,
-        mergeMain: (() => void) | null,
-        dictation: MenuItemConstructorOptions[],
-        openSettings: () => void,
-      ) => void
-    >(),
+  setAppMenu: vi.fn<(actions: MenuActions) => void>(),
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle } }));
@@ -221,9 +209,9 @@ describe('registerConfig', () => {
     // given
     const { win, sendToWindow } = fakeWindow(false);
     registerConfig(deps(() => win));
-    const [[menuReload]] = setAppMenu.mock.calls;
+    const [[{ reloadConfig }]] = setAppMenu.mock.calls;
     // when
-    await menuReload();
+    await reloadConfig();
     // then
     expect(await handler('config:get')(event)).toEqual(second);
     expect(sendToWindow).toHaveBeenCalledWith('config:changed', second);
@@ -231,26 +219,13 @@ describe('registerConfig', () => {
 });
 
 describe('registerConfig menu', () => {
-  test('passes the notifications setter to the menu', async () => {
-    // given
-    vi.clearAllMocks();
-    loadConfig.mockResolvedValue(first);
-    const d = deps();
-    registerConfig(d);
-    const [[, setNotifications]] = setAppMenu.mock.calls;
-    // when
-    await setNotifications(false);
-    // then
-    expect(d.setNotifications).toHaveBeenCalledWith(false);
-  });
-
   test('passes the zoom setter to the menu', async () => {
     // given
     vi.clearAllMocks();
     loadConfig.mockResolvedValue(first);
     const d = deps();
     registerConfig(d);
-    const [[, , setZoom]] = setAppMenu.mock.calls;
+    const [[{ setZoom }]] = setAppMenu.mock.calls;
     // when
     await setZoom('in');
     // then
@@ -263,7 +238,7 @@ describe('registerConfig menu', () => {
     loadConfig.mockResolvedValue(first);
     const { win, sendToWindow } = fakeWindow(false);
     registerConfig(deps(() => win));
-    const [[, , , reportBug]] = setAppMenu.mock.calls;
+    const [[{ reportBug }]] = setAppMenu.mock.calls;
     // when
     reportBug();
     // then
@@ -276,7 +251,7 @@ describe('registerConfig menu', () => {
     loadConfig.mockResolvedValue(first);
     const { win, sendToWindow } = fakeWindow(false);
     registerConfig(deps(() => win));
-    const [[, , , , showShortcuts]] = setAppMenu.mock.calls;
+    const [[{ showShortcuts }]] = setAppMenu.mock.calls;
     // when
     showShortcuts();
     // then
@@ -289,42 +264,18 @@ describe('registerConfig menu', () => {
     loadConfig.mockResolvedValue(first);
     const { win, sendToWindow } = fakeWindow(false);
     registerConfig(deps(() => win));
-    const [[, , , , , , , openSettings]] = setAppMenu.mock.calls;
+    const [[{ openSettings }]] = setAppMenu.mock.calls;
     // when
     openSettings();
     // then
     expect(sendToWindow).toHaveBeenCalledWith('config:settingsRequested');
   });
 
-  test('the menu merge main trigger tells the window', () => {
-    // given
-    vi.clearAllMocks();
-    loadConfig.mockResolvedValue(first);
-    const { win, sendToWindow } = fakeWindow(false);
-    registerConfig({ ...deps(() => win), mergeMain: () => Promise.resolve() });
-    const [[, , , , , mergeMain]] = setAppMenu.mock.calls;
-    // when
-    mergeMain?.();
-    // then
-    expect(sendToWindow).toHaveBeenCalledWith('app:mergeMainRequested');
-  });
-
-  test('leaves the merge main trigger out of the menu when this Maple is not a beta build', () => {
-    // given
-    vi.clearAllMocks();
-    loadConfig.mockResolvedValue(first);
-    // when
-    registerConfig(deps());
-    // then
-    const [[, , , , , mergeMain]] = setAppMenu.mock.calls;
-    expect(mergeMain).toBeNull();
-  });
-
   test('the menu carries the dictation items and its toggle tells the window', () => {
     // given
     const { win, sendToWindow } = fakeWindow(false);
     registerConfig(deps(() => win));
-    const items = setAppMenu.mock.calls[0]?.[6] ?? [];
+    const items = setAppMenu.mock.calls[0]?.[0].dictation ?? [];
     // when
     items[0]?.click?.({} as never, undefined, {});
     // then
