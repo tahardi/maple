@@ -1,7 +1,7 @@
 const NOT_FOUND = 127;
 
 export function anchorholdFailure(
-  command: 'search' | 'status',
+  command: 'search' | 'status' | 'index' | 'config show' | 'config set',
   { code, stderr }: { code: number; stderr: string },
   otherwise: (lastLine: string | null) => string,
 ): string {

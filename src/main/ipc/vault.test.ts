@@ -119,6 +119,7 @@ function register() {
       jiraCreds: new Promise<never>(() => undefined),
       watchVault,
       openNoteWindow,
+      vaultsChanged: () => undefined,
       reviewsDir: '/tmp/maple/reviews',
       runner,
       home: '/home/dev',

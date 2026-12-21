@@ -722,10 +722,11 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       void zoom.set(change);
     },
   });
-  const watchVault = vaultWatcher(() => {
+  const vaultsChanged = () => {
     emit(mainWindow, 'vault', 'onChanged');
     emit(notes.current(), 'vault', 'onChanged');
-  }, appLogger);
+  };
+  const watchVault = vaultWatcher(vaultsChanged, appLogger);
   const watchAllVaults = () => {
     currentVaults().then(
       ({ vaults }) => {
@@ -767,6 +768,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     jiraCreds: creds,
     watchVault,
     openNoteWindow,
+    vaultsChanged: () => {
+      vaultsChanged();
+      watchAllVaults();
+    },
     reviewsDir,
     setActiveTab: (tabId) => {
       if (activeTabId !== null && activeTabId !== tabId) {
