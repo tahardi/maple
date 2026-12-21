@@ -26,7 +26,7 @@ export function AnchorholdSettings({ settings, onChange }: AnchorholdSettingsPro
       <SettingsGroup
         title={ANCHORHOLD_SECTIONS.vaults}
         about="The note folders Anchorhold indexes. Claude saves new notes in the first vault that is not shared."
-        badge="Adding, moving, sharing or recalling asks for your password"
+        badge="Adding, moving, sharing or recalling asks for your password and a YubiKey touch"
       >
         <ListEditor
           items={records(settings.vaults)}
@@ -41,7 +41,7 @@ export function AnchorholdSettings({ settings, onChange }: AnchorholdSettingsPro
       <SettingsGroup
         title={ANCHORHOLD_SECTIONS.recall}
         about="Notes that match what you type are read into Claude's prompts."
-        badge="Turning recall on asks for your password"
+        badge="Turning recall on asks for your password and a YubiKey touch"
       >
         <RecordFields
           record={part(settings, 'recall')}
@@ -54,7 +54,7 @@ export function AnchorholdSettings({ settings, onChange }: AnchorholdSettingsPro
       <SettingsGroup
         title={ANCHORHOLD_SECTIONS.search}
         about="What Anchorhold skips, how many results a search returns, and where it keeps its index."
-        badge="Moving the index file asks for your password"
+        badge="Moving the index file asks for your password and a YubiKey touch"
       >
         <RecordFields
           record={part(settings, 'index')}
