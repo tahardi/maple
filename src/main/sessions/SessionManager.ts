@@ -102,7 +102,7 @@ export class SessionManager extends EventEmitter<Events> {
   }
 
   openVault(projectKey: string, resumeId: string | null, tabId: string | null = null): TabState {
-    const existing = this.tabs.findKind(projectKey, 'vault');
+    const existing = this.tabs.list().find((tab) => tab.kind === 'vault');
     if (existing) {
       return existing;
     }
@@ -184,6 +184,10 @@ export class SessionManager extends EventEmitter<Events> {
 
   hasProject(projectKey: string): boolean {
     return this.deps.config().projects.some((p) => p.jiraKey === projectKey);
+  }
+
+  firstProject(): string | null {
+    return this.deps.config().projects[0]?.jiraKey ?? null;
   }
 
   get(tabId: string): TabState | null {

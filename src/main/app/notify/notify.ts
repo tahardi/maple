@@ -17,8 +17,9 @@ export function shouldNotify(
 }
 
 export function notifyTab(window: () => BrowserWindow | null, tab: TabState, projectName: string): void {
-  const who = tab.name ?? tab.cardKey ?? `${projectName} ${tab.kind}`;
-  const body = tab.kind === 'beta' ? 'Vibes' : tab.kind === 'general' ? 'Sessions' : projectName;
+  const who = tab.name ?? tab.cardKey ?? (tab.kind === 'vault' ? 'Vault' : `${projectName} ${tab.kind}`);
+  const body =
+    tab.kind === 'beta' ? 'Vibes' : tab.kind === 'general' ? 'Sessions' : tab.kind === 'vault' ? 'Vaults' : projectName;
   const notification = new Notification({ title: `${who} needs you`, body });
   notification.on('click', () => {
     shownNotifications.delete(notification);

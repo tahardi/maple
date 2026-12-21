@@ -743,17 +743,29 @@ describe('SessionManager', () => {
     expect(ptys[0].options.cwd).toBe('/home/dev');
   });
 
-  test('openVault returns the open vault tab of the project', () => {
+  test('openVault returns the vault tab another project opened', () => {
     // given
     const { manager, spawnFn } = setup();
     const first = manager.openVault('DIG', null);
     // when
-    const again = manager.openVault('DIG', null);
-    const halo = manager.openVault('HALO', null);
+    const second = manager.openVault('HALO', null);
     // then
-    expect(again.id).toBe(first.id);
-    expect(halo.id).not.toBe(first.id);
-    expect(spawnFn).toHaveBeenCalledTimes(2);
+    expect(second.id).toBe(first.id);
+    expect(spawnFn).toHaveBeenCalledTimes(1);
+  });
+
+  test('openVault restores saved vault tabs of several projects into the first one', () => {
+    // given
+    const { manager, ptys } = setup();
+    // when
+    const first = manager.openVault('DIG', 's1', 'v1');
+    const second = manager.openVault('HALO', 's2', 'v2');
+    // then
+    expect(first.id).toBe('v1');
+    expect(second.id).toBe('v1');
+    expect(second.sessionId).toBe('s1');
+    expect(ptys).toHaveLength(1);
+    expect(spawned(ptys[0])).toEqual(expect.arrayContaining(['--resume', 's1']));
   });
 
   test('openCard that fails to launch leaves no tab behind', () => {
@@ -839,6 +851,18 @@ describe('SessionManager', () => {
     const has = manager.hasProject(key);
     // then
     expect(has).toBe(want);
+  });
+
+  test.each([
+    { name: 'the first project', projects: config.projects, want: 'DIG' },
+    { name: 'null with no projects', projects: [], want: null },
+  ])('firstProject is $name', ({ projects, want }) => {
+    // given
+    const { manager } = setup({}, { ...config, projects });
+    // when
+    const first = manager.firstProject();
+    // then
+    expect(first).toBe(want);
   });
 
   test.each([
