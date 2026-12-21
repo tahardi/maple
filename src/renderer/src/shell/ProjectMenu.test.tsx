@@ -125,7 +125,8 @@ describe('ProjectMenu', () => {
     // when
     await openMenu();
     // then
-    expect(screen.getByText('No projects')).toBeInTheDocument();
+    expect(screen.getByRole('menu')).toHaveTextContent('No projects');
+    expect(screen.getByRole('menuitem', { name: 'Manage projects…' })).toHaveFocus();
     expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
   });
 

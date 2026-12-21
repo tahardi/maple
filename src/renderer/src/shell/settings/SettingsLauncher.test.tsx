@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeMaple } from '../../testing/fakeMaple';
+import { Dialog } from '../blocks/Dialog';
 import { SettingsLauncher } from './SettingsLauncher';
 
 function setup() {
@@ -66,5 +67,32 @@ describe('SettingsLauncher', () => {
     unmount();
     // then
     expect(stop).toHaveBeenCalledOnce();
+  });
+
+  test('a request while another dialog is open does nothing', () => {
+    // given
+    let requested: () => void = () => undefined;
+    fakeMaple({
+      config: {
+        onSettingsRequested: (cb) => {
+          requested = cb;
+          return () => undefined;
+        },
+      },
+    });
+    render(
+      <>
+        <Dialog title="Other" onClose={vi.fn()}>
+          <p>body</p>
+        </Dialog>
+        <SettingsLauncher />
+      </>,
+    );
+    // when
+    act(() => {
+      requested();
+    });
+    // then
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).not.toBeInTheDocument();
   });
 });

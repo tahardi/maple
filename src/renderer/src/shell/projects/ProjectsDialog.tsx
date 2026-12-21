@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { errorText } from '@shared/errors/errorText';
+import { PROJECT_KEY } from '@shared/jira/projectKey';
 import { Badge } from '../blocks/Badge';
 import { Button } from '../blocks/Button';
 import { Dialog } from '../blocks/Dialog';
@@ -9,6 +10,7 @@ import { RecordFields } from '../settings/fields/RecordFields';
 import { records } from '../settings/sections/records';
 import { vmFolderHint } from '../settings/sections/vmFolderHint';
 import styles from '../settings/SettingsDialog.module.css';
+import { projectError } from './projectError';
 import { PROJECT_FIELDS } from './projectFields';
 
 type Raw = Record<string, unknown>;
@@ -21,6 +23,15 @@ function text(value: unknown): string {
 
 function title(project: Raw): string {
   return `${text(project.name)} (${text(project.jiraKey)})`;
+}
+
+function draftProblem(draft: Raw): string | null {
+  if (PROJECT_FIELDS.some(({ key, required }) => required === true && draft[key] === undefined)) {
+    return 'Fill in every field but Other repos';
+  }
+  return PROJECT_KEY.test(text(draft.jiraKey))
+    ? null
+    : 'The Jira key must be two or more capital letters and digits, like MPL';
 }
 
 export function ProjectsDialog({ onClose }: { onClose: () => void }) {
@@ -40,14 +51,21 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
     });
   }, []);
 
-  const save = async (current: Raw, projects: Raw[]): Promise<boolean> => {
-    const next = { ...current, projects };
+  const change = async (edit: (projects: Raw[]) => Raw[]): Promise<boolean> => {
     setError(null);
     setSaving(true);
     try {
+      const fresh = await window.maple.config.raw();
+      if (fresh.raw === null) {
+        setError(fresh.error);
+        return false;
+      }
+      const current: Raw = { ...fresh.inherited, ...fresh.raw };
+      const projects = edit(records(current.projects));
+      const next = { ...fresh.raw, projects };
       const failed = await window.maple.config.save(next);
       if (failed !== null) {
-        setError(failed);
+        setError(projectError(failed, projects));
         return false;
       }
       setRaw(next);
@@ -60,21 +78,21 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const add = async (current: Raw, projects: Raw[]) => {
-    if (await save(current, [...projects, { otherRepos: [], ...draft }])) {
+  const add = async () => {
+    if (await change((projects) => [...projects, { otherRepos: [], ...draft }])) {
       setDraft({});
       setFormId(formId + 1);
     }
   };
 
-  const remove = async (current: Raw, projects: Raw[]) => {
-    await save(current, projects);
+  const remove = async (project: Raw) => {
+    await change((projects) => projects.filter((p) => p.jiraKey !== project.jiraKey));
     setRemoving(null);
   };
 
   const shown: Raw = { ...inherited, ...raw };
   const projects = records(shown.projects);
-  const missing = PROJECT_FIELDS.some(({ key, required }) => required === true && draft[key] === undefined);
+  const problem = draftProblem(draft);
   const folderHint = vmFolderHint(shown);
   const fields = PROJECT_FIELDS.map((field) => (field.key === 'plannerDir' ? { ...field, hint: folderHint } : field));
   const last = projects.length < 2 ? 'Maple needs at least one project' : null;
@@ -120,7 +138,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
                 className={styles.group}
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void add(raw, projects);
+                  void add();
                 }}
               >
                 <h3>Add a project</h3>
@@ -131,8 +149,8 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
                     label="Add project"
                     type="submit"
                     variant="primary"
-                    disabled={missing}
-                    reason={missing ? 'Fill in every field but Other repos' : null}
+                    disabled={problem !== null}
+                    reason={problem}
                     busy={saving}
                     busyLabel="Saving…"
                   />
@@ -146,7 +164,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
           <Button label="Close" onClick={onClose} disabled={saving} reason={saving ? WAIT : null} />
         </div>
       </div>
-      {raw !== null && removing !== null && (
+      {removing !== null && (
         <ConfirmDialog
           title={`Remove ${title(removing)}?`}
           body="Maple stops showing this project. Its repo, worktrees and Jira space are not touched."
@@ -158,10 +176,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
             setRemoving(null);
           }}
           onConfirm={() => {
-            void remove(
-              raw,
-              projects.filter((p) => p !== removing),
-            );
+            void remove(removing);
           }}
         />
       )}

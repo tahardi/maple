@@ -1,3 +1,4 @@
+import type { RawConfig } from '@shared/types/config/rawConfig';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeMaple } from '../../testing/fakeMaple';
@@ -13,10 +14,11 @@ type Raw = Record<string, unknown>;
 
 function setup(raw: Raw = both, result: string | null = null, inherited?: Raw) {
   const save = vi.fn<(next: Raw) => Promise<string | null>>(() => Promise.resolve(result));
-  fakeMaple({ config: { raw: vi.fn(() => Promise.resolve({ raw, error: null, inherited })), save } });
+  const read = vi.fn<() => Promise<RawConfig>>(() => Promise.resolve({ raw, error: null, inherited }));
+  fakeMaple({ config: { raw: read, save } });
   const onClose = vi.fn();
   render(<ProjectsDialog onClose={onClose} />);
-  return { save, onClose };
+  return { save, read, onClose };
 }
 
 const cards = async () => (await screen.findAllByRole('listitem')).map((item) => item.getAttribute('aria-label'));
@@ -28,12 +30,12 @@ async function removeDigDays() {
   await userEvent.click(within(confirm).getByRole('button', { name: 'Remove from Maple' }));
 }
 
-async function fillHalo() {
-  await userEvent.type(await screen.findByLabelText('Name'), halo.name);
-  await userEvent.type(screen.getByLabelText('Jira key'), halo.jiraKey);
-  await userEvent.type(screen.getByLabelText('Jira board ID'), String(halo.jiraBoardId));
-  await userEvent.type(screen.getByLabelText('GitHub repo'), halo.repo);
-  await userEvent.type(screen.getByLabelText('Planner folder'), halo.plannerDir);
+async function fill(project: typeof halo) {
+  await userEvent.type(await screen.findByLabelText('Name'), project.name);
+  await userEvent.type(screen.getByLabelText('Jira key'), project.jiraKey);
+  await userEvent.type(screen.getByLabelText('Jira board ID'), String(project.jiraBoardId));
+  await userEvent.type(screen.getByLabelText('GitHub repo'), project.repo);
+  await userEvent.type(screen.getByLabelText('Planner folder'), project.plannerDir);
 }
 
 describe('ProjectsDialog', () => {
@@ -79,7 +81,7 @@ describe('ProjectsDialog', () => {
   test('adds a project from the form', async () => {
     // given
     const { save } = setup();
-    await fillHalo();
+    await fill(halo);
     // when
     await userEvent.click(await addButton());
     // then
@@ -96,7 +98,7 @@ describe('ProjectsDialog', () => {
     expect(await addButton()).toBeDisabled();
     expect(await addButton()).toHaveAccessibleDescription('Fill in every field but Other repos');
     // when
-    await fillHalo();
+    await fill(halo);
     // then
     expect(await addButton()).toBeEnabled();
   });
@@ -114,7 +116,7 @@ describe('ProjectsDialog', () => {
   test('shows the save error', async () => {
     // given
     setup(both, 'saving config: duplicate jiraKey HALO');
-    await fillHalo();
+    await fill(halo);
     // when
     await userEvent.click(await addButton());
     // then
@@ -127,7 +129,7 @@ describe('ProjectsDialog', () => {
     // given
     const { save, onClose } = setup();
     save.mockReturnValue(new Promise<never>(() => undefined));
-    await fillHalo();
+    await fill(halo);
     // when
     await userEvent.click(await addButton());
     const dialog = screen.getByRole('dialog', { name: 'Projects' });
@@ -152,12 +154,112 @@ describe('ProjectsDialog', () => {
     expect(save).toHaveBeenCalledExactlyOnceWith({ ...own, projects: [maple] });
   });
 
+  test("adding a project keeps the base config's projects", async () => {
+    // given
+    const own = { base: '~/.config/maple/config.json', remote };
+    const { save } = setup(own, null, both);
+    await fill(halo);
+    // when
+    await userEvent.click(await addButton());
+    // then
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith({
+        ...own,
+        projects: [maple, digDays, { otherRepos: [], ...halo }],
+      });
+    });
+  });
+
+  test('keeps changes made to the config after the dialog opened', async () => {
+    // given
+    const { save, read } = setup();
+    await fill(halo);
+    const other = { ...maple, name: 'Other', jiraKey: 'OTH' };
+    read.mockResolvedValue({ raw: { ...both, maxWorking: 3, projects: [maple, digDays, other] }, error: null });
+    // when
+    await userEvent.click(await addButton());
+    await removeDigDays();
+    // then
+    expect(save).toHaveBeenNthCalledWith(1, {
+      ...both,
+      maxWorking: 3,
+      projects: [maple, digDays, other, { otherRepos: [], ...halo }],
+    });
+    expect(save).toHaveBeenNthCalledWith(2, { ...both, maxWorking: 3, projects: [maple, other] });
+  });
+
+  test('a refused remove shows the error and keeps the project', async () => {
+    // given
+    setup(both, 'saving config: disk full');
+    // when
+    await removeDigDays();
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('saving config: disk full');
+    expect(screen.queryByRole('dialog', { name: 'Remove Dig Days (DIG)?' })).not.toBeInTheDocument();
+    expect(await cards()).toEqual(['Maple (MPL)', 'Dig Days (DIG)']);
+  });
+
+  test('shows why a save threw and lets it be tried again', async () => {
+    // given
+    const { save } = setup();
+    save.mockRejectedValue(new Error('saving config: window closed'));
+    await fill(halo);
+    // when
+    await userEvent.click(await addButton());
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('saving config: window closed');
+    expect(await addButton()).toBeEnabled();
+  });
+
+  test('a config that cannot be read shows only the error and Close', async () => {
+    // given
+    const read = () => Promise.resolve({ raw: null, error: 'reading config: bad JSON' });
+    fakeMaple({ config: { raw: read } });
+    const onClose = vi.fn();
+    render(<ProjectsDialog onClose={onClose} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('reading config: bad JSON');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    // then
+    expect(screen.queryByRole('heading', { name: 'Your projects' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add project' })).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  test.each(['mpl', 'MY_KEY', 'M', '1MP'])('keeps Add project off for the Jira key %s', async (jiraKey) => {
+    // given
+    setup();
+    // when
+    await fill({ ...halo, jiraKey });
+    // then
+    expect(await addButton()).toBeDisabled();
+    expect(await addButton()).toHaveAccessibleDescription(
+      'The Jira key must be two or more capital letters and digits, like MPL',
+    );
+  });
+
+  test('names the project and field in a save error', async () => {
+    // given
+    setup(both, 'saving config: projects.2.repo: must be owner/name');
+    await fill({ ...halo, repo: 'halo' });
+    // when
+    await userEvent.click(await addButton());
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('saving config: GitHub repo of Halo must be owner/name');
+  });
+
   test.each([
     { name: 'says the planner folder is in the VM with a VM connection', raw: { ...both, remote }, noted: true },
+    {
+      name: "says the planner folder is in the VM with the base's VM connection",
+      raw: both,
+      inherited: { remote },
+      noted: true,
+    },
     { name: 'leaves the VM note off without a VM connection', raw: both, noted: false },
-  ])('$name', async ({ raw, noted }) => {
+  ])('$name', async ({ raw, inherited, noted }) => {
     // when
-    setup(raw);
+    setup(raw, null, inherited);
     // then
     const description = (await screen.findByLabelText('Planner folder')).getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(description)?.textContent.includes('folder in the VM')).toBe(noted);
