@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeMaple } from '../../testing/fakeMaple';
 import { SettingsDialog } from './SettingsDialog';
@@ -72,6 +72,59 @@ describe('SettingsDialog', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  test('closes without saving when a cleared number is typed back', async () => {
+    // given
+    const { save, onClose } = setup();
+    await goTo('Starting cards');
+    await userEvent.clear(maxWorking());
+    await userEvent.type(maxWorking(), '8');
+    // when
+    await userEvent.click(saveButton());
+    // then
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  test('stays open and cannot be cancelled or saved again while a save is running', async () => {
+    // given
+    const { save, onClose } = setup();
+    let finish: (error: string | null) => void = () => undefined;
+    save.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Desktop notifications' }));
+    // when
+    await userEvent.click(saveButton());
+    await userEvent.click(screen.getByRole('button', { name: 'Saving…' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    // then
+    expect(save).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toHaveAttribute('closedby', 'none');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAccessibleDescription('Wait for the save to finish');
+    await act(async () => {
+      finish(null);
+      await Promise.resolve();
+    });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  test('shows why a save threw and lets it be tried again', async () => {
+    // given
+    const { save, onClose } = setup();
+    save.mockRejectedValue(new Error('saving config: window closed'));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Desktop notifications' }));
+    // when
+    await userEvent.click(saveButton());
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('saving config: window closed');
+    expect(saveButton()).toBeEnabled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   test('shows the save error and stays open', async () => {
     // given
     const { onClose } = setup('saving config: maxWorking: too small');
@@ -110,12 +163,17 @@ describe('SettingsDialog', () => {
     expect(screen.getByRole('button', { name: 'Storage' })).toHaveAttribute('aria-current', 'true');
   });
 
-  test('marks a setting that applies after restart', async () => {
+  test.each([
+    { section: 'General', label: 'Worktrees folder' },
+    { section: 'Storage', label: 'Days of events to keep' },
+    { section: 'Storage', label: 'Largest events folder (MB)' },
+    { section: 'Storage', label: 'State backups to keep' },
+  ])('marks $label as applying after restart', async ({ section, label }) => {
     // given
     setup();
     // when
-    const folder = await screen.findByLabelText('Worktrees folder');
+    await goTo(section);
     // then
-    expect(folder).toHaveAccessibleDescription('Applies after restart');
+    expect(screen.getByLabelText(label)).toHaveAccessibleDescription('Applies after restart');
   });
 });

@@ -53,6 +53,7 @@ function register(reviewsDir: string, runner: Runner = new LocalRunner()) {
       setActiveTab: () => undefined,
       warnings: () => [],
       xenaStatus: () => null,
+      notificationsOn: () => Promise.resolve(true),
       setNotifications: () => Promise.resolve(),
       setZoom: () => Promise.resolve(),
       configLoaded: () => Promise.resolve(),

@@ -14,6 +14,10 @@ type Raw = Record<string, unknown>;
 
 const NAV_GROUPS: readonly NavGroup[] = [{ heading: 'Maple', titles: SETTING_GROUPS.map((group) => group.title) }];
 
+function snapshot(raw: Raw | null): string {
+  return JSON.stringify(Object.entries(raw ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+}
+
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [draft, setDraft] = useState<Raw | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,14 +27,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     void window.maple.config.raw().then((result) => {
-      loaded.current = JSON.stringify(result.raw);
+      loaded.current = snapshot(result.raw);
       setDraft(result.raw);
       setError(result.error);
     });
   }, []);
 
   const save = async (next: Raw) => {
-    if (JSON.stringify(next) === loaded.current) {
+    if (snapshot(next) === loaded.current) {
       onClose();
       return;
     }
@@ -62,7 +66,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog title="Settings" onClose={onClose}>
+    <Dialog title="Settings" onClose={onClose} busy={saving}>
       <form
         className={styles.form}
         onSubmit={(e) => {
@@ -84,7 +88,12 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         </div>
         {error !== null && <Notice tone="danger">{error}</Notice>}
         <div className={styles.buttons}>
-          <Button label="Cancel" onClick={onClose} />
+          <Button
+            label="Cancel"
+            onClick={onClose}
+            disabled={saving}
+            reason={saving ? 'Wait for the save to finish' : null}
+          />
           <Button label="Save and reload" type="submit" variant="primary" busy={saving} busyLabel="Saving…" />
         </div>
       </form>

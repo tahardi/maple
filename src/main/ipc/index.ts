@@ -41,6 +41,7 @@ export type IpcDeps = {
   terminals: Terminals;
   status: StatusEngine;
   setActiveTab: (tabId: string | null) => void;
+  notificationsOn: () => Promise<boolean>;
   setNotifications: (on: boolean) => Promise<void>;
   setZoom: (change: ZoomChange) => Promise<void>;
   warnings: () => string[];

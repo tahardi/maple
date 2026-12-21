@@ -775,6 +775,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       activeTabId = tabId;
       autoSync.activate(tabId);
     },
+    notificationsOn: enabled,
     setNotifications: async (on) => {
       checkNotifications(on);
       await store.patch({ notifications: on });

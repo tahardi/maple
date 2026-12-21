@@ -64,6 +64,7 @@ function setup(tabs: TabState[] = [tab]) {
       setActiveTab: () => undefined,
       warnings: () => [],
       xenaStatus: () => null,
+      notificationsOn: () => Promise.resolve(true),
       setNotifications: () => Promise.resolve(),
       setZoom: () => Promise.resolve(),
       configLoaded: () => Promise.resolve(),

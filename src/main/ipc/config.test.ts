@@ -7,6 +7,7 @@ import type { Terminals } from '@main/sessions/Terminals';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
+import type { RawConfig } from '@shared/types/config/rawConfig';
 import { registerConfig } from './config';
 import type { Dictation } from '@main/dictation/Dictation';
 import type { ZoomChange } from '@main/app/window/zoom/zoom';
@@ -16,9 +17,10 @@ import type { IpcDeps as ListsDeps } from './index';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
-const { handle, loadConfig, saveConfig, setAppMenu } = vi.hoisted(() => ({
+const { handle, loadConfig, readRawConfig, saveConfig, setAppMenu } = vi.hoisted(() => ({
   handle: vi.fn<(channel: string, handler: Handler) => void>(),
   loadConfig: vi.fn(),
+  readRawConfig: vi.fn<() => Promise<RawConfig>>(),
   saveConfig: vi.fn<() => Promise<string | null>>(),
   setAppMenu:
     vi.fn<
@@ -37,7 +39,7 @@ const { handle, loadConfig, saveConfig, setAppMenu } = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({ ipcMain: { handle } }));
 vi.mock('@main/app/config/config', () => ({ loadConfig }));
-vi.mock('@main/app/config/saveConfig', () => ({ readRawConfig: vi.fn(), saveConfig }));
+vi.mock('@main/app/config/saveConfig', () => ({ readRawConfig, saveConfig }));
 vi.mock('@main/app/window/menu', () => ({ setAppMenu }));
 
 const event = {} as IpcMainInvokeEvent;
@@ -114,6 +116,7 @@ function deps(window: () => BrowserWindow | null = () => null, dictation = fakeD
     setActiveTab: vi.fn(),
     warnings: () => [],
     xenaStatus: () => null,
+    notificationsOn: vi.fn(() => Promise.resolve(true)),
     setNotifications: vi.fn(() => Promise.resolve()),
     setZoom: vi.fn(() => Promise.resolve()),
     configLoaded: vi.fn(() => Promise.resolve()),
@@ -385,5 +388,55 @@ describe('registerConfig save', () => {
     expect(error).toBe('saving config: maxWorking: too small');
     expect(given.setNotifications).not.toHaveBeenCalled();
     expect(sendToWindow).not.toHaveBeenCalled();
+  });
+});
+
+describe('registerConfig raw', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    loadConfig.mockReset().mockResolvedValue(first);
+  });
+
+  test.each([
+    {
+      name: 'the file as written when it matches',
+      raw: { notifications: true },
+      on: true,
+      want: { notifications: true },
+    },
+    {
+      name: 'no notifications key when the default applies',
+      raw: { maxWorking: 3 },
+      on: true,
+      want: { maxWorking: 3 },
+    },
+    { name: 'the menu choice over the file', raw: { notifications: true }, on: false, want: { notifications: false } },
+    {
+      name: 'notifications off when only the base turns them off',
+      raw: { base: '~/base.json' },
+      on: false,
+      want: { base: '~/base.json', notifications: false },
+    },
+  ])('returns $name', async ({ raw, on, want }) => {
+    // given
+    readRawConfig.mockResolvedValue({ raw, error: null });
+    const given = deps();
+    given.notificationsOn.mockResolvedValue(on);
+    registerConfig(given);
+    // when
+    const result = await handler('config:raw')(event);
+    // then
+    expect(result).toEqual({ raw: want, error: null });
+  });
+
+  test('passes a read error on', async () => {
+    // given
+    const failed = { raw: null, error: 'reading config: expected an object' };
+    readRawConfig.mockResolvedValue(failed);
+    registerConfig(deps());
+    // when
+    const result = await handler('config:raw')(event);
+    // then
+    expect(result).toEqual(failed);
   });
 });
