@@ -1,14 +1,16 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { Card } from '@shared/types/jira/card';
 import { card } from '@renderer/testing/sprintFixture';
 import { DeleteCardsDialog } from './DeleteCardsDialog';
 
-function setup(keys: readonly string[], busy = false) {
+function setup(cards: readonly (string | Card)[], busy = false, me: string | null = 'a1') {
   const onConfirm = vi.fn();
   const onCancel = vi.fn();
   render(
     <DeleteCardsDialog
-      cards={keys.map((key) => card(key, 'To Do'))}
+      cards={cards.map((c) => (typeof c === 'string' ? card(c, 'To Do') : c))}
+      me={me}
       busy={busy}
       onConfirm={onConfirm}
       onCancel={onCancel}
@@ -47,6 +49,48 @@ describe('DeleteCardsDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete 2 cards' }));
     // then
     expect(onConfirm).toHaveBeenCalledWith(['DIG-1', 'DIG-2']);
+  });
+
+  test.each([
+    { name: 'In Progress', risky: card('DIG-2', 'In Progress'), note: 'In Progress' },
+    { name: 'In Review', risky: card('DIG-2', 'In Review'), note: 'In Review' },
+    {
+      name: "someone else's",
+      risky: card('DIG-2', 'To Do', { assignee: { accountId: 'b2', name: 'Blake' } }),
+      note: 'Assigned to Blake',
+    },
+  ])('a card that is $name starts unticked, says why, and can be ticked', async ({ risky, note }) => {
+    // given
+    const { onConfirm } = setup(['DIG-1', risky]);
+    const box = screen.getByRole('checkbox', { name: /DIG-2/ });
+    expect(box).not.toBeChecked();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete 1 card' })).toBeEnabled();
+    // when
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete 2 cards' }));
+    // then
+    expect(onConfirm).toHaveBeenCalledWith(['DIG-1', 'DIG-2']);
+  });
+
+  test('while it is unknown who I am, an assigned card starts unticked', () => {
+    // given
+    const assigned = card('DIG-1', 'To Do', { assignee: { accountId: 'a1', name: 'Avery' } });
+    // when
+    setup([assigned], false, null);
+    // then
+    expect(screen.getByRole('checkbox', { name: /DIG-1/ })).not.toBeChecked();
+    expect(screen.getByText('Assigned to Avery')).toBeInTheDocument();
+  });
+
+  test('my own To Do card starts ticked with no note', () => {
+    // given
+    const mine = card('DIG-1', 'To Do', { assignee: { accountId: 'a1', name: 'Avery' } });
+    // when
+    setup([mine]);
+    // then
+    expect(screen.getByRole('checkbox', { name: /DIG-1/ })).toBeChecked();
+    expect(screen.queryByText(/Assigned to|To Do/)).not.toBeInTheDocument();
   });
 
   test('Cancel deletes nothing', async () => {

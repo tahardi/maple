@@ -1,18 +1,27 @@
 import type { Card } from '@shared/types/jira/card';
 import { useState } from 'react';
+import { Badge } from '@renderer/shell/blocks/Badge';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Dialog } from '@renderer/shell/blocks/Dialog';
 import styles from './DeleteCardsDialog.module.css';
 
 type Props = {
   cards: readonly Card[];
+  me: string | null;
   busy: boolean;
   onConfirm: (keys: readonly string[]) => void;
   onCancel: () => void;
 };
 
-export function DeleteCardsDialog({ cards, busy, onConfirm, onCancel }: Props) {
-  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+function cautions({ status, assignee }: Card, me: string | null): string[] {
+  const other = assignee !== null && assignee.accountId !== me ? [`Assigned to ${assignee.name}`] : [];
+  return [...(status === 'To Do' ? [] : [status]), ...other];
+}
+
+export function DeleteCardsDialog({ cards, me, busy, onConfirm, onCancel }: Props) {
+  const [kept, setKept] = useState<ReadonlySet<string>>(
+    () => new Set(cards.filter((c) => cautions(c, me).length > 0).map((c) => c.key)),
+  );
   const keys = cards.map((c) => c.key).filter((key) => !kept.has(key));
   const toggle = (key: string) => {
     const next = new Set(kept);
@@ -39,6 +48,11 @@ export function DeleteCardsDialog({ cards, busy, onConfirm, onCancel }: Props) {
               />
               <span className={styles.key}>{card.key}</span>
               <span>{card.summary}</span>
+              {cautions(card, me).map((text) => (
+                <Badge key={text} tone="warning">
+                  {text}
+                </Badge>
+              ))}
             </label>
           </li>
         ))}

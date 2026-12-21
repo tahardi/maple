@@ -429,6 +429,7 @@ export function HomeTab({ projectKey }: Props) {
       {dropping && (
         <DeleteCardsDialog
           cards={dropping}
+          me={me}
           busy={deleting}
           onConfirm={(keys) => {
             void deleteCards(keys);
