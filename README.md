@@ -145,7 +145,7 @@ CI runs unit and e2e on every PR. Live tests run only by hand. The Claude sandbo
 
 Maple reads `config.json` from `MAPLE_CONFIG_DIR` (default `~/.config/maple`). `~` expands to your home directory. Maple refuses a config from a newer Maple.
 
-File > Settings… (Ctrl+,) edits the general, card-starting, storage, card button, dictation, and VM connection settings in a dialog. Save checks the values, keeps the old file as `config.json.bak`, and reloads. Any save that changes `remote`, `transcribers`, or `base` first asks for your password and then for a YubiKey touch, so it needs Xena installed.
+File > Settings… (Ctrl+,) edits the general, card-starting, storage, card button, dictation, and VM connection settings in a dialog. Save checks the values, keeps the old file as `config.json.bak`, and reloads. Any save that changes `remote`, `transcribers`, or `base` first asks for your password and then for a YubiKey touch, so it needs Xena installed with its `touch-check` secret saved (`xena secrets put touch-check`).
 
 ```json
 {

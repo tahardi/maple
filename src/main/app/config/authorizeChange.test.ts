@@ -1,7 +1,13 @@
 import { describe, expect, test, vi } from 'vitest';
 import { authorizeChange } from './authorizeChange';
 
-vi.mock('electron', () => ({}));
+const { polkitAuthorize, touchAuthorize } = vi.hoisted(() => ({
+  polkitAuthorize: vi.fn(() => Promise.resolve(true)),
+  touchAuthorize: vi.fn(() => Promise.resolve(true)),
+}));
+
+vi.mock('./polkitAuthorize', () => ({ polkitAuthorize }));
+vi.mock('./touchAuthorize', () => ({ touchAuthorize }));
 
 describe('authorizeChange', () => {
   test.each([
@@ -20,5 +26,17 @@ describe('authorizeChange', () => {
     expect(steps.map((step) => step.mock.calls)).toEqual(
       calls.map((count) => Array.from({ length: count }, () => [['remote']])),
     );
+  });
+
+  test('asks for the password and then the touch by default', async () => {
+    // given
+    const keys = ['remote'];
+    // when
+    const ok = await authorizeChange(keys);
+    // then
+    expect(ok).toBe(true);
+    expect(polkitAuthorize).toHaveBeenCalledExactlyOnceWith(keys);
+    expect(touchAuthorize).toHaveBeenCalledExactlyOnceWith(keys);
+    expect(polkitAuthorize).toHaveBeenCalledBefore(touchAuthorize);
   });
 });

@@ -38,12 +38,14 @@ describe('touchAuthorize', () => {
   ])('returns $name', async ({ run, want }) => {
     // given
     const exec = vi.fn(run);
+    const info = vi.spyOn(appLogger, 'info');
     const warn = vi.spyOn(appLogger, 'warn');
     // when
     const ok = await touchAuthorize(['remote'], exec, vi.fn());
     // then
     expect(ok).toBe(want);
     expect(exec).toHaveBeenCalledExactlyOnceWith('xena', ['secrets', 'verify', 'touch-check'], { timeout: 60_000 });
+    expect(info.mock.calls).toEqual(want ? [['config', 'YubiKey touched', { keys: ['remote'] }]] : []);
     expect(warn.mock.calls).toEqual(
       want ? [] : [['config', 'no YubiKey touch', { keys: ['remote'], error: expect.any(String) as unknown }]],
     );
@@ -75,11 +77,16 @@ describe('touchAuthorize', () => {
   test('says so when xena is not installed', async () => {
     // given
     const exec = vi.fn(() => Promise.reject(Object.assign(new Error('spawn xena ENOENT'), { code: 'ENOENT' })));
+    const warn = vi.spyOn(appLogger, 'warn');
     // when
     const asking = touchAuthorize(['remote'], exec, vi.fn());
     // then
     await expect(asking).rejects.toThrow(
       'authorizing settings change: Xena is not installed, so Maple cannot check your YubiKey',
     );
+    expect(warn).toHaveBeenCalledExactlyOnceWith('config', 'no YubiKey touch', {
+      keys: ['remote'],
+      error: 'spawn xena ENOENT',
+    });
   });
 });

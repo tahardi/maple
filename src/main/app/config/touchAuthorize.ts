@@ -24,6 +24,7 @@ export async function touchAuthorize(
     if (!stdout.split('\n').includes('ok touch-check')) {
       throw new Error('checking YubiKey touch: xena did not confirm it');
     }
+    appLogger.info('config', 'YubiKey touched', { keys });
     return true;
   } catch (err) {
     appLogger.warn('config', 'no YubiKey touch', { keys, error: errorText(err) });
