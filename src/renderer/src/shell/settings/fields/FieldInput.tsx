@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { FieldSpec } from './fieldSpec';
+import { PathInput } from './PathInput';
 import styles from '../SettingsDialog.module.css';
 
 function format(value: unknown): string {
@@ -53,17 +54,28 @@ export function FieldInput({ field, value, onChange }: FieldInputProps) {
     setText(next);
     onChange(parse(field, next));
   };
+  const describedBy = note === null ? undefined : noteId;
   const shared = {
     id,
     spellCheck: false,
     placeholder: field.placeholder,
     value: text,
-    'aria-describedby': note === null ? undefined : noteId,
+    'aria-describedby': describedBy,
   };
   return (
     <div className={styles.field}>
       <label htmlFor={id}>{field.label}</label>
-      {field.multiline === true ? (
+      {field.kind === 'file' || field.kind === 'folder' ? (
+        <PathInput
+          id={id}
+          kind={field.kind}
+          label={field.label}
+          placeholder={field.placeholder}
+          describedBy={describedBy}
+          text={text}
+          onText={edit}
+        />
+      ) : field.multiline === true ? (
         <textarea
           {...shared}
           rows={3}

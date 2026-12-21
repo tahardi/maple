@@ -407,3 +407,16 @@ describe('registerConfig raw', () => {
     expect(shownConfig).toHaveBeenCalledExactlyOnceWith(false);
   });
 });
+
+describe('registerConfig paths', () => {
+  test('config:pickPath rejects a kind other than file or folder', async () => {
+    // given
+    vi.clearAllMocks();
+    loadConfig.mockReset().mockResolvedValue(first);
+    registerConfig(deps());
+    // when
+    const picking = async () => handler('config:pickPath')(event, 'socket', '~/');
+    // then
+    await expect(picking).rejects.toThrow('handling config:pickPath: arguments are invalid');
+  });
+});

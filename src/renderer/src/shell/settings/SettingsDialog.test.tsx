@@ -11,9 +11,9 @@ const raw = {
   transcribers: [{ name: 'tiny', kind: 'whisper-cli', command: 'whisper-cli', model: '/m/tiny.bin' }],
 };
 
-function setup(result: string | null = null) {
+function setup(result: string | null = null, config: Record<string, unknown> = raw) {
   const save = vi.fn<(next: Record<string, unknown>) => Promise<string | null>>(() => Promise.resolve(result));
-  fakeMaple({ config: { raw: vi.fn(() => Promise.resolve({ raw, error: null })), save } });
+  fakeMaple({ config: { raw: vi.fn(() => Promise.resolve({ raw: config, error: null })), save } });
   const onClose = vi.fn();
   render(<SettingsDialog onClose={onClose} />);
   return { save, onClose };
@@ -165,5 +165,61 @@ describe('SettingsDialog', () => {
     await goTo(section);
     // then
     expect(screen.getByLabelText(label)).toHaveAccessibleDescription('Applies after restart');
+  });
+
+  test('shows the default card buttons when the config sets none', async () => {
+    // given
+    setup();
+    // when
+    await goTo('Card buttons');
+    // then
+    const review = screen.getByRole('group', { name: 'Address review' });
+    expect(within(review).getByLabelText('Prompt')).toHaveValue('/card {key}');
+    expect(screen.getByRole('group', { name: 'Merge main' })).toBeInTheDocument();
+  });
+
+  test('edits, adds and removes transcribers', async () => {
+    // given
+    const { save } = setup();
+    await goTo('Dictation');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Remove tiny' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add transcriber' }));
+    const added = screen.getByRole('group', { name: 'New transcriber 1' });
+    await userEvent.type(within(added).getByLabelText('Name'), 'large');
+    await userEvent.type(within(added).getByLabelText('Model file'), '/m/large.bin');
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(save).toHaveBeenCalled();
+    });
+    expect(save.mock.calls[0]?.[0].transcribers).toEqual([
+      { kind: 'whisper-cli', name: 'large', model: '/m/large.bin' },
+    ]);
+  });
+
+  test.each(['Dictation', 'VM connection'])('marks the settings that need authorization: %s', async (section) => {
+    // given
+    setup();
+    // when
+    await goTo(section);
+    // then
+    expect(screen.getAllByText('Asks for your password')).toHaveLength(1);
+  });
+
+  test('drops the VM connection when every field is cleared', async () => {
+    // given
+    const remote = { host: '192.0.2.5', user: 'dev', keyPath: '~/.ssh/id', knownHostsPath: '~/kh', vaultSocket: null };
+    const { save } = setup(null, { ...raw, remote });
+    await goTo('VM connection');
+    // when
+    for (const label of ['VM address', 'VM user', 'SSH key', 'Pinned host key file']) {
+      await userEvent.clear(screen.getByLabelText(label));
+    }
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith(raw);
+    });
   });
 });

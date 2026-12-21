@@ -1,18 +1,39 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@shared/errors/errorText';
+import { DEFAULT_ACTIONS } from '@shared/prompts/defaultActions';
 import { Button } from '../blocks/Button';
 import { Dialog } from '../blocks/Dialog';
 import { Notice } from '../blocks/Notice';
 import { ActiveSection } from './activeSection';
+import { ListEditor } from './fields/ListEditor';
 import { RecordFields } from './fields/RecordFields';
-import { SETTING_GROUPS } from './settingGroups';
+import { ACTION_FIELDS, MAPLE_SECTIONS, REMOTE_FIELDS, SETTING_GROUPS, TRANSCRIBER_FIELDS } from './settingGroups';
 import { SettingsGroup } from './SettingsGroup';
 import { SettingsNav, type NavGroup } from './SettingsNav';
 import styles from './SettingsDialog.module.css';
 
 type Raw = Record<string, unknown>;
 
-const NAV_GROUPS: readonly NavGroup[] = [{ heading: 'Maple', titles: SETTING_GROUPS.map((group) => group.title) }];
+const NAV_GROUPS: readonly NavGroup[] = [
+  { heading: 'Maple', titles: [...SETTING_GROUPS.map((group) => group.title), ...Object.values(MAPLE_SECTIONS)] },
+];
+
+const NEEDS_PASSWORD = 'Asks for your password';
+
+function isRecord(value: unknown): value is Raw {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function records(value: unknown): Raw[] {
+  return Array.isArray(value) ? value.filter(isRecord) : [];
+}
+
+function withRemote(draft: Raw, remote: Raw): Raw {
+  if (REMOTE_FIELDS.some(({ key }) => remote[key] != null)) {
+    return { ...draft, remote };
+  }
+  return Object.fromEntries(Object.entries(draft).filter(([key]) => key !== 'remote'));
+}
 
 function snapshot(raw: Raw | null): string {
   return JSON.stringify(Object.entries(raw ?? {}).sort(([a], [b]) => a.localeCompare(b)));
@@ -83,6 +104,56 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   <RecordFields record={draft} fields={group.fields} onChange={setDraft} />
                 </SettingsGroup>
               ))}
+              <SettingsGroup
+                title={MAPLE_SECTIONS.buttons}
+                about={
+                  <>
+                    Buttons above a card's Claude pane. Clicking one types its prompt into that card's session.{' '}
+                    <code>{'{key}'}</code> in a prompt becomes the card's key, like MPL-12.
+                  </>
+                }
+              >
+                <ListEditor
+                  items={'actions' in draft ? records(draft.actions) : DEFAULT_ACTIONS}
+                  fields={ACTION_FIELDS}
+                  noun="button"
+                  newItem={{}}
+                  onChange={(actions) => {
+                    setDraft({ ...draft, actions });
+                  }}
+                />
+              </SettingsGroup>
+              <SettingsGroup
+                title={MAPLE_SECTIONS.dictation}
+                about="Programs that turn your voice into text. Each one runs whisper-cli with a model file."
+                badge={NEEDS_PASSWORD}
+              >
+                <ListEditor
+                  items={records(draft.transcribers)}
+                  fields={TRANSCRIBER_FIELDS}
+                  noun="transcriber"
+                  newItem={{ kind: 'whisper-cli' }}
+                  onChange={(transcribers) => {
+                    setDraft({ ...draft, transcribers });
+                  }}
+                />
+              </SettingsGroup>
+              <SettingsGroup
+                title={MAPLE_SECTIONS.vm}
+                about={
+                  'Where Maple runs Claude sessions. Leave it empty only when Maple runs them on this computer. ' +
+                  'Applies after restart.'
+                }
+                badge={NEEDS_PASSWORD}
+              >
+                <RecordFields
+                  record={isRecord(draft.remote) ? draft.remote : {}}
+                  fields={REMOTE_FIELDS}
+                  onChange={(remote) => {
+                    setDraft(withRemote(draft, remote));
+                  }}
+                />
+              </SettingsGroup>
             </ActiveSection.Provider>
           </div>
         </div>
