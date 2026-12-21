@@ -10,14 +10,16 @@ export const DOT_LABELS: Record<Dot, string> = {
   ready: 'Ready for review',
   merged: 'Merged',
   idle: 'Idle',
+  limited: 'Waiting for usage reset',
 };
 
-export const SETTLED_DOTS: readonly Dot[] = ['idle', 'ready', 'merged', 'waiting'];
+export const SETTLED_DOTS: readonly Dot[] = ['idle', 'ready', 'merged', 'waiting', 'limited'];
 
 export type DotInput =
   | { type: 'prompt' }
   | { type: 'permission' }
   | { type: 'background' }
+  | { type: 'limit' }
   | { type: 'stop'; kind: TabKind; cardStatus: JiraStatus | null; prs: readonly PrInfo[] };
 
 function stopDot(cardStatus: JiraStatus | null, prs: readonly PrInfo[]): Dot {
@@ -36,6 +38,8 @@ export function nextDot(input: DotInput): Dot {
       return 'working';
     case 'permission':
       return 'waiting';
+    case 'limit':
+      return 'limited';
     case 'stop':
       return input.kind === 'planner' ? 'idle' : stopDot(input.cardStatus, input.prs);
   }

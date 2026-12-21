@@ -6,6 +6,8 @@ const config: MapleConfig = {
   worktreesDir: '/wts',
   notifications: true,
   backgroundWaitMinutes: 10,
+  limitRetryMinutes: 15,
+  limitGiveUpHours: 3,
   eventKeepDays: 30,
   eventMaxMegabytes: 100,
   stateBackups: 5,
@@ -17,6 +19,7 @@ const config: MapleConfig = {
   projects: [],
   actions: [],
   remote: null,
+  transcribers: [],
 };
 
 describe('createConfigGate', () => {

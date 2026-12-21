@@ -1,1 +1,1 @@
-export type Dot = 'working' | 'waiting' | 'ready' | 'idle' | 'merged';
+export type Dot = 'working' | 'waiting' | 'ready' | 'idle' | 'merged' | 'limited';

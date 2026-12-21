@@ -24,6 +24,8 @@ export const CONFIG_VERSION = 1;
 export const configUpgrades: Readonly<Record<number, UpgradeStep>> = {};
 
 export const DEFAULT_WAIT_MINUTES = 10;
+export const DEFAULT_LIMIT_RETRY_MINUTES = 15;
+export const DEFAULT_LIMIT_GIVE_UP_HOURS = 3;
 export const DEFAULT_START_AT_ONCE = 4;
 export const DEFAULT_MAX_WORKING = 8;
 export const DEFAULT_MAX_LOAD_PER_CORE = 0.8;
@@ -57,6 +59,15 @@ const remoteSchema = z.object({
     .default(null),
 });
 
+const transcriberSchema = z.object({
+  name: z.string().min(1),
+  kind: z.enum(['whisper-cli']),
+  command: z.string().min(1),
+  model: z.string().min(1),
+  ffmpeg: z.string().min(1).default('ffmpeg'),
+  timeoutSeconds: z.number().positive().default(120),
+});
+
 const VM_PATH_MESSAGE = 'must be an absolute or ~/ VM path when remote is set';
 
 const configSchema = z
@@ -64,6 +75,8 @@ const configSchema = z
     worktreesDir: z.string(),
     notifications: z.boolean().default(true),
     backgroundWaitMinutes: z.number().positive().default(DEFAULT_WAIT_MINUTES),
+    limitRetryMinutes: z.number().positive().default(DEFAULT_LIMIT_RETRY_MINUTES),
+    limitGiveUpHours: z.number().positive().default(DEFAULT_LIMIT_GIVE_UP_HOURS),
     eventKeepDays: z.number().int().positive().default(KEEP_DAYS),
     eventMaxMegabytes: z.number().positive().default(MAX_MEGABYTES),
     stateBackups: z.number().int().positive().default(STATE_BACKUPS),
@@ -84,6 +97,7 @@ const configSchema = z
     ),
     actions: z.array(z.object({ label: z.string(), prompt: z.string() })).default(defaultActions),
     remote: remoteSchema.nullable().default(null),
+    transcribers: z.array(transcriberSchema).default([]),
   })
   .superRefine((config, ctx) => {
     if (config.projects.length === 0) {
@@ -95,6 +109,13 @@ const configSchema = z
         ctx.addIssue({ code: 'custom', message: `duplicate jiraKey ${jiraKey}` });
       }
       seen.add(jiraKey);
+    }
+    const names = new Set<string>();
+    for (const { name } of config.transcribers) {
+      if (names.has(name)) {
+        ctx.addIssue({ code: 'custom', path: ['transcribers'], message: `duplicate transcriber name ${name}` });
+      }
+      names.add(name);
     }
     if (config.remote === null) {
       if (process.env.MAPLE_LOCAL_RUNNER !== '1') {

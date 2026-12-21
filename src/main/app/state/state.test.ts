@@ -44,8 +44,10 @@ const emptyState: SavedState = {
   zoom: 0,
   lastProject: null,
   seen: {},
+  dots: {},
   queue: [],
   channel: 'release',
+  dictation: { transcriber: null, autoSend: true },
   noteWindow: null,
 };
 
@@ -67,8 +69,10 @@ const savedState: SavedState = {
   zoom: 1.5,
   lastProject: 'MPL',
   seen: { 'tab-1': 'waiting' },
+  dots: { 'vibe-tab': 'waiting' },
   queue: [{ projectKey: 'DIG', cardKey: 'DIG-45' }],
   channel: 'release',
+  dictation: { transcriber: 'Whisper', autoSend: true },
   noteWindow: { bounds: { x: 2600, y: 40, width: 760, height: 960 } },
 };
 
@@ -182,6 +186,28 @@ describe('state', () => {
     expect(result.state.zoom).toBe(0);
   });
 
+  test.each([
+    { name: 'missing', value: undefined },
+    { name: 'malformed', value: { transcriber: 3, autoSend: 'yes' } },
+  ])('defaults dictation when $name', async ({ value }) => {
+    // given
+    await writeFile(join(dir, 'state.json'), JSON.stringify({ ...savedState, dictation: value }));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state.dictation).toEqual({ transcriber: null, autoSend: true });
+  });
+
+  test('keeps saved dictation choices', async () => {
+    // given
+    const dictation = { transcriber: 'Whisper', autoSend: false };
+    await writeFile(join(dir, 'state.json'), JSON.stringify({ ...savedState, dictation }));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state.dictation).toEqual(dictation);
+  });
+
   test('defaults lastProject to null when missing', async () => {
     // given
     const withoutLastProject = { ...savedState, lastProject: undefined };
@@ -232,6 +258,18 @@ describe('state', () => {
     const result = await loadState(dir);
     // then
     expect(result).toEqual({ state: { ...savedState, seen: {} }, warning: null, readOnly: false });
+  });
+
+  test.each([
+    { name: 'missing', dots: undefined },
+    { name: 'holding an unknown dot', dots: { 'vibe-tab': 'blue' } },
+  ])('empties dots when $name', async ({ dots }) => {
+    // given
+    await writeFile(join(dir, 'state.json'), JSON.stringify({ ...savedState, dots }));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result).toEqual({ state: { ...savedState, dots: {} }, warning: null, readOnly: false });
   });
 
   test('defaults the channel to release when state.json has none', async () => {

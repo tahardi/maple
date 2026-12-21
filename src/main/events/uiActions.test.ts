@@ -188,6 +188,7 @@ describe('uiActionRecorder', () => {
   test.each([
     { channel: 'tabs:resume', args: ['gone'], data: { action: null, length: null } },
     { channel: 'session:sendPrompt', args: ['gone', '/card MPL-7'], data: { action: null, length: 11 } },
+    { channel: 'dictation:prompt', args: ['gone', 'hello there'], data: { action: null, length: 11 } },
   ])('keeps the tab id and nulls the rest for an unknown tab on $channel', ({ channel, args, data }) => {
     // given
     const { append, record } = setup();

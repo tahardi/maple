@@ -19,6 +19,8 @@ import type { JiraCreds } from '@main/jira/readCreds';
 import type { ZoomChange } from '@main/app/window/zoom/zoom';
 import { registerApp } from './app';
 import { registerConfig } from './config';
+import { registerDictation } from './dictation';
+import type { Dictation } from '@main/dictation/Dictation';
 import { registerJira } from './jira';
 import { registerPr } from './pr';
 import { registerPreflight } from './preflight';
@@ -67,6 +69,7 @@ export type IpcDeps = {
   mergeMain: ((restart: () => Promise<void>, unmerged: () => void) => Promise<void>) | null;
   releaseBehind: () => BetaMoves | null;
   updateRelease: (() => Promise<void>) | null;
+  dictation: Dictation;
 };
 
 const registrars: readonly ((deps: IpcDeps) => void)[] = [
@@ -80,6 +83,7 @@ const registrars: readonly ((deps: IpcDeps) => void)[] = [
   registerVault,
   registerPr,
   registerReviews,
+  registerDictation,
   registerApp,
 ];
 

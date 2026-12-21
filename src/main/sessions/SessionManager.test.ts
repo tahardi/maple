@@ -19,6 +19,8 @@ const config: MapleConfig = {
   worktreesDir: '/tmp/wts',
   notifications: true,
   backgroundWaitMinutes: 15,
+  limitRetryMinutes: 15,
+  limitGiveUpHours: 3,
   eventKeepDays: 365,
   eventMaxMegabytes: 200,
   stateBackups: 3,
@@ -40,6 +42,7 @@ const config: MapleConfig = {
   ],
   actions: [],
   remote: null,
+  transcribers: [],
 };
 
 function setup(closedSessions: Record<string, string> = {}, cfg: MapleConfig = config) {

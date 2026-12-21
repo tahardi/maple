@@ -15,6 +15,8 @@ import {
   DEFAULT_START_AT_ONCE,
   DEFAULT_START_GAP_SECONDS,
   DEFAULT_WAIT_MINUTES,
+  DEFAULT_LIMIT_RETRY_MINUTES,
+  DEFAULT_LIMIT_GIVE_UP_HOURS,
   loadConfig,
 } from '@main/app/config/config';
 import { followHookEvents } from '@main/sessions/hooks/hookEvents';
@@ -28,9 +30,11 @@ import { findWorktrees } from '@main/git/findWorktrees';
 import { currentBranch, headSha, originRepo } from '@main/git/repoIdentity';
 import { PrPoller } from '@main/github/PrPoller';
 import { registerIpc } from '@main/ipc';
+import { Dictation } from '@main/dictation/Dictation';
+import { whisperCli } from '@main/dictation/whisperCli';
 import { notificationsDefault, projectByKey } from '@main/app/config/configCache';
 import { closeNeedsConfirm } from '@main/sessions/closeNeedsConfirm';
-import { recordActions } from '@main/ipc/recordActions';
+import { recordAction, recordActions } from '@main/ipc/recordActions';
 import { JiraClient } from '@main/jira/JiraClient';
 import { otherAssignee } from '@main/jira/otherAssignee';
 import { prepareCardWorktree } from '@main/git/cardWorktree/prepareCardWorktree';
@@ -95,6 +99,7 @@ import { StartQueue } from '@main/sessions/StartQueue';
 import { VmLoad } from '@main/sessions/VmLoad';
 import { StatusEngine } from '@main/sessions/StatusEngine';
 import { AutoSync } from '@main/sessions/AutoSync';
+import { LimitResume } from '@main/sessions/limits/LimitResume';
 import { WorktreeCleanup } from '@main/git/worktreeCleanup/WorktreeCleanup';
 import { endTmux, writeTmuxConf } from '@main/sessions/tmux';
 import { projectsDir, transcriptOffset } from '@main/sessions/transcripts/transcripts';
@@ -418,6 +423,12 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       () => sessions.list(),
     ),
     waitLimitMs: () => (config()?.backgroundWaitMinutes ?? DEFAULT_WAIT_MINUTES) * 60_000,
+    savedDots: state.dots,
+  });
+  status.on('status', () => {
+    store.patch({ dots: status.dots() }).catch((err: unknown) => {
+      appLogger.warn('app', 'failed', { operation: 'saveDots', error: errorText(err) });
+    });
   });
   const worktreesDir = (): string => {
     const current = config();
@@ -506,6 +517,11 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     transcriptOffset: (id) => transcriptOffset(runner, id, projectsDir(home)),
     headSha: (worktree) => headSha(runner, worktree),
   });
+  const limitResume = new LimitResume({
+    sessions,
+    retryMs: () => (config()?.limitRetryMinutes ?? DEFAULT_LIMIT_RETRY_MINUTES) * 60_000,
+    giveUpMs: () => (config()?.limitGiveUpHours ?? DEFAULT_LIMIT_GIVE_UP_HOURS) * 60 * 60_000,
+  });
   const stopHooks = followHookEvents(
     runner,
     eventsFile,
@@ -513,6 +529,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     (tabId) => status.lookingUp(tabId),
     (e) => {
       status.hook(e);
+      limitResume.hook(e);
       recorder.hook(e);
       prEvents.hook(e);
     },
@@ -553,6 +570,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     sessions.killAll();
     terminals.closeAll();
     stopHooks();
+    limitResume.stop();
     void recorder
       .drain()
       .then(() => ssh?.stop())
@@ -667,6 +685,17 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
             unmerged,
           });
         };
+  const dictation = new Dictation({
+    transcribers: () => config()?.transcribers ?? [],
+    choice: () => store.current().dictation,
+    saveChoice: (choice) => store.patch({ dictation: choice }),
+    sessions,
+    recordPrompt: (tabId, text) => {
+      recordAction('dictation:prompt', [tabId, text]);
+    },
+    transcribe: (transcriber, audioPath) => whisperCli(transcriber, audioPath, defaultRunner),
+    log: appLogger,
+  });
   const notes = noteWindow({
     preload: join(import.meta.dirname, '../preload/index.cjs'),
     packaged: app.isPackaged,
@@ -708,6 +737,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     watchAllVaults();
   }
   registerIpc({
+    dictation,
     window: () => mainWindow,
     worktreeFor: (tabId) => sessions.get(tabId)?.worktreePath ?? null,
     project: projectByKey,
@@ -730,6 +760,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     openNoteWindow,
     reviewsDir,
     setActiveTab: (tabId) => {
+      if (activeTabId !== null && activeTabId !== tabId) {
+        status.left(activeTabId);
+      }
       activeTabId = tabId;
       autoSync.activate(tabId);
     },

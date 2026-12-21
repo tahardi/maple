@@ -24,6 +24,7 @@ describe('nextDot', () => {
     { name: 'prompt starts work', input: { type: 'prompt' }, want: 'working' },
     { name: 'permission waits', input: { type: 'permission' }, want: 'waiting' },
     { name: 'a background agent keeps working', input: { type: 'background' }, want: 'working' },
+    { name: 'a usage limit waits for the reset', input: { type: 'limit' }, want: 'limited' },
     {
       name: 'planner stop is idle',
       input: { type: 'stop', kind: 'planner', cardStatus: null, prs: [] },

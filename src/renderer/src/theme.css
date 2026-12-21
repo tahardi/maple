@@ -25,6 +25,7 @@
   --success: #57ab5a;
   --idle: #8b949e;
   --merged: #8957e5;
+  --limited: #f0883e;
   --diff-add-bg: rgba(87, 171, 90, 0.15);
   --diff-chg-bg: rgba(79, 163, 224, 0.15);
   --diff-del: #e5534b;

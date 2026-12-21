@@ -88,6 +88,10 @@
   background: var(--merged);
 }
 
+.dot[data-dot='limited'] {
+  background: var(--limited);
+}
+
 @keyframes pulse {
   0%,
   100% {

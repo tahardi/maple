@@ -8,6 +8,8 @@ const config: MapleConfig = {
   worktreesDir: '/home/dev/Documents/code/wts',
   notifications: true,
   backgroundWaitMinutes: 15,
+  limitRetryMinutes: 15,
+  limitGiveUpHours: 3,
   eventKeepDays: 365,
   eventMaxMegabytes: 200,
   stateBackups: 3,
@@ -19,6 +21,7 @@ const config: MapleConfig = {
   projects: [],
   actions: [],
   remote: null,
+  transcribers: [],
 };
 
 const ID = '0b8f8f7e-1c2d-4e5f-8a9b-0c1d2e3f4a5b';

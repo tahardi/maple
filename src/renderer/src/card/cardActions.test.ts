@@ -6,6 +6,8 @@ const config: MapleConfig = {
   worktreesDir: '/tmp/wts',
   notifications: false,
   backgroundWaitMinutes: 15,
+  limitRetryMinutes: 15,
+  limitGiveUpHours: 3,
   eventKeepDays: 365,
   eventMaxMegabytes: 200,
   stateBackups: 3,
@@ -20,6 +22,7 @@ const config: MapleConfig = {
     { label: 'Merge main', prompt: 'Run the "Sync with Main" steps from the /card skill for {key}.' },
   ],
   remote: null,
+  transcribers: [],
 };
 
 const pr: PrInfo = {
