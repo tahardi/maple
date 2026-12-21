@@ -24,6 +24,8 @@ export const CONFIG_VERSION = 1;
 export const configUpgrades: Readonly<Record<number, UpgradeStep>> = {};
 
 export const DEFAULT_WAIT_MINUTES = 10;
+export const DEFAULT_LIMIT_RETRY_MINUTES = 15;
+export const DEFAULT_LIMIT_GIVE_UP_HOURS = 3;
 export const DEFAULT_START_AT_ONCE = 4;
 export const DEFAULT_MAX_WORKING = 8;
 export const DEFAULT_MAX_LOAD_PER_CORE = 0.8;
@@ -64,6 +66,8 @@ const configSchema = z
     worktreesDir: z.string(),
     notifications: z.boolean().default(true),
     backgroundWaitMinutes: z.number().positive().default(DEFAULT_WAIT_MINUTES),
+    limitRetryMinutes: z.number().positive().default(DEFAULT_LIMIT_RETRY_MINUTES),
+    limitGiveUpHours: z.number().positive().default(DEFAULT_LIMIT_GIVE_UP_HOURS),
     eventKeepDays: z.number().int().positive().default(KEEP_DAYS),
     eventMaxMegabytes: z.number().positive().default(MAX_MEGABYTES),
     stateBackups: z.number().int().positive().default(STATE_BACKUPS),

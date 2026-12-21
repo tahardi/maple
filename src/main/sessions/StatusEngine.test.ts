@@ -705,6 +705,42 @@ describe('StatusEngine', () => {
     expect(prFor).not.toHaveBeenCalled();
   });
 
+  test.each([
+    ['rate_limit', 'limited'],
+    ['server_error', 'working'],
+  ])('a %s failure leaves the dot %s', (error, want) => {
+    // given
+    const { sessions, engine, emitted } = setup();
+    sessions.emit('spawn', 't1', true);
+    // when
+    engine.hook({ tabId: 't1', event: 'StopFailure', notificationType: null, error, errorDetails: null });
+    // then
+    expect(emitted.at(-1)?.dot).toBe(want);
+  });
+
+  test('a Stop after a usage limit keeps waiting for the reset', async () => {
+    // given
+    const { sessions, engine, emitted } = setup();
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'StopFailure', notificationType: null, error: 'rate_limit' });
+    // when
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    // then
+    expect(emitted.at(-1)?.dot).toBe('limited');
+  });
+
+  test('a prompt after a usage limit starts work again', () => {
+    // given
+    const { sessions, engine, emitted } = setup();
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'StopFailure', notificationType: null, error: 'rate_limit' });
+    // when
+    engine.hook({ tabId: 't1', event: 'UserPromptSubmit', notificationType: null });
+    // then
+    expect(emitted.at(-1)?.dot).toBe('working');
+  });
+
   test('a Stop with a background agent clears a permission wait', () => {
     // given
     const { sessions, engine, emitted, logger } = setup();
@@ -993,6 +1029,24 @@ describe('StatusEngine', () => {
     expect(listener.mock.calls).toEqual([
       [{ tabId: 't1', dot: 'idle', sessionAlive: false, exitCode: 2, resumeFailed: false, sync: null }, 'working'],
     ]);
+  });
+
+  test('an exit of a tab waiting for a usage reset marks it idle', () => {
+    // given
+    const { sessions, engine, emitted } = setup();
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'StopFailure', notificationType: null, error: 'rate_limit' });
+    // when
+    sessions.emit('exit', 't1', 0);
+    // then
+    expect(emitted.at(-1)).toEqual({
+      tabId: 't1',
+      dot: 'idle',
+      sessionAlive: false,
+      exitCode: 0,
+      resumeFailed: false,
+      sync: null,
+    });
   });
 
   test('an exit of a ready tab stays ready', async () => {

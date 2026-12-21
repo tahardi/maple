@@ -7,4 +7,5 @@ export const dotSchema = z.enum({
   ready: 'ready',
   idle: 'idle',
   merged: 'merged',
+  limited: 'limited',
 } satisfies { [D in Dot]: D });

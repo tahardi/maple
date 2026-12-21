@@ -8,6 +8,8 @@ const config: MapleConfig = {
   worktreesDir: '/home/dev/Documents/code/wts',
   notifications: true,
   backgroundWaitMinutes: 15,
+  limitRetryMinutes: 15,
+  limitGiveUpHours: 3,
   eventKeepDays: 365,
   eventMaxMegabytes: 200,
   stateBackups: 3,

@@ -169,6 +169,8 @@ describe('loadConfig', () => {
     { name: 'actions missing', config: withoutActions, check: { actions: validConfig.actions } },
     { name: 'notifications missing', config: withoutNotifications, check: { notifications: true } },
     { name: 'backgroundWaitMinutes missing', config: validConfig, check: { backgroundWaitMinutes: 10 } },
+    { name: 'limitRetryMinutes missing', config: validConfig, check: { limitRetryMinutes: 15 } },
+    { name: 'limitGiveUpHours missing', config: validConfig, check: { limitGiveUpHours: 3 } },
     { name: 'eventKeepDays missing', config: validConfig, check: { eventKeepDays: 365 } },
     { name: 'eventMaxMegabytes missing', config: validConfig, check: { eventMaxMegabytes: 200 } },
     { name: 'stateBackups missing', config: validConfig, check: { stateBackups: 3 } },
@@ -203,6 +205,16 @@ describe('loadConfig', () => {
       name: 'a backgroundWaitMinutes of zero',
       content: JSON.stringify({ ...validConfig, backgroundWaitMinutes: 0 }),
       error: /^reading config: backgroundWaitMinutes:/,
+    },
+    {
+      name: 'a limitRetryMinutes of zero',
+      content: JSON.stringify({ ...validConfig, limitRetryMinutes: 0 }),
+      error: /^reading config: limitRetryMinutes:/,
+    },
+    {
+      name: 'a limitGiveUpHours of zero',
+      content: JSON.stringify({ ...validConfig, limitGiveUpHours: 0 }),
+      error: /^reading config: limitGiveUpHours:/,
     },
     {
       name: 'an eventKeepDays of zero',

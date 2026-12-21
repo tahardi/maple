@@ -138,6 +138,8 @@ Maple reads `config.json` from `MAPLE_CONFIG_DIR` (default `~/.config/maple`). `
   "worktreesDir": "~/Documents/code/wts",
   "notifications": true,
   "backgroundWaitMinutes": 10,
+  "limitRetryMinutes": 15,
+  "limitGiveUpHours": 3,
   "eventKeepDays": 365,
   "eventMaxMegabytes": 200,
   "stateBackups": 3,
@@ -157,6 +159,8 @@ Maple reads `config.json` from `MAPLE_CONFIG_DIR` (default `~/.config/maple`). `
   ]
 }
 ```
+
+When a session stops on a usage limit, Maple types `continue` into it a minute after the reset time the limit message gives, waiting at least `limitRetryMinutes` (default 15) and at most 5 hours. When the message gives no reset time, Maple retries every `limitRetryMinutes` and gives up after `limitGiveUpHours` (default 3) of retries; the session keeps its orange dot until you prompt it.
 
 `eventKeepDays` and `eventMaxMegabytes` limit how much event history Maple keeps. On startup Maple deletes older days past these limits, and asks first if today's log would be deleted.
 

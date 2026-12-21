@@ -80,7 +80,7 @@ export class StatusEngine extends EventEmitter<Events> {
         const prev = tracked.status.dot;
         const resumeFailed =
           exitCode !== SSH_LOST_CODE && resumedAt !== null && Date.now() - resumedAt < RESUME_FAIL_MS;
-        const dot = prev === 'working' ? 'idle' : prev;
+        const dot = prev === 'working' || prev === 'limited' ? 'idle' : prev;
         tracked.status = { ...tracked.status, dot, sessionAlive: false, exitCode, resumeFailed };
         if (dot !== prev) {
           this.log.info('dot', 'changed', { tabId, from: prev, to: dot, input: 'exit' });
@@ -129,8 +129,11 @@ export class StatusEngine extends EventEmitter<Events> {
         tracked.asking = true;
       }
       this.apply(e.tabId, { type: 'permission' });
-    } else if (e.event === 'Stop') {
+    } else if (e.event === 'Stop' && this.tabs.get(e.tabId)?.status.dot !== 'limited') {
       this.stopped(e);
+    } else if (e.event === 'StopFailure' && e.error === 'rate_limit') {
+      this.bump(e.tabId);
+      this.apply(e.tabId, { type: 'limit' });
     }
   }
 

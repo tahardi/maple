@@ -15,6 +15,8 @@ import {
   DEFAULT_START_AT_ONCE,
   DEFAULT_START_GAP_SECONDS,
   DEFAULT_WAIT_MINUTES,
+  DEFAULT_LIMIT_RETRY_MINUTES,
+  DEFAULT_LIMIT_GIVE_UP_HOURS,
   loadConfig,
 } from '@main/app/config/config';
 import { followHookEvents } from '@main/sessions/hooks/hookEvents';
@@ -94,6 +96,7 @@ import { StartQueue } from '@main/sessions/StartQueue';
 import { VmLoad } from '@main/sessions/VmLoad';
 import { StatusEngine } from '@main/sessions/StatusEngine';
 import { AutoSync } from '@main/sessions/AutoSync';
+import { LimitResume } from '@main/sessions/limits/LimitResume';
 import { WorktreeCleanup } from '@main/git/worktreeCleanup/WorktreeCleanup';
 import { endTmux, writeTmuxConf } from '@main/sessions/tmux';
 import { projectsDir, transcriptOffset } from '@main/sessions/transcripts/transcripts';
@@ -511,6 +514,11 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     transcriptOffset: (id) => transcriptOffset(runner, id, projectsDir(home)),
     headSha: (worktree) => headSha(runner, worktree),
   });
+  const limitResume = new LimitResume({
+    sessions,
+    retryMs: () => (config()?.limitRetryMinutes ?? DEFAULT_LIMIT_RETRY_MINUTES) * 60_000,
+    giveUpMs: () => (config()?.limitGiveUpHours ?? DEFAULT_LIMIT_GIVE_UP_HOURS) * 60 * 60_000,
+  });
   const stopHooks = followHookEvents(
     runner,
     eventsFile,
@@ -518,6 +526,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     (tabId) => status.lookingUp(tabId),
     (e) => {
       status.hook(e);
+      limitResume.hook(e);
       recorder.hook(e);
       prEvents.hook(e);
     },
@@ -558,6 +567,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     sessions.killAll();
     terminals.closeAll();
     stopHooks();
+    limitResume.stop();
     void recorder
       .drain()
       .then(() => ssh?.stop())
