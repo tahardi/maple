@@ -147,6 +147,8 @@ Maple reads `config.json` from `MAPLE_CONFIG_DIR` (default `~/.config/maple`). `
 
 File > Settings… (Ctrl+,) edits the general, card-starting, storage, card button, dictation, and VM connection settings in a dialog. Save checks the values, keeps the old file as `config.json.bak`, and reloads. Any save that changes `remote`, `transcribers`, or `base` asks for your password first.
 
+File > Projects…, or Manage projects… at the end of the project menu, lists your projects and adds or removes one. Each change saves at once in the same way. Removing a project only takes it out of `projects`; its repo, worktrees, and Jira space stay. In a config with a `base`, the first change saves the full list there, and later changes to the base's projects no longer show.
+
 ```json
 {
   "version": 1,

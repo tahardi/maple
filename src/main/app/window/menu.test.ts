@@ -40,6 +40,7 @@ function actions(over: Partial<MenuActions> = {}): MenuActions {
   return {
     reloadConfig: () => Promise.resolve(),
     openSettings: vi.fn(),
+    openProjects: vi.fn(),
     setZoom: () => Promise.resolve(),
     reportBug: vi.fn(),
     showShortcuts: vi.fn(),
@@ -83,9 +84,20 @@ describe('setAppMenu', () => {
     // when
     item?.click?.({} as never, undefined, {});
     // then
-    expect(file.map(name)).toEqual(['Settings…', 'Reload config', undefined, 'quit']);
+    expect(file.map(name)).toEqual(['Settings…', 'Projects…', 'Reload config', undefined, 'quit']);
     expect(item?.accelerator).toBe('CommandOrControl+,');
     expect(openSettings).toHaveBeenCalledOnce();
+  });
+
+  test('File > Projects… opens the projects dialog', () => {
+    // given
+    const openProjects = vi.fn();
+    setAppMenu(actions({ openProjects }));
+    const item = submenu('File').find((entry) => entry.label === 'Projects…');
+    // when
+    item?.click?.({} as never, undefined, {});
+    // then
+    expect(openProjects).toHaveBeenCalledOnce();
   });
 
   test('Edit keeps the standard editing items and ends with Dictation', () => {

@@ -8,7 +8,7 @@ import type { FieldSpec } from './fields/fieldSpec';
 import { RecordFields } from './fields/RecordFields';
 import { MapleSections } from './sections/MapleSections';
 import { emptyField } from './sections/emptyField';
-import { isRecord } from './sections/records';
+import { vmFolderHint } from './sections/vmFolderHint';
 import { MAPLE_SECTIONS, SETTING_GROUPS } from './settingGroups';
 import { SettingsGroup } from './SettingsGroup';
 import { SettingsNav, type NavGroup } from './SettingsNav';
@@ -20,15 +20,13 @@ const NAV_GROUPS: readonly NavGroup[] = [
   { heading: 'Maple', titles: [...SETTING_GROUPS.map((group) => group.title), ...Object.values(MAPLE_SECTIONS)] },
 ];
 
-const VM_FOLDER_HINT = "This is a folder in the VM, but suggestions and Browse… show this computer's folders";
-
-function shownField(field: FieldSpec, inherited: Raw, hasVm: boolean): FieldSpec {
+function shownField(field: FieldSpec, inherited: Raw, folderHint: string | undefined): FieldSpec {
   const value = inherited[field.key];
   return {
     ...field,
     required: field.required === true && value === undefined,
     placeholder: typeof value === 'string' || typeof value === 'number' ? String(value) : field.placeholder,
-    hint: hasVm && field.key === 'worktreesDir' ? VM_FOLDER_HINT : field.hint,
+    hint: field.key === 'worktreesDir' ? folderHint : field.hint,
   };
 }
 
@@ -86,7 +84,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     );
   }
 
-  const hasVm = isRecord('remote' in draft ? draft.remote : inherited.remote);
+  const folderHint = vmFolderHint({ ...inherited, ...draft });
 
   return (
     <Dialog title="Settings" onClose={onClose} busy={saving}>
@@ -105,7 +103,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 <SettingsGroup key={group.title} title={group.title} about={group.about}>
                   <RecordFields
                     record={draft}
-                    fields={group.fields.map((field) => shownField(field, inherited, hasVm))}
+                    fields={group.fields.map((field) => shownField(field, inherited, folderHint))}
                     onChange={setDraft}
                   />
                 </SettingsGroup>

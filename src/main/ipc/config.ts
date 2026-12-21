@@ -21,6 +21,9 @@ export function registerConfig(deps: IpcDeps): void {
       openSettings: () => {
         emit(deps.window(), 'config', 'onSettingsRequested');
       },
+      openProjects: () => {
+        emit(deps.window(), 'config', 'onProjectsRequested');
+      },
       setZoom: deps.setZoom,
       reportBug: () => {
         emit(deps.window(), 'app', 'onReportRequested');

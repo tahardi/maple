@@ -9,6 +9,7 @@ import { shownPage } from './shell/tabs/shownPage';
 import { Notice } from './shell/blocks/Notice';
 import { QuitGuard } from './shell/QuitGuard';
 import { ReportLauncher } from './shell/ReportLauncher';
+import { ProjectsLauncher } from './shell/projects/ProjectsLauncher';
 import { SettingsLauncher } from './shell/settings/SettingsLauncher';
 import { ShortcutSheet } from './shell/shortcuts/ShortcutSheet';
 import { TabErrorBoundary } from './shell/TabErrorBoundary';
@@ -121,6 +122,7 @@ export function App() {
       <ShortcutSheet />
       <ReportLauncher />
       <SettingsLauncher />
+      <ProjectsLauncher />
     </div>
   );
 }
