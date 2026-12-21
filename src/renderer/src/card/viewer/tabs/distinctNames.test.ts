@@ -28,6 +28,16 @@ describe('distinctNames', () => {
       paths: ['README.md', 'docs/README.md'],
       want: ['README.md', 'README.md · docs'],
     },
+    {
+      name: 'adds only as much path as each of three needs',
+      paths: ['a/x/S.md', 'b/x/S.md', 'c/y/S.md'],
+      want: ['S.md · a/x', 'S.md · b/x', 'S.md · y'],
+    },
+    {
+      name: 'stops at the top when one folder path ends another',
+      paths: ['x/S.md', 'a/x/S.md'],
+      want: ['S.md · x', 'S.md · a/x'],
+    },
   ])('$name', ({ paths, want }) => {
     // when
     const got = distinctNames(paths);

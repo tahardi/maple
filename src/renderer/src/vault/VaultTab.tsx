@@ -440,7 +440,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
           />
         )}
       </div>
-      {quickOpen !== null && (
+      {quickOpen === 'files' && (
         <QuickOpen
           tabId={tab.id}
           files={vault.notes.map((note) => note.path)}

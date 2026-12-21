@@ -739,6 +739,101 @@ describe('VaultTab', () => {
     expect(await screen.findByRole('tab', { name: 'Spike.md' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  test.each([
+    { name: 'Ctrl+P does nothing while another tab is active', activeTabId: 'other', keys: '{Control>}p{/Control}' },
+    {
+      name: 'Ctrl+Shift+F does not open the note finder',
+      activeTabId: vaultTab.id,
+      keys: '{Control>}{Shift>}f{/Shift}{/Control}',
+    },
+  ])('$name', async ({ activeTabId, keys }) => {
+    // given
+    fakeVault();
+    useMaple.setState({ activeTabId });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    // when
+    await userEvent.keyboard(keys);
+    // then
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('Escape closes the note finder without opening a note', async () => {
+    // given
+    fakeVault();
+    useMaple.setState({ activeTabId: vaultTab.id });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    await userEvent.keyboard('{Control>}p{/Control}');
+    expect(screen.getByRole('dialog', { name: 'Quick open' })).toBeInTheDocument();
+    // when
+    await userEvent.keyboard('spike{Escape}');
+    // then
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+  });
+
+  test('shows no Recent list before any note is opened', async () => {
+    // given
+    fakeVault();
+    // when
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    // then
+    expect(await screen.findByText('Inbox.md')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Recent notes' })).not.toBeInTheDocument();
+  });
+
+  test('the button on a Recent row adds the note to the notes window without opening it', async () => {
+    // given
+    localStorage.setItem('maple.vault.recent', '["personal/Inbox.md"]');
+    const popOut = vi.fn(() => Promise.resolve());
+    fakeVault({ popOut });
+    render(<VaultTab tab={vaultTab} />);
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Inbox in personal in notes window' }));
+    // then
+    expect(popOut).toHaveBeenCalledWith('personal/Inbox.md');
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+  });
+
+  test('a trashed note leaves Recent', async () => {
+    // given
+    const { list } = fakeVault();
+    const trash = vi.fn(() => {
+      list.mockResolvedValue(listing([]));
+      return Promise.resolve();
+    });
+    fakeVault({ trash, list });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    await userEvent.click(await screen.findByText('Inbox.md'));
+    expect(screen.getByRole('region', { name: 'Recent notes' })).toBeInTheDocument();
+    // when
+    await userEvent.keyboard('{Delete}');
+    // then
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Recent notes' })).not.toBeInTheDocument();
+    });
+  });
+
+  test('a moved note stays in Recent under its new folder', async () => {
+    // given
+    const { list } = fakeVault();
+    const rename = vi.fn(() => {
+      list.mockResolvedValue(listing([{ path: 'personal/Projects/Inbox.md', modifiedAt: '2026-10-23T12:00:00.000Z' }]));
+      return Promise.resolve();
+    });
+    fakeVault({ rename, list });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    await userEvent.click(await screen.findByText('Inbox.md'));
+    // when
+    dragOnto('Inbox.md', row('Projects'));
+    // then
+    expect(await screen.findByRole('button', { name: 'Inbox in personal/Projects' })).toBeInTheDocument();
+  });
+
   test('Open in notes window shows why when it fails', async () => {
     // given
     const popOut = vi.fn(() => Promise.reject(new Error('reading vault: no vault named Inbox.md')));

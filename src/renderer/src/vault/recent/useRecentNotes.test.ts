@@ -60,4 +60,22 @@ describe('useRecentNotes', () => {
     // then
     expect(result.current.recent).toEqual(want);
   });
+
+  test('still lists an added note when saving fails', () => {
+    // given
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage is full');
+    });
+    const { result } = renderHook(() => useRecentNotes());
+
+    // when
+    act(() => {
+      result.current.add('a.md');
+    });
+
+    // then
+    expect(setItem).toHaveBeenCalled();
+    expect(result.current.recent).toEqual(['a.md']);
+    setItem.mockRestore();
+  });
 });
