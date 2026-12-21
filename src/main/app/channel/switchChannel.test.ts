@@ -178,6 +178,7 @@ describe('channelInfo', () => {
         built: '2026-12-19T10:00:00.000Z',
         switchable: available === 'switchable',
         reason,
+        host: desktop,
       });
       expect(check.mock.calls).toEqual(path === null ? [] : [[path]]);
     },

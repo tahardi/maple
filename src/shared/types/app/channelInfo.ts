@@ -7,4 +7,5 @@ export type ChannelInfo = {
   built: string;
   switchable: boolean;
   reason: string | null;
+  host: boolean;
 };

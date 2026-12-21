@@ -72,5 +72,6 @@ export async function channelInfo(deps: InfoDeps): Promise<ChannelInfo> {
     built: build.date,
     switchable: reason === null,
     reason,
+    host: deps.desktop,
   };
 }

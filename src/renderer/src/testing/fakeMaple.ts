@@ -18,6 +18,7 @@ export const RELEASE_CHANNEL: ChannelInfo = {
   built: '2026-12-19T10:00:00.000Z',
   switchable: true,
   reason: null,
+  host: true,
 };
 
 export const FAKE_CONFIG: Fetched<MapleConfig> = {

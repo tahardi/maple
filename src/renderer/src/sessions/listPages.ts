@@ -8,6 +8,7 @@ type ListPage = {
   closed: string;
   empty: string;
   start: string;
+  search: string;
 };
 
 export const LIST_PAGES: Record<ListKind, ListPage> = {
@@ -19,6 +20,7 @@ export const LIST_PAGES: Record<ListKind, ListPage> = {
     closed: 'Closed Vibes',
     empty: 'Pick a vibe or start a new one.',
     start: 'New vibe',
+    search: 'Search vibes',
   },
   general: {
     nav: 'General sessions',
@@ -28,5 +30,6 @@ export const LIST_PAGES: Record<ListKind, ListPage> = {
     closed: 'Closed Sessions',
     empty: 'Pick a session or start a new one.',
     start: 'New session',
+    search: 'Search sessions',
   },
 };
