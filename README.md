@@ -267,7 +267,7 @@ Maple runs Claude sessions with permissions skipped and holds a Jira token, so i
 - Open in Obsidian passes only Markdown notes inside the vault, with symlinks resolved.
 - CI runs with a read-only token, and every action is pinned to a commit that Dependabot keeps current. `main` needs a PR and passing checks, but no approval.
 - Known gaps: under the local-runner switch, Claude's Write and Edit tools are outside the Bash sandbox, and the hooks events file has no rate limit (XENA-187).
-- With `remote` set, Maple runs `xena status --json` on the desktop every 30 seconds and shows a red notice when Xena reports a cut network, a service that is down, an open alert, a failed guardrail run, or audit drift.
+- With `remote` set, Maple runs `xena status --json` on the desktop every 30 seconds and shows a red notice when Xena reports a cut network, a service that is down, an open alert, a failed guardrail run, or audit drift. The same check says when the VM is out of date, and a bar then offers Update VM, or gives the command when the VM needs a rebuild. Every 15 minutes Maple runs `xena version --json` and says when a newer Xena release is out.
 
 ## Live Tests
 

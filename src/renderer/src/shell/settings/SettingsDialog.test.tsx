@@ -1,7 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DEFAULT_ACTIONS } from '@shared/prompts/defaultActions';
 import type { AnchorholdSaved } from '@shared/types/config/anchorholdSaved';
+import type { XenaActionResult } from '@shared/types/xena/xenaActionResult';
+import type { XenaFile } from '@shared/types/xena/xenaFile';
+import type { XenaSettings } from '@shared/types/xena/xenaSettings';
+import { useMaple } from '../../store';
 import { fakeMaple } from '../../testing/fakeMaple';
 import { SettingsDialog } from './SettingsDialog';
 
@@ -23,6 +27,15 @@ const anchorholdRaw = {
 
 const remote = { host: '192.0.2.5', user: 'dev', keyPath: '~/.ssh/id', knownHostsPath: '~/kh', vaultSocket: null };
 
+const xenaSettings: XenaSettings = {
+  error: null,
+  files: {
+    audit: { exists: true, settings: { version: 1, vault: '/v', check_timeout_seconds: 120 }, error: null },
+    backup: { exists: false, settings: null, error: 'loading backup config: no such file' },
+    'github-app': { exists: true, settings: null, error: 'loading github app config: app_id is required' },
+  },
+};
+
 function setup(
   result: string | null = null,
   config: Record<string, unknown> = raw,
@@ -33,6 +46,13 @@ function setup(
   const saveAnchorhold = vi.fn<(next: Record<string, unknown>) => Promise<AnchorholdSaved>>(() =>
     Promise.resolve(saved),
   );
+  const saveXena = vi.fn<(file: XenaFile, next: Record<string, unknown>) => Promise<string | null>>(() =>
+    Promise.resolve(null),
+  );
+  const run = vi.fn<() => Promise<XenaActionResult>>(() =>
+    Promise.resolve({ error: null, output: ['vm already stopped'] }),
+  );
+  const check = vi.fn(() => Promise.resolve({ check: null, error: 'checking the Xena VM: vm is off' }));
   fakeMaple({
     config: {
       raw: vi.fn(() => Promise.resolve({ raw: config, error: null, inherited })),
@@ -40,10 +60,11 @@ function setup(
       anchorhold: vi.fn(() => Promise.resolve({ raw: anchorholdRaw, error: null })),
       saveAnchorhold,
     },
+    xena: { settings: vi.fn(() => Promise.resolve(xenaSettings)), saveSettings: saveXena, run, check },
   });
   const onClose = vi.fn();
   render(<SettingsDialog onClose={onClose} />);
-  return { save, saveAnchorhold, onClose };
+  return { save, saveAnchorhold, saveXena, run, check, onClose };
 }
 
 async function goTo(section: string) {
@@ -58,6 +79,13 @@ async function changeSearchLimit(to: string) {
   await userEvent.type(limit, to);
 }
 
+async function changeAuditTimeout(to: string) {
+  await goTo('Xena audit');
+  const timeout = screen.getByLabelText('Seconds each check may take');
+  await userEvent.clear(timeout);
+  await userEvent.type(timeout, to);
+}
+
 async function clearRemote() {
   for (const label of ['VM address', 'VM user', 'SSH key', 'Pinned host key file']) {
     await userEvent.clear(screen.getByLabelText(label));
@@ -68,6 +96,10 @@ const maxWorking = () => screen.getByLabelText('Most cards working at once');
 const saveButton = () => screen.getByRole('button', { name: 'Save and reload' });
 
 describe('SettingsDialog', () => {
+  beforeEach(() => {
+    useMaple.setState({ xenaStatus: null, xenaRunning: null });
+  });
+
   test('saves edited values and keeps keys it does not show', async () => {
     // given
     const { save, onClose } = setup();
@@ -567,5 +599,118 @@ describe('SettingsDialog', () => {
     await goTo('Anchorhold');
     // then
     expect(screen.getByText('reading Anchorhold settings: boom')).toBeInTheDocument();
+  });
+
+  test('saves only the Xena file that changed', async () => {
+    // given
+    const { save, saveXena, onClose } = setup();
+    await changeAuditTimeout('90');
+    // when
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    const want = { version: 1, vault: '/v', check_timeout_seconds: 90 };
+    expect(saveXena).toHaveBeenCalledExactlyOnceWith('audit', want);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  test('stops at the first Xena file that could not be saved and says what was', async () => {
+    // given
+    const { saveXena, saveAnchorhold, onClose } = setup();
+    saveXena.mockResolvedValueOnce(null).mockResolvedValueOnce('saving Xena backup settings: mount is not absolute');
+    await changeAuditTimeout('90');
+    await goTo('Xena backup');
+    await userEvent.type(screen.getByLabelText('Backup drive folder'), 'b');
+    await changeSearchLimit('3');
+    // when
+    await userEvent.click(saveButton());
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Xena audit's settings are saved, but Xena backup's are not: saving Xena backup settings: mount is not absolute",
+    );
+    expect(saveAnchorhold).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(saveButton());
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(saveXena.mock.calls.map(([file]) => file)).toEqual(['audit', 'backup', 'backup']);
+  });
+
+  test('offers to create a missing Xena file and shows why another could not be read', async () => {
+    // given
+    setup();
+    // when
+    await goTo('Xena backup');
+    // then
+    expect(screen.getByText('No settings file yet. Saving creates it.')).toBeInTheDocument();
+    await goTo('Xena GitHub App');
+    expect(screen.getByRole('alert')).toHaveTextContent('app_id is required');
+    expect(screen.getByText('Asks for YubiKey touches')).toBeInTheDocument();
+    expect(screen.queryByLabelText('App ID')).not.toBeInTheDocument();
+  });
+
+  test('runs a VM command and shows its output', async () => {
+    // given
+    const { run, check } = setup();
+    await goTo('Xena VM');
+    expect(await screen.findByText('checking the Xena VM: vm is off')).toBeInTheDocument();
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    // then
+    expect(run).toHaveBeenCalledExactlyOnceWith('stop');
+    expect(await screen.findByText('vm already stopped')).toBeInTheDocument();
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: 'Send Maple settings to the VM' })).not.toBeInTheDocument();
+  });
+
+  test('keeps a running VM command busy and blocks the others when its section is reopened', async () => {
+    // given
+    const { run } = setup();
+    let finish: (result: XenaActionResult) => void = () => undefined;
+    run.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await goTo('Xena VM');
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    // when
+    await goTo('General');
+    await goTo('Xena VM');
+    // then
+    expect(screen.getByRole('button', { name: 'Starting; touch your YubiKey…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled();
+    finish({ error: 'running xena vm start: no touch', output: [] });
+    expect(await screen.findByRole('alert')).toHaveTextContent('running xena vm start: no touch');
+  });
+
+  test('shows the versions in the VM as the status changes', async () => {
+    // given
+    setup();
+    await goTo('Xena VM');
+    expect(screen.getByText(/unknown until the next update/)).toBeInTheDocument();
+    // when
+    const vmVersions = { xena: 'v0.5.64', dotclaude: 'a699dcb1234', claudeCode: '2.1.346' };
+    act(() => {
+      useMaple.setState({ xenaStatus: { red: false, reasons: [], checkedAt: '', vmVersions } });
+    });
+    // then
+    expect(screen.getByText(/Xena v0.5.64, dotclaude a699dcb, Claude Code 2.1.346/)).toBeInTheDocument();
+  });
+
+  test('hides the Xena sections when Xena is not installed', async () => {
+    // given
+    fakeMaple({
+      xena: { settings: vi.fn(() => Promise.resolve({ files: {}, error: 'reading Xena settings: missing' })) },
+    });
+    render(<SettingsDialog onClose={vi.fn()} />);
+    // when
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
+    await act(() => Promise.resolve());
+    // then
+    expect(within(nav).queryByRole('button', { name: 'Xena VM' })).not.toBeInTheDocument();
   });
 });

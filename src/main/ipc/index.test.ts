@@ -199,6 +199,9 @@ describe('registerIpc', () => {
     { channel: 'pr:diffLines', args: [1] },
     { channel: 'reviews:drafts', args: [1] },
     { channel: 'app:setNotifications', args: ['yes'] },
+    { channel: 'xena:run', args: ['rebuild'] },
+    { channel: 'xena:saveSettings', args: ['vm', {}] },
+    { channel: 'xena:saveSettings', args: ['audit', []] },
   ])('$channel rejects invalid arguments $args', async ({ channel, args }) => {
     // given
     registerIpc(deps);

@@ -24,8 +24,10 @@ Maple is one Electron app that drives Claude sessions running in tmux on the Xen
   over REST by one client, `src/main/jira/JiraClient.ts`. `anchorhold` runs as a desktop child process
   with a timeout (`src/main/vault/anchorhold/`): `anchorhold status --json` lists the vaults, and
   `anchorhold search --json` finds notes for the Vaults page's search. The Settings dialog reads and saves
-  Anchorhold's settings with `anchorhold config show --json` and `anchorhold config set`. `src/shared/` holds types
-  and pure helpers both sides import.
+  Anchorhold's settings with `anchorhold config show --json` and `anchorhold config set`. `xena` also runs as a desktop
+  child process with a timeout (`src/main/xena/`): the Settings dialog reads and saves Xena's four settings files with
+  `xena config show --json` and `xena config set`, and updates, starts, stops, and checks the VM with `xena vm`.
+  `src/shared/` holds types and pure helpers both sides import.
 
 ```mermaid
 flowchart LR
@@ -259,6 +261,8 @@ user switches away while it is still `queued`.
   The vault watch (`src/main/vault/vaultWatcher.ts`) serves the `vault` IPC area and sends `vault.onChanged`.
 - **Review drafts** (`src/main/review/drafts/pollReviewDrafts.ts`): every 5 s, one command over the runner lists the
   review drafts dir. A change sends `reviews:changed`, and the card tab re-reads its review drafts.
+- **Xena release check** (`src/renderer/src/shell/xena/XenaUpdateBar.tsx`): at launch and every 15 minutes, because
+  the lookup asks GitHub.
 - **Renderer refreshes**, each every 60 s: the sprint board (`src/renderer/src/home/useSprint.ts`), the backlog
   (`src/renderer/src/home/backlog/useBacklog.ts`), and the active card tab's card, PR, changes, and cost
   (`src/renderer/src/card/useCardData.ts`).
