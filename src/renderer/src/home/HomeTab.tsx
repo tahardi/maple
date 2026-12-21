@@ -12,9 +12,11 @@ import { PlannerPane } from './PlannerPane';
 import { readyToStart } from '@renderer/home/startQueue/readyToStart';
 import { StartQueue } from '@renderer/home/startQueue/StartQueue';
 import { useBacklog } from '@renderer/home/backlog/useBacklog';
+import { useBacklogFilter } from '@renderer/home/backlog/useBacklogFilter';
 import { AssigneeFilter } from '@renderer/home/assignee/AssigneeFilter';
 import { useAssigneeFilter } from '@renderer/home/assignee/useAssigneeFilter';
 import { useMe } from '@renderer/home/assignee/useMe';
+import { useHomeView, type HomeView } from './useHomeView';
 import { useSprint } from './useSprint';
 import { useStartQueue } from '@renderer/home/startQueue/useStartQueue';
 import { errorText } from '@shared/errors/errorText';
@@ -24,6 +26,11 @@ import { splitSize } from '@renderer/shell/split/splitSize';
 import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
 
 type Props = { projectKey: string };
+
+const VIEWS: readonly { view: HomeView; label: string }[] = [
+  { view: 'board', label: 'Board' },
+  { view: 'backlog', label: 'Backlog' },
+];
 
 function staleMessage(fetchedAt: string | null): string {
   if (fetchedAt === null) {
@@ -49,7 +56,7 @@ export function HomeTab({ projectKey }: Props) {
   const queue = useStartQueue();
   const activate = useMaple((s) => s.activate);
   const home = useRef<HTMLDivElement>(null);
-  const main = useRef<HTMLDivElement>(null);
+  const { view, show } = useHomeView(projectKey);
   const planner = useColumnDrag(home, {
     storageKey: 'maple.split.homePlanner',
     initial: 40,
@@ -57,14 +64,6 @@ export function HomeTab({ projectKey }: Props) {
     max: 70,
     toSize: (rect, p) =>
       splitSize(rect, { x: p.clientX, y: p.clientY }, { axis: 'x', edge: 'end', unit: '%', min: 20, max: 70 }),
-  });
-  const backlogDrag = useColumnDrag(main, {
-    storageKey: 'maple.split.homeBacklog',
-    initial: 40,
-    min: 10,
-    max: 80,
-    toSize: (rect, p) =>
-      splitSize(rect, { x: p.clientX, y: p.clientY }, { axis: 'y', edge: 'end', unit: '%', min: 10, max: 80 }),
   });
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -76,7 +75,10 @@ export function HomeTab({ projectKey }: Props) {
   const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(new Set());
   const [batch, setBatch] = useState<'start' | 'accept' | 'acceptAndStart' | 'add' | null>(null);
   const backlogCards = backlog?.data?.flatMap((g) => g.cards) ?? [];
-  const adding = backlogCards.map((c) => c.key).filter((key) => backlogPicked.includes(key));
+  const backlogFilter = useBacklogFilter([...(sprint?.data?.cards ?? []), ...backlogCards]);
+  const adding = backlogCards
+    .filter((c) => view === 'backlog' && backlogFilter.isShown(c) && backlogPicked.includes(c.key))
+    .map((c) => c.key);
   const backlogToDo = backlogCards.filter((c) => c.status === 'To Do');
   const accepting = backlogToDo.filter((c) => suggested.includes(c.key));
   const toAccept = accepting.map((c) => c.key);
@@ -236,17 +238,42 @@ export function HomeTab({ projectKey }: Props) {
 
   return (
     <div ref={home} className={styles.home} data-testid="home">
-      <div ref={main} className={styles.main} data-testid="board-area" onPointerDown={closeDetail}>
+      <div className={styles.main} data-testid="board-area" onPointerDown={closeDetail}>
+        <div role="group" aria-label="View" className={styles.views}>
+          {VIEWS.map((v) => (
+            <button
+              key={v.view}
+              aria-pressed={view === v.view}
+              onClick={() => {
+                show(v.view);
+              }}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
         {sprint === null && (
           <p role="status" className={styles.empty}>
             Loading sprint…
           </p>
         )}
         {sprint && sprint.error !== null && <Notice tone="warning">{staleMessage(sprint.fetchedAt)}</Notice>}
-        {sprint?.data ? (
+        {view === 'backlog' && backlog?.data && (
+          <Backlog
+            sprint={activeSprint}
+            groups={backlog.data}
+            filter={backlogFilter}
+            highlighted={toAccept}
+            queued={queuedKeys}
+            picked={adding}
+            onSelect={select}
+            onToggle={activeSprint ? toggleBacklog : undefined}
+          />
+        )}
+        {view === 'board' && activeSprint && (
           <Board
             projectKey={projectKey}
-            sprint={{ ...sprint.data, cards: [...assignee.shown] }}
+            sprint={{ ...activeSprint, cards: [...assignee.shown] }}
             me={me}
             selected={new Set(selected)}
             onSelect={select}
@@ -260,19 +287,9 @@ export function HomeTab({ projectKey }: Props) {
             status={<StartQueue queue={queue} titles={titles} />}
             filter={<AssigneeFilter pick={assignee.pick} options={assignee.options} onPick={assignee.setPick} />}
           />
-        ) : (
-          sprint?.error === null && <p className={styles.empty}>No active sprint</p>
         )}
-        {backlog?.data && (
-          <Backlog
-            groups={backlog.data}
-            highlighted={toAccept}
-            queued={queuedKeys}
-            picked={adding}
-            onSelect={select}
-            onToggle={activeSprint ? toggleBacklog : undefined}
-            drag={backlogDrag}
-          />
+        {view === 'board' && sprint?.data === null && sprint.error === null && (
+          <p className={styles.empty}>No active sprint</p>
         )}
         {card && (
           <CardDetail

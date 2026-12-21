@@ -59,8 +59,23 @@ const BLOCKED_BACKLOG = [
   },
 ];
 
+async function showBoard() {
+  await userEvent.click(within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name: 'Board' }));
+}
+
+async function showBacklog() {
+  await userEvent.click(within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name: 'Backlog' }));
+  return screen.findByRole('region', { name: 'Backlog' });
+}
+
+async function showEveryStatus() {
+  for (const status of ['In Progress', 'In Review', 'Done']) {
+    await userEvent.click(screen.getByRole('checkbox', { name: status }));
+  }
+}
+
 async function openBacklogCard(key: string) {
-  await userEvent.click(await screen.findByText('Backlog (2)'));
+  await showBacklog();
   await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${key}`) }));
 }
 
@@ -155,19 +170,25 @@ describe('HomeTab', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  test('shows the backlog under the board', async () => {
+  test('Board and Backlog swap the whole view', async () => {
     // given
-    const groups = [{ epic: { key: 'DIG-2', summary: 'Search', color: 'purple' }, cards: [card('DIG-50', 'To Do')] }];
-    fakeMaple({
-      jira: {
-        sprint: () => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }),
-        backlog: () => Promise.resolve({ data: groups, error: null, fetchedAt: null }),
-      },
-    });
+    acceptSetup();
+    await screen.findByRole('region', { name: 'To Do' });
+    expect(screen.queryByRole('region', { name: 'Backlog' })).not.toBeInTheDocument();
     // when
-    render(<HomeTab projectKey="DIG" />);
+    await showBacklog();
     // then
-    expect(await screen.findByText('Backlog (1)')).toBeInTheDocument();
+    const views = within(screen.getByRole('group', { name: 'View' }));
+    expect(views.getByRole('button', { pressed: true })).toHaveTextContent('Backlog');
+    expect(screen.queryByRole('region', { name: 'To Do' })).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Epics' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: SPRINT.name })).toBeInTheDocument();
+    // when
+    await showBoard();
+    // then
+    expect(views.getByRole('button', { pressed: true })).toHaveTextContent('Board');
+    expect(screen.getByRole('region', { name: 'To Do' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Epics' })).not.toBeInTheDocument();
   });
 
   test('uses the saved planner width', async () => {
@@ -178,18 +199,6 @@ describe('HomeTab', () => {
     render(<HomeTab projectKey="DIG" />);
     // then
     expect(await screen.findByTestId('planner')).toHaveStyle({ width: '55%' });
-  });
-
-  test('uses the saved backlog height', async () => {
-    // given
-    fakeMaple({
-      jira: { backlog: () => Promise.resolve({ data: BACKLOG, error: null, fetchedAt: null }) },
-    });
-    localStorage.setItem('maple.split.homeBacklog', '25');
-    // when
-    render(<HomeTab projectKey="DIG" />);
-    // then
-    expect((await screen.findByText('Backlog (2)')).parentElement).toHaveStyle({ maxHeight: '25%' });
   });
 
   test('shows a resize handle between the board and the planner', async () => {
@@ -241,7 +250,7 @@ describe('HomeTab', () => {
     await waitFor(() => {
       expect(backlog).toHaveBeenCalled();
     });
-    expect(screen.queryByText(/^Backlog/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Backlog \(/)).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -649,7 +658,8 @@ describe('HomeTab', () => {
   test('Escape with the Accept confirm open closes only the confirm', async () => {
     // given
     const { emit } = acceptSetup();
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
+    await showEveryStatus();
     await userEvent.click(screen.getByRole('button', { name: /^DIG-44/ }));
     emit(['DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
@@ -1071,7 +1081,8 @@ describe('HomeTab', () => {
     // given
     const { emit } = acceptSetup();
     await screen.findByTestId('claude-pane');
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
+    await showEveryStatus();
     // when
     emit(['DIG-41', 'DIG-50', 'DIG-51', 'DIG-99']);
     // then
@@ -1085,7 +1096,7 @@ describe('HomeTab', () => {
     // given
     const { emit, moveToSprint, sprint, backlog } = acceptSetup();
     await screen.findByTestId('claude-pane');
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
     emit(['DIG-41', 'DIG-50', 'DIG-99']);
     await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('DIG-50 Summary of DIG-50');
@@ -1118,7 +1129,7 @@ describe('HomeTab', () => {
     const startCard = vi.fn(() => Promise.resolve(null));
     const { emit } = acceptSetup({ moveToSprint }, startCard);
     await screen.findByTestId('claude-pane');
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
     emit(['DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: label }));
     // when
@@ -1140,7 +1151,7 @@ describe('HomeTab', () => {
     // given
     const { emit, moveToSprint } = acceptSetup();
     await screen.findByTestId('claude-pane');
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
     emit(['DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
     // when
@@ -1164,7 +1175,7 @@ describe('HomeTab', () => {
     );
     const { emit } = acceptSetup({ moveToSprint }, startCard);
     await screen.findByTestId('claude-pane');
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
     emit(['DIG-41', 'DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: 'Accept 1 and start all' }));
     // when
@@ -1190,7 +1201,7 @@ describe('HomeTab', () => {
     );
     const { emit, startCard } = acceptSetup({ moveToSprint });
     await screen.findByTestId('claude-pane');
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
     emit(['DIG-41', 'DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: 'Accept 1 and start all' }));
     // when
@@ -1204,7 +1215,7 @@ describe('HomeTab', () => {
     // given
     const { emit } = acceptSetup();
     await screen.findByTestId('claude-pane');
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
     emit(['DIG-50']);
     expect(await screen.findByRole('button', { name: 'Accept 1' })).toBeInTheDocument();
     // when
@@ -1220,7 +1231,8 @@ describe('HomeTab', () => {
     const backlog = vi.fn(() => Promise.resolve({ data: loads.shift() ?? null, error: null, fetchedAt: null }));
     const { emit } = acceptSetup({ backlog });
     await screen.findByTestId('claude-pane');
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
+    await showEveryStatus();
     emit(['DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
     // when
@@ -1236,7 +1248,7 @@ describe('HomeTab', () => {
       sprint: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),
     });
     await screen.findByText('No active sprint');
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
     emit(['DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
     // when
@@ -1251,7 +1263,7 @@ describe('HomeTab', () => {
     const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: Jira returned 400')));
     const { emit } = acceptSetup({ moveToSprint });
     await screen.findByTestId('claude-pane');
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
     emit(['DIG-41', 'DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
     await userEvent.click(screen.getByRole('button', { name: 'Move to sprint' }));
@@ -1269,7 +1281,7 @@ describe('HomeTab', () => {
       backlog: () => Promise.resolve({ data: groups, error: null, fetchedAt: null }),
     });
     await screen.findByTestId('claude-pane');
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
     emit(['DIG-52', 'DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: 'Accept 2' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('DIG-50 Summary of DIG-50; DIG-52 Summary of DIG-52');
@@ -1283,7 +1295,8 @@ describe('HomeTab', () => {
     // given
     const { moveToSprint, sprint, backlog } = acceptSetup();
     await screen.findByTestId('claude-pane');
-    await userEvent.click(await screen.findByText('Backlog (2)'));
+    await showBacklog();
+    await showEveryStatus();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-51' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
     const sprintLoads = sprint.mock.calls.length;
@@ -1308,8 +1321,8 @@ describe('HomeTab', () => {
     const startCard = vi.fn<Window['maple']['tabs']['startCard']>(() => Promise.resolve(null));
     const { moveToSprint } = acceptSetup({}, startCard);
     await screen.findByTestId('claude-pane');
-    await userEvent.click(await screen.findByText('Backlog (2)'));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-41' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select DIG-41' }));
+    await showBacklog();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Add 1 to sprint' }));
@@ -1319,9 +1332,10 @@ describe('HomeTab', () => {
     });
     expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50']);
     expect(startCard).not.toHaveBeenCalled();
-    expect(screen.getByRole('checkbox', { name: 'Select DIG-41' })).toBeChecked();
     // when
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
+    await showBoard();
+    expect(screen.getByRole('checkbox', { name: 'Select DIG-41' })).toBeChecked();
     moveToSprint.mockClear();
     await userEvent.click(screen.getByRole('button', { name: 'Start 1 selected' }));
     // then
@@ -1332,12 +1346,45 @@ describe('HomeTab', () => {
     expect(moveToSprint).not.toHaveBeenCalled();
   });
 
+  test('Add moves only the ticked backlog cards on screen', async () => {
+    // given
+    const { moveToSprint } = acceptSetup();
+    await showBacklog();
+    await showEveryStatus();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-51' }));
+    expect(screen.getByRole('button', { name: 'Add 2 to sprint' })).toBeInTheDocument();
+    // when
+    await userEvent.click(screen.getByRole('checkbox', { name: 'In Progress' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 to sprint' }));
+    // then
+    expect(moveToSprint).toHaveBeenCalledTimes(1);
+    expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50']);
+  });
+
+  test('the board offers no Add for backlog ticks, and Backlog keeps them and its filters', async () => {
+    // given
+    acceptSetup();
+    await showBacklog();
+    await showEveryStatus();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-51' }));
+    // when
+    await showBoard();
+    // then
+    expect(screen.queryByRole('button', { name: /^Add \d+ to sprint$/ })).not.toBeInTheDocument();
+    // when
+    await showBacklog();
+    // then
+    expect(screen.getByRole('checkbox', { name: 'Select DIG-51' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Add 1 to sprint' })).toBeInTheDocument();
+  });
+
   test('a failed Add keeps the backlog ticks and shows the error under the planner', async () => {
     // given
     const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: boom')));
     acceptSetup({ moveToSprint });
     await screen.findByTestId('claude-pane');
-    await userEvent.click(await screen.findByText('Backlog (2)'));
+    await showBacklog();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Add 1 to sprint' }));
@@ -1352,7 +1399,7 @@ describe('HomeTab', () => {
     const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: assigning DIG-50: boom')));
     const { sprint, backlog } = acceptSetup({ moveToSprint });
     await screen.findByTestId('claude-pane');
-    await userEvent.click(await screen.findByText('Backlog (2)'));
+    await showBacklog();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
     const sprintLoads = sprint.mock.calls.length;
     const backlogLoads = backlog.mock.calls.length;
@@ -1389,7 +1436,7 @@ describe('HomeTab', () => {
     const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: assigning DIG-50: boom')));
     const { emit, sprint, backlog, startCard } = acceptSetup({ moveToSprint });
     await screen.findByTestId('claude-pane');
-    await screen.findByText('Backlog (2)');
+    await showBacklog();
     await open(emit);
     const sprintLoads = sprint.mock.calls.length;
     const backlogLoads = backlog.mock.calls.length;
@@ -1408,15 +1455,16 @@ describe('HomeTab', () => {
     // given
     acceptSetup();
     await screen.findByTestId('claude-pane');
-    await userEvent.click(await screen.findByText('Backlog (2)'));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-41' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select DIG-41' }));
+    await showBacklog();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     // then
-    expect(screen.getByRole('checkbox', { name: 'Select DIG-41' })).not.toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Select DIG-50' })).not.toBeChecked();
     expect(screen.queryByRole('button', { name: /^Add \d+ to sprint$/ })).not.toBeInTheDocument();
+    await showBoard();
+    expect(screen.getByRole('checkbox', { name: 'Select DIG-41' })).not.toBeChecked();
   });
 
   test('backlog rows have no checkboxes with no active sprint', async () => {
@@ -1424,9 +1472,9 @@ describe('HomeTab', () => {
     acceptSetup({ sprint: () => Promise.resolve({ data: null, error: null, fetchedAt: null }) });
     await screen.findByText('No active sprint');
     // when
-    await userEvent.click(await screen.findByText('Backlog (2)'));
+    await showBacklog();
     // then
-    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    expect(screen.queryAllByRole('checkbox', { name: /^Select/ })).toEqual([]);
   });
 
   test('clicking a backlog card opens the panel with its description', async () => {
@@ -1628,7 +1676,7 @@ describe('HomeTab', () => {
       },
     });
     render(<HomeTab projectKey="DIG" />);
-    await screen.findByText('Backlog (2)');
+    await screen.findByRole('button', { name: /^DIG-41/ });
     const pill = await within(screen.getByRole('banner')).findByRole('button', { name: /^3 queued/ });
     // when
     await userEvent.click(pill);

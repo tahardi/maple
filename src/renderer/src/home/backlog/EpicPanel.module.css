@@ -1,0 +1,29 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  width: 220px;
+  overflow-y: auto;
+  padding: var(--space-3);
+  border-right: 1px solid var(--divider);
+}
+
+.title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-md);
+}
+
+.item {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  text-align: left;
+}
+
+.count {
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}

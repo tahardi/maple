@@ -1,6 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { card, SPRINT } from '../testing/sprintFixture';
+import { useMaple } from '../store';
+import { fakeMaple } from '../testing/fakeMaple';
 import { Board } from './Board';
 
 const START = {
@@ -16,6 +18,8 @@ const START = {
 describe('Board', () => {
   beforeEach(() => {
     localStorage.clear();
+    useMaple.setState(useMaple.getInitialState(), true);
+    fakeMaple();
   });
 
   test.each([
@@ -33,6 +37,49 @@ describe('Board', () => {
       .filter((b) => b.dataset.key !== undefined);
     // then
     expect(tiles.map((t) => t.dataset.key)).toEqual(keys);
+  });
+
+  test.each([
+    {
+      name: 'In Progress puts cards whose session needs you first',
+      column: 'In Progress' as const,
+      want: ['DIG-62', 'DIG-60', 'DIG-61'],
+    },
+    { name: 'In Review keeps sprint order', column: 'In Review' as const, want: ['DIG-60', 'DIG-61', 'DIG-62'] },
+  ])('$name', ({ column, want }) => {
+    // given
+    const sprint = {
+      ...SPRINT,
+      cards: [card('DIG-60', column), card('DIG-61', column), card('DIG-62', column)],
+    };
+    const tab = (id: string, cardKey: string) => ({
+      id,
+      projectKey: 'DIG',
+      kind: 'card' as const,
+      cardKey,
+      sessionId: `s-${id}`,
+      worktreePath: null,
+      worktreePaths: [],
+    });
+    const status = (tabId: string, dot: 'waiting' | 'working') => ({
+      tabId,
+      dot,
+      sessionAlive: true,
+      exitCode: null,
+      resumeFailed: false,
+      sync: null,
+    });
+    useMaple.setState({
+      tabs: [tab('t1', 'DIG-60'), tab('t2', 'DIG-62')],
+      statuses: { t1: status('t1', 'working'), t2: status('t2', 'waiting') },
+    });
+    // when
+    render(
+      <Board projectKey="DIG" sprint={sprint} selected={new Set()} onSelect={vi.fn()} onToggle={vi.fn()} {...START} />,
+    );
+    // then
+    const tiles = within(screen.getByRole('region', { name: column })).getAllByRole('button');
+    expect(tiles.map((t) => t.dataset.key)).toEqual(want);
   });
 
   test('every column header shows its card count', () => {

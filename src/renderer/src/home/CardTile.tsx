@@ -2,6 +2,7 @@ import type { Card } from '@shared/types/jira/card';
 import { EpicLozenge } from './EpicLozenge';
 import { Badge } from '@renderer/shell/blocks/Badge';
 import { Button } from '@renderer/shell/blocks/Button';
+import { usePrBadge } from '@renderer/home/prBadge/usePrBadge';
 import { QueueControls } from '@renderer/home/startQueue/QueueControls';
 import { DOT_LABELS } from '@shared/status/dots';
 import { useMaple } from '@renderer/store';
@@ -21,6 +22,7 @@ type Props = {
 export function CardTile({ card, selected, onSelect, onToggle, onStart, starting, queued }: Props) {
   const tabId = useMaple((s) => s.tabs.find((t) => t.kind === 'card' && t.cardKey === card.key)?.id ?? null);
   const dot = useMaple((s) => (tabId !== null && Object.hasOwn(s.statuses, tabId) ? s.statuses[tabId].dot : null));
+  const pr = usePrBadge(card.status === 'In Review' ? tabId : null);
   const place = queued.indexOf(card.key);
   const blockers = card.blockedBy.filter((b) => b.status !== 'Done').map((b) => b.key);
 
@@ -43,6 +45,7 @@ export function CardTile({ card, selected, onSelect, onToggle, onStart, starting
         {card.epic && <EpicLozenge epic={card.epic} />}
         {card.points !== null && <span>{`${String(card.points)} pts`}</span>}
         <span>{card.assignee?.name ?? 'Unassigned'}</span>
+        {pr && <Badge tone={pr.tone}>{pr.text}</Badge>}
         {card.labels.map((label) => (
           <Badge key={label}>{label}</Badge>
         ))}
