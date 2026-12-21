@@ -325,8 +325,9 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 - **Listed session**: a Beta or general session. Each open one has its own tab and tmux session; its page shows the
   list and the picked session's Claude pane. A listed tab is never a card tab, a kept tab, part of `state.json`, or in
   the start queue.
-- **Planner**: a project's Claude session in its `plannerDir`, shown in the Home tab's planner pane, for planning and
-  suggesting batches of cards to start. It is a tab of kind `planner`.
+- **Planner**: a project's Claude session in its `plannerDir`, shown in the Home tab's planner pane. It sorts the
+  open cards against the project's direction into start now, keep, rework, and drop. When it
+  stops, Maple reads its answer from the session's transcript, not the screen. It is a tab of kind `planner`.
 - **PR poller**: the one place PR data comes from; see Pollers.
 - **Project**: one entry in `config.json`, tied to a Jira project key, a `plannerDir`, and GitHub repos.
 - **`ready`** (Ready for review): the card is In Review with at least one open PR, and no open PR has failed checks.

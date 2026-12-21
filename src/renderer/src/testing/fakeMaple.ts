@@ -115,6 +115,7 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       people: vi.fn(() => Promise.resolve({ data: [], error: null, fetchedAt: null })),
       me: vi.fn(() => Promise.resolve(null)),
       moveToSprint: vi.fn(() => Promise.resolve()),
+      deleteCards: vi.fn(() => Promise.resolve()),
       report: vi.fn(() => Promise.reject(new Error('filing report: not faked'))),
       ...overrides.jira,
     },
@@ -180,6 +181,7 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       backlog: vi.fn(() => Promise.resolve('')),
       onData: vi.fn(unsubscribe),
       onBatch: vi.fn(unsubscribe),
+      onTriage: vi.fn(unsubscribe),
       ...overrides.session,
     },
     terminal: {

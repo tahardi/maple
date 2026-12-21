@@ -98,6 +98,20 @@ export function registerJira(deps: IpcDeps, logger: Logger = appLogger): void {
         }
       }),
   );
+  handle('jira', 'deleteCards', z.tuple([z.array(cardKeyArg).min(1).max(50)]), (keys) =>
+    logFailure(logger, 'jira', { operation: 'jira:deleteCards' }, async () => {
+      const { caches, client, error } = await ready;
+      if (!client) {
+        throw new Error(error);
+      }
+      try {
+        await client.deleteCards(keys);
+      } finally {
+        caches.sprint.clear();
+        caches.backlog.clear();
+      }
+    }),
+  );
   handle('jira', 'report', z.tuple([reportArg]), (report) =>
     logFailure(logger, 'jira', { operation: 'jira:report', kind: report.kind }, async (): Promise<Filed> => {
       try {

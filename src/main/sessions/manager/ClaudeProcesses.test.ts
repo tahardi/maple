@@ -551,20 +551,6 @@ describe('ClaudeProcesses', () => {
     expect(processes.backlog('t1')).toBe('a'.repeat(100_000) + 'b'.repeat(100_000));
   });
 
-  test('planner output split across chunks emits batch once', () => {
-    // given
-    const { processes, ptys } = setup();
-    processes.launch(tab('planner'), { resume: false, prompt: null });
-    const batch = vi.fn();
-    processes.on('batch', batch);
-    // when
-    ptys[0].emitData('\x1b[32mMAPLE-BATCH: DI');
-    ptys[0].emitData('G-1, DIG-2\x1b[0m\r\n');
-    // then
-    expect(batch).toHaveBeenCalledTimes(1);
-    expect(batch).toHaveBeenCalledWith('DIG', ['DIG-1', 'DIG-2']);
-  });
-
   test('exit of a replaced pty emits nothing', () => {
     // given
     const { processes, ptys } = setup();

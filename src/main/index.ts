@@ -529,6 +529,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     (tabId) => status.lookingUp(tabId),
     (e) => {
       status.hook(e);
+      sessions.hook(e);
       limitResume.hook(e);
       recorder.hook(e);
       prEvents.hook(e);

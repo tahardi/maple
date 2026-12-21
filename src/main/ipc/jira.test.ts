@@ -417,6 +417,62 @@ describe('registerJira', () => {
     expect(JSON.stringify(logger.warn.mock.calls)).not.toContain(TOKEN);
   });
 
+  test('deleteCards deletes the cards and clears the sprint and backlog caches', async () => {
+    // given
+    const routes = jiraFetch(() => 200);
+    const fetchFn = vi.fn<typeof fetch>((input, init) =>
+      init?.method === 'DELETE' ? Promise.resolve(new Response(null, { status: 204 })) : routes(input, init),
+    );
+    registerJira(withJira(fetchFn), logger);
+    const readBoth = async () => {
+      await sprintHandler()({} as IpcMainInvokeEvent, 'HALO');
+      await handler('jira:backlog')({} as IpcMainInvokeEvent, 'HALO');
+    };
+    const pathOf = (input: string | URL | Request) =>
+      new URL(input instanceof Request ? input.url : input.toString()).pathname;
+    await readBoth();
+    // when
+    await handler('jira:deleteCards')({} as IpcMainInvokeEvent, ['HALO-20', 'HALO-21']);
+    // then
+    const deleted = fetchFn.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => pathOf(url));
+    expect(deleted).toEqual(['/rest/api/3/issue/HALO-20', '/rest/api/3/issue/HALO-21']);
+    fetchFn.mockClear();
+    await readBoth();
+    expect(fetchFn.mock.calls.filter(([url]) => pathOf(url).endsWith('/search/jql'))).toHaveLength(2);
+  });
+
+  test('a deleteCards that fails partway still clears both caches', async () => {
+    // given
+    const routes = jiraFetch(() => 200);
+    const pathOf = (input: string | URL | Request) =>
+      new URL(input instanceof Request ? input.url : input.toString()).pathname;
+    const fetchFn = vi.fn<typeof fetch>((input, init) =>
+      init?.method === 'DELETE'
+        ? Promise.resolve(new Response(null, { status: pathOf(input).endsWith('HALO-21') ? 403 : 204 }))
+        : routes(input, init),
+    );
+    registerJira(withJira(fetchFn), logger);
+    await sprintHandler()({} as IpcMainInvokeEvent, 'HALO');
+    await handler('jira:backlog')({} as IpcMainInvokeEvent, 'HALO');
+    // when
+    const got = handler('jira:deleteCards')({} as IpcMainInvokeEvent, ['HALO-20', 'HALO-21']);
+    // then
+    await expect(got).rejects.toThrow('deleting HALO-21: Jira returned 403');
+    fetchFn.mockClear();
+    await sprintHandler()({} as IpcMainInvokeEvent, 'HALO');
+    await handler('jira:backlog')({} as IpcMainInvokeEvent, 'HALO');
+    expect(fetchFn.mock.calls.filter(([url]) => pathOf(url).endsWith('/search/jql'))).toHaveLength(2);
+  });
+
+  test('deleteCards refuses an empty list', async () => {
+    // given
+    registerJira(withoutCreds(), logger);
+    // when
+    const got = Promise.resolve().then(() => handler('jira:deleteCards')({} as IpcMainInvokeEvent, []));
+    // then
+    await expect(got).rejects.toThrow('handling jira:deleteCards: arguments are invalid');
+  });
+
   test('logs a failed move at warn', async () => {
     // given
     registerJira(withJira(vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 400 })))), logger);

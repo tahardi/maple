@@ -162,6 +162,17 @@ describe('ClaudePane', () => {
     vi.unstubAllGlobals();
   });
 
+  test('shows the given bar in the top bar', () => {
+    // given
+    fakeMaple();
+    const actions = [{ label: 'Sync', onClick: vi.fn() }];
+    // when
+    render(<ClaudePane tabId="t1" actions={actions} bar={<button>Plan</button>} />);
+    // then
+    const top = screen.getByRole('button', { name: 'Sync' }).parentElement;
+    expect(top).toContainElement(screen.getByRole('button', { name: 'Plan' }));
+  });
+
   test('each new focus request puts the cursor in the terminal, and none does not', async () => {
     // given
     fakeMaple();
