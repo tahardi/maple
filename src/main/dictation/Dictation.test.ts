@@ -18,7 +18,7 @@ function setup(over: Partial<DictationDeps> = {}, start: DictationChoice = { tra
       choice = next;
       return Promise.resolve();
     }),
-    sessions: { sendPrompt: vi.fn(), write: vi.fn() },
+    sessions: { isAlive: vi.fn(() => true), sendPrompt: vi.fn(), write: vi.fn() },
     recordPrompt: vi.fn(),
     transcribe: vi.fn(() => Promise.resolve(' hello there\n')),
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -128,6 +128,29 @@ describe('Dictation', () => {
     expect(deps.sessions[unused]).not.toHaveBeenCalled();
     expect(deps.recordPrompt).toHaveBeenCalledWith('tab-1', 'hello there');
   });
+
+  test.each([{ autoSend: true }, { autoSend: false }])(
+    'dictate with autoSend $autoSend fails when the session ended before the text was ready',
+    async ({ autoSend }) => {
+      // given
+      const sessions = { isAlive: vi.fn(() => false), sendPrompt: vi.fn(), write: vi.fn() };
+      const { deps, dictation } = setup({ sessions }, { transcriber: 'Tiny', autoSend });
+      // when
+      const result = dictation.dictate('tab-1', audio);
+      // then
+      await expect(result).rejects.toThrow('sending dictation: the session has ended');
+      expect(sessions.isAlive).toHaveBeenCalledWith('tab-1');
+      expect(sessions.sendPrompt).not.toHaveBeenCalled();
+      expect(sessions.write).not.toHaveBeenCalled();
+      expect(deps.recordPrompt).not.toHaveBeenCalled();
+      expect(deps.log.warn).toHaveBeenCalledWith('session', 'failed', {
+        operation: 'dictate',
+        tabId: 'tab-1',
+        transcriber: 'Tiny',
+        error: 'sending dictation: the session has ended',
+      });
+    },
+  );
 
   test('dictate keeps the recording private and logs only the length', async () => {
     // given

@@ -13,7 +13,7 @@ export type DictationDeps = {
   transcribers: () => TranscriberConfig[];
   choice: () => DictationChoice;
   saveChoice: (choice: DictationChoice) => Promise<void>;
-  sessions: Pick<SessionManager, 'sendPrompt' | 'write'>;
+  sessions: Pick<SessionManager, 'isAlive' | 'sendPrompt' | 'write'>;
   recordPrompt: (tabId: string, text: string) => void;
   transcribe: (transcriber: TranscriberConfig, audioPath: string) => Promise<string>;
   log: Logger;
@@ -50,7 +50,13 @@ export class Dictation {
       throw new Error('transcribing: no transcribers are set up in config');
     }
     const fields = { operation: 'dictate', tabId, transcriber: transcriber.name };
-    const text = await logFailure(this.deps.log, 'session', fields, () => this.transcribe(transcriber, audio));
+    const text = await logFailure(this.deps.log, 'session', fields, async () => {
+      const heard = await this.transcribe(transcriber, audio);
+      if (heard !== '' && !this.deps.sessions.isAlive(tabId)) {
+        throw new Error('sending dictation: the session has ended');
+      }
+      return heard;
+    });
     this.deps.log.info('session', 'dictation transcribed', {
       tabId,
       transcriber: transcriber.name,
