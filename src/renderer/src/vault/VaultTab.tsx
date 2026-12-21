@@ -20,12 +20,16 @@ import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
 import { NameBox } from './NameBox';
 import { NoteMenu } from './NoteMenu';
 import { PopOutButton } from './PopOutButton';
+import { folderPaths } from './path/folderPaths';
 import { inFolder } from './path/inFolder';
 import { movedPath } from './path/movedPath';
 import { parentOf } from './path/parentOf';
 import type { VaultMove } from './path/vaultMove';
 import { RecentNotes } from './recent/RecentNotes';
 import { useRecentNotes } from './recent/useRecentNotes';
+import { useVaultSearch } from './search/useVaultSearch';
+import { VaultSearch } from './search/VaultSearch';
+import { TargetFolder } from './target/TargetFolder';
 import styles from './VaultTab.module.css';
 
 export function VaultTab({ tab }: { tab: TabState }) {
@@ -48,6 +52,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const [quickOpen, setQuickOpen] = useState(false);
   const active = useMaple((s) => s.activeTabId === tab.id);
   const recent = useRecentNotes();
+  const search = useVaultSearch();
   const openFinder = useCallback((mode: QuickOpenMode) => {
     if (mode === 'files') {
       setQuickOpen(true);
@@ -73,7 +78,8 @@ export function VaultTab({ tab }: { tab: TabState }) {
   });
 
   const badges = vaultBadges(vault.vaults);
-  const target = folder === '' ? (vault.vaults.find((v) => v.save)?.name ?? null) : folder;
+  const saveVault = vault.vaults.find((v) => v.save)?.name ?? null;
+  const target = folder === '' ? saveVault : folder;
 
   const openNote = (path: string) => {
     recent.add(path);
@@ -154,6 +160,13 @@ export function VaultTab({ tab }: { tab: TabState }) {
     }
     setNaming(null);
     setRenaming(path);
+    search.clear();
+  };
+
+  const startNaming = (kind: 'note' | 'folder') => {
+    setRenaming(null);
+    setNaming(kind);
+    search.clear();
   };
 
   const follow = ({ from, to }: VaultMove) => {
@@ -315,35 +328,6 @@ export function VaultTab({ tab }: { tab: TabState }) {
         tabIndex={-1}
         onKeyDown={onTreeKey}
       >
-        <div className={styles.heading}>
-          <div className={styles.actions}>
-            <Button
-              label="+ Note"
-              onClick={() => {
-                setRenaming(null);
-                setNaming('note');
-              }}
-            />
-            <Button
-              label="+ Folder"
-              onClick={() => {
-                setRenaming(null);
-                setNaming('folder');
-              }}
-            />
-          </div>
-        </div>
-        <div className={styles.target}>
-          <span>{target === null ? 'Pick a vault folder for new items' : `New items go in ${target}`}</span>
-          {folder !== '' && (
-            <Button
-              label="Use default vault"
-              onClick={() => {
-                setFolder('');
-              }}
-            />
-          )}
-        </div>
         {(error ?? vault.error) !== null && (
           <Notice
             tone="danger"
@@ -358,64 +342,92 @@ export function VaultTab({ tab }: { tab: TabState }) {
             {error ?? vault.error}
           </Notice>
         )}
-        <RecentNotes
-          paths={recent.recent.filter((path) => vault.notes.some((note) => note.path === path))}
-          selected={activeNote}
-          onOpen={selectNote}
-          onPopOut={popOut}
-        />
-        <FileTree
-          nodes={buildTree(
-            [
-              ...vault.vaults.map((v) => `${v.name}/`),
-              ...vault.notes.map((note) => note.path),
-              ...madeFolders.map((f) => `${f}/`),
-            ],
-            [],
-            false,
-          )}
-          selected={activeNote}
-          onSelect={selectNote}
-          onSelectFolder={setFolder}
-          folderBadges={badges}
-          onFileMenu={(path, x, y) => {
-            setMenu({ path, x, y });
-          }}
-          nameBox={nameBox}
-          renaming={
-            renaming === null
-              ? undefined
-              : {
-                  path: renaming,
-                  box: (
-                    <NameBox
-                      label={`New name for ${renaming}`}
-                      placeholder="Note name"
-                      initial={renaming.slice(renaming.lastIndexOf('/') + 1).replace(/\.md$/, '')}
-                      busy={busy}
-                      onSubmit={(name) => {
-                        rename(renaming, name);
-                      }}
-                      onCancel={() => {
-                        setRenaming(null);
-                      }}
-                    />
-                  ),
-                }
-          }
-          targetFolder={target ?? ''}
-          drag={drag}
-          collapsedByDefault
-          roomy
-          fileExtra={(path, name) => (
-            <PopOutButton
-              name={name.replace(/\.md$/, '')}
+        <VaultSearch search={search} selected={activeNote} onOpen={selectNote} onPopOut={popOut}>
+          <RecentNotes
+            paths={recent.recent.filter((path) => vault.notes.some((note) => note.path === path))}
+            selected={activeNote}
+            onOpen={selectNote}
+            onPopOut={popOut}
+          />
+          <FileTree
+            nodes={buildTree(
+              [
+                ...vault.vaults.map((v) => `${v.name}/`),
+                ...vault.notes.map((note) => note.path),
+                ...madeFolders.map((f) => `${f}/`),
+              ],
+              [],
+              false,
+            )}
+            selected={activeNote}
+            onSelect={selectNote}
+            onSelectFolder={setFolder}
+            folderBadges={badges}
+            onFileMenu={(path, x, y) => {
+              setMenu({ path, x, y });
+            }}
+            nameBox={nameBox}
+            renaming={
+              renaming === null
+                ? undefined
+                : {
+                    path: renaming,
+                    box: (
+                      <NameBox
+                        label={`New name for ${renaming}`}
+                        placeholder="Note name"
+                        initial={renaming.slice(renaming.lastIndexOf('/') + 1).replace(/\.md$/, '')}
+                        busy={busy}
+                        onSubmit={(name) => {
+                          rename(renaming, name);
+                        }}
+                        onCancel={() => {
+                          setRenaming(null);
+                        }}
+                      />
+                    ),
+                  }
+            }
+            targetFolder={target ?? ''}
+            drag={drag}
+            collapsedByDefault
+            roomy
+            fileExtra={(path, name) => (
+              <PopOutButton
+                name={name.replace(/\.md$/, '')}
+                onClick={() => {
+                  popOut(path);
+                }}
+              />
+            )}
+          />
+        </VaultSearch>
+        <div className={styles.footer} data-testid="vault-footer">
+          <div className={styles.actions}>
+            <Button
+              label="+ Note"
               onClick={() => {
-                popOut(path);
+                startNaming('note');
               }}
             />
-          )}
-        />
+            <Button
+              label="+ Folder"
+              onClick={() => {
+                startNaming('folder');
+              }}
+            />
+          </div>
+          <TargetFolder
+            tabId={tab.id}
+            target={target}
+            saveVault={saveVault}
+            folders={folderPaths(
+              [...vault.vaults.map((v) => v.name), ...madeFolders],
+              vault.notes.map((note) => note.path),
+            )}
+            onPick={setFolder}
+          />
+        </div>
         {menu !== null && (
           <NoteMenu
             x={menu.x}

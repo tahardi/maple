@@ -13,6 +13,7 @@ import type { Vaults } from '@main/vault/anchorhold/vaults';
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
 const {
+  anchorholdSearch,
   currentVaults,
   handle,
   listNotes,
@@ -31,6 +32,7 @@ const {
   openExternal,
 } = vi.hoisted(() => {
   return {
+    anchorholdSearch: vi.fn(),
     currentVaults: vi.fn(),
     renameNote: vi.fn(),
     renameFolder: vi.fn(),
@@ -66,6 +68,7 @@ vi.mock('@main/vault/vault', () => ({
 vi.mock('@main/vault/vaultWrites', () => ({ vaultWrites }));
 vi.mock('@main/vault/snapshots', () => ({ readSnapshot }));
 vi.mock('@main/vault/anchorhold/vaultCatalog', () => ({ currentVaults }));
+vi.mock('@main/vault/anchorhold/anchorholdSearch', () => ({ anchorholdSearch }));
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
@@ -214,6 +217,27 @@ describe('registerVault', () => {
     // then
     expect(got).toBe('# A\n');
     expect(readNote).toHaveBeenCalledWith('/v/infra', 'Projects/a.md');
+  });
+
+  test('vault:search returns what anchorhold finds for the trimmed query', async () => {
+    // given
+    const hits = [{ path: 'personal/a.md', title: 'A', heading: '', snippet: 'a' }];
+    anchorholdSearch.mockResolvedValue(hits);
+    const invoke = register();
+    // when
+    const got = await invoke('vault:search', '  spike ');
+    // then
+    expect(got).toEqual(hits);
+    expect(anchorholdSearch).toHaveBeenCalledWith('spike');
+  });
+
+  test('vault:search rejects a blank query', () => {
+    // given
+    const invoke = register();
+    // when
+    const search = () => invoke('vault:search', '   ');
+    // then
+    expect(search).toThrow('handling vault:search: arguments are invalid');
   });
 
   test('vault:written lists the notes the tab session wrote', async () => {
