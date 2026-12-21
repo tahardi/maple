@@ -7,6 +7,7 @@ class FakeRecorder {
   static readonly all: FakeRecorder[] = [];
   static startError: Error | null = null;
   static bytes = [1, 2, 3];
+  static slowStop = false;
   ondataavailable: ((e: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
   mimeType = 'audio/webm';
@@ -24,6 +25,12 @@ class FakeRecorder {
   }
 
   stop(): void {
+    if (!FakeRecorder.slowStop) {
+      this.finish();
+    }
+  }
+
+  finish(): void {
     this.ondataavailable?.({ data: new Blob([new Uint8Array(FakeRecorder.bytes)]) });
     this.onstop?.();
   }
@@ -32,20 +39,33 @@ class FakeRecorder {
 const stopTrack = vi.fn();
 const stream = { getTracks: () => [{ stop: stopTrack }] };
 
-type Overrides = { getUserMedia?: () => Promise<unknown>; dictate?: () => Promise<string>; strict?: boolean };
+type Into = ((text: string) => void) | null;
 
-function setup({ getUserMedia, dictate, strict = false }: Overrides = {}) {
+type Overrides = {
+  getUserMedia?: () => Promise<unknown>;
+  dictate?: () => Promise<string>;
+  transcribe?: () => Promise<string>;
+  into?: Into;
+  strict?: boolean;
+};
+
+function setup({ getUserMedia, dictate, transcribe, into = null, strict = false }: Overrides = {}) {
   const fakeDictate = vi.fn(dictate ?? (() => Promise.resolve('hello')));
   const fakeGetUserMedia = vi.fn(getUserMedia ?? (() => Promise.resolve(stream)));
-  fakeMaple({ dictation: { dictate: fakeDictate } });
+  const fakeTranscribe = vi.fn(transcribe ?? (() => Promise.resolve('plan the vault')));
+  fakeMaple({ dictation: { dictate: fakeDictate, transcribe: fakeTranscribe } });
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
     value: { getUserMedia: fakeGetUserMedia },
   });
   vi.stubGlobal('MediaRecorder', FakeRecorder);
-  const hook = renderHook(() => useDictation('tab-1'), strict ? { wrapper: StrictMode } : {});
+  const hook = renderHook((props: { into: Into }) => useDictation('tab-1', props.into), {
+    initialProps: { into },
+    ...(strict ? { wrapper: StrictMode } : {}),
+  });
   return {
     dictate: fakeDictate,
+    transcribe: fakeTranscribe,
     getUserMedia: fakeGetUserMedia,
     hook,
     press: (name: 'toggle' | 'cancel' | 'dismiss') => {
@@ -81,6 +101,7 @@ describe('useDictation', () => {
     FakeRecorder.all.length = 0;
     FakeRecorder.startError = null;
     FakeRecorder.bytes = [1, 2, 3];
+    FakeRecorder.slowStop = false;
   });
 
   afterEach(() => {
@@ -113,6 +134,113 @@ describe('useDictation', () => {
     expect(dictate).toHaveBeenCalledWith('tab-1', new Uint8Array([1, 2, 3]));
     expect(stopTrack).toHaveBeenCalledTimes(1);
     expect(hook.result.current.notice).toBeNull();
+  });
+
+  test('with a text target the words go to it instead of the session', async () => {
+    // given
+    const into = vi.fn();
+    const { dictate, transcribe, press, reach } = setup({ into });
+    press('toggle');
+    await reach('listening');
+    // when
+    press('toggle');
+    // then
+    await reach('idle');
+    expect(into).toHaveBeenCalledWith('plan the vault');
+    expect(transcribe).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]));
+    expect(dictate).not.toHaveBeenCalled();
+  });
+
+  test('a new text target while listening gets the words without a second recording', async () => {
+    // given
+    const into = vi.fn();
+    const { getUserMedia, hook, press, reach } = setup({ into: vi.fn() });
+    press('toggle');
+    await reach('listening');
+    // when
+    hook.rerender({ into });
+    press('toggle');
+    // then
+    await reach('idle');
+    expect(into).toHaveBeenCalledWith('plan the vault');
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
+  test('closing the text target while listening throws the recording away', async () => {
+    // given
+    const { dictate, transcribe, hook, press, reach } = setup({ into: vi.fn() });
+    press('toggle');
+    await reach('listening');
+    // when
+    hook.rerender({ into: null });
+    // then
+    await reach('idle');
+    expect(stopTrack).toHaveBeenCalledTimes(1);
+    expect(transcribe).not.toHaveBeenCalled();
+    expect(dictate).not.toHaveBeenCalled();
+  });
+
+  test('closing the text target before the recorder finishes never sends the words to the session', async () => {
+    // given
+    FakeRecorder.slowStop = true;
+    const { dictate, hook, press, reach } = setup({ into: vi.fn() });
+    press('toggle');
+    await reach('listening');
+    press('toggle');
+    hook.rerender({ into: null });
+    // when
+    act(() => {
+      FakeRecorder.all[0]?.finish();
+    });
+    // then
+    await reach('idle');
+    expect(dictate).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { name: 'closed', reopen: false },
+    { name: 'closed and another one opened', reopen: true },
+  ])('words transcribed after the text target $name are dropped', async ({ reopen }) => {
+    // given
+    let finish: (text: string) => void = () => undefined;
+    const into = vi.fn();
+    const next = vi.fn();
+    const { transcribe, hook, press, reach } = setup({
+      into,
+      transcribe: () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    });
+    press('toggle');
+    await reach('listening');
+    press('toggle');
+    await waitFor(() => {
+      expect(transcribe).toHaveBeenCalledTimes(1);
+    });
+    hook.rerender({ into: null });
+    hook.rerender({ into: reopen ? next : null });
+    // when
+    finish('too late');
+    // then
+    await reach('idle');
+    expect(into).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  test('a recorder that stops by itself still gives its words to the text target', async () => {
+    // given
+    const into = vi.fn();
+    const { press, reach } = setup({ into });
+    press('toggle');
+    await reach('listening');
+    // when
+    act(() => {
+      FakeRecorder.all[0]?.finish();
+    });
+    // then
+    await reach('idle');
+    expect(into).toHaveBeenCalledWith('plan the vault');
   });
 
   test('cancel stops listening without transcribing', async () => {

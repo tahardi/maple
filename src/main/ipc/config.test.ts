@@ -10,6 +10,7 @@ import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import type { AnchorholdSaved } from '@shared/types/config/anchorholdSaved';
 import type { ExecInput } from '@main/util/execInput';
 import type { RawConfig } from '@shared/types/config/rawConfig';
+import { authorizeChange } from '@main/app/config/authorizeChange';
 import { appLogger } from '@main/app/log/log';
 import { registerConfig } from './config';
 import type { Dictation } from '@main/dictation/Dictation';
@@ -33,13 +34,13 @@ const {
   runAnchorhold,
 } = vi.hoisted(() => ({
   reloadVaults: vi.fn<() => Promise<unknown>>(),
-  saveAnchorholdSettings: vi.fn<() => Promise<AnchorholdSaved>>(),
+  saveAnchorholdSettings: vi.fn<(next: unknown, authorize: unknown) => Promise<AnchorholdSaved>>(),
   runAnchorhold: vi.fn<ExecInput>(),
   pathChoices: vi.fn<(text: string) => Promise<string[]>>(),
   pickPath: vi.fn<(window: BrowserWindow | null, kind: string, start: string) => Promise<string | null>>(),
   handle: vi.fn<(channel: string, handler: Handler) => void>(),
   loadConfig: vi.fn(),
-  saveConfig: vi.fn<() => Promise<string | null>>(),
+  saveConfig: vi.fn<(raw: unknown, authorize: unknown) => Promise<string | null>>(),
   shownConfig: vi.fn<(choice: boolean | null) => Promise<RawConfig>>(),
   setAppMenu: vi.fn<(actions: MenuActions) => void>(),
 }));
@@ -369,6 +370,16 @@ describe('registerConfig save', () => {
     expect(sendToWindow).toHaveBeenCalledWith('config:changed', second);
   });
 
+  test('config:save asks for the password and then a touch', async () => {
+    // given
+    saveConfig.mockResolvedValue(null);
+    registerConfig(deps());
+    // when
+    await handler('config:save')(event, { transcribers: [] });
+    // then
+    expect(saveConfig).toHaveBeenCalledExactlyOnceWith({ transcribers: [] }, authorizeChange);
+  });
+
   test('a refused save changes nothing', async () => {
     // given
     saveConfig.mockResolvedValue('saving config: maxWorking: too small');
@@ -518,6 +529,16 @@ describe('registerConfig anchorhold', () => {
       expect(given.vaultsChanged).toHaveBeenCalledTimes(2);
     });
     expect(warn.mock.calls).toEqual(warned);
+  });
+
+  test('config:saveAnchorhold asks for the password and then a touch', async () => {
+    // given
+    saveAnchorholdSettings.mockClear().mockResolvedValue({ error: null, reindex: false });
+    registerConfig(deps());
+    // when
+    await handler('config:saveAnchorhold')(event, { vaults: [] });
+    // then
+    expect(saveAnchorholdSettings).toHaveBeenCalledExactlyOnceWith({ vaults: [] }, authorizeChange);
   });
 
   test('a refused saveAnchorhold refreshes nothing', async () => {

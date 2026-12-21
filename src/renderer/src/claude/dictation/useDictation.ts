@@ -14,7 +14,7 @@ export type Dictation = {
   dismiss: () => void;
 };
 
-type Recording = { recorder: MediaRecorder | null };
+type Recording = { recorder: MediaRecorder | null; box?: number | null };
 
 function release(stream: MediaStream | null): void {
   stream?.getTracks().forEach((track) => {
@@ -22,25 +22,33 @@ function release(stream: MediaStream | null): void {
   });
 }
 
-export function useDictation(tabId: string): Dictation {
+export function useDictation(tabId: string, into: ((text: string) => void) | null = null): Dictation {
   const [phase, setPhase] = useState<DictationPhase>('idle');
   const [notice, setNotice] = useState<DictationNotice | null>(null);
   const phaseRef = useRef<DictationPhase>('idle');
   const current = useRef<Recording | null>(null);
+  const intoRef = useRef(into);
+  const closedBoxes = useRef(0);
 
   const go = useCallback((next: DictationPhase) => {
     phaseRef.current = next;
     setPhase(next);
   }, []);
 
+  const openBox = useCallback(() => (intoRef.current === null ? null : closedBoxes.current), []);
+
   const transcribe = useCallback(
-    async (blob: Blob) => {
+    async (blob: Blob, box: number | null) => {
       go('transcribing');
+      const api = window.maple.dictation;
       try {
         const audio = new Uint8Array(await blob.arrayBuffer());
-        const text = audio.byteLength === 0 ? '' : await window.maple.dictation.dictate(tabId, audio);
+        const send = () => (box === null ? api.dictate(tabId, audio) : api.transcribe(audio));
+        const text = audio.byteLength === 0 ? '' : await send();
         if (text === '') {
           setNotice({ tone: 'info', text: 'Heard no speech' });
+        } else if (box !== null && box === openBox()) {
+          intoRef.current?.(text);
         }
       } catch (err) {
         setNotice({ tone: 'danger', text: errorText(err) });
@@ -48,7 +56,7 @@ export function useDictation(tabId: string): Dictation {
         go('idle');
       }
     },
-    [tabId, go],
+    [tabId, go, openBox],
   );
 
   const start = useCallback(async () => {
@@ -72,7 +80,8 @@ export function useDictation(tabId: string): Dictation {
         release(recorder.stream);
         if (current.current === recording) {
           current.current = null;
-          void transcribe(new Blob(chunks, { type: recorder.mimeType }));
+          const box = recording.box === undefined ? openBox() : recording.box;
+          void transcribe(new Blob(chunks, { type: recorder.mimeType }), box);
         }
       };
       recorder.start();
@@ -86,7 +95,7 @@ export function useDictation(tabId: string): Dictation {
         setNotice({ tone: 'danger', text: `opening the microphone: ${errorText(err)}` });
       }
     }
-  }, [go, transcribe]);
+  }, [go, transcribe, openBox]);
 
   const discard = useCallback(() => {
     const recorder = current.current?.recorder;
@@ -106,13 +115,25 @@ export function useDictation(tabId: string): Dictation {
       void start();
     } else if (phaseRef.current === 'listening') {
       go('transcribing');
-      current.current?.recorder?.stop();
+      if (current.current !== null) {
+        current.current.box = openBox();
+        current.current.recorder?.stop();
+      }
     }
-  }, [start, go]);
+  }, [start, go, openBox]);
 
   const dismiss = useCallback(() => {
     setNotice(null);
   }, []);
+
+  useEffect(() => {
+    const closed = intoRef.current !== null && into === null;
+    intoRef.current = into;
+    if (closed) {
+      closedBoxes.current += 1;
+      cancel();
+    }
+  }, [into, cancel]);
 
   useEffect(() => discard, [discard]);
 

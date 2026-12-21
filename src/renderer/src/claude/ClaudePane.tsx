@@ -28,9 +28,10 @@ type ClaudePaneProps = {
   approve?: ReactNode;
   bar?: ReactNode;
   focusRequest?: number;
+  dictateInto?: ((text: string) => void) | null;
 };
 
-export function ClaudePane({ tabId, actions, approve, bar, focusRequest = 0 }: ClaudePaneProps) {
+export function ClaudePane({ tabId, actions, approve, bar, focusRequest = 0, dictateInto = null }: ClaudePaneProps) {
   const host = useRef<HTMLDivElement>(null);
   const status = useMaple((s): TabStatus | undefined => s.statuses[tabId]);
   const [wheelLines, setWheelLines] = useWheelLines();
@@ -61,9 +62,9 @@ export function ClaudePane({ tabId, actions, approve, bar, focusRequest = 0 }: C
     }
   }, [focusRequest, focusTerminal]);
   const settings = useDictationSettings();
-  const dictation = useDictation(tabId);
+  const dictation = useDictation(tabId, dictateInto);
   const ended = status?.sessionAlive === false;
-  useDictationKeys(host, dictation, settings?.transcriber != null && !ended);
+  useDictationKeys(host, dictation, settings?.transcriber != null && (!ended || dictateInto !== null));
   useCancelWhenHidden(host, dictation.cancel);
   const thenFocus = (act: () => void) => () => {
     act();
@@ -75,12 +76,27 @@ export function ClaudePane({ tabId, actions, approve, bar, focusRequest = 0 }: C
       <ActionBar actions={actions}>
         {bar}
         {approve}
-        {settings !== null && (
+        {settings !== null && dictateInto === null && (
           <DictateButton
             dictation={{ ...dictation, toggle: thenFocus(dictation.toggle), cancel: thenFocus(dictation.cancel) }}
             settings={settings}
             ended={ended}
           />
+        )}
+        {settings !== null && dictateInto !== null && (
+          <span
+            className={styles.dictate}
+            onMouseDown={(e) => {
+              e.preventDefault();
+            }}
+          >
+            <DictateButton
+              dictation={dictation}
+              settings={{ ...settings, autoSend: false }}
+              ended={false}
+              cancelLabel="Cancel dictation"
+            />
+          </span>
         )}
         <ScrollSpeed value={wheelLines} onChange={setWheelLines} onClose={focusTerminal} />
       </ActionBar>

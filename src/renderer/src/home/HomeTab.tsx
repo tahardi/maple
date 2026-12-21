@@ -20,6 +20,7 @@ import { useMe } from '@renderer/home/assignee/useMe';
 import { DeleteCardsDialog } from '@renderer/home/direction/DeleteCardsDialog';
 import { saveDirection } from '@renderer/home/direction/saveDirection';
 import { useTriage } from '@renderer/home/direction/useTriage';
+import type { NewCardDraft } from '@renderer/home/newCard/NewCardForm';
 import { useHomeView, type HomeView } from './useHomeView';
 import { useSprint } from './useSprint';
 import { useStartQueue } from '@renderer/home/startQueue/useStartQueue';
@@ -31,7 +32,7 @@ import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
 
 type Props = { projectKey: string };
 
-const DELETE_LIMIT = 50;
+const JIRA_LIMIT = 50;
 
 const VIEWS: readonly { view: HomeView; label: string }[] = [
   { view: 'board', label: 'Board' },
@@ -58,6 +59,20 @@ function planBlocked(...reads: readonly (Fetched<unknown> | null)[]): string | n
     return 'Cards are loading';
   }
   return reads.some((read) => read?.data === null && read.error !== null) ? 'Jira is unreachable' : null;
+}
+
+async function inGroups(keys: readonly string[], send: (group: readonly string[]) => Promise<void>): Promise<void> {
+  for (let i = 0; i < keys.length; i += JIRA_LIMIT) {
+    await send(keys.slice(i, i + JIRA_LIMIT));
+  }
+}
+
+function needsRefinement(card: Card): boolean {
+  return card.labels.includes('needs-refinement');
+}
+
+function wasRefined(before: Card, now: Card): boolean {
+  return !needsRefinement(now) && (needsRefinement(before) || before.descriptionMd !== now.descriptionMd);
 }
 
 export function HomeTab({ projectKey }: Props) {
@@ -87,11 +102,19 @@ export function HomeTab({ projectKey }: Props) {
   const [confirming, setConfirming] = useState<'accept' | 'acceptAndStart' | null>(null);
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(new Set());
-  const [batch, setBatch] = useState<'start' | 'accept' | 'acceptAndStart' | 'add' | null>(null);
+  const [batch, setBatch] = useState<'start' | 'accept' | 'acceptAndStart' | 'add' | 'addRefined' | null>(null);
   const [dropping, setDropping] = useState<readonly Card[] | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [closingTests, setClosingTests] = useState<readonly Card[] | null>(null);
+  const [movingTests, setMovingTests] = useState(false);
+  const [refining, setRefining] = useState<readonly Card[]>([]);
   const backlogCards = backlog?.data?.flatMap((g) => g.cards) ?? [];
   const openCards = [...(sprint?.data?.cards ?? []), ...backlogCards].filter((c) => c.status !== 'Done');
+  const testCards = openCards.filter((c) => c.labels.includes('test-card'));
+  const toRefine = openCards.filter(needsRefinement);
+  const refinedReady = backlogCards
+    .filter((c) => refining.some((before) => before.key === c.key && wasRefined(before, c)))
+    .map((c) => c.key);
   const triage = useTriage(
     projectKey,
     openCards.map((c) => c.key),
@@ -103,7 +126,6 @@ export function HomeTab({ projectKey }: Props) {
   const backlogToDo = backlogCards.filter((c) => c.status === 'To Do');
   const accepting = backlogToDo.filter((c) => suggested.includes(c.key));
   const toAccept = accepting.map((c) => c.key);
-  const refineCount = openCards.filter((c) => c.labels.includes('needs-refinement')).length;
   const toDo = assignee.shown.filter((c) => c.status === 'To Do');
   const queuedKeys = queue.cards.map((c) => c.cardKey);
   const titles = new Map([...(sprint?.data?.cards ?? []), ...backlogCards].map((c) => [c.key, c.summary]));
@@ -263,14 +285,57 @@ export function HomeTab({ projectKey }: Props) {
     setFailure(null);
     setDeleting(true);
     try {
-      for (let i = 0; i < keys.length; i += DELETE_LIMIT) {
-        await window.maple.jira.deleteCards(keys.slice(i, i + DELETE_LIMIT));
-      }
+      await inGroups(keys, (group) => window.maple.jira.deleteCards(group));
     } catch (err: unknown) {
       setFailure(errorText(err));
     } finally {
       setDeleting(false);
       setDropping(null);
+      refreshSprint();
+      refreshBacklog();
+    }
+  };
+  const newCard = async (draft: NewCardDraft): Promise<string | null> => {
+    setFailure(null);
+    let filed: string | null = null;
+    try {
+      const { key } = await window.maple.jira.newCard(projectKey, draft);
+      filed = key;
+      if (activeSprint) {
+        await window.maple.jira.moveToSprint(activeSprint.id, [key]);
+      }
+    } catch (err: unknown) {
+      setFailure(filed === null ? errorText(err) : `adding new card ${filed}: ${errorText(err)}`);
+    } finally {
+      refreshSprint();
+      refreshBacklog();
+    }
+    return filed;
+  };
+  const closeTests = async (keys: readonly string[]) => {
+    setFailure(null);
+    setMovingTests(true);
+    try {
+      await inGroups(keys, (group) => window.maple.jira.closeCards(group));
+    } catch (err: unknown) {
+      setFailure(errorText(err));
+    } finally {
+      setMovingTests(false);
+      setClosingTests(null);
+      refreshSprint();
+      refreshBacklog();
+    }
+  };
+  const addRefined = async (sprintId: number) => {
+    setFailure(null);
+    setBatch('addRefined');
+    try {
+      await inGroups(refinedReady, (group) => window.maple.jira.moveToSprint(sprintId, group));
+      setRefining((now) => now.filter((c) => !refinedReady.includes(c.key)));
+    } catch (err: unknown) {
+      setFailure(errorText(err));
+    } finally {
+      setBatch(null);
       refreshSprint();
       refreshBacklog();
     }
@@ -376,10 +441,25 @@ export function HomeTab({ projectKey }: Props) {
         onDelete={() => {
           setDropping(openCards.filter((c) => triage.drop.includes(c.key)));
         }}
+        onNewCard={newCard}
+        onRefine={() => {
+          const asked = triage.rework.length > 0 ? openCards.filter((c) => triage.rework.includes(c.key)) : toRefine;
+          setRefining((now) => [...now.filter((c) => !asked.some((a) => a.key === c.key)), ...asked]);
+        }}
+        refinedCount={activeSprint ? refinedReady.length : 0}
+        onAddRefined={() => {
+          if (activeSprint) {
+            void addRefined(activeSprint.id);
+          }
+        }}
+        testCount={testCards.length}
+        onCloseTests={() => {
+          setClosingTests(testCards);
+        }}
         onBatch={onBatch}
         selected={selected}
         readyCount={ready.length}
-        refineCount={refineCount}
+        refineCount={toRefine.length}
         onSelectReady={() => {
           setPicked(ready.every((key) => selected.includes(key)) ? [] : [...new Set([...selected, ...ready])]);
         }}
@@ -436,6 +516,21 @@ export function HomeTab({ projectKey }: Props) {
           }}
           onCancel={() => {
             setDropping(null);
+          }}
+        />
+      )}
+      {closingTests && (
+        <ConfirmDialog
+          title="Move test cards to Done?"
+          body={closingTests.map((c) => `${c.key} ${c.summary}`).join('; ')}
+          confirmLabel={`Move ${String(closingTests.length)} to Done`}
+          busy={movingTests}
+          busyLabel="Moving…"
+          onConfirm={() => {
+            void closeTests(closingTests.map((c) => c.key));
+          }}
+          onCancel={() => {
+            setClosingTests(null);
           }}
         />
       )}

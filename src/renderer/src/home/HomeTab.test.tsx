@@ -1,4 +1,5 @@
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
+import type { Card } from '@shared/types/jira/card';
 import type { TriageMark } from '@shared/types/jira/triageMark';
 import type { QueueState } from '@shared/types/queue/queueState';
 import type { TabState } from '@shared/types/tabs/tabState';
@@ -126,6 +127,36 @@ function triageSetup(overrides: Parameters<typeof fakeMaple>[0] = {}) {
       const plan = /MAPLE-DROP: <key> \[(\w+)\]/.exec(sendPrompt.mock.lastCall?.[1] ?? '')?.[1];
       act(() => {
         emit({ ...mark, plan });
+      });
+    },
+  };
+}
+
+async function createCard(summary: string) {
+  await userEvent.click(screen.getByRole('button', { name: 'New card' }));
+  await userEvent.keyboard(summary);
+  const create = screen.getByRole('button', { name: 'Create card' });
+  await waitFor(() => {
+    expect(create).toBeEnabled();
+  });
+  await userEvent.click(create);
+}
+
+async function refineSetup(before: Card[], jira: Partial<Window['maple']['jira']> = {}) {
+  let cards = before;
+  const backlog = () => Promise.resolve({ data: [{ epic: null, cards }], error: null, fetchedAt: null });
+  const moveToSprint = vi.fn(() => Promise.resolve());
+  const { mark } = triageSetup({ jira: { backlog, moveToSprint, ...jira } });
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Plan' })).toBeEnabled();
+  });
+  return {
+    mark,
+    moveToSprint,
+    reload: (after: Card[]) => {
+      cards = after;
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
       });
     },
   };
@@ -1321,6 +1352,190 @@ describe('HomeTab', () => {
     // then
     expect(screen.queryByRole('textbox', { name: 'Direction' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close details' })).toBeInTheDocument();
+  });
+
+  test('New card files the card, moves it into the sprint, and asks the planner to refine it', async () => {
+    // given
+    const newCard = vi.fn(() => Promise.resolve({ key: 'DIG-80', url: 'https://jira.example/browse/DIG-80' }));
+    const moveToSprint = vi.fn(() => Promise.resolve());
+    const { sendPrompt } = triageSetup({ jira: { newCard, moveToSprint } });
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    // when
+    await createCard('Search the vault');
+    // then
+    await waitFor(() => {
+      expect(sendPrompt).toHaveBeenCalledWith(expect.any(String), '/refine DIG DIG-80');
+    });
+    expect(newCard).toHaveBeenCalledWith('DIG', { summary: 'Search the vault', note: '' });
+    expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-80']);
+  });
+
+  test('without an active sprint a new card stays in the backlog and is still refined', async () => {
+    // given
+    const sprint = () => Promise.resolve({ data: null, error: null, fetchedAt: null });
+    const newCard = vi.fn(() => Promise.resolve({ key: 'DIG-80', url: 'https://jira.example/browse/DIG-80' }));
+    const moveToSprint = vi.fn(() => Promise.resolve());
+    const { sendPrompt } = triageSetup({ jira: { sprint, newCard, moveToSprint } });
+    await screen.findByText('No active sprint');
+    // when
+    await createCard('Search the vault');
+    // then
+    await waitFor(() => {
+      expect(sendPrompt).toHaveBeenCalledWith(expect.any(String), '/refine DIG DIG-80');
+    });
+    expect(newCard).toHaveBeenCalledTimes(1);
+    expect(moveToSprint).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Card summary' })).not.toBeInTheDocument();
+  });
+
+  test('a card that cannot be filed shows the error and keeps the form', async () => {
+    // given
+    const newCard = vi.fn(() => Promise.reject(new Error('creating card: Jira returned 400')));
+    const { sendPrompt } = triageSetup({ jira: { newCard } });
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    // when
+    await createCard('Search the vault');
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('creating card: Jira returned 400');
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('Search the vault');
+    expect(sendPrompt).not.toHaveBeenCalled();
+  });
+
+  test('a filed card that misses the sprint is still refined and cannot be filed twice', async () => {
+    // given
+    const newCard = vi.fn(() => Promise.resolve({ key: 'DIG-80', url: 'https://jira.example/browse/DIG-80' }));
+    const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: Jira returned 400')));
+    const { sendPrompt } = triageSetup({ jira: { newCard, moveToSprint } });
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    // when
+    await createCard('Search the vault');
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'adding new card DIG-80: moving cards to sprint: Jira returned 400',
+    );
+    expect(screen.queryByRole('textbox', { name: 'Card summary' })).not.toBeInTheDocument();
+    expect(sendPrompt).toHaveBeenCalledWith(expect.any(String), '/refine DIG DIG-80');
+  });
+
+  test('Move test cards to Done closes open test cards after confirming', async () => {
+    // given
+    const labels = ['test-card'];
+    const cards = [card('DIG-41', 'To Do', { labels }), card('DIG-42', 'Done', { labels }), card('DIG-43', 'To Do')];
+    const sprint = () => Promise.resolve({ data: { ...SPRINT, cards }, error: null, fetchedAt: null });
+    const closeCards = vi.fn(() => Promise.resolve());
+    triageSetup({ jira: { sprint, closeCards } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Move 1 test card to Done…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Move test cards to Done?' });
+    expect(dialog).toHaveTextContent('DIG-41 Summary of DIG-41');
+    expect(closeCards).not.toHaveBeenCalled();
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Move 1 to Done' }));
+    // then
+    expect(closeCards.mock.calls).toEqual([[['DIG-41']]]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('more than 50 test cards are moved to Done 50 at a time', async () => {
+    // given
+    const closeCards = vi.fn<Window['maple']['jira']['closeCards']>(() => Promise.resolve());
+    const cards = Array.from({ length: 51 }, (_, i) =>
+      card(`DIG-${String(100 + i)}`, 'To Do', { labels: ['test-card'] }),
+    );
+    const backlog = () => Promise.resolve({ data: [{ epic: null, cards }], error: null, fetchedAt: null });
+    triageSetup({ jira: { backlog, closeCards } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Move 51 test cards to Done…' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Move 51 to Done' }));
+    // then
+    await waitFor(() => {
+      expect(closeCards.mock.calls.map(([keys]) => keys.length)).toEqual([50, 1]);
+    });
+  });
+
+  test('a failed move to Done shows the error and still reloads the board', async () => {
+    // given
+    const cards = [card('DIG-41', 'To Do', { labels: ['test-card'] })];
+    const sprint = vi.fn(() => Promise.resolve({ data: { ...SPRINT, cards }, error: null, fetchedAt: null }));
+    const closeCards = vi.fn(() => Promise.reject(new Error('moving DIG-41 to Done: no transition to Done')));
+    triageSetup({ jira: { sprint, closeCards } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Move 1 test card to Done…' }));
+    sprint.mockClear();
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Move 1 to Done' }));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('moving DIG-41 to Done: no transition to Done');
+    expect(sprint).toHaveBeenCalled();
+  });
+
+  test('cards refined out of the backlog can be added to the sprint in one go', async () => {
+    // given
+    const before = [card('DIG-50', 'To Do', { labels: ['needs-refinement'] }), card('DIG-51', 'To Do')];
+    const { reload, moveToSprint } = await refineSetup(before);
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    expect(screen.queryByRole('button', { name: /refined to sprint/ })).not.toBeInTheDocument();
+    reload([card('DIG-50', 'To Do'), card('DIG-51', 'To Do')]);
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 refined to sprint' }));
+    // then
+    expect(moveToSprint.mock.calls).toEqual([[SPRINT.id, ['DIG-50']]]);
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /refined to sprint|Adding/ })).not.toBeInTheDocument();
+    });
+  });
+
+  test('a failed Add refined shows the error and can be tried again', async () => {
+    // given
+    const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: Jira returned 400')));
+    const labels = ['needs-refinement'];
+    const { reload } = await refineSetup([card('DIG-50', 'To Do', { labels })], { moveToSprint });
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    reload([card('DIG-50', 'To Do')]);
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 refined to sprint' }));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('moving cards to sprint: Jira returned 400');
+    expect(screen.getByRole('button', { name: 'Add 1 refined to sprint' })).toBeEnabled();
+  });
+
+  test('refined cards offer no Add without an active sprint', async () => {
+    // given
+    const sprint = () => Promise.resolve({ data: null, error: null, fetchedAt: null });
+    const labels = ['needs-refinement'];
+    const { reload } = await refineSetup([card('DIG-50', 'To Do', { labels })], { sprint });
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    // when
+    reload([card('DIG-50', 'To Do')]);
+    // then
+    expect(await screen.findByText('Nothing to refine')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /refined to sprint/ })).not.toBeInTheDocument();
+  });
+
+  test('a rework card that never needed refinement counts as refined once its description changes', async () => {
+    // given
+    const { mark, reload } = await refineSetup([card('DIG-50', 'To Do')]);
+    await sendPlan('Vault first');
+    mark({ kind: 'rework', key: 'DIG-50' });
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    expect(screen.queryByRole('button', { name: /refined to sprint/ })).not.toBeInTheDocument();
+    // when
+    reload([card('DIG-50', 'To Do', { descriptionMd: 'Rewritten' })]);
+    // then
+    expect(await screen.findByRole('button', { name: 'Add 1 refined to sprint' })).toBeInTheDocument();
+  });
+
+  test('a second refine keeps the cards the first one finished', async () => {
+    // given
+    const labels = ['needs-refinement'];
+    const { reload } = await refineSetup([card('DIG-50', 'To Do', { labels })]);
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    reload([card('DIG-50', 'To Do'), card('DIG-51', 'To Do', { labels })]);
+    await screen.findByRole('button', { name: 'Add 1 refined to sprint' });
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    reload([card('DIG-50', 'To Do'), card('DIG-51', 'To Do')]);
+    // then
+    expect(await screen.findByRole('button', { name: 'Add 2 refined to sprint' })).toBeInTheDocument();
   });
 
   test('dropped cards are deleted after confirming and the board reloads', async () => {

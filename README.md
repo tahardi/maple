@@ -145,9 +145,9 @@ CI runs unit and e2e on every PR. Live tests run only by hand. The Claude sandbo
 
 Maple reads `config.json` from `MAPLE_CONFIG_DIR` (default `~/.config/maple`). `~` expands to your home directory. Maple refuses a config from a newer Maple.
 
-File > Settings… (Ctrl+,) edits the general, card-starting, storage, card button, dictation, and VM connection settings in a dialog. Save checks the values, keeps the old file as `config.json.bak`, and reloads. Any save that changes `remote`, `transcribers`, or `base` asks for your password first.
+File > Settings… (Ctrl+,) edits the general, card-starting, storage, card button, dictation, and VM connection settings in a dialog. Save checks the values, keeps the old file as `config.json.bak`, and reloads. Any save that changes `remote`, `transcribers`, or `base` first asks for your password and then for a YubiKey touch, so it needs Xena installed with its `touch-check` secret saved (`xena secrets put touch-check`).
 
-The same dialog edits Anchorhold's vaults, recall, and index and search settings. Maple reads and saves them through the `anchorhold` command, so Anchorhold checks the values and writes its own config file. Adding a vault, changing a vault's folder, sharing a vault, moving the index file, or turning recall on asks for your password first. After a save Maple refreshes the vault list, and when Anchorhold needs a re-index Maple runs it in the background.
+The same dialog edits Anchorhold's vaults, recall, and index and search settings. Maple reads and saves them through the `anchorhold` command, so Anchorhold checks the values and writes its own config file. Adding a vault, changing a vault's folder, sharing a vault, moving the index file, or turning recall on first asks for your password and then for a YubiKey touch, like the risky Maple settings above. After a save Maple refreshes the vault list, and when Anchorhold needs a re-index Maple runs it in the background.
 
 File > Projects…, or Manage projects… at the end of the project menu, lists your projects and adds or removes one. Each change saves to `config.json` at once, with the same checks and backup as Settings. Removing a project only takes it out of `projects`; its repo, worktrees, and Jira space stay. Its queued cards leave the start queue, its tabs close, and their Claude sessions stop. In a config with a `base`, the first change saves the full list there, and later changes to the base's projects no longer show.
 
@@ -236,12 +236,15 @@ the machine:
 
 To dictate, click Dictate on a Claude pane or double-tap Ctrl, then speak. The pane's outline pulses red while Maple
 listens. Click Stop dictation or double-tap Ctrl again to stop, and the outline pulses blue while Maple transcribes.
-Esc or Cancel throws the recording away, and so does switching to another tab while Maple listens.
+Esc or Cancel throws the recording away, and so does switching to another tab while Maple listens. While Home's
+direction box or new card form is open, the words go into it instead of the session, even if the session has ended.
+Closing the box before the words arrive throws them away.
 
 Edit > Dictation picks the transcriber, and its Send automatically checkbox (on by default) decides whether Maple
 also presses Enter after typing the text into the session's prompt. Maple saves both in `state.json`. Maple writes each
 recording to a private temp folder and deletes it once transcribing ends, whether or not it worked. The event log
-records each dictated prompt like a typed one, with its tab and length but never the audio or the words.
+records each dictated prompt like a typed one, with its tab and length but never the audio or the words. Words
+dictated into one of Home's boxes are not recorded.
 
 ## Status
 

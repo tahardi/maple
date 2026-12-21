@@ -13,6 +13,7 @@ const audioArg = z
 export function registerDictation({ dictation, window }: IpcDeps): void {
   handle('dictation', 'settings', z.tuple([]), () => dictation.settings());
   handle('dictation', 'dictate', z.tuple([tabIdArg, audioArg]), (tabId, audio) => dictation.dictate(tabId, audio));
+  handle('dictation', 'transcribe', z.tuple([audioArg]), (audio) => dictation.transcribe(audio));
   dictation.onChanged(() => {
     emit(window(), 'dictation', 'onSettings', dictation.settings());
   });

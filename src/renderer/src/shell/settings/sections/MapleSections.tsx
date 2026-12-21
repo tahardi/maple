@@ -7,7 +7,7 @@ import { SettingsGroup } from '../SettingsGroup';
 
 type Raw = Record<string, unknown>;
 
-const NEEDS_PASSWORD = 'Asks for your password';
+const NEEDS_PROOF = 'Asks for your password and a YubiKey touch';
 
 function withRemote(draft: Raw, inherited: Raw, remote: Raw): Raw {
   if (REMOTE_FIELDS.some(({ key }) => remote[key] != null)) {
@@ -48,7 +48,7 @@ export function MapleSections({ draft, inherited, onChange }: MapleSectionsProps
       <SettingsGroup
         title={MAPLE_SECTIONS.dictation}
         about="Programs that turn your voice into text. Each one runs whisper-cli with a model file."
-        badge={NEEDS_PASSWORD}
+        badge={NEEDS_PROOF}
       >
         <ListEditor
           items={records(shown.transcribers)}
@@ -66,7 +66,7 @@ export function MapleSections({ draft, inherited, onChange }: MapleSectionsProps
           'Where Maple runs Claude sessions. Leave it empty only when Maple runs them on this computer. ' +
           'Applies after restart.'
         }
-        badge={NEEDS_PASSWORD}
+        badge={NEEDS_PROOF}
       >
         <RecordFields
           record={isRecord(shown.remote) ? shown.remote : {}}

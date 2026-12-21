@@ -1,6 +1,7 @@
 import type { TabState } from '@shared/types/tabs/tabState';
 import { refinePrompt } from '@shared/prompts/refinePrompt';
 import { DIRECTION_LIMIT } from '@shared/prompts/directionLimit';
+import { NEW_CARD_LIMITS } from '@shared/jira/newCardLimits';
 import { directionPrompt } from '@shared/prompts/directionPrompt';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,13 +9,20 @@ import type { ReactNode } from 'react';
 import { fakeMaple } from '../testing/fakeMaple';
 import { PlannerPane } from './PlannerPane';
 
+type Into = ((text: string) => void) | null;
+
+const pane = vi.hoisted((): { dictateInto: Into } => ({ dictateInto: null }));
+
 vi.mock('../claude/ClaudePane', () => ({
-  ClaudePane: ({ tabId, bar }: { tabId: string; bar?: ReactNode }) => (
-    <div>
-      {bar}
-      <div data-testid="claude-pane">{tabId}</div>
-    </div>
-  ),
+  ClaudePane: ({ tabId, bar, dictateInto }: { tabId: string; bar?: ReactNode; dictateInto: Into }) => {
+    pane.dictateInto = dictateInto;
+    return (
+      <div>
+        {bar}
+        <div data-testid="claude-pane">{tabId}</div>
+      </div>
+    );
+  },
 }));
 
 const PLANNER: TabState = {
@@ -39,8 +47,11 @@ type Options = {
   planBlocked?: string | null;
   rework?: readonly string[];
   drop?: readonly string[];
+  refinedCount?: number;
+  testCount?: number;
+  newCard?: () => Promise<string | null>;
   failure?: string | null;
-  busy?: 'start' | 'accept' | 'acceptAndStart' | 'add' | null;
+  busy?: 'start' | 'accept' | 'acceptAndStart' | 'add' | 'addRefined' | null;
 };
 
 function setup(
@@ -54,6 +65,9 @@ function setup(
     planBlocked = null,
     rework = [],
     drop = [],
+    refinedCount = 0,
+    testCount = 0,
+    newCard = () => Promise.resolve('DIG-77'),
     failure = null,
     busy = null,
   }: Options = {},
@@ -77,7 +91,11 @@ function setup(
   const onAdd = vi.fn();
   const onPlan = vi.fn(() => PLAN_ID);
   const onDelete = vi.fn();
-  const pane = (saved: string) => (
+  const onNewCard = vi.fn(newCard);
+  const onRefine = vi.fn();
+  const onAddRefined = vi.fn();
+  const onCloseTests = vi.fn();
+  const plannerPane = (saved: string) => (
     <PlannerPane
       projectKey="DIG"
       cards={[]}
@@ -87,6 +105,12 @@ function setup(
       rework={rework}
       drop={drop}
       onDelete={onDelete}
+      onNewCard={onNewCard}
+      onRefine={onRefine}
+      refinedCount={refinedCount}
+      onAddRefined={onAddRefined}
+      testCount={testCount}
+      onCloseTests={onCloseTests}
       onBatch={onBatch}
       selected={selected}
       readyCount={readyCount}
@@ -104,11 +128,11 @@ function setup(
       width={40}
     />
   );
-  const { unmount, rerender } = render(pane(direction));
+  const { unmount, rerender } = render(plannerPane(direction));
   return {
     unmount,
     saveDirection: (saved: string) => {
-      rerender(pane(saved));
+      rerender(plannerPane(saved));
     },
     unsubscribe,
     openPlanner,
@@ -122,6 +146,10 @@ function setup(
     onAdd,
     onPlan,
     onDelete,
+    onNewCard,
+    onRefine,
+    onAddRefined,
+    onCloseTests,
     onBatchEvent,
     emit: (keys: string[]) => {
       act(() => {
@@ -129,6 +157,23 @@ function setup(
       });
     },
   };
+}
+
+async function openNewCard(summary: string, note = '') {
+  await screen.findByTestId('claude-pane');
+  await userEvent.click(screen.getByRole('button', { name: 'New card' }));
+  if (summary !== '') {
+    await userEvent.keyboard(summary);
+  }
+  if (note !== '') {
+    await userEvent.type(screen.getByRole('textbox', { name: 'Card note' }), note);
+  }
+}
+
+function speak(text: string) {
+  act(() => {
+    pane.dictateInto?.(text);
+  });
 }
 
 async function sendPlan(text: string) {
@@ -369,6 +414,189 @@ describe('PlannerPane', () => {
     expect(sendPrompt).toHaveBeenLastCalledWith('p1', refinePrompt('DIG', ['DIG-3'], 'Vault first'));
   });
 
+  test('New card creates the card, then refines it with the direction', async () => {
+    // given
+    const { onNewCard, sendPrompt } = setup();
+    await openNewCard('Search the vault', 'From Home');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
+    // then
+    expect(onNewCard).toHaveBeenCalledWith({ summary: 'Search the vault', note: 'From Home' });
+    expect(sendPrompt).toHaveBeenCalledWith('p1', refinePrompt('DIG', ['DIG-77'], 'Vault search next'));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    await openNewCard('');
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Card note' })).toHaveValue('');
+  });
+
+  test('New card refines with the direction last sent, not text left unsent', async () => {
+    // given
+    const { sendPrompt } = setup();
+    await screen.findByTestId('claude-pane');
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Direction' }), ' or maybe not');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await openNewCard('Search the vault');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
+    // then
+    expect(sendPrompt).toHaveBeenCalledWith('p1', refinePrompt('DIG', ['DIG-77'], 'Vault search next'));
+  });
+
+  test('a card that fails to create keeps the form open and refines nothing', async () => {
+    // given
+    const { sendPrompt } = setup({ newCard: () => Promise.resolve(null) });
+    await openNewCard('Search the vault', 'From Home');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
+    // then
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('Search the vault');
+    expect(screen.getByRole('textbox', { name: 'Card note' })).toHaveValue('From Home');
+    expect(screen.getByRole('button', { name: 'Create card' })).toBeEnabled();
+    expect(sendPrompt).not.toHaveBeenCalled();
+  });
+
+  test('while the card is created the form cannot change or close', async () => {
+    // given
+    setup({ newCard: () => new Promise(() => undefined) });
+    await openNewCard('Search the vault');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Card summary' }), ' twice{Escape}');
+    // then
+    expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('Search the vault');
+  });
+
+  test.each([
+    { name: 'without a summary', summary: '', planBlocked: null, want: 'Give the card a summary' },
+    {
+      name: 'while the sprint is unknown',
+      summary: 'Vault',
+      planBlocked: 'Cards are loading',
+      want: 'Cards are loading',
+    },
+  ])('Create card is off $name and says why', async ({ summary, planBlocked, want }) => {
+    // given
+    setup({ planBlocked });
+    // when
+    await openNewCard(summary);
+    // then
+    const create = screen.getByRole('button', { name: 'Create card' });
+    expect(create).toBeDisabled();
+    expect(create).toHaveAccessibleDescription(want);
+  });
+
+  test.each([
+    { name: 'Cancel', close: () => userEvent.click(screen.getByRole('button', { name: 'Cancel' })) },
+    { name: 'Escape', close: () => userEvent.keyboard('{Escape}') },
+  ])('$name closes the new card form and keeps the text', async ({ close }) => {
+    // given
+    const { onNewCard } = setup();
+    await openNewCard('Search the vault');
+    // when
+    await close();
+    // then
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(onNewCard).not.toHaveBeenCalled();
+    await openNewCard('');
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('Search the vault');
+  });
+
+  test('Refine reports that a refine started', async () => {
+    // given
+    const { onRefine } = setup({ refineCount: 1 });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    // then
+    expect(onRefine).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    { name: 'Add 2 refined to sprint', handler: 'onAddRefined' as const },
+    { name: 'Move 3 test cards to Done…', handler: 'onCloseTests' as const },
+  ])('$name calls its handler', async ({ name, handler }) => {
+    // given
+    const handlers = setup({ refinedCount: 2, testCount: 3 });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name }));
+    // then
+    expect(handlers[handler]).toHaveBeenCalledTimes(1);
+  });
+
+  test('Add refined to sprint reads Adding… while it runs', async () => {
+    // given
+    setup({ refinedCount: 2, busy: 'addRefined' });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    expect(screen.getByRole('button', { name: 'Adding…' })).toBeDisabled();
+  });
+
+  test('Add refined to sprint says to wait while another action runs', async () => {
+    // given
+    setup({ refinedCount: 2, busy: 'add', adding: ['DIG-50'] });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    const add = screen.getByRole('button', { name: 'Add 2 refined to sprint' });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAccessibleDescription('Wait for the current action');
+  });
+
+  test('with nothing refined and no test cards neither button shows', async () => {
+    // given
+    setup();
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    expect(screen.queryByRole('button', { name: /refined to sprint|to Done/ })).not.toBeInTheDocument();
+  });
+
+  test('dictation fills the open direction box', async () => {
+    // given
+    setup();
+    await screen.findByTestId('claude-pane');
+    expect(pane.dictateInto).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    // when
+    speak('and search');
+    // then
+    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('Vault search next and search');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(pane.dictateInto).toBeNull();
+  });
+
+  test('dictation fills the note of a new card', async () => {
+    // given
+    setup();
+    await openNewCard('Search the vault');
+    // when
+    speak('from Home');
+    speak('with filters');
+    // then
+    expect(screen.getByRole('textbox', { name: 'Card note' })).toHaveValue('from Home with filters');
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('Search the vault');
+  });
+
+  test.each([
+    { box: 'Direction', button: 'Plan', limit: DIRECTION_LIMIT },
+    { box: 'Card note', button: 'New card', limit: NEW_CARD_LIMITS.note },
+  ])('words dictated into $box are cut to its limit', async ({ box, button, limit }) => {
+    // given
+    setup();
+    await screen.findByTestId('claude-pane');
+    await userEvent.click(screen.getByRole('button', { name: button }));
+    // when
+    speak('x'.repeat(limit + 1));
+    // then
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: box }).value).toHaveLength(limit);
+  });
+
   test('dropped cards show a delete button that asks first', async () => {
     // given
     const { onDelete, sendPrompt } = setup({ drop: ['DIG-7'] });
@@ -502,6 +730,7 @@ describe('PlannerPane', () => {
     // then
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Plan',
+      'New card',
       'Refine',
       'Select ready (1)',
       'Start 1 selected',
@@ -521,7 +750,7 @@ describe('PlannerPane', () => {
       within(screen.getByRole('group', { name }))
         .getAllByRole('button')
         .map((b) => b.textContent);
-    expect(buttonsIn('Plan')).toEqual(['Plan', 'Refine']);
+    expect(buttonsIn('Plan')).toEqual(['Plan', 'New card', 'Refine']);
     expect(buttonsIn('Batch')).toEqual([
       'Select ready (1)',
       'Start 1 selected',

@@ -2,6 +2,7 @@ import type { Authorize } from '@main/app/config/saveConfig';
 import { appLogger } from '@main/app/log/log';
 import { execInput, type ExecInput, type ExecResult } from '@main/util/execInput';
 import { isRecord } from '@main/util/isRecord';
+import { errorText } from '@shared/errors/errorText';
 import type { AnchorholdSaved } from '@shared/types/config/anchorholdSaved';
 import type { RawConfig } from '@shared/types/config/rawConfig';
 import { anchorholdFailure } from '../anchorholdFailure';
@@ -55,8 +56,12 @@ async function checkAndSave(
     return { error: current.error, reindex: false };
   }
   const risks = anchorholdRisks(current.raw, next);
-  if (risks.length > 0 && !(await authorize(risks))) {
-    return { error: 'authorizing settings change: not authorized', reindex: false };
+  try {
+    if (risks.length > 0 && !(await authorize(risks))) {
+      return { error: 'authorizing settings change: not authorized', reindex: false };
+    }
+  } catch (err) {
+    return { error: errorText(err), reindex: false };
   }
   const result = await exec(['config', 'set'], JSON.stringify(next), TIMEOUT_MS);
   if (result.code !== 0) {
