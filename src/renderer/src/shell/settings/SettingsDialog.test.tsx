@@ -549,7 +549,7 @@ describe('SettingsDialog', () => {
       section: 'Anchorhold index and search',
       badge: 'Moving the index file asks for your password and a YubiKey touch',
     },
-    { section: 'Xena key reminders', badge: 'Changing the script asks for your password' },
+    { section: 'Xena key reminders', badge: 'Changing the script asks for your password and a YubiKey touch' },
   ])('says what asks for a password in $section', async ({ section, badge }) => {
     // given
     setup();

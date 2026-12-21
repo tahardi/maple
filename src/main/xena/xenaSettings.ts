@@ -3,6 +3,7 @@ import { expandHome } from '@main/app/config/config';
 import type { Authorize } from '@main/app/config/saveConfig';
 import { appLogger } from '@main/app/log/log';
 import { execInput, type ExecInput } from '@main/util/execInput';
+import { errorText } from '@shared/errors/errorText';
 import type { XenaFile } from '@shared/types/xena/xenaFile';
 import type { XenaSettings } from '@shared/types/xena/xenaSettings';
 import { logXenaFailure } from './logXenaFailure';
@@ -72,7 +73,11 @@ async function refusal(file: XenaFile, next: Raw, authorize: Authorize, exec: Ex
   if (error !== null || reminderScripts(files.inventory?.settings) === reminderScripts(next)) {
     return error;
   }
-  return (await authorize(['Xena reminder script'])) ? null : 'authorizing settings change: not authorized';
+  try {
+    return (await authorize(['Xena reminder script'])) ? null : 'authorizing settings change: not authorized';
+  } catch (err) {
+    return errorText(err);
+  }
 }
 
 export async function saveXenaSettings(

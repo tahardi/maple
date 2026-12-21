@@ -23,7 +23,7 @@ const ABOUT: Record<XenaFile, string> = {
 };
 
 const BADGES: Partial<Record<XenaFile, string>> = {
-  inventory: 'Changing the script asks for your password',
+  inventory: 'Changing the script asks for your password and a YubiKey touch',
   'github-app': 'Asks for YubiKey touches',
 };
 

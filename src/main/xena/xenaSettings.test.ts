@@ -184,6 +184,18 @@ describe('saveXenaSettings', () => {
     expect(exec).toHaveBeenCalledExactlyOnceWith(['config', 'show', '--json'], null, 20_000);
   });
 
+  test('returns why the script change could not be authorized', async () => {
+    // given
+    const exec = ok(JSON.stringify({ version: 1, files: { inventory } }));
+    const why = 'authorizing settings change: Xena is not installed, so Maple cannot check your YubiKey';
+    const next = { settings: { jira_script: '/other.py' } };
+    // when
+    const error = await saveXenaSettings('inventory', next, () => Promise.reject(new Error(why)), exec);
+    // then
+    expect(error).toBe(why);
+    expect(exec).toHaveBeenCalledOnce();
+  });
+
   test('does not save key reminders when the current ones cannot be read', async () => {
     // given
     const exec = ok('nope');
