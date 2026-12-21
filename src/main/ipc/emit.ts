@@ -24,6 +24,7 @@ const KEY_COUNTS: { [A in IpcArea]: { [M in MethodOf<A, 'event'>]: EmitKeys<A, M
   vault: { onChanged: 0 },
   pr: {},
   reviews: { onChanged: 0 },
+  dictation: { onSettings: 0, onToggle: 0 },
   app: {
     onXenaStatus: 0,
     onQuitRequested: 0,

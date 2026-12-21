@@ -30,9 +30,11 @@ import { findWorktrees } from '@main/git/findWorktrees';
 import { currentBranch, headSha, originRepo } from '@main/git/repoIdentity';
 import { PrPoller } from '@main/github/PrPoller';
 import { registerIpc } from '@main/ipc';
+import { Dictation } from '@main/dictation/Dictation';
+import { whisperCli } from '@main/dictation/whisperCli';
 import { notificationsDefault, projectByKey } from '@main/app/config/configCache';
 import { closeNeedsConfirm } from '@main/sessions/closeNeedsConfirm';
-import { recordActions } from '@main/ipc/recordActions';
+import { recordAction, recordActions } from '@main/ipc/recordActions';
 import { JiraClient } from '@main/jira/JiraClient';
 import { otherAssignee } from '@main/jira/otherAssignee';
 import { prepareCardWorktree } from '@main/git/cardWorktree/prepareCardWorktree';
@@ -678,7 +680,19 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
             unmerged,
           });
         };
+  const dictation = new Dictation({
+    transcribers: () => config()?.transcribers ?? [],
+    choice: () => store.current().dictation,
+    saveChoice: (choice) => store.patch({ dictation: choice }),
+    sessions,
+    recordPrompt: (tabId, text) => {
+      recordAction('dictation:prompt', [tabId, text]);
+    },
+    transcribe: (transcriber, audioPath) => whisperCli(transcriber, audioPath, defaultRunner),
+    log: appLogger,
+  });
   registerIpc({
+    dictation,
     window: () => mainWindow,
     worktreeFor: (tabId) => sessions.get(tabId)?.worktreePath ?? null,
     project: projectByKey,

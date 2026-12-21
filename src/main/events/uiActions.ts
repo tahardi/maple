@@ -17,6 +17,7 @@ const RECORDED_CHANNELS: ReadonlySet<string> = new Set([
   'tabs:selectWorktree',
   'tabs:setActive',
   'session:sendPrompt',
+  'dictation:prompt',
   'jira:moveToSprint',
   'jira:report',
 ]);
@@ -66,7 +67,7 @@ export function uiActionRecorder(
   const entries = (channel: string, args: readonly unknown[]): Entry[] => {
     const first = asString(args[0]);
     const plain: UiActionData = { channel, action: null, length: null };
-    if (channel === 'session:sendPrompt') {
+    if (channel === 'session:sendPrompt' || channel === 'dictation:prompt') {
       const tab = lookup(first);
       const text = asString(args[1]) ?? '';
       const action = matchedAction(deps.actions(), text, tab?.cardKey ?? null);

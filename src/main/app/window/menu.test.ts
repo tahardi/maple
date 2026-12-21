@@ -246,6 +246,46 @@ describe('setAppMenu', () => {
   });
 });
 
+describe('setAppMenu dictation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test('adds a Dictation menu with the given items', () => {
+    // given
+    const items: MenuItemConstructorOptions[] = [{ label: 'Whisper', type: 'radio' }];
+    // when
+    setAppMenu(
+      () => Promise.resolve(),
+      () => Promise.resolve(),
+      () => Promise.resolve(),
+      vi.fn(),
+      vi.fn(),
+      null,
+      items,
+    );
+    // then
+    const template = buildFromTemplate.mock.calls[0]?.[0] ?? [];
+    expect(template.find((top) => top.label === 'Dictation')?.submenu).toEqual(items);
+  });
+
+  test('a rebuilt menu keeps the notifications checkbox as last set', () => {
+    // given
+    getApplicationMenu.mockReturnValue(null);
+    checkNotifications(true);
+    // when
+    setAppMenu(
+      () => Promise.resolve(),
+      () => Promise.resolve(),
+      () => Promise.resolve(),
+      vi.fn(),
+      vi.fn(),
+    );
+    // then
+    expect(menuItems().find((entry) => entry.id === 'notifications')?.checked).toBe(true);
+  });
+});
+
 describe('checkNotifications', () => {
   test.each([true, false])('sets the checkbox to %s', (on) => {
     // given

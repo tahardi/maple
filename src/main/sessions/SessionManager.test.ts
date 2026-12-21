@@ -42,6 +42,7 @@ const config: MapleConfig = {
   ],
   actions: [],
   remote: null,
+  transcribers: [],
 };
 
 function setup(closedSessions: Record<string, string> = {}, cfg: MapleConfig = config) {

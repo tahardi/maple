@@ -20,6 +20,7 @@ function saved(tabs: TabState[]): SavedState {
     dots: {},
     queue: [],
     channel: 'release',
+    dictation: { transcriber: null, autoSend: true },
   };
 }
 

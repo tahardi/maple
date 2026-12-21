@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Channel } from '@shared/types/app/channel';
 import type { QueuedCard } from '@shared/types/queue/queueState';
 import type { Dot } from '@shared/types/tabs/dot';
+import type { DictationChoice } from '@shared/types/dictation/dictationChoice';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { z } from 'zod';
 import { backupState, STATE_BACKUPS } from './backupState';
@@ -29,6 +30,7 @@ export type SavedState = {
   dots: Record<string, Dot>;
   queue: QueuedCard[];
   channel: Channel;
+  dictation: DictationChoice;
 };
 
 function dropLearningTabs(tabs: unknown): unknown {
@@ -41,6 +43,8 @@ function dropLearningTabs(tabs: unknown): unknown {
 }
 
 const channelSchema = z.enum(['release', 'beta']).catch('release');
+
+const DEFAULT_DICTATION: DictationChoice = { transcriber: null, autoSend: true };
 
 const stateSchema = z.object({
   version: z.literal(2),
@@ -67,6 +71,9 @@ const stateSchema = z.object({
   dots: z.record(z.string(), dotSchema).catch({}),
   queue: z.array(z.object({ projectKey: z.string(), cardKey: z.string() })).default([]),
   channel: channelSchema,
+  dictation: z
+    .object({ transcriber: z.string().nullable(), autoSend: z.boolean() })
+    .catch(() => ({ ...DEFAULT_DICTATION })),
 });
 
 function emptyState(): SavedState {
@@ -81,6 +88,7 @@ function emptyState(): SavedState {
     dots: {},
     queue: [],
     channel: 'release',
+    dictation: { ...DEFAULT_DICTATION },
   };
 }
 

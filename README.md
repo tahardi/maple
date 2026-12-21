@@ -188,7 +188,35 @@ Maple saves open tabs in `state.json` in `MAPLE_CONFIG_DIR`. At each launch, if 
 }
 ```
 
-With `remote` set, `worktreesDir` and every `plannerDir` are paths inside the VM: absolute, or `~/` paths that resolve to the VM home, `/home/<user>`. The `remote` paths stay on the desktop home. A config may name another config file in `base`; it then takes every top-level key it leaves out from that file, as "Trying a branch" describes for the VM config. `knownHostsPath` is the VM host key Xena pinned when it built the VM, at `~/.config/xena/known_hosts`; Maple accepts no other file and refuses any other key. `vaultSocket` is the desktop vault gateway socket that Maple forwards into the VM, and Maple accepts only `~/.local/state/xena/vault.sock`; leave it out to skip the forward. Changing `remote` needs a Maple restart.
+With `remote` set, `worktreesDir` and every `plannerDir` are paths inside the VM: absolute, or `~/` paths that resolve to the VM home, `/home/<user>`. The `remote` and `transcribers` paths stay on the desktop home, because Maple transcribes on the desktop. A config may name another config file in `base`; it then takes every top-level key it leaves out from that file, as "Trying a branch" describes for the VM config. `knownHostsPath` is the VM host key Xena pinned when it built the VM, at `~/.config/xena/known_hosts`; Maple accepts no other file and refuses any other key. `vaultSocket` is the desktop vault gateway socket that Maple forwards into the VM, and Maple accepts only `~/.local/state/xena/vault.sock`; leave it out to skip the forward. Changing `remote` needs a Maple restart.
+
+### Dictation
+
+`transcribers` is optional and lists the speech-to-text tools Maple can dictate with. The only kind today is
+`whisper-cli`, which runs [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on the desktop, so audio never leaves
+the machine:
+
+```json
+{
+  "transcribers": [
+    {
+      "name": "Whisper large",
+      "kind": "whisper-cli",
+      "command": "~/whisper.cpp/build/bin/whisper-cli",
+      "model": "~/whisper.cpp/models/ggml-large-v3-turbo.bin",
+      "ffmpeg": "ffmpeg",
+      "timeoutSeconds": 120
+    }
+  ]
+}
+```
+
+`ffmpeg` defaults to `ffmpeg` on the `PATH`, and `timeoutSeconds` to 120 for each step. Names must be unique.
+
+The Dictation menu picks the transcriber, and its Send automatically checkbox (on by default) decides whether Maple
+also presses Enter after typing the text into the session's prompt. Maple saves both in `state.json`. Maple writes each
+recording to a private temp folder and deletes it once transcribing ends, whether or not it worked. The event log
+records each dictated prompt like a typed one, with its tab and length but never the audio or the words.
 
 ## Status
 
@@ -199,7 +227,7 @@ Maple is a personal proof of concept and is under active development. Expect bre
 Maple runs Claude sessions with permissions skipped and holds a Jira token, so it treats Jira text, PR bodies, file contents, and terminal output as untrusted:
 
 - The renderer is sandboxed and isolated, has a strict Content-Security-Policy, and may not navigate away from the app. Links open in the browser, and only `http` and `https` links.
-- The renderer gets clipboard access only. Every other permission, such as notifications, camera, or location, is denied.
+- The renderer gets clipboard access and the microphone for dictation, audio only. Every other permission, such as notifications, camera, or location, is denied.
 - Untrusted text renders as text. A lint rule rejects `innerHTML` and `dangerouslySetInnerHTML`. Review drafts always show as plain text, never as Markdown.
 - The main process checks every IPC argument, reads files only inside a tab's worktree, and never returns the Jira token.
 - `git` and `gh` run with argument arrays, never through a shell. Commands for the VM, `claude` included, are shell-quoted argument by argument before ssh sends them.

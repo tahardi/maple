@@ -68,6 +68,7 @@ const base = {
   mergeMain: null,
   releaseBehind: () => null,
   updateRelease: null,
+  dictation: {} as never,
   startReview: () => Promise.reject(new Error('opening review: not faked')),
   prs: {
     latest: () => Promise.resolve({ data: null, error: null, fetchedAt: null }),

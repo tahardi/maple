@@ -147,6 +147,7 @@ function setup(
     mergeMain: null,
     releaseBehind: () => null,
     updateRelease: null,
+    dictation: {} as never,
     ...beta,
   });
   const beforeQuit = appOn.mock.calls.find(([name]) => name === 'before-quit')?.[1];
