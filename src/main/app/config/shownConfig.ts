@@ -3,14 +3,20 @@ import { isRecord } from '@main/util/isRecord';
 import { configDir, withBase } from './config';
 import { readRawConfig } from './saveConfig';
 
+async function baseValues(raw: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
+  if (!('base' in raw)) {
+    return undefined;
+  }
+  const base = await withBase({ base: raw.base }).catch(() => undefined);
+  return isRecord(base) ? base : undefined;
+}
+
 export async function shownConfig(choice: boolean | null, dir: string = configDir()): Promise<RawConfig> {
   const { raw, error } = await readRawConfig(dir);
   if (raw === null) {
     return { raw, error };
   }
-  const merged = await withBase(raw).catch(() => raw);
-  const on = choice ?? (isRecord(merged) ? merged.notifications : undefined) ?? true;
-  const inherited = isRecord(merged) ? Object.entries(merged).filter(([key]) => !(key in raw)) : [];
-  const shown = on === (raw.notifications ?? true) ? raw : { ...raw, notifications: on };
-  return { raw: shown, error, inherited: inherited.length === 0 ? undefined : Object.fromEntries(inherited) };
+  const inherited = await baseValues(raw);
+  const on = choice ?? { ...inherited, ...raw }.notifications ?? true;
+  return { raw: on === (raw.notifications ?? true) ? raw : { ...raw, notifications: on }, error, inherited };
 }

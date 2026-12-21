@@ -1,9 +1,9 @@
 import { DEFAULT_ACTIONS } from '@shared/prompts/defaultActions';
-import { ListEditor } from './fields/ListEditor';
-import { RecordFields } from './fields/RecordFields';
+import { ListEditor } from '../fields/ListEditor';
+import { RecordFields } from '../fields/RecordFields';
 import { isRecord, records } from './records';
-import { ACTION_FIELDS, MAPLE_SECTIONS, REMOTE_FIELDS, TRANSCRIBER_FIELDS } from './settingGroups';
-import { SettingsGroup } from './SettingsGroup';
+import { ACTION_FIELDS, MAPLE_SECTIONS, REMOTE_FIELDS, TRANSCRIBER_FIELDS } from '../settingGroups';
+import { SettingsGroup } from '../SettingsGroup';
 
 type Raw = Record<string, unknown>;
 

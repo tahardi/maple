@@ -12,6 +12,7 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
         key: 'worktreesDir',
         label: 'Worktrees folder',
         kind: 'folder',
+        required: true,
         restart: true,
       },
     ],

@@ -167,17 +167,17 @@ describe('SettingsDialog', () => {
   });
 
   test.each([
-    { section: 'General', label: 'Worktrees folder' },
-    { section: 'Storage', label: 'Days of events to keep' },
-    { section: 'Storage', label: 'Largest events folder (MB)' },
-    { section: 'Storage', label: 'State backups to keep' },
-  ])('marks $label as applying after restart', async ({ section, label }) => {
+    { section: 'General', label: 'Worktrees folder', note: 'Required. Applies after restart' },
+    { section: 'Storage', label: 'Days of events to keep', note: 'Applies after restart' },
+    { section: 'Storage', label: 'Largest events folder (MB)', note: 'Applies after restart' },
+    { section: 'Storage', label: 'State backups to keep', note: 'Applies after restart' },
+  ])('marks $label as applying after restart', async ({ section, label, note }) => {
     // given
     setup();
     // when
     await goTo(section);
     // then
-    expect(screen.getByLabelText(label)).toHaveAccessibleDescription('Applies after restart');
+    expect(screen.getByLabelText(label)).toHaveAccessibleDescription(note);
   });
 
   test('shows the default card buttons when the config sets none', async () => {
@@ -280,14 +280,20 @@ describe('SettingsDialog', () => {
     });
   });
 
-  test('shows inherited lists and keeps them when one is added to', async () => {
+  test('shows inherited card buttons instead of the defaults', async () => {
     // given
-    const own = { base: '~/base.json' };
-    const inherited = { actions: [{ label: 'Ship', prompt: '/ship' }], transcribers: raw.transcribers };
-    const { save } = setup(null, own, inherited);
+    setup(null, { base: '~/base.json' }, { actions: [{ label: 'Ship', prompt: '/ship' }] });
+    // when
     await goTo('Card buttons');
+    // then
     expect(screen.getByRole('group', { name: 'Ship' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Address review' })).not.toBeInTheDocument();
+  });
+
+  test('keeps inherited transcribers when one is added', async () => {
+    // given
+    const own = { base: '~/base.json' };
+    const { save } = setup(null, own, { transcribers: raw.transcribers });
     await goTo('Dictation');
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Add transcriber' }));
@@ -301,9 +307,11 @@ describe('SettingsDialog', () => {
     });
   });
 
-  test('turns an inherited VM connection off when every field is cleared', async () => {
+  test.each([
+    { name: 'only the base sets', own: { base: '~/base.json' } },
+    { name: 'the file and its base set', own: { base: '~/base.json', remote } },
+  ])('turns off a VM connection $name when every field is cleared', async ({ own }) => {
     // given
-    const own = { base: '~/base.json' };
     const { save } = setup(null, own, { remote });
     await goTo('VM connection');
     // when
@@ -311,7 +319,7 @@ describe('SettingsDialog', () => {
     await userEvent.click(saveButton());
     // then
     await waitFor(() => {
-      expect(save).toHaveBeenCalledExactlyOnceWith({ ...own, remote: null });
+      expect(save).toHaveBeenCalledExactlyOnceWith({ base: '~/base.json', remote: null });
     });
   });
 
@@ -325,15 +333,31 @@ describe('SettingsDialog', () => {
     expect(maxWorking()).toHaveAttribute('placeholder', '5');
   });
 
-  test('says the worktrees folder is in the VM when there is a VM connection', async () => {
+  test.each([
+    { name: 'with its own VM connection', own: { ...raw, remote }, base: undefined, inVm: true },
+    { name: 'with an inherited VM connection', own: raw, base: { remote }, inVm: true },
+    { name: 'with no VM connection', own: raw, base: undefined, inVm: false },
+    { name: 'with an inherited one turned off', own: { ...raw, remote: null }, base: { remote }, inVm: false },
+  ])('says whether the worktrees folder is in the VM $name', async ({ own, base, inVm }) => {
     // given
-    setup(null, { ...raw, remote });
+    setup(null, own, base);
     // when
     const folder = await screen.findByLabelText('Worktrees folder');
     // then
+    const note = "This is a folder in the VM, but suggestions and Browse… show this computer's folders";
     expect(folder).toHaveAccessibleDescription(
-      "Applies after restart. This is a folder in the VM, but suggestions and Browse… show this computer's folders",
+      inVm ? `Required. Applies after restart. ${note}` : 'Required. Applies after restart',
     );
+  });
+
+  test('does not require a worktrees folder the base sets', async () => {
+    // given
+    setup(null, { base: '~/base.json' }, { worktreesDir: '~/wts' });
+    // when
+    const folder = await screen.findByLabelText('Worktrees folder');
+    // then
+    expect(folder).toHaveAccessibleDescription('Applies after restart');
+    expect(folder).toHaveAttribute('placeholder', '~/wts');
   });
 
   test('names the empty field when a save is refused', async () => {
@@ -345,7 +369,7 @@ describe('SettingsDialog', () => {
     await userEvent.click(saveButton());
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'saving config: Dictation: New transcriber 2 needs a value for Name',
+      'saving config: Dictation: New transcriber 2 needs a value for whisper-cli program',
     );
   });
 });

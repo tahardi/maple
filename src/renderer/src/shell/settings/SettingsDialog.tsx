@@ -6,9 +6,9 @@ import { Notice } from '../blocks/Notice';
 import { ActiveSection } from './activeSection';
 import type { FieldSpec } from './fields/fieldSpec';
 import { RecordFields } from './fields/RecordFields';
-import { MapleSections } from './MapleSections';
-import { missingField } from './missingField';
-import { isRecord } from './records';
+import { MapleSections } from './sections/MapleSections';
+import { emptyField } from './sections/emptyField';
+import { isRecord } from './sections/records';
 import { MAPLE_SECTIONS, SETTING_GROUPS } from './settingGroups';
 import { SettingsGroup } from './SettingsGroup';
 import { SettingsNav, type NavGroup } from './SettingsNav';
@@ -26,6 +26,7 @@ function shownField(field: FieldSpec, inherited: Raw, hasVm: boolean): FieldSpec
   const value = inherited[field.key];
   return {
     ...field,
+    required: field.required === true && value === undefined,
     placeholder: typeof value === 'string' || typeof value === 'number' ? String(value) : field.placeholder,
     hint: hasVm && field.key === 'worktreesDir' ? VM_FOLDER_HINT : field.hint,
   };
@@ -64,8 +65,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       if (failed === null) {
         onClose();
       } else {
-        const missing = missingField(next);
-        setError(missing === null ? failed : `saving config: ${missing}`);
+        const empty = emptyField(failed, { ...inherited, ...next });
+        setError(empty === null ? failed : `saving config: ${empty}`);
       }
     } catch (err) {
       setError(errorText(err));

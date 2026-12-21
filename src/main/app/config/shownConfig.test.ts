@@ -50,6 +50,17 @@ describe('shownConfig', () => {
     });
   });
 
+  test('hands over base values the file overrides', async () => {
+    // given
+    const base = join(dir, 'base.json');
+    await writeFile(base, JSON.stringify({ maxWorking: 3 }));
+    await writeFile(join(dir, 'config.json'), JSON.stringify({ base, maxWorking: 5 }));
+    // when
+    const result = await shownConfig(null, dir);
+    // then
+    expect(result).toEqual({ raw: { base, maxWorking: 5 }, error: null, inherited: { maxWorking: 3 } });
+  });
+
   test('shows the file when its base cannot be read', async () => {
     // given
     const raw = { base: join(dir, 'gone.json'), maxWorking: 3 };
