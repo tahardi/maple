@@ -575,4 +575,18 @@ describe('FileViewer', () => {
     expect(monaco.zones.removeZone).toHaveBeenCalledWith('z1');
     expect(zone.domNode).not.toHaveTextContent('Check the length first.');
   });
+
+  test('names the folder on tabs that share a file name, after the unsaved mark', () => {
+    // given
+    const { props, rerender } = renderViewer(same);
+    useMaple.getState().setDraft('t1', 'Ideas/Spike.md', { text: 'new', disk: 'old' });
+    // when
+    rerender(<FileViewer {...props} openFiles={['Projects/Spike.md', 'Ideas/Spike.md', 'src/a.ts']} />);
+    // then
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Spike.md · Projects',
+      '● Spike.md · Ideas',
+      'a.ts',
+    ]);
+  });
 });

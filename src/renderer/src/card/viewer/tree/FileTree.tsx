@@ -24,6 +24,7 @@ type Props = {
   drag?: { start: (path: string, dir: boolean) => boolean; end: () => void; drop: (folder: string) => void };
   folderBadges?: ReadonlyMap<string, readonly FolderBadge[]>;
   roomy?: boolean;
+  fileExtra?: (path: string, name: string) => ReactNode;
 };
 
 export function FileTree({
@@ -46,6 +47,7 @@ export function FileTree({
   drag,
   folderBadges,
   roomy = false,
+  fileExtra,
 }: Props) {
   const indent = roomy ? 16 : 12;
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
@@ -147,6 +149,7 @@ export function FileTree({
         ) : (
           <span className={node.dir ? styles.dir : styles.file}>{node.name}</span>
         )}
+        {!node.dir && renaming?.path !== node.path && fileExtra?.(node.path, node.name)}
         {node.dir &&
           folderBadges?.get(node.path)?.map((badge) => (
             <Badge key={badge.label} tone={badge.tone}>
