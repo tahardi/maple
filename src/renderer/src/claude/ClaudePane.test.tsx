@@ -118,6 +118,22 @@ function flush() {
   return act(() => Promise.resolve());
 }
 
+const DICTATION_READY = { transcribers: ['Whisper'], transcriber: 'Whisper', autoSend: true };
+
+async function paneWithMicrophone(getUserMedia: () => Promise<unknown>) {
+  fakeMaple({ dictation: { settings: vi.fn(() => Promise.resolve(DICTATION_READY)) } });
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+  vi.stubGlobal(
+    'MediaRecorder',
+    vi.fn(function MediaRecorder() {
+      return { start: vi.fn(), stop: vi.fn(), mimeType: 'audio/webm' };
+    }),
+  );
+  const view = render(<ClaudePane tabId="t1" actions={[]} />);
+  await flush();
+  return view;
+}
+
 describe('ClaudePane', () => {
   beforeEach(() => {
     xterm.written.length = 0;
@@ -723,5 +739,43 @@ describe('ClaudePane', () => {
     render(<ClaudePane tabId="t1" actions={[]} />);
     // then
     expect(screen.getByText('Resume failed (exit code 1)')).toBeInTheDocument();
+  });
+
+  test.each([
+    { name: 'a transcriber is set up', settings: DICTATION_READY, disabled: false },
+    {
+      name: 'no transcriber is set up',
+      settings: { transcribers: [], transcriber: null, autoSend: true },
+      disabled: true,
+    },
+  ])('shows the Dictate button when $name', async ({ settings, disabled }) => {
+    // given
+    fakeMaple({ dictation: { settings: vi.fn(() => Promise.resolve(settings)) } });
+    // when
+    render(<ClaudePane tabId="t1" actions={[]} />);
+    await flush();
+    // then
+    expect(screen.getByRole('button', { name: 'Dictate' }).hasAttribute('disabled')).toBe(disabled);
+  });
+
+  test('outlines the pane while listening', async () => {
+    // given
+    const { container } = await paneWithMicrophone(() => Promise.resolve({ getTracks: () => [] }));
+    // when
+    fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+    await flush();
+    // then
+    expect(container.firstElementChild).toHaveAttribute('data-dictation', 'listening');
+    expect(screen.getByText('Listening. Double-tap Ctrl to send, Esc to cancel')).toBeInTheDocument();
+  });
+
+  test('shows a dictation failure as a notice', async () => {
+    // given
+    await paneWithMicrophone(() => Promise.reject(new Error('Permission denied')));
+    // when
+    fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+    await flush();
+    // then
+    expect(screen.getByRole('alert')).toHaveTextContent('opening the microphone: Permission denied');
   });
 });
