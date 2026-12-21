@@ -78,7 +78,6 @@ import { prEvents } from '@main/events/PrEvents';
 import { pruneLimits } from '@main/events/pruneEvents';
 import { EventRecorder } from '@main/events/EventRecorder';
 import { uiActionRecorder } from '@main/events/uiActions';
-import { checkNotifications } from '@main/app/window/menu';
 import { notifyTab } from '@main/app/notify/notify';
 import { notifyIfNeeded, type NotifyDeps } from '@main/app/notify/notifyIfNeeded';
 import { restoreTabs } from '@main/sessions/restore';
@@ -776,10 +775,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       autoSync.activate(tabId);
     },
     notificationsChoice: () => store.current().notifications,
-    setNotifications: async (on) => {
-      checkNotifications(on);
-      await store.patch({ notifications: on });
-    },
+    setNotifications: (on) => store.patch({ notifications: on }),
     warnings: () => warnings,
     xenaStatus: () => latestXena,
     configLoaded: async (next) => {
@@ -861,7 +857,6 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   app.on('before-quit', (event) => {
     quitting = !event.defaultPrevented;
   });
-  checkNotifications(await enabled());
   return zoom;
 }
 

@@ -33,6 +33,8 @@ type MapleState = {
   lastActive: Record<string, string | null>;
   drafts: Record<string, Record<string, Draft>>;
   vaultMoves: readonly VaultMove[];
+  mergeMainRequests: number;
+  mergeMainStatus: 'ready' | 'starting' | 'merging' | 'restarting';
   init: () => Promise<void>;
   refreshChannel: () => void;
   selectProject: (key: string, tabId?: string | null) => void;
@@ -46,6 +48,7 @@ type MapleState = {
   setDraft: (tabId: string, path: string, draft: Draft | null) => void;
   moveVault: (from: string, to: string) => void;
   dismissWarnings: () => void;
+  requestMergeMain: () => void;
   discardKept: (tabId: string) => Promise<void>;
 };
 
@@ -94,6 +97,8 @@ export const useMaple = create<MapleState>()((set, get) => ({
   lastActive: {},
   drafts: {},
   vaultMoves: [],
+  mergeMainRequests: 0,
+  mergeMainStatus: 'ready',
 
   async init() {
     const { maple } = window;
@@ -264,6 +269,10 @@ export const useMaple = create<MapleState>()((set, get) => ({
 
   dismissWarnings() {
     set({ warnings: [] });
+  },
+
+  requestMergeMain() {
+    set({ mergeMainRequests: get().mergeMainRequests + 1 });
   },
 
   async discardKept(tabId) {
