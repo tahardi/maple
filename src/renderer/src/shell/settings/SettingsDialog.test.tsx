@@ -731,18 +731,42 @@ describe('SettingsDialog', () => {
     expect(screen.queryByRole('button', { name: 'Send Maple settings to the VM' })).not.toBeInTheDocument();
   });
 
-  test('leaves the VM and Settings alone when stopping is cancelled', async () => {
+  test.each([
+    {
+      name: 'cancelled',
+      cancel: (confirm: HTMLElement) => userEvent.click(within(confirm).getByRole('button', { name: 'Cancel' })),
+    },
+    {
+      name: 'cancelled with Escape',
+      cancel: (confirm: HTMLElement) => fireEvent(confirm, new Event('cancel', { cancelable: true })),
+    },
+  ])('leaves the VM and Settings alone when stopping is $name', async ({ cancel }) => {
     // given
     const { run, onClose } = setup();
     await goTo('Xena VM');
     await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
     const confirm = screen.getByRole('dialog', { name: 'Stop the Xena VM?' });
     // when
-    await userEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await cancel(confirm);
     // then
     expect(confirm).not.toBeInTheDocument();
     expect(run).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { name: 'a success', result: { action: 'start' as const, error: null, output: [] }, text: 'VM started.' },
+    { name: 'a failure', result: { action: 'stop' as const, error: 'busy', output: [] }, text: 'busy' },
+  ])('dismisses the notice for $name', async ({ result, text }) => {
+    // given
+    useMaple.setState({ xenaResult: result });
+    setup();
+    await goTo('Xena VM');
+    expect(screen.getByText(text)).toBeInTheDocument();
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    // then
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
   });
 
   test('says when a command with no output worked', async () => {

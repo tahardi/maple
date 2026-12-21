@@ -24,7 +24,7 @@ export function Dialog({ title, onClose, busy = false, children }: DialogProps) 
       closedby={busy ? 'none' : undefined}
       onCancel={(e) => {
         e.preventDefault();
-        if (!busy) {
+        if (!busy && e.target === e.currentTarget) {
           onClose();
         }
       }}

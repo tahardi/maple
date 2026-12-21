@@ -34,6 +34,10 @@ const CONFIRM_STOP = {
   label: 'Stop the VM',
 };
 
+function clearResult() {
+  useMaple.setState({ xenaResult: null });
+}
+
 export function XenaVmControls() {
   const result = useMaple((s) => s.xenaResult);
   const vm = useMaple((s) => s.xenaStatus?.vmVersions);
@@ -88,8 +92,16 @@ export function XenaVmControls() {
         <XenaActionButton action="start" label="Start" busyLabel="Starting; touch your YubiKey…" />
         <XenaActionButton action="stop" label="Stop" busyLabel="Stopping…" confirm={CONFIRM_STOP} />
       </div>
-      {result !== null && result.error !== null && <Notice tone="danger">{result.error}</Notice>}
-      {result !== null && result.error === null && <Notice tone="info">{DONE[result.action]}</Notice>}
+      {result !== null && result.error !== null && (
+        <Notice tone="danger" onDismiss={clearResult}>
+          {result.error}
+        </Notice>
+      )}
+      {result !== null && result.error === null && (
+        <Notice tone="info" onDismiss={clearResult}>
+          {DONE[result.action]}
+        </Notice>
+      )}
       {result !== null && result.output.length > 0 && <pre className={styles.output}>{result.output.join('\n')}</pre>}
       <p className={styles.note}>
         Update VM also sends Maple&apos;s settings to the VM. A rebuild replaces the VM and its disk, so run{' '}
