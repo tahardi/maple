@@ -96,6 +96,7 @@ function invoke(channel: string, ...args: unknown[]): unknown {
       jiraCreds: new Promise<never>(() => undefined),
       watchVault: () => undefined,
       openNoteWindow: () => undefined,
+      vaultsChanged: () => undefined,
       reviewsDir: '/tmp/maple/reviews',
       runner,
       home: '/home/dev',

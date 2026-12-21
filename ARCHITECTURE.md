@@ -23,8 +23,9 @@ Maple is one Electron app that drives Claude sessions running in tmux on the Xen
   writes from the viewer. `gh` runs as a desktop child process. Both take argument arrays and timeouts. Jira is called
   over REST by one client, `src/main/jira/JiraClient.ts`. `anchorhold` runs as a desktop child process
   with a timeout (`src/main/vault/anchorhold/`): `anchorhold status --json` lists the vaults, and
-  `anchorhold search --json` finds notes for the Vaults page's search. `src/shared/` holds types and pure helpers both
-  sides import.
+  `anchorhold search --json` finds notes for the Vaults page's search. The Settings dialog reads and saves
+  Anchorhold's settings with `anchorhold config show --json` and `anchorhold config set`. `src/shared/` holds types
+  and pure helpers both sides import.
 
 ```mermaid
 flowchart LR
