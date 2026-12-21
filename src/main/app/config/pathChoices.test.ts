@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
@@ -42,6 +42,30 @@ describe('pathChoices', () => {
     const choices = await pathChoices(text);
     // then
     expect(choices).toEqual([]);
+  });
+
+  test('ends a link to a folder in / and a broken link in nothing', async () => {
+    // given
+    const links = join(dir, 'models', 'links');
+    await mkdir(links);
+    await symlink(dir, join(links, 'folder'));
+    await symlink(join(dir, 'gone'), join(links, 'broken'));
+    // when
+    const choices = await pathChoices(`${links}/`);
+    // then
+    expect(choices).toEqual([`${links}/broken`, `${links}/folder/`]);
+  });
+
+  test('offers the first 200 entries in order', async () => {
+    // given
+    const many = join(dir, 'models', 'many');
+    await mkdir(many);
+    const names = Array.from({ length: 205 }, (_, i) => `f${String(i).padStart(3, '0')}`);
+    await Promise.all(names.toReversed().map((name) => writeFile(join(many, name), '')));
+    // when
+    const choices = await pathChoices(`${many}/`);
+    // then
+    expect(choices).toEqual(names.slice(0, 200).map((name) => `${many}/${name}`));
   });
 
   test('keeps a leading ~ as typed', async () => {

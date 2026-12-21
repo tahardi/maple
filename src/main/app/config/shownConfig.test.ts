@@ -43,7 +43,11 @@ describe('shownConfig', () => {
     // when
     const result = await shownConfig(null, dir);
     // then
-    expect(result).toEqual({ raw: { base, notifications: false }, error: null });
+    expect(result).toEqual({
+      raw: { base, notifications: false },
+      error: null,
+      inherited: { maxWorking: 3, notifications: false },
+    });
   });
 
   test('shows the file when its base cannot be read', async () => {

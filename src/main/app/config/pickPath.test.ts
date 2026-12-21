@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { pickPath } from './pickPath';
 
 const { showOpenDialog } = vi.hoisted(() => ({
-  showOpenDialog: vi.fn<(window: BrowserWindow, options: OpenDialogOptions) => Promise<OpenDialogReturnValue>>(),
+  showOpenDialog:
+    vi.fn<(...args: [BrowserWindow, OpenDialogOptions] | [OpenDialogOptions]) => Promise<OpenDialogReturnValue>>(),
 }));
 
 vi.mock('electron', () => ({ dialog: { showOpenDialog } }));
@@ -32,6 +33,19 @@ describe('pickPath', () => {
     expect(showOpenDialog).toHaveBeenCalledExactlyOnceWith(window, {
       defaultPath: at,
       properties: [opens, 'showHiddenFiles'],
+    });
+  });
+
+  test('opens the picker on its own when there is no window', async () => {
+    // given
+    showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/m/tiny.bin'] });
+    // when
+    const picked = await pickPath(null, 'file', '');
+    // then
+    expect(picked).toBe('/m/tiny.bin');
+    expect(showOpenDialog).toHaveBeenCalledExactlyOnceWith({
+      defaultPath: undefined,
+      properties: ['openFile', 'showHiddenFiles'],
     });
   });
 

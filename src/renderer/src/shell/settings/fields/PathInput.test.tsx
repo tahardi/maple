@@ -40,6 +40,38 @@ describe('PathInput', () => {
     });
   });
 
+  test('asks for suggestions when a filled field is focused', async () => {
+    // given
+    fakeMaple({ config: { pathChoices: (typed) => Promise.resolve([`${typed}/tiny.bin`]) } });
+    render(<Harness start="~/models" />);
+    // when
+    await userEvent.click(box());
+    // then
+    await waitFor(() => {
+      expect(offered()).toEqual(['~/models/tiny.bin']);
+    });
+  });
+
+  test('clears the suggestions when a request fails', async () => {
+    // given
+    const pathChoices = vi.fn((typed: string) =>
+      typed === '/a' ? Promise.resolve(['/a/']) : Promise.reject(new Error('listing: gone')),
+    );
+    fakeMaple({ config: { pathChoices } });
+    render(<Harness start="" />);
+    fireEvent.change(box(), { target: { value: '/a' } });
+    await waitFor(() => {
+      expect(offered()).toEqual(['/a/']);
+    });
+    // when
+    fireEvent.change(box(), { target: { value: '/b' } });
+    // then
+    await waitFor(() => {
+      expect(offered()).toEqual([]);
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   test('drops the answer to an older request', async () => {
     // given
     const older = deferred<string[]>();

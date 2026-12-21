@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../../blocks/Button';
 import type { FieldSpec } from './fieldSpec';
+import { itemTitle } from './itemTitle';
 import { RecordFields } from './RecordFields';
 import styles from '../SettingsDialog.module.css';
 
@@ -14,11 +15,6 @@ type ListEditorProps = {
   onChange: (items: Raw[]) => void;
 };
 
-function itemTitle(item: Raw, fields: readonly FieldSpec[], fallback: string): string {
-  const texts = fields.map((field) => item[field.key]);
-  return texts.find((value): value is string => typeof value === 'string' && value.trim() !== '') ?? fallback;
-}
-
 export function ListEditor({ items, fields, noun, newItem, onChange }: ListEditorProps) {
   const [ids, setIds] = useState(() => items.map(() => crypto.randomUUID()));
 
@@ -26,7 +22,7 @@ export function ListEditor({ items, fields, noun, newItem, onChange }: ListEdito
     <>
       {items.length === 0 && <p className={styles.note}>{`No ${noun}s yet.`}</p>}
       {items.map((item, i) => {
-        const title = itemTitle(item, fields, `New ${noun} ${String(i + 1)}`);
+        const title = itemTitle(item, fields, noun, i);
         return (
           <div key={ids[i]} role="group" aria-label={title} className={styles.item}>
             <div className={styles.itemHead}>

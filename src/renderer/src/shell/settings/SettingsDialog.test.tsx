@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { DEFAULT_ACTIONS } from '@shared/prompts/defaultActions';
 import { fakeMaple } from '../../testing/fakeMaple';
 import { SettingsDialog } from './SettingsDialog';
 
@@ -11,9 +12,15 @@ const raw = {
   transcribers: [{ name: 'tiny', kind: 'whisper-cli', command: 'whisper-cli', model: '/m/tiny.bin' }],
 };
 
-function setup(result: string | null = null, config: Record<string, unknown> = raw) {
+const remote = { host: '192.0.2.5', user: 'dev', keyPath: '~/.ssh/id', knownHostsPath: '~/kh', vaultSocket: null };
+
+function setup(
+  result: string | null = null,
+  config: Record<string, unknown> = raw,
+  inherited?: Record<string, unknown>,
+) {
   const save = vi.fn<(next: Record<string, unknown>) => Promise<string | null>>(() => Promise.resolve(result));
-  fakeMaple({ config: { raw: vi.fn(() => Promise.resolve({ raw: config, error: null })), save } });
+  fakeMaple({ config: { raw: vi.fn(() => Promise.resolve({ raw: config, error: null, inherited })), save } });
   const onClose = vi.fn();
   render(<SettingsDialog onClose={onClose} />);
   return { save, onClose };
@@ -22,6 +29,12 @@ function setup(result: string | null = null, config: Record<string, unknown> = r
 async function goTo(section: string) {
   const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
   await userEvent.click(within(nav).getByRole('button', { name: section }));
+}
+
+async function clearRemote() {
+  for (const label of ['VM address', 'VM user', 'SSH key', 'Pinned host key file']) {
+    await userEvent.clear(screen.getByLabelText(label));
+  }
 }
 
 const maxWorking = () => screen.getByLabelText('Most cards working at once');
@@ -209,17 +222,130 @@ describe('SettingsDialog', () => {
 
   test('drops the VM connection when every field is cleared', async () => {
     // given
-    const remote = { host: '192.0.2.5', user: 'dev', keyPath: '~/.ssh/id', knownHostsPath: '~/kh', vaultSocket: null };
     const { save } = setup(null, { ...raw, remote });
     await goTo('VM connection');
     // when
-    for (const label of ['VM address', 'VM user', 'SSH key', 'Pinned host key file']) {
-      await userEvent.clear(screen.getByLabelText(label));
-    }
+    await clearRemote();
     await userEvent.click(saveButton());
     // then
     await waitFor(() => {
       expect(save).toHaveBeenCalledExactlyOnceWith(raw);
     });
+  });
+
+  test('keeps the other default buttons when one is edited', async () => {
+    // given
+    const { save } = setup();
+    await goTo('Card buttons');
+    const review = screen.getByRole('group', { name: 'Address review' });
+    // when
+    await userEvent.type(within(review).getByLabelText('Button label'), '!');
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(save).toHaveBeenCalled();
+    });
+    expect(save.mock.calls[0]?.[0].actions).toEqual([
+      { label: 'Address review!', prompt: '/card {key}' },
+      DEFAULT_ACTIONS[1],
+    ]);
+  });
+
+  test('saves an empty list when every button is removed', async () => {
+    // given
+    const { save } = setup();
+    await goTo('Card buttons');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Address review' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Merge main' }));
+    await userEvent.click(saveButton());
+    // then
+    expect(screen.getByText('No buttons yet.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith({ ...raw, actions: [] });
+    });
+  });
+
+  test('keeps the other VM fields when one is cleared', async () => {
+    // given
+    const { save } = setup(null, { ...raw, remote: { ...remote, vaultSocket: '~/vault.sock' } });
+    await goTo('VM connection');
+    // when
+    await userEvent.clear(screen.getByLabelText('Vault gateway socket'));
+    await userEvent.click(saveButton());
+    // then
+    const { host, user, keyPath, knownHostsPath } = remote;
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith({ ...raw, remote: { host, user, keyPath, knownHostsPath } });
+    });
+  });
+
+  test('shows inherited lists and keeps them when one is added to', async () => {
+    // given
+    const own = { base: '~/base.json' };
+    const inherited = { actions: [{ label: 'Ship', prompt: '/ship' }], transcribers: raw.transcribers };
+    const { save } = setup(null, own, inherited);
+    await goTo('Card buttons');
+    expect(screen.getByRole('group', { name: 'Ship' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Address review' })).not.toBeInTheDocument();
+    await goTo('Dictation');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add transcriber' }));
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith({
+        ...own,
+        transcribers: [...raw.transcribers, { kind: 'whisper-cli' }],
+      });
+    });
+  });
+
+  test('turns an inherited VM connection off when every field is cleared', async () => {
+    // given
+    const own = { base: '~/base.json' };
+    const { save } = setup(null, own, { remote });
+    await goTo('VM connection');
+    // when
+    await clearRemote();
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith({ ...own, remote: null });
+    });
+  });
+
+  test('hints at inherited single values', async () => {
+    // given
+    setup(null, { base: '~/base.json' }, { maxWorking: 5 });
+    // when
+    await goTo('Starting cards');
+    // then
+    expect(maxWorking()).toHaveValue(null);
+    expect(maxWorking()).toHaveAttribute('placeholder', '5');
+  });
+
+  test('says the worktrees folder is in the VM when there is a VM connection', async () => {
+    // given
+    setup(null, { ...raw, remote });
+    // when
+    const folder = await screen.findByLabelText('Worktrees folder');
+    // then
+    expect(folder).toHaveAccessibleDescription(
+      "Applies after restart. This is a folder in the VM, but suggestions and Browse… show this computer's folders",
+    );
+  });
+
+  test('names the empty field when a save is refused', async () => {
+    // given
+    setup('saving config: transcribers.1.command: Invalid input: expected string, received undefined');
+    await goTo('Dictation');
+    await userEvent.click(screen.getByRole('button', { name: 'Add transcriber' }));
+    // when
+    await userEvent.click(saveButton());
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'saving config: Dictation: New transcriber 2 needs a value for Name',
+    );
   });
 });

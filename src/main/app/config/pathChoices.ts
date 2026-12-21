@@ -1,6 +1,6 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { expandHome } from './config';
 
 const MAX_CHOICES = 200;
@@ -8,6 +8,13 @@ const MAX_CHOICES = 200;
 export function tildePath(path: string): string {
   const home = homedir();
   return path === home || path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
+}
+
+async function isFolder(path: string): Promise<boolean> {
+  return stat(path).then(
+    (found) => found.isDirectory(),
+    () => false,
+  );
 }
 
 export async function pathChoices(text: string): Promise<string[]> {
@@ -18,12 +25,13 @@ export async function pathChoices(text: string): Promise<string[]> {
     return [];
   }
   try {
-    const entries = await readdir(folder, { withFileTypes: true });
-    return entries
-      .filter(({ name }) => name.startsWith(typed) && (typed.startsWith('.') || !name.startsWith('.')))
-      .map((entry) => `${base}${entry.name}${entry.isDirectory() ? '/' : ''}`)
+    const names = (await readdir(folder))
+      .filter((name) => name.startsWith(typed) && (typed.startsWith('.') || !name.startsWith('.')))
       .sort()
       .slice(0, MAX_CHOICES);
+    return await Promise.all(
+      names.map(async (name) => `${base}${name}${(await isFolder(join(folder, name))) ? '/' : ''}`),
+    );
   } catch {
     return [];
   }

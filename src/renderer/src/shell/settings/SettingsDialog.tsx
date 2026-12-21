@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@shared/errors/errorText';
-import { DEFAULT_ACTIONS } from '@shared/prompts/defaultActions';
 import { Button } from '../blocks/Button';
 import { Dialog } from '../blocks/Dialog';
 import { Notice } from '../blocks/Notice';
 import { ActiveSection } from './activeSection';
-import { ListEditor } from './fields/ListEditor';
+import type { FieldSpec } from './fields/fieldSpec';
 import { RecordFields } from './fields/RecordFields';
-import { ACTION_FIELDS, MAPLE_SECTIONS, REMOTE_FIELDS, SETTING_GROUPS, TRANSCRIBER_FIELDS } from './settingGroups';
+import { MapleSections } from './MapleSections';
+import { missingField } from './missingField';
+import { isRecord } from './records';
+import { MAPLE_SECTIONS, SETTING_GROUPS } from './settingGroups';
 import { SettingsGroup } from './SettingsGroup';
 import { SettingsNav, type NavGroup } from './SettingsNav';
 import styles from './SettingsDialog.module.css';
@@ -18,21 +20,15 @@ const NAV_GROUPS: readonly NavGroup[] = [
   { heading: 'Maple', titles: [...SETTING_GROUPS.map((group) => group.title), ...Object.values(MAPLE_SECTIONS)] },
 ];
 
-const NEEDS_PASSWORD = 'Asks for your password';
+const VM_FOLDER_HINT = "This is a folder in the VM, but suggestions and Browse… show this computer's folders";
 
-function isRecord(value: unknown): value is Raw {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function records(value: unknown): Raw[] {
-  return Array.isArray(value) ? value.filter(isRecord) : [];
-}
-
-function withRemote(draft: Raw, remote: Raw): Raw {
-  if (REMOTE_FIELDS.some(({ key }) => remote[key] != null)) {
-    return { ...draft, remote };
-  }
-  return Object.fromEntries(Object.entries(draft).filter(([key]) => key !== 'remote'));
+function shownField(field: FieldSpec, inherited: Raw, hasVm: boolean): FieldSpec {
+  const value = inherited[field.key];
+  return {
+    ...field,
+    placeholder: typeof value === 'string' || typeof value === 'number' ? String(value) : field.placeholder,
+    hint: hasVm && field.key === 'worktreesDir' ? VM_FOLDER_HINT : field.hint,
+  };
 }
 
 function snapshot(raw: Raw | null): string {
@@ -41,6 +37,7 @@ function snapshot(raw: Raw | null): string {
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [draft, setDraft] = useState<Raw | null>(null);
+  const [inherited, setInherited] = useState<Raw>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [active, setActive] = useState(SETTING_GROUPS[0].title);
@@ -50,6 +47,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     void window.maple.config.raw().then((result) => {
       loaded.current = snapshot(result.raw);
       setDraft(result.raw);
+      setInherited(result.inherited ?? {});
       setError(result.error);
     });
   }, []);
@@ -66,7 +64,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       if (failed === null) {
         onClose();
       } else {
-        setError(failed);
+        const missing = missingField(next);
+        setError(missing === null ? failed : `saving config: ${missing}`);
       }
     } catch (err) {
       setError(errorText(err));
@@ -86,6 +85,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     );
   }
 
+  const hasVm = isRecord('remote' in draft ? draft.remote : inherited.remote);
+
   return (
     <Dialog title="Settings" onClose={onClose} busy={saving}>
       <form
@@ -101,59 +102,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <ActiveSection.Provider value={active}>
               {SETTING_GROUPS.map((group) => (
                 <SettingsGroup key={group.title} title={group.title} about={group.about}>
-                  <RecordFields record={draft} fields={group.fields} onChange={setDraft} />
+                  <RecordFields
+                    record={draft}
+                    fields={group.fields.map((field) => shownField(field, inherited, hasVm))}
+                    onChange={setDraft}
+                  />
                 </SettingsGroup>
               ))}
-              <SettingsGroup
-                title={MAPLE_SECTIONS.buttons}
-                about={
-                  <>
-                    Buttons above a card's Claude pane. Clicking one types its prompt into that card's session.{' '}
-                    <code>{'{key}'}</code> in a prompt becomes the card's key, like MPL-12.
-                  </>
-                }
-              >
-                <ListEditor
-                  items={'actions' in draft ? records(draft.actions) : DEFAULT_ACTIONS}
-                  fields={ACTION_FIELDS}
-                  noun="button"
-                  newItem={{}}
-                  onChange={(actions) => {
-                    setDraft({ ...draft, actions });
-                  }}
-                />
-              </SettingsGroup>
-              <SettingsGroup
-                title={MAPLE_SECTIONS.dictation}
-                about="Programs that turn your voice into text. Each one runs whisper-cli with a model file."
-                badge={NEEDS_PASSWORD}
-              >
-                <ListEditor
-                  items={records(draft.transcribers)}
-                  fields={TRANSCRIBER_FIELDS}
-                  noun="transcriber"
-                  newItem={{ kind: 'whisper-cli' }}
-                  onChange={(transcribers) => {
-                    setDraft({ ...draft, transcribers });
-                  }}
-                />
-              </SettingsGroup>
-              <SettingsGroup
-                title={MAPLE_SECTIONS.vm}
-                about={
-                  'Where Maple runs Claude sessions. Leave it empty only when Maple runs them on this computer. ' +
-                  'Applies after restart.'
-                }
-                badge={NEEDS_PASSWORD}
-              >
-                <RecordFields
-                  record={isRecord(draft.remote) ? draft.remote : {}}
-                  fields={REMOTE_FIELDS}
-                  onChange={(remote) => {
-                    setDraft(withRemote(draft, remote));
-                  }}
-                />
-              </SettingsGroup>
+              <MapleSections draft={draft} inherited={inherited} onChange={setDraft} />
             </ActiveSection.Provider>
           </div>
         </div>

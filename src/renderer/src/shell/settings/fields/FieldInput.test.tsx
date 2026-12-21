@@ -17,6 +17,15 @@ describe('FieldInput', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith(want);
   });
 
+  test('shows every note a field has', () => {
+    // given
+    const field = { key: 'k', label: 'Field', kind: 'text' as const, required: true, restart: true, hint: 'In the VM' };
+    // when
+    render(<FieldInput field={field} value="a" onChange={vi.fn()} />);
+    // then
+    expect(screen.getByLabelText('Field')).toHaveAccessibleDescription('Required. Applies after restart. In the VM');
+  });
+
   test('draws a multiline field as a text area holding its value', () => {
     // given
     const field = { key: 'k', label: 'Prompt', kind: 'text' as const, multiline: true };

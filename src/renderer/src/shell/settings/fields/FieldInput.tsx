@@ -33,7 +33,12 @@ export function FieldInput({ field, value, onChange }: FieldInputProps) {
   const [text, setText] = useState(() => format(value));
   const id = useId();
   const noteId = useId();
-  const note = field.restart === true ? 'Applies after restart' : (field.hint ?? null);
+  const notes = [
+    field.required === true ? 'Required' : null,
+    field.restart === true ? 'Applies after restart' : null,
+    field.hint ?? null,
+  ].filter((text) => text !== null);
+  const note = notes.length === 0 ? null : notes.join('. ');
 
   if (field.kind === 'boolean') {
     return (
