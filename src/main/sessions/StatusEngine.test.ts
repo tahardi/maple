@@ -715,6 +715,18 @@ describe('StatusEngine', () => {
     expect(emitted.at(-1)?.dot).toBe(want);
   });
 
+  test('a Stop after a usage limit keeps waiting for the reset', async () => {
+    // given
+    const { sessions, engine, emitted } = setup();
+    sessions.emit('spawn', 't1', true);
+    engine.hook({ tabId: 't1', event: 'StopFailure', notificationType: null, error: 'rate_limit' });
+    // when
+    engine.hook({ tabId: 't1', event: 'Stop', notificationType: null });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    // then
+    expect(emitted.at(-1)?.dot).toBe('limited');
+  });
+
   test('a prompt after a usage limit starts work again', () => {
     // given
     const { sessions, engine, emitted } = setup();

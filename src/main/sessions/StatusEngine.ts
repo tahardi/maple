@@ -126,7 +126,7 @@ export class StatusEngine extends EventEmitter<Events> {
         tracked.asking = true;
       }
       this.apply(e.tabId, { type: 'permission' });
-    } else if (e.event === 'Stop') {
+    } else if (e.event === 'Stop' && this.tabs.get(e.tabId)?.status.dot !== 'limited') {
       this.stopped(e);
     } else if (e.event === 'StopFailure' && e.error === 'rate_limit') {
       this.bump(e.tabId);
