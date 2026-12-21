@@ -26,6 +26,7 @@ export type SavedState = {
   zoom: number;
   lastProject: string | null;
   seen: Record<string, Dot>;
+  dots: Record<string, Dot>;
   queue: QueuedCard[];
   channel: Channel;
 };
@@ -63,6 +64,7 @@ const stateSchema = z.object({
   zoom: z.number().default(0),
   lastProject: z.string().nullable().default(null),
   seen: z.record(z.string(), dotSchema).catch({}),
+  dots: z.record(z.string(), dotSchema).catch({}),
   queue: z.array(z.object({ projectKey: z.string(), cardKey: z.string() })).default([]),
   channel: channelSchema,
 });
@@ -76,6 +78,7 @@ function emptyState(): SavedState {
     zoom: 0,
     lastProject: null,
     seen: {},
+    dots: {},
     queue: [],
     channel: 'release',
   };

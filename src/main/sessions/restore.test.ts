@@ -17,6 +17,7 @@ function saved(tabs: TabState[]): SavedState {
     zoom: 0,
     lastProject: null,
     seen: {},
+    dots: {},
     queue: [],
     channel: 'release',
   };

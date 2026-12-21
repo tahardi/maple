@@ -10,6 +10,7 @@ const initial: SavedState = {
   zoom: 0,
   lastProject: null,
   seen: {},
+  dots: {},
   queue: [],
   channel: 'release',
 };
