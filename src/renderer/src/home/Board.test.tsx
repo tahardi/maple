@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { card, SPRINT } from '../testing/sprintFixture';
+import { useMaple } from '../store';
 import { Board } from './Board';
 
 const START = {
@@ -16,6 +17,7 @@ const START = {
 describe('Board', () => {
   beforeEach(() => {
     localStorage.clear();
+    useMaple.setState(useMaple.getInitialState(), true);
   });
 
   test.each([
@@ -33,6 +35,42 @@ describe('Board', () => {
       .filter((b) => b.dataset.key !== undefined);
     // then
     expect(tiles.map((t) => t.dataset.key)).toEqual(keys);
+  });
+
+  test('In Progress puts cards whose session needs you first', () => {
+    // given
+    const sprint = {
+      ...SPRINT,
+      cards: [card('DIG-60', 'In Progress'), card('DIG-61', 'In Progress'), card('DIG-62', 'In Progress')],
+    };
+    const tab = (id: string, cardKey: string) => ({
+      id,
+      projectKey: 'DIG',
+      kind: 'card' as const,
+      cardKey,
+      sessionId: `s-${id}`,
+      worktreePath: null,
+      worktreePaths: [],
+    });
+    const status = (tabId: string, dot: 'waiting' | 'working') => ({
+      tabId,
+      dot,
+      sessionAlive: true,
+      exitCode: null,
+      resumeFailed: false,
+      sync: null,
+    });
+    useMaple.setState({
+      tabs: [tab('t1', 'DIG-60'), tab('t2', 'DIG-62')],
+      statuses: { t1: status('t1', 'working'), t2: status('t2', 'waiting') },
+    });
+    // when
+    render(
+      <Board projectKey="DIG" sprint={sprint} selected={new Set()} onSelect={vi.fn()} onToggle={vi.fn()} {...START} />,
+    );
+    // then
+    const tiles = within(screen.getByRole('region', { name: 'In Progress' })).getAllByRole('button');
+    expect(tiles.map((t) => t.dataset.key)).toEqual(['DIG-62', 'DIG-60', 'DIG-61']);
   });
 
   test('every column header shows its card count', () => {

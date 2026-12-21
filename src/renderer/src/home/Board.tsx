@@ -2,6 +2,7 @@ import type { JiraStatus } from '@shared/types/jira/jiraStatus';
 import type { Sprint } from '@shared/types/jira/sprint';
 import { othersCard } from '@shared/jira/othersCard';
 import type { ReactNode } from 'react';
+import { useMaple } from '../store';
 import styles from './Board.module.css';
 import { CardTile } from './CardTile';
 import { useDoneOpen } from './useDoneOpen';
@@ -43,6 +44,12 @@ export function Board({
 }: Props) {
   const done = sprint.cards.filter((c) => c.status === 'Done').length;
   const doneOpen = useDoneOpen(projectKey);
+  const waiting = useMaple((s) =>
+    s.tabs
+      .filter((t) => t.kind === 'card' && Object.hasOwn(s.statuses, t.id) && s.statuses[t.id].dot === 'waiting')
+      .map((t) => t.cardKey)
+      .join(),
+  ).split(',');
 
   return (
     <div className={styles.board}>
@@ -55,7 +62,11 @@ export function Board({
       </header>
       <div className={styles.columns} data-done-open={doneOpen.open ? 'true' : 'false'}>
         {COLUMNS.map((column) => {
-          const cards = sprint.cards.filter((c) => c.status === column);
+          const inColumn = sprint.cards.filter((c) => c.status === column);
+          const cards =
+            column === 'In Progress'
+              ? inColumn.toSorted((a, b) => Number(waiting.includes(b.key)) - Number(waiting.includes(a.key)))
+              : inColumn;
           const title = (
             <>
               {column} <span className={styles.count}>{cards.length}</span>

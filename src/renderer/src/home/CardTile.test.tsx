@@ -1,5 +1,7 @@
+import type { PrInfo } from '@shared/types/github/prInfo';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { fakeMaple } from '../testing/fakeMaple';
 import { card } from '../testing/sprintFixture';
 import { CardTile } from './CardTile';
 import { useMaple } from '../store';
@@ -55,6 +57,60 @@ describe('CardTile', () => {
       expect(screen.queryByRole('img')).not.toBeInTheDocument();
     } else {
       expect(screen.getByRole('img', { name: label })).toBeInTheDocument();
+    }
+  });
+
+  test.each([
+    { status: 'In Review' as const, badge: 'Checks failing' },
+    { status: 'In Progress' as const, badge: null },
+  ])('a $status card with a tab shows PR badge $badge', async ({ status, badge }) => {
+    // given
+    const failing: PrInfo = {
+      number: 1,
+      url: 'https://github.com/o/r/pull/1',
+      title: 'PR',
+      state: 'OPEN',
+      deviations: null,
+      needsTaylor: null,
+      cardImpacts: null,
+      body: '',
+      headSha: 'abc',
+      mergeable: 'MERGEABLE',
+      checks: { passed: 0, failed: 1, pending: 0, total: 1, runs: [] },
+    };
+    const get = vi.fn(() => Promise.resolve({ data: failing, error: null, fetchedAt: null }));
+    fakeMaple({ pr: { get } });
+    useMaple.setState({
+      tabs: [
+        {
+          id: 'tab-1',
+          projectKey: 'DIG',
+          kind: 'card',
+          cardKey: 'DIG-45',
+          sessionId: 's1',
+          worktreePath: null,
+          worktreePaths: [],
+        },
+      ],
+    });
+    // when
+    render(
+      <CardTile
+        card={card('DIG-45', status)}
+        selected={false}
+        onSelect={vi.fn()}
+        onToggle={null}
+        onStart={null}
+        starting={false}
+        queued={[]}
+      />,
+    );
+    // then
+    if (badge === null) {
+      expect(get).not.toHaveBeenCalled();
+    } else {
+      expect(await screen.findByText(badge)).toHaveAttribute('data-tone', 'danger');
+      expect(get).toHaveBeenCalledWith('tab-1');
     }
   });
 

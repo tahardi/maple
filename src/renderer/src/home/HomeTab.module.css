@@ -16,3 +16,9 @@
   padding: var(--space-3);
   color: var(--text-muted);
 }
+
+.views {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3) 0;
+}
