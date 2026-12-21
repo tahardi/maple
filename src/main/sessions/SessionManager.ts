@@ -3,6 +3,7 @@ import { cardPrompt } from '@shared/prompts/cardPrompt';
 import { reviewPrompt } from '@shared/prompts/reviewPrompt';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { KeptTab } from '@shared/types/tabs/keptTab';
+import type { TriageMark } from '@shared/types/jira/triageMark';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import { isListed } from '@shared/sessionList/isListed';
@@ -37,6 +38,7 @@ type Events = {
   input: [tabId: string];
   interrupt: [tabId: string];
   batch: [projectKey: string, keys: string[]];
+  triage: [projectKey: string, mark: TriageMark];
   changed: [tabs: TabState[]];
 };
 
@@ -68,6 +70,7 @@ export class SessionManager extends EventEmitter<Events> {
     this.processes.on('input', (...args) => this.emit('input', ...args));
     this.processes.on('interrupt', (...args) => this.emit('interrupt', ...args));
     this.processes.on('batch', (...args) => this.emit('batch', ...args));
+    this.processes.on('triage', (...args) => this.emit('triage', ...args));
   }
 
   startCard(projectKey: string, cardKey: string, failures: readonly string[] = []): TabState {

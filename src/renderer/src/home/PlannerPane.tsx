@@ -1,5 +1,6 @@
 import { refinePrompt } from '@shared/prompts/refinePrompt';
-import { suggestPrompt } from '@shared/prompts/suggestPrompt';
+import { directionPrompt } from '@shared/prompts/directionPrompt';
+import type { Card } from '@shared/types/jira/card';
 import { useEffect, useRef, useState } from 'react';
 import { ClaudePane } from '../claude/ClaudePane';
 import { Button } from '@renderer/shell/blocks/Button';
@@ -8,6 +9,12 @@ import styles from './PlannerPane.module.css';
 
 type Props = {
   projectKey: string;
+  cards: readonly Card[];
+  direction: string;
+  onPlan: (direction: string) => void;
+  rework: readonly string[];
+  drop: readonly string[];
+  onDelete: () => void;
   onBatch: (keys: string[]) => void;
   selected: readonly string[];
   readyCount: number;
@@ -27,6 +34,12 @@ type Props = {
 
 export function PlannerPane({
   projectKey,
+  cards,
+  direction,
+  onPlan,
+  rework,
+  drop,
+  onDelete,
   onBatch,
   selected,
   readyCount,
@@ -45,6 +58,9 @@ export function PlannerPane({
 }: Props) {
   const [tabId, setTabId] = useState<string | null>(null);
   const [answered, setAnswered] = useState(false);
+  const [draft, setDraft] = useState(direction);
+  const [sent, setSent] = useState<string | null>(null);
+  const [box, setBox] = useState<'plan' | null>(null);
   const seenBatches = useRef(new Set<string>());
 
   useEffect(() => {
@@ -73,93 +89,151 @@ export function PlannerPane({
     [projectKey, onBatch],
   );
 
-  const suggest = () => {
+  const plan = () => {
     if (tabId === null) {
       return;
     }
     setAnswered(false);
     seenBatches.current.clear();
     onBatch([]);
-    window.maple.session.sendPrompt(tabId, suggestPrompt(projectKey));
+    onPlan(draft);
+    setSent(draft);
+    setBox(null);
+    window.maple.session.sendPrompt(tabId, directionPrompt(projectKey, draft, cards));
   };
 
   const refine = () => {
     if (tabId === null) {
       return;
     }
-    window.maple.session.sendPrompt(tabId, refinePrompt(projectKey));
+    window.maple.session.sendPrompt(tabId, refinePrompt(projectKey, rework, sent ?? direction));
   };
 
   const running = busy !== null;
   const nothingToStart = answered && selected.length === 0 && toAccept.length === 0;
 
-  return (
-    <div className={styles.planner} style={{ width: `${String(width)}%` }} data-testid="planner">
-      <div className={styles.bar}>
-        <div role="group" aria-label="Plan" className={styles.group}>
-          <button onClick={suggest} disabled={tabId === null}>
-            Suggest next batch
+  const close = () => {
+    setBox(null);
+  };
+  const hasDraft = draft.trim() !== '';
+  const nothingToRefine = refineCount === 0 && rework.length === 0;
+  const opening = tabId === null ? 'Planner is opening' : null;
+
+  const bar = (
+    <>
+      <div role="group" aria-label="Plan" className={styles.group}>
+        {box === null && (
+          <Button
+            label="Plan"
+            onClick={() => {
+              setBox('plan');
+            }}
+            disabled={tabId === null}
+            reason={opening}
+          />
+        )}
+        <Button
+          label="Refine"
+          onClick={refine}
+          disabled={tabId === null || nothingToRefine}
+          reason={nothingToRefine ? 'Nothing to refine' : opening}
+        />
+        {drop.length > 0 && (
+          <Button label={`Delete ${String(drop.length)} dropped…`} variant="danger" onClick={onDelete} />
+        )}
+      </div>
+      <div role="group" aria-label="Batch" className={styles.group}>
+        <button onClick={onSelectReady} disabled={readyCount === 0 || running}>
+          {`Select ready (${String(readyCount)})`}
+        </button>
+        {selected.length > 0 && (
+          <Button
+            label={`Start ${String(selected.length)} selected`}
+            variant="primary"
+            onClick={onStart}
+            disabled={running}
+            busy={busy === 'start'}
+            busyLabel="Starting…"
+          />
+        )}
+        {adding.length > 0 && (
+          <Button
+            label={`Add ${String(adding.length)} to sprint`}
+            onClick={onAdd}
+            disabled={running}
+            busy={busy === 'add'}
+            busyLabel="Adding…"
+          />
+        )}
+        {(selected.length > 0 || adding.length > 0) && (
+          <button onClick={onClear} disabled={running}>
+            Clear
           </button>
-          <button onClick={refine} disabled={tabId === null || refineCount === 0}>
-            {`Refine (${String(refineCount)})`}
-          </button>
-        </div>
-        <div role="group" aria-label="Batch" className={styles.group}>
-          <button onClick={onSelectReady} disabled={readyCount === 0 || running}>
-            {`Select ready (${String(readyCount)})`}
-          </button>
-          {selected.length > 0 && (
+        )}
+        {toAccept.length > 0 && (
+          <>
             <Button
-              label={`Start ${String(selected.length)} selected`}
-              variant="primary"
-              onClick={onStart}
+              label={`Accept ${String(toAccept.length)}`}
+              onClick={onAccept}
               disabled={running}
-              busy={busy === 'start'}
+              busy={busy === 'accept'}
+              busyLabel="Moving…"
+            />
+            <Button
+              label={`Accept ${String(toAccept.length)} and start all`}
+              variant="primary"
+              onClick={onAcceptAndStart}
+              disabled={running}
+              busy={busy === 'acceptAndStart'}
               busyLabel="Starting…"
             />
-          )}
-          {adding.length > 0 && (
-            <Button
-              label={`Add ${String(adding.length)} to sprint`}
-              onClick={onAdd}
-              disabled={running}
-              busy={busy === 'add'}
-              busyLabel="Adding…"
-            />
-          )}
-          {(selected.length > 0 || adding.length > 0) && (
-            <button onClick={onClear} disabled={running}>
-              Clear
-            </button>
-          )}
-          {toAccept.length > 0 && (
-            <>
-              <Button
-                label={`Accept ${String(toAccept.length)}`}
-                onClick={onAccept}
-                disabled={running}
-                busy={busy === 'accept'}
-                busyLabel="Moving…"
-              />
-              <Button
-                label={`Accept ${String(toAccept.length)} and start all`}
-                variant="primary"
-                onClick={onAcceptAndStart}
-                disabled={running}
-                busy={busy === 'acceptAndStart'}
-                busyLabel="Starting…"
-              />
-            </>
-          )}
-        </div>
+          </>
+        )}
       </div>
+      {box === 'plan' && (
+        <>
+          <div className={styles.direction}>
+            <textarea
+              aria-label="Direction"
+              placeholder="Where is this project heading next?"
+              rows={3}
+              value={draft}
+              autoFocus
+              onChange={(e) => {
+                setDraft(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  close();
+                }
+              }}
+            />
+          </div>
+          <div className={styles.formButtons}>
+            <button onClick={close}>Cancel</button>
+            <Button
+              label={hasDraft ? 'Send plan' : 'Plan'}
+              variant="primary"
+              onClick={plan}
+              disabled={!hasDraft}
+              reason={hasDraft ? null : 'Write or dictate where the project is heading'}
+            />
+          </div>
+        </>
+      )}
       {(nothingToStart || failure !== null) && (
         <div className={styles.status}>
           {nothingToStart && <span className={styles.nothing}>Nothing to start right now</span>}
           {failure !== null && <Notice tone="danger">{failure}</Notice>}
         </div>
       )}
-      {tabId !== null && <ClaudePane tabId={tabId} actions={[]} />}
+    </>
+  );
+
+  return (
+    <div className={styles.planner} style={{ width: `${String(width)}%` }} data-testid="planner">
+      {tabId === null ? <div className={styles.bar}>{bar}</div> : <ClaudePane tabId={tabId} actions={[]} bar={bar} />}
     </div>
   );
 }

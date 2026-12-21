@@ -565,6 +565,22 @@ describe('ClaudeProcesses', () => {
     expect(batch).toHaveBeenCalledWith('DIG', ['DIG-1', 'DIG-2']);
   });
 
+  test('planner mark lines emit one triage mark each', () => {
+    // given
+    const { processes, ptys } = setup();
+    processes.launch(tab('planner'), { resume: false, prompt: null });
+    const triage = vi.fn();
+    processes.on('triage', triage);
+    // when
+    ptys[0].emitData('\x1b[1mMAPLE-REWORK: DIG-1\x1b[0m\r\nMAPLE-DROP: DI');
+    ptys[0].emitData('G-2\r\n');
+    // then
+    expect(triage.mock.calls).toEqual([
+      ['DIG', { kind: 'rework', key: 'DIG-1' }],
+      ['DIG', { kind: 'drop', key: 'DIG-2' }],
+    ]);
+  });
+
   test('exit of a replaced pty emits nothing', () => {
     // given
     const { processes, ptys } = setup();

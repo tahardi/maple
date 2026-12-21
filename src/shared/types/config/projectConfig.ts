@@ -5,4 +5,5 @@ export type ProjectConfig = {
   plannerDir: string;
   repo: string;
   otherRepos: string[];
+  direction?: string;
 };

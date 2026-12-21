@@ -18,7 +18,7 @@ const KEY_COUNTS: { [A in IpcArea]: { [M in MethodOf<A, 'event'>]: EmitKeys<A, M
   preflight: {},
   jira: {},
   tabs: { onStatus: 0, onChanged: 0, onActivate: 0, onQueue: 0 },
-  session: { onData: 1, onBatch: 1 },
+  session: { onData: 1, onBatch: 1, onTriage: 1 },
   terminal: { onData: 1, onExit: 1 },
   repo: { onChanged: 1 },
   vault: { onChanged: 0, onPopIn: 0 },

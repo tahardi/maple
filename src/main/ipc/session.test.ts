@@ -122,4 +122,14 @@ describe('registerSession', () => {
     // then
     expect(sendToWindow).toHaveBeenCalledWith(channel, payload);
   });
+
+  test('forwards planner triage marks to the window', () => {
+    // given
+    const { sessions, sendToWindow } = setup();
+    const mark = { kind: 'drop', key: 'DIG-1' };
+    // when
+    sessions.emit('triage', 'DIG', mark);
+    // then
+    expect(sendToWindow).toHaveBeenCalledWith('session:triage:DIG', mark);
+  });
 });

@@ -154,6 +154,16 @@ export class JiraClient {
     }
   }
 
+  async deleteCards(keys: readonly string[]): Promise<void> {
+    for (const key of keys) {
+      try {
+        await this.send(`/rest/api/3/issue/${key}`, { method: 'DELETE' });
+      } catch (err) {
+        throw new Error(`deleting ${key}: ${errorText(err)}`, { cause: err });
+      }
+    }
+  }
+
   async createIssue(issue: NewIssue): Promise<Filed> {
     try {
       const fields = {

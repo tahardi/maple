@@ -22,4 +22,7 @@ export function registerSession({ sessions, window }: IpcDeps): void {
   sessions.on('batch', (projectKey, keys) => {
     emit(window(), 'session', 'onBatch', projectKey, keys);
   });
+  sessions.on('triage', (projectKey, mark) => {
+    emit(window(), 'session', 'onTriage', projectKey, mark);
+  });
 }

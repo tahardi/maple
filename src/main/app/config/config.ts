@@ -93,6 +93,7 @@ const configSchema = z
         plannerDir: z.string(),
         repo: repoSchema,
         otherRepos: z.array(repoSchema).default([]),
+        direction: z.string().max(4000).default(''),
       }),
     ),
     actions: z.array(z.object({ label: z.string(), prompt: z.string() })).default(defaultActions),

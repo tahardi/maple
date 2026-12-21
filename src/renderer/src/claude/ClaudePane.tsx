@@ -26,10 +26,11 @@ type ClaudePaneProps = {
   tabId: string;
   actions: readonly PaneAction[];
   approve?: ReactNode;
+  bar?: ReactNode;
   focusRequest?: number;
 };
 
-export function ClaudePane({ tabId, actions, approve, focusRequest = 0 }: ClaudePaneProps) {
+export function ClaudePane({ tabId, actions, approve, bar, focusRequest = 0 }: ClaudePaneProps) {
   const host = useRef<HTMLDivElement>(null);
   const status = useMaple((s): TabStatus | undefined => s.statuses[tabId]);
   const [wheelLines, setWheelLines] = useWheelLines();
@@ -72,6 +73,7 @@ export function ClaudePane({ tabId, actions, approve, focusRequest = 0 }: Claude
   return (
     <div className={styles.pane} data-dictation={dictation.phase}>
       <ActionBar actions={actions}>
+        {bar}
         {approve}
         {settings !== null && (
           <DictateButton
