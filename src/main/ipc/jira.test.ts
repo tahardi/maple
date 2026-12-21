@@ -58,6 +58,7 @@ const base = {
   setSeen: () => Promise.resolve(),
   seen: () => Promise.resolve({}),
   watchVault: () => undefined,
+  openNoteWindow: () => undefined,
   startQueue: new EventEmitter() as StartQueue,
   lists: {} as ListsDeps['lists'],
   channel: () => Promise.reject(new Error('reading channel: not faked')),

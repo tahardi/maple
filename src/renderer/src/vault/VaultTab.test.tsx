@@ -683,6 +683,33 @@ describe('VaultTab', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
+  test('Open in notes window shows why when it fails', async () => {
+    // given
+    const popOut = vi.fn(() => Promise.reject(new Error('reading vault: no vault named Inbox.md')));
+    fakeVault({ popOut });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    // when
+    fireEvent.contextMenu(await screen.findByText('Inbox.md'));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Open in notes window' }));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('reading vault: no vault named Inbox.md');
+  });
+
+  test('Open in notes window asks main to add the note to the notes window', async () => {
+    // given
+    const popOut = vi.fn(() => Promise.resolve());
+    fakeVault({ popOut });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    // when
+    fireEvent.contextMenu(await screen.findByText('Inbox.md'));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Open in notes window' }));
+    // then
+    expect(popOut).toHaveBeenCalledWith('personal/Inbox.md');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
   test.each([
     { key: 'F2', notice: 'renaming note: save or discard your edits first' },
     { key: 'Delete', notice: 'trashing note: save or discard your edits first' },

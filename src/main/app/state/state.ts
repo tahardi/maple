@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { backupState, STATE_BACKUPS } from './backupState';
 import { configDir } from '@main/app/config/config';
 import { dotSchema } from './dotSchema';
+import type { SavedNoteWindow } from '@main/app/window/notes/savedNoteWindow';
 import { errorText } from '@shared/errors/errorText';
 import { upgrade, type UpgradeStep } from '@main/util/upgrade';
 import { isMissing } from '@main/util/isMissing';
@@ -31,6 +32,7 @@ export type SavedState = {
   queue: QueuedCard[];
   channel: Channel;
   dictation: DictationChoice;
+  noteWindow: SavedNoteWindow | null;
 };
 
 function dropLearningTabs(tabs: unknown): unknown {
@@ -74,6 +76,10 @@ const stateSchema = z.object({
   dictation: z
     .object({ transcriber: z.string().nullable(), autoSend: z.boolean() })
     .catch(() => ({ ...DEFAULT_DICTATION })),
+  noteWindow: z
+    .object({ bounds: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }) })
+    .nullable()
+    .catch(null),
 });
 
 function emptyState(): SavedState {
@@ -89,6 +95,7 @@ function emptyState(): SavedState {
     queue: [],
     channel: 'release',
     dictation: { ...DEFAULT_DICTATION },
+    noteWindow: null,
   };
 }
 

@@ -48,6 +48,7 @@ const emptyState: SavedState = {
   queue: [],
   channel: 'release',
   dictation: { transcriber: null, autoSend: true },
+  noteWindow: null,
 };
 
 const savedState: SavedState = {
@@ -72,6 +73,7 @@ const savedState: SavedState = {
   queue: [{ projectKey: 'DIG', cardKey: 'DIG-45' }],
   channel: 'release',
   dictation: { transcriber: 'Whisper', autoSend: true },
+  noteWindow: { bounds: { x: 2600, y: 40, width: 760, height: 960 } },
 };
 
 function keptWarning(dir: string): string {
@@ -214,6 +216,26 @@ describe('state', () => {
     const result = await loadState(dir);
     // then
     expect(result.state).toEqual({ ...savedState, lastProject: null });
+  });
+
+  test('defaults noteWindow to null when missing', async () => {
+    // given
+    const withoutNoteWindow = { ...savedState, noteWindow: undefined };
+    await writeFile(join(dir, 'state.json'), JSON.stringify(withoutNoteWindow));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state).toEqual({ ...savedState, noteWindow: null });
+  });
+
+  test('reads a badly shaped noteWindow as null and keeps the rest', async () => {
+    // given
+    const badNoteWindow = { ...savedState, noteWindow: { bounds: { x: 'a' } } };
+    await writeFile(join(dir, 'state.json'), JSON.stringify(badNoteWindow));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state).toEqual({ ...savedState, noteWindow: null });
   });
 
   test('defaults seen to empty when missing', async () => {

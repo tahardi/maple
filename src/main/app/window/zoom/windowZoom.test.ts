@@ -33,6 +33,22 @@ describe('createZoom', () => {
     expect(save).toHaveBeenCalledExactlyOnceWith(want);
   });
 
+  test('applies the new zoom to every following window', async () => {
+    // given
+    const contents = fakeWindow(1);
+    const notes = fakeWindow(1);
+    const zoom = createZoom(
+      () => contents,
+      () => 1,
+      () => Promise.resolve(),
+      () => [notes],
+    );
+    // when
+    await zoom.set('in');
+    // then
+    expect(notes.level).toBe(1.5);
+  });
+
   test('does nothing when there is no window', async () => {
     // given
     const save = vi.fn(() => Promise.resolve());

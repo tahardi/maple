@@ -50,7 +50,10 @@ async function locatePair(from: string, to: string, error: string): Promise<[InV
   return pair;
 }
 
-export function registerVault({ sessions, watchVault, runner, home }: IpcDeps, logger: Logger = appLogger): void {
+export function registerVault(
+  { sessions, watchVault, openNoteWindow, runner, home }: IpcDeps,
+  logger: Logger = appLogger,
+): void {
   handle('vault', 'list', z.tuple([]), () =>
     logFailure(logger, 'vault', { operation: 'vault:list', args: [] }, async () => {
       const { vaults, saveVault } = await currentVaults();
@@ -117,6 +120,12 @@ export function registerVault({ sessions, watchVault, runner, home }: IpcDeps, l
     logFailure(logger, 'vault', { operation: 'vault:openInObsidian', args: [path] }, async () => {
       const note = await locate(path);
       return openInObsidian(note.root, note.path, (uri) => shell.openExternal(uri));
+    }),
+  );
+  handle('vault', 'popOut', z.tuple([z.string().max(4096)]), (path) =>
+    logFailure(logger, 'vault', { operation: 'vault:popOut', args: [path] }, async () => {
+      await locate(path);
+      openNoteWindow(path);
     }),
   );
   handle('vault', 'written', z.tuple([tabIdArg]), (tabId) =>
