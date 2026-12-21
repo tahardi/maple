@@ -125,8 +125,24 @@ describe('ProjectMenu', () => {
     // when
     await openMenu();
     // then
-    expect(screen.getByText('No projects')).toBeInTheDocument();
+    expect(screen.getByRole('menu')).toHaveTextContent('No projects');
+    expect(screen.getByRole('menuitem', { name: 'Manage projects…' })).toHaveFocus();
     expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
+  });
+
+  test('Manage projects opens the projects dialog and closes the menu', async () => {
+    // given
+    render(<ProjectMenu />);
+    await openMenu();
+    // when
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Manage projects…' }));
+    // then
+    expect(screen.getByRole('dialog', { name: 'Projects' })).toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    // then
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   test('opening focuses the selected project and arrow keys move through the list', async () => {

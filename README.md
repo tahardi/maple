@@ -151,6 +151,8 @@ The same dialog edits Anchorhold's vaults, recall, and index and search settings
 
 When Xena is installed, the dialog also shows the Xena versions here and in the VM, updates, starts, and stops the VM, and edits Xena's audit, backup, key reminder, and GitHub App settings. Maple reads and saves them through the `xena` command, so Xena checks the values and keeps the old file with `.bak` added. Updating the VM asks for your password, starting it asks for a YubiKey touch, changing the script that files key reminders asks for your password and then a YubiKey touch, and saving the GitHub App settings asks for YubiKey touches.
 
+File > Projects…, or Manage projects… at the end of the project menu, lists your projects and adds or removes one. Each change saves to `config.json` at once, with the same checks and backup as Settings. Removing a project only takes it out of `projects`; its repo, worktrees, and Jira space stay. Its queued cards leave the start queue, its tabs close, and their Claude sessions stop. In a config with a `base`, the first change saves the full list there, and later changes to the base's projects no longer show.
+
 ```json
 {
   "version": 1,
