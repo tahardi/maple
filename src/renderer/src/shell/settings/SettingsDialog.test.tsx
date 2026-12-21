@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { DEFAULT_ACTIONS } from '@shared/prompts/defaultActions';
 import { fakeMaple } from '../../testing/fakeMaple';
 import { SettingsDialog } from './SettingsDialog';
 
@@ -11,9 +12,15 @@ const raw = {
   transcribers: [{ name: 'tiny', kind: 'whisper-cli', command: 'whisper-cli', model: '/m/tiny.bin' }],
 };
 
-function setup(result: string | null = null) {
+const remote = { host: '192.0.2.5', user: 'dev', keyPath: '~/.ssh/id', knownHostsPath: '~/kh', vaultSocket: null };
+
+function setup(
+  result: string | null = null,
+  config: Record<string, unknown> = raw,
+  inherited?: Record<string, unknown>,
+) {
   const save = vi.fn<(next: Record<string, unknown>) => Promise<string | null>>(() => Promise.resolve(result));
-  fakeMaple({ config: { raw: vi.fn(() => Promise.resolve({ raw, error: null })), save } });
+  fakeMaple({ config: { raw: vi.fn(() => Promise.resolve({ raw: config, error: null, inherited })), save } });
   const onClose = vi.fn();
   render(<SettingsDialog onClose={onClose} />);
   return { save, onClose };
@@ -22,6 +29,12 @@ function setup(result: string | null = null) {
 async function goTo(section: string) {
   const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
   await userEvent.click(within(nav).getByRole('button', { name: section }));
+}
+
+async function clearRemote() {
+  for (const label of ['VM address', 'VM user', 'SSH key', 'Pinned host key file']) {
+    await userEvent.clear(screen.getByLabelText(label));
+  }
 }
 
 const maxWorking = () => screen.getByLabelText('Most cards working at once');
@@ -154,16 +167,209 @@ describe('SettingsDialog', () => {
   });
 
   test.each([
-    { section: 'General', label: 'Worktrees folder' },
-    { section: 'Storage', label: 'Days of events to keep' },
-    { section: 'Storage', label: 'Largest events folder (MB)' },
-    { section: 'Storage', label: 'State backups to keep' },
-  ])('marks $label as applying after restart', async ({ section, label }) => {
+    { section: 'General', label: 'Worktrees folder', note: 'Required. Applies after restart' },
+    { section: 'Storage', label: 'Days of events to keep', note: 'Applies after restart' },
+    { section: 'Storage', label: 'Largest events folder (MB)', note: 'Applies after restart' },
+    { section: 'Storage', label: 'State backups to keep', note: 'Applies after restart' },
+  ])('marks $label as applying after restart', async ({ section, label, note }) => {
     // given
     setup();
     // when
     await goTo(section);
     // then
-    expect(screen.getByLabelText(label)).toHaveAccessibleDescription('Applies after restart');
+    expect(screen.getByLabelText(label)).toHaveAccessibleDescription(note);
+  });
+
+  test('shows the default card buttons when the config sets none', async () => {
+    // given
+    setup();
+    // when
+    await goTo('Card buttons');
+    // then
+    const review = screen.getByRole('group', { name: 'Address review' });
+    expect(within(review).getByLabelText('Prompt')).toHaveValue('/card {key}');
+    expect(screen.getByRole('group', { name: 'Merge main' })).toBeInTheDocument();
+  });
+
+  test('edits, adds and removes transcribers', async () => {
+    // given
+    const { save } = setup();
+    await goTo('Dictation');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Remove tiny' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add transcriber' }));
+    const added = screen.getByRole('group', { name: 'New transcriber 1' });
+    await userEvent.type(within(added).getByLabelText('Name'), 'large');
+    await userEvent.type(within(added).getByLabelText('Model file'), '/m/large.bin');
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(save).toHaveBeenCalled();
+    });
+    expect(save.mock.calls[0]?.[0].transcribers).toEqual([
+      { kind: 'whisper-cli', name: 'large', model: '/m/large.bin' },
+    ]);
+  });
+
+  test.each(['Dictation', 'VM connection'])('marks the settings that need authorization: %s', async (section) => {
+    // given
+    setup();
+    // when
+    await goTo(section);
+    // then
+    expect(screen.getAllByText('Asks for your password')).toHaveLength(1);
+  });
+
+  test('drops the VM connection when every field is cleared', async () => {
+    // given
+    const { save } = setup(null, { ...raw, remote });
+    await goTo('VM connection');
+    // when
+    await clearRemote();
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith(raw);
+    });
+  });
+
+  test('keeps the other default buttons when one is edited', async () => {
+    // given
+    const { save } = setup();
+    await goTo('Card buttons');
+    const review = screen.getByRole('group', { name: 'Address review' });
+    // when
+    await userEvent.type(within(review).getByLabelText('Button label'), '!');
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(save).toHaveBeenCalled();
+    });
+    expect(save.mock.calls[0]?.[0].actions).toEqual([
+      { label: 'Address review!', prompt: '/card {key}' },
+      DEFAULT_ACTIONS[1],
+    ]);
+  });
+
+  test('saves an empty list when every button is removed', async () => {
+    // given
+    const { save } = setup();
+    await goTo('Card buttons');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Address review' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Merge main' }));
+    await userEvent.click(saveButton());
+    // then
+    expect(screen.getByText('No buttons yet.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith({ ...raw, actions: [] });
+    });
+  });
+
+  test('keeps the other VM fields when one is cleared', async () => {
+    // given
+    const { save } = setup(null, { ...raw, remote: { ...remote, vaultSocket: '~/vault.sock' } });
+    await goTo('VM connection');
+    // when
+    await userEvent.clear(screen.getByLabelText('Vault gateway socket'));
+    await userEvent.click(saveButton());
+    // then
+    const { host, user, keyPath, knownHostsPath } = remote;
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith({ ...raw, remote: { host, user, keyPath, knownHostsPath } });
+    });
+  });
+
+  test('shows inherited card buttons instead of the defaults', async () => {
+    // given
+    setup(null, { base: '~/base.json' }, { actions: [{ label: 'Ship', prompt: '/ship' }] });
+    // when
+    await goTo('Card buttons');
+    // then
+    expect(screen.getByRole('group', { name: 'Ship' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Address review' })).not.toBeInTheDocument();
+  });
+
+  test('keeps inherited transcribers when one is added', async () => {
+    // given
+    const own = { base: '~/base.json' };
+    const { save } = setup(null, own, { transcribers: raw.transcribers });
+    await goTo('Dictation');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add transcriber' }));
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith({
+        ...own,
+        transcribers: [...raw.transcribers, { kind: 'whisper-cli' }],
+      });
+    });
+  });
+
+  test.each([
+    { name: 'only the base sets', own: { base: '~/base.json' } },
+    { name: 'the file and its base set', own: { base: '~/base.json', remote } },
+  ])('turns off a VM connection $name when every field is cleared', async ({ own }) => {
+    // given
+    const { save } = setup(null, own, { remote });
+    await goTo('VM connection');
+    // when
+    await clearRemote();
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledExactlyOnceWith({ base: '~/base.json', remote: null });
+    });
+  });
+
+  test('hints at inherited single values', async () => {
+    // given
+    setup(null, { base: '~/base.json' }, { maxWorking: 5 });
+    // when
+    await goTo('Starting cards');
+    // then
+    expect(maxWorking()).toHaveValue(null);
+    expect(maxWorking()).toHaveAttribute('placeholder', '5');
+  });
+
+  test.each([
+    { name: 'with its own VM connection', own: { ...raw, remote }, base: undefined, inVm: true },
+    { name: 'with an inherited VM connection', own: raw, base: { remote }, inVm: true },
+    { name: 'with no VM connection', own: raw, base: undefined, inVm: false },
+    { name: 'with an inherited one turned off', own: { ...raw, remote: null }, base: { remote }, inVm: false },
+  ])('says whether the worktrees folder is in the VM $name', async ({ own, base, inVm }) => {
+    // given
+    setup(null, own, base);
+    // when
+    const folder = await screen.findByLabelText('Worktrees folder');
+    // then
+    const note = "This is a folder in the VM, but suggestions and Browse… show this computer's folders";
+    expect(folder).toHaveAccessibleDescription(
+      inVm ? `Required. Applies after restart. ${note}` : 'Required. Applies after restart',
+    );
+  });
+
+  test('does not require a worktrees folder the base sets', async () => {
+    // given
+    setup(null, { base: '~/base.json' }, { worktreesDir: '~/wts' });
+    // when
+    const folder = await screen.findByLabelText('Worktrees folder');
+    // then
+    expect(folder).toHaveAccessibleDescription('Applies after restart');
+    expect(folder).toHaveAttribute('placeholder', '~/wts');
+  });
+
+  test('names the empty field when a save is refused', async () => {
+    // given
+    setup('saving config: transcribers.1.command: Invalid input: expected string, received undefined');
+    await goTo('Dictation');
+    await userEvent.click(screen.getByRole('button', { name: 'Add transcriber' }));
+    // when
+    await userEvent.click(saveButton());
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'saving config: Dictation: New transcriber 2 needs a value for whisper-cli program',
+    );
   });
 });

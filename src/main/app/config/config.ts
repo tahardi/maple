@@ -2,8 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Fetched } from '@shared/types/app/fetched';
+import { DEFAULT_ACTIONS } from '@shared/prompts/defaultActions';
 import { DIRECTION_LIMIT } from '@shared/prompts/directionLimit';
-import { syncPrompt } from '@shared/prompts/syncPrompt';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import { KNOWN_HOSTS, REMOTE_HOST, REMOTE_USER } from '@shared/types/config/remotePatterns';
 import { z } from 'zod';
@@ -14,11 +14,6 @@ import { errorText } from '@shared/errors/errorText';
 import { upgrade, type Upgraded, type UpgradeStep } from '@main/util/upgrade';
 import { isMissing } from '@main/util/isMissing';
 import { vmHome } from '@main/remote/runner';
-
-const defaultActions = [
-  { label: 'Address review', prompt: '/card {key}' },
-  { label: 'Merge main', prompt: syncPrompt('{key}') },
-];
 
 export const CONFIG_VERSION = 1;
 
@@ -97,7 +92,7 @@ const configSchema = z
         direction: z.string().max(DIRECTION_LIMIT).default(''),
       }),
     ),
-    actions: z.array(z.object({ label: z.string(), prompt: z.string() })).default(defaultActions),
+    actions: z.array(z.object({ label: z.string(), prompt: z.string() })).default([...DEFAULT_ACTIONS]),
     remote: remoteSchema.nullable().default(null),
     transcribers: z.array(transcriberSchema).default([]),
   })
