@@ -12,6 +12,7 @@ import { PlannerPane } from './PlannerPane';
 import { readyToStart } from '@renderer/home/startQueue/readyToStart';
 import { StartQueue } from '@renderer/home/startQueue/StartQueue';
 import { useBacklog } from '@renderer/home/backlog/useBacklog';
+import { useBacklogFilter } from '@renderer/home/backlog/useBacklogFilter';
 import { AssigneeFilter } from '@renderer/home/assignee/AssigneeFilter';
 import { useAssigneeFilter } from '@renderer/home/assignee/useAssigneeFilter';
 import { useMe } from '@renderer/home/assignee/useMe';
@@ -74,7 +75,10 @@ export function HomeTab({ projectKey }: Props) {
   const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(new Set());
   const [batch, setBatch] = useState<'start' | 'accept' | 'acceptAndStart' | 'add' | null>(null);
   const backlogCards = backlog?.data?.flatMap((g) => g.cards) ?? [];
-  const adding = backlogCards.map((c) => c.key).filter((key) => backlogPicked.includes(key));
+  const backlogFilter = useBacklogFilter([...(sprint?.data?.cards ?? []), ...backlogCards]);
+  const adding = backlogCards
+    .filter((c) => view === 'backlog' && backlogFilter.isShown(c) && backlogPicked.includes(c.key))
+    .map((c) => c.key);
   const backlogToDo = backlogCards.filter((c) => c.status === 'To Do');
   const accepting = backlogToDo.filter((c) => suggested.includes(c.key));
   const toAccept = accepting.map((c) => c.key);
@@ -258,6 +262,7 @@ export function HomeTab({ projectKey }: Props) {
           <Backlog
             sprint={activeSprint}
             groups={backlog.data}
+            filter={backlogFilter}
             highlighted={toAccept}
             queued={queuedKeys}
             picked={adding}

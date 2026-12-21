@@ -2,14 +2,16 @@ import type { BacklogGroup } from '@shared/types/jira/backlogGroup';
 import type { Card } from '@shared/types/jira/card';
 import type { JiraStatus } from '@shared/types/jira/jiraStatus';
 import type { Sprint } from '@shared/types/jira/sprint';
-import { useState } from 'react';
 import { CardRow } from './CardRow';
-import { EpicPanel, NO_EPIC, type EpicCount } from './EpicPanel';
+import { epicKey } from './epicKey';
+import { EpicPanel, type EpicCount } from './EpicPanel';
+import type { BacklogFilter } from './useBacklogFilter';
 import styles from './Backlog.module.css';
 
 type Props = {
   sprint: Sprint | null;
   groups: readonly BacklogGroup[];
+  filter: BacklogFilter;
   highlighted?: readonly string[];
   queued?: readonly string[];
   picked?: readonly string[];
@@ -18,8 +20,6 @@ type Props = {
 };
 
 const STATUSES: readonly JiraStatus[] = ['To Do', 'In Progress', 'In Review', 'Done'];
-
-const epicKey = (card: Card) => card.epic?.key ?? NO_EPIC;
 
 function epicCounts(
   cards: readonly Card[],
@@ -42,23 +42,22 @@ function epicCounts(
   });
 }
 
-export function Backlog({ sprint, groups, highlighted = [], queued = [], picked = [], onSelect, onToggle }: Props) {
-  const [lastPicked, setLastPicked] = useState<string | null>(null);
-  const [statuses, setStatuses] = useState<ReadonlySet<JiraStatus>>(new Set(['To Do']));
+export function Backlog({
+  sprint,
+  groups,
+  filter,
+  highlighted = [],
+  queued = [],
+  picked = [],
+  onSelect,
+  onToggle,
+}: Props) {
+  const { epic, pickEpic, statuses, toggleStatus, isShown } = filter;
   const sprintCards = sprint?.cards ?? [];
   const backlogCards = groups.flatMap((g) => g.cards);
   const allCards = [...sprintCards, ...backlogCards];
-  const pickedEpic = allCards.some((c) => epicKey(c) === lastPicked) ? lastPicked : null;
-  const isShown = (card: Card) => statuses.has(card.status) && (pickedEpic === null || epicKey(card) === pickedEpic);
   const inSprint = sprintCards.filter(isShown);
   const inBacklog = backlogCards.filter(isShown);
-  const toggleStatus = (status: JiraStatus) => {
-    const next = new Set(statuses);
-    if (!next.delete(status)) {
-      next.add(status);
-    }
-    setStatuses(next);
-  };
   const row = (card: Card, toggle?: (key: string) => void) => (
     <CardRow
       key={card.key}
@@ -74,10 +73,10 @@ export function Backlog({ sprint, groups, highlighted = [], queued = [], picked 
   return (
     <div className={styles.view}>
       <EpicPanel
-        epics={epicCounts(allCards, statuses, pickedEpic)}
+        epics={epicCounts(allCards, statuses, epic)}
         total={allCards.filter((c) => statuses.has(c.status)).length}
-        picked={pickedEpic}
-        onPick={setLastPicked}
+        picked={epic}
+        onPick={pickEpic}
       />
       <div className={styles.lists}>
         <fieldset className={styles.statuses}>

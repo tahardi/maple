@@ -1346,6 +1346,39 @@ describe('HomeTab', () => {
     expect(moveToSprint).not.toHaveBeenCalled();
   });
 
+  test('Add moves only the ticked backlog cards on screen', async () => {
+    // given
+    const { moveToSprint } = acceptSetup();
+    await showBacklog();
+    await showEveryStatus();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-51' }));
+    expect(screen.getByRole('button', { name: 'Add 2 to sprint' })).toBeInTheDocument();
+    // when
+    await userEvent.click(screen.getByRole('checkbox', { name: 'In Progress' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 to sprint' }));
+    // then
+    expect(moveToSprint).toHaveBeenCalledTimes(1);
+    expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50']);
+  });
+
+  test('the board offers no Add for backlog ticks, and Backlog keeps them and its filters', async () => {
+    // given
+    acceptSetup();
+    await showBacklog();
+    await showEveryStatus();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-51' }));
+    // when
+    await showBoard();
+    // then
+    expect(screen.queryByRole('button', { name: /^Add \d+ to sprint$/ })).not.toBeInTheDocument();
+    // when
+    await showBacklog();
+    // then
+    expect(screen.getByRole('checkbox', { name: 'Select DIG-51' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Add 1 to sprint' })).toBeInTheDocument();
+  });
+
   test('a failed Add keeps the backlog ticks and shows the error under the planner', async () => {
     // given
     const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: boom')));

@@ -1,9 +1,11 @@
 import type { BacklogGroup } from '@shared/types/jira/backlogGroup';
 import type { Sprint } from '@shared/types/jira/sprint';
 import { render, screen, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import userEvent from '@testing-library/user-event';
 import { card } from '@renderer/testing/sprintFixture';
 import { Backlog } from './Backlog';
+import { useBacklogFilter } from './useBacklogFilter';
 
 const SEARCH = { key: 'HALO-2', summary: 'Search', color: 'purple' };
 const AUTH = { key: 'HALO-3', summary: 'Auth', color: 'green' };
@@ -21,6 +23,11 @@ const GROUPS: BacklogGroup[] = [
   { epic: SEARCH, cards: [card('HALO-11', 'To Do', { epic: SEARCH }), card('HALO-13', 'To Do', { epic: SEARCH })] },
 ];
 
+function FilteredBacklog(props: Omit<ComponentProps<typeof Backlog>, 'filter'>) {
+  const filter = useBacklogFilter([...(props.sprint?.cards ?? []), ...props.groups.flatMap((g) => g.cards)]);
+  return <Backlog {...props} filter={filter} />;
+}
+
 const keysIn = (region: string) =>
   within(screen.getByRole('region', { name: region }))
     .queryAllByRole('button')
@@ -31,7 +38,7 @@ const epics = () => within(screen.getByRole('navigation', { name: 'Epics' }));
 describe('Backlog', () => {
   test('lists the sprint block, then the backlog block', () => {
     // given
-    render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    render(<FilteredBacklog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
     // when
     const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
     // then
@@ -45,7 +52,7 @@ describe('Backlog', () => {
   test('shows only To Do cards until other statuses are ticked', async () => {
     // given
     const cards = [card('HALO-5', 'In Progress'), card('HALO-6', 'Done'), card('HALO-7', 'To Do')];
-    render(<Backlog sprint={{ ...SPRINT, cards }} groups={[]} onSelect={vi.fn()} />);
+    render(<FilteredBacklog sprint={{ ...SPRINT, cards }} groups={[]} onSelect={vi.fn()} />);
     expect(keysIn('HALO Sprint 4')).toEqual(['HALO-7']);
     expect(epics().getByRole('button', { name: /^All cards/ })).toHaveTextContent('All cards1');
     // when
@@ -60,7 +67,7 @@ describe('Backlog', () => {
 
   test('the epic panel lists every epic with its count, named epics first', () => {
     // given
-    render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    render(<FilteredBacklog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
     // when
     const items = epics().getAllByRole('button');
     // then
@@ -73,7 +80,7 @@ describe('Backlog', () => {
     { epic: 'No epic', sprint: [], backlog: ['HALO-19'], empty: 1 },
   ])('picking $epic shows only its cards', async ({ epic, sprint, backlog, empty }) => {
     // given
-    render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    render(<FilteredBacklog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
     // when
     await userEvent.click(epics().getByRole('button', { name: new RegExp(`^${epic}`) }));
     // then
@@ -85,7 +92,7 @@ describe('Backlog', () => {
 
   test('picking the picked epic again shows every card', async () => {
     // given
-    render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    render(<FilteredBacklog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
     await userEvent.click(epics().getByRole('button', { name: /^Search/ }));
     // when
     await userEvent.click(epics().getByRole('button', { name: /^Search/ }));
@@ -96,7 +103,7 @@ describe('Backlog', () => {
 
   test('the picked epic stays in the panel when the status filter hides its cards', async () => {
     // given
-    render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    render(<FilteredBacklog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
     await userEvent.click(epics().getByRole('button', { name: /^Search/ }));
     // when
     await userEvent.click(screen.getByRole('checkbox', { name: 'To Do' }));
@@ -107,11 +114,11 @@ describe('Backlog', () => {
 
   test('a picked epic whose last card leaves shows every card again', async () => {
     // given
-    const { rerender } = render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    const { rerender } = render(<FilteredBacklog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
     await userEvent.click(epics().getByRole('button', { name: /^Auth/ }));
     expect(screen.getByRole('heading', { name: 'HALO Sprint 4 1 card' })).toBeInTheDocument();
     // when
-    rerender(<Backlog sprint={{ ...SPRINT, cards: [] }} groups={GROUPS} onSelect={vi.fn()} />);
+    rerender(<FilteredBacklog sprint={{ ...SPRINT, cards: [] }} groups={GROUPS} onSelect={vi.fn()} />);
     // then
     expect(epics().getByRole('button', { pressed: true })).toHaveTextContent('All cards3');
     expect(keysIn('Backlog')).toEqual(['HALO-19', 'HALO-11', 'HALO-13']);
@@ -119,7 +126,7 @@ describe('Backlog', () => {
 
   test('each row shows its key, summary, epic, status, and points', () => {
     // given
-    render(<Backlog sprint={null} groups={GROUPS} onSelect={vi.fn()} />);
+    render(<FilteredBacklog sprint={null} groups={GROUPS} onSelect={vi.fn()} />);
     // when
     const items = screen.getAllByRole('listitem');
     // then
@@ -132,7 +139,7 @@ describe('Backlog', () => {
 
   test('highlights the given keys', () => {
     // given
-    render(<Backlog sprint={null} groups={GROUPS} highlighted={['HALO-11']} onSelect={vi.fn()} />);
+    render(<FilteredBacklog sprint={null} groups={GROUPS} highlighted={['HALO-11']} onSelect={vi.fn()} />);
     // when
     const items = screen.getAllByRole('listitem');
     // then
@@ -142,7 +149,7 @@ describe('Backlog', () => {
   test('clicking a card calls onSelect with its key', async () => {
     // given
     const onSelect = vi.fn();
-    render(<Backlog sprint={SPRINT} groups={GROUPS} onSelect={onSelect} />);
+    render(<FilteredBacklog sprint={SPRINT} groups={GROUPS} onSelect={onSelect} />);
     // when
     await userEvent.click(screen.getByRole('button', { name: /^HALO-5/ }));
     await userEvent.click(screen.getByRole('button', { name: /^HALO-13/ }));
@@ -154,7 +161,9 @@ describe('Backlog', () => {
     // given
     const onSelect = vi.fn();
     const onToggle = vi.fn();
-    render(<Backlog sprint={SPRINT} groups={GROUPS} picked={['HALO-13']} onSelect={onSelect} onToggle={onToggle} />);
+    render(
+      <FilteredBacklog sprint={SPRINT} groups={GROUPS} picked={['HALO-13']} onSelect={onSelect} onToggle={onToggle} />,
+    );
     // when
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select HALO-11' }));
     // then
@@ -170,7 +179,7 @@ describe('Backlog', () => {
 
   test('shows no checkboxes without onToggle', () => {
     // given
-    render(<Backlog sprint={SPRINT} groups={GROUPS} picked={['HALO-13']} onSelect={vi.fn()} />);
+    render(<FilteredBacklog sprint={SPRINT} groups={GROUPS} picked={['HALO-13']} onSelect={vi.fn()} />);
     // when
     const boxes = screen.getAllByRole('checkbox');
     // then
@@ -179,7 +188,7 @@ describe('Backlog', () => {
 
   test('a queued row shows Queued #N', () => {
     // given
-    render(<Backlog sprint={null} groups={GROUPS} queued={['BEAR-7', 'HALO-13']} onSelect={vi.fn()} />);
+    render(<FilteredBacklog sprint={null} groups={GROUPS} queued={['BEAR-7', 'HALO-13']} onSelect={vi.fn()} />);
     // when
     const items = screen.getAllByRole('listitem');
     // then
@@ -188,7 +197,7 @@ describe('Backlog', () => {
 
   test('shows nothing to plan when the backlog is empty', () => {
     // given
-    render(<Backlog sprint={null} groups={[]} onSelect={vi.fn()} />);
+    render(<FilteredBacklog sprint={null} groups={[]} onSelect={vi.fn()} />);
     // when
     const heading = screen.getByText('Backlog (0)');
     // then

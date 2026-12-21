@@ -41,16 +41,53 @@ describe('usePrBadge', () => {
     // given
     vi.useFakeTimers();
     const green = { ...FAILING, checks: { ...FAILING.checks, failed: 0 } };
-    const get = vi
-      .fn<Window['maple']['pr']['get']>()
-      .mockResolvedValueOnce({ data: FAILING, error: null, fetchedAt: null })
-      .mockResolvedValue({ data: green, error: null, fetchedAt: null });
-    fakeMaple({ pr: { get } });
+    const open = vi.fn<Window['maple']['pr']['open']>().mockResolvedValueOnce([FAILING]).mockResolvedValue([green]);
+    fakeMaple({ pr: { open } });
     const { result } = renderHook(() => usePrBadge('t1'));
     // when
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     // then
     expect(result.current).toEqual({ tone: 'success', text: 'Ready to merge' });
+  });
+
+  test('shows the worst state across all open PRs', async () => {
+    // given
+    const green = { ...FAILING, checks: { ...FAILING.checks, failed: 0 } };
+    const get = vi.fn(() => Promise.resolve(fetched(green)));
+    const open = vi.fn(() => Promise.resolve([green, { ...FAILING, url: 'https://github.com/o/other/pull/2' }]));
+    fakeMaple({ pr: { get, open } });
+    // when
+    const { result } = renderHook(() => usePrBadge('t1'));
+    // then
+    await waitFor(() => {
+      expect(result.current).toEqual({ tone: 'danger', text: 'Checks failing' });
+    });
+    expect(open).toHaveBeenCalledWith('t1');
+  });
+
+  test('shows Merged once no PR is open', async () => {
+    // given
+    const get = vi.fn(() => Promise.resolve(fetched({ ...FAILING, state: 'MERGED' })));
+    fakeMaple({ pr: { get, open: () => Promise.resolve([]) } });
+    // when
+    const { result } = renderHook(() => usePrBadge('t1'));
+    // then
+    await waitFor(() => {
+      expect(result.current).toEqual({ tone: 'success', text: 'Merged' });
+    });
+  });
+
+  test('shows no badge when one of the PRs cannot be read', async () => {
+    // given
+    const green = { ...FAILING, checks: { ...FAILING.checks, failed: 0 } };
+    const open = vi.fn(() => Promise.reject(new Error('listing open PRs: boom')));
+    fakeMaple({ pr: { get: () => Promise.resolve(fetched(green)), open } });
+    // when
+    const { result } = renderHook(() => usePrBadge('t1'));
+    await act(() => Promise.resolve());
+    // then
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(result.current).toBeNull();
   });
 
   test('a tab with no PR shows no badge', async () => {
@@ -68,12 +105,12 @@ describe('usePrBadge', () => {
   test('a rejected read keeps the last badge', async () => {
     // given
     vi.useFakeTimers();
-    const get = vi
-      .fn<Window['maple']['pr']['get']>()
-      .mockRejectedValueOnce(new Error('reading PR: boom'))
-      .mockResolvedValueOnce(fetched(FAILING))
-      .mockRejectedValue(new Error('reading PR: boom'));
-    fakeMaple({ pr: { get } });
+    const open = vi
+      .fn<Window['maple']['pr']['open']>()
+      .mockRejectedValueOnce(new Error('listing open PRs: boom'))
+      .mockResolvedValueOnce([FAILING])
+      .mockRejectedValue(new Error('listing open PRs: boom'));
+    fakeMaple({ pr: { open } });
     const { result } = renderHook(() => usePrBadge('t1'));
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(result.current).toBeNull();
@@ -81,7 +118,7 @@ describe('usePrBadge', () => {
     // when
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     // then
-    expect(get).toHaveBeenCalledTimes(3);
+    expect(open).toHaveBeenCalledTimes(3);
     expect(result.current).toEqual({ tone: 'danger', text: 'Checks failing' });
   });
 
@@ -89,19 +126,19 @@ describe('usePrBadge', () => {
     // given
     vi.useFakeTimers();
     let finishOld: () => void = () => undefined;
-    const get = vi
-      .fn<Window['maple']['pr']['get']>()
-      .mockResolvedValueOnce(fetched(FAILING))
+    const open = vi
+      .fn<Window['maple']['pr']['open']>()
+      .mockResolvedValueOnce([FAILING])
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             finishOld = () => {
-              resolve(fetched(FAILING));
+              resolve([FAILING]);
             };
           }),
       )
-      .mockResolvedValue(fetched(null));
-    fakeMaple({ pr: { get } });
+      .mockResolvedValue([]);
+    fakeMaple({ pr: { open } });
     const { result, rerender } = renderHook(({ tabId }) => usePrBadge(tabId), { initialProps: { tabId: 't1' } });
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(result.current).not.toBeNull();
@@ -114,7 +151,7 @@ describe('usePrBadge', () => {
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     // then
     expect(result.current).toBeNull();
-    expect(get.mock.calls).toEqual([['t1'], ['t1'], ['t2'], ['t2']]);
+    expect(open.mock.calls).toEqual([['t1'], ['t1'], ['t2'], ['t2']]);
   });
 
   test('without a tab it asks nothing', () => {
