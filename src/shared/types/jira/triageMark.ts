@@ -1,1 +1,1 @@
-export type TriageMark = { kind: 'rework' | 'drop'; key: string };
+export type TriageMark = { kind: 'rework' | 'drop'; key: string; plan?: string };

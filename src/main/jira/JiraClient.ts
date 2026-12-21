@@ -158,6 +158,7 @@ export class JiraClient {
     for (const key of keys) {
       try {
         await this.send(`/rest/api/3/issue/${key}`, { method: 'DELETE' });
+        this.logger.info('jira', 'deleted', { key });
       } catch (err) {
         throw new Error(`deleting ${key}: ${errorText(err)}`, { cause: err });
       }

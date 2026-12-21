@@ -38,6 +38,27 @@ describe('DeleteCardsDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith(['DIG-2']);
   });
 
+  test('ticking a card again puts it back in the list', async () => {
+    // given
+    const { onConfirm } = setup(['DIG-1', 'DIG-2']);
+    // when
+    await userEvent.click(screen.getByRole('checkbox', { name: /DIG-1/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /DIG-1/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete 2 cards' }));
+    // then
+    expect(onConfirm).toHaveBeenCalledWith(['DIG-1', 'DIG-2']);
+  });
+
+  test('Cancel deletes nothing', async () => {
+    // given
+    const { onConfirm, onCancel } = setup(['DIG-1']);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    // then
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
   test('with nothing ticked the button says why it is off', async () => {
     // given
     setup(['DIG-1']);

@@ -1,3 +1,4 @@
+import type { Fetched } from '@shared/types/app/fetched';
 import type { Card } from '@shared/types/jira/card';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { useCallback, useRef, useState } from 'react';
@@ -50,6 +51,13 @@ function addBody(card: Card, sprintName: string): string {
   const blockers = card.blockedBy.filter((b) => b.status !== 'Done').map((b) => b.key);
   const blocked = blockers.length > 0 ? ` Blocked by ${blockers.join(', ')}.` : '';
   return `Move ${card.key} ${card.summary} into ${sprintName}?${blocked}`;
+}
+
+function planBlocked(...reads: readonly (Fetched<unknown> | null)[]): string | null {
+  if (reads.includes(null)) {
+    return 'Cards are loading';
+  }
+  return reads.some((read) => read?.data === null && read.error !== null) ? 'Jira is unreachable' : null;
 }
 
 export function HomeTab({ projectKey }: Props) {
@@ -243,12 +251,13 @@ export function HomeTab({ projectKey }: Props) {
   };
   const plan = (next: string) => {
     setFailure(null);
-    triage.reset();
+    const id = triage.reset();
     if (next !== direction) {
       saveDirection(projectKey, next).catch((err: unknown) => {
         setFailure(errorText(err));
       });
     }
+    return id;
   };
   const deleteCards = async (keys: readonly string[]) => {
     setFailure(null);
@@ -360,6 +369,7 @@ export function HomeTab({ projectKey }: Props) {
         width={planner.size}
         cards={openCards}
         direction={direction}
+        planBlocked={planBlocked(sprint, backlog)}
         onPlan={plan}
         rework={triage.rework}
         drop={triage.drop}

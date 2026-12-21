@@ -445,6 +445,22 @@ describe('theme', () => {
     expect(button).toContain('padding: var(--space-1) var(--space-3)');
   });
 
+  test('a text box is sunken with a soft rounded edge, and other inputs are left alone', () => {
+    // given
+    const css = theme;
+
+    // when
+    const [, selector = '', box = ''] = /(:where\(textarea[^{]*)\{([^}]*)\}/.exec(css) ?? [];
+
+    // then
+    expect(selector).toContain('textarea:not(.xterm-helper-textarea)');
+    expect(selector).toContain("input:not([type='checkbox'], [type='radio'], [type='range'])");
+    expect(box).toContain('background: var(--bg-sunken)');
+    expect(box).toContain('border: 1px solid var(--divider)');
+    expect(box).toContain('border-radius: var(--radius-md)');
+    expect(box).toContain('padding: var(--space-2) var(--space-3)');
+  });
+
   test('filled buttons change on hover', () => {
     // given
     const css = theme;

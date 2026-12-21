@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Fetched } from '@shared/types/app/fetched';
+import { DIRECTION_LIMIT } from '@shared/prompts/directionLimit';
 import { syncPrompt } from '@shared/prompts/syncPrompt';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import { KNOWN_HOSTS, REMOTE_HOST, REMOTE_USER } from '@shared/types/config/remotePatterns';
@@ -93,7 +94,7 @@ const configSchema = z
         plannerDir: z.string(),
         repo: repoSchema,
         otherRepos: z.array(repoSchema).default([]),
-        direction: z.string().max(4000).default(''),
+        direction: z.string().max(DIRECTION_LIMIT).default(''),
       }),
     ),
     actions: z.array(z.object({ label: z.string(), prompt: z.string() })).default(defaultActions),

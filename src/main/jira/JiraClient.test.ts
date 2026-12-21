@@ -408,6 +408,18 @@ describe('JiraClient', () => {
     expect(vi.mocked(fetchFn).mock.calls).toHaveLength(1);
   });
 
+  test('deleteCards logs each card it deleted before a failure', async () => {
+    // given
+    const fetchFn = moveFetch((path) => (path.endsWith('HALO-21') ? 403 : 204));
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const client = new JiraClient(creds, fetchFn, logger);
+    // when
+    const result = client.deleteCards(['HALO-20', 'HALO-21']);
+    // then
+    await expect(result).rejects.toThrow('deleting HALO-21: Jira returned 403');
+    expect(logger.info.mock.calls).toEqual([['jira', 'deleted', { key: 'HALO-20' }]]);
+  });
+
   test('moveToSprint assigns each card to the creds user after moving it', async () => {
     // given
     const fetchFn = moveFetch(() => 204);

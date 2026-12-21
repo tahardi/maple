@@ -106,7 +106,6 @@ export function registerJira(deps: IpcDeps, logger: Logger = appLogger): void {
       }
       try {
         await client.deleteCards(keys);
-        logger.info('jira', 'deleted', { keys: keys.join(',') });
       } finally {
         caches.sprint.clear();
         caches.backlog.clear();

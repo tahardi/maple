@@ -1,4 +1,5 @@
 import { refinePrompt } from '@shared/prompts/refinePrompt';
+import { DIRECTION_LIMIT } from '@shared/prompts/directionLimit';
 import { directionPrompt } from '@shared/prompts/directionPrompt';
 import type { Card } from '@shared/types/jira/card';
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +12,8 @@ type Props = {
   projectKey: string;
   cards: readonly Card[];
   direction: string;
-  onPlan: (direction: string) => void;
+  planBlocked: string | null;
+  onPlan: (direction: string) => string;
   rework: readonly string[];
   drop: readonly string[];
   onDelete: () => void;
@@ -36,6 +38,7 @@ export function PlannerPane({
   projectKey,
   cards,
   direction,
+  planBlocked,
   onPlan,
   rework,
   drop,
@@ -58,8 +61,8 @@ export function PlannerPane({
 }: Props) {
   const [tabId, setTabId] = useState<string | null>(null);
   const [answered, setAnswered] = useState(false);
-  const [draft, setDraft] = useState(direction);
-  const [sent, setSent] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ text: string; replaced: string } | null>(null);
   const [box, setBox] = useState<'plan' | null>(null);
   const seenBatches = useRef(new Set<string>());
 
@@ -89,6 +92,9 @@ export function PlannerPane({
     [projectKey, onBatch],
   );
 
+  const goal = sent?.replaced === direction ? sent.text : direction;
+  const text = draft ?? goal;
+
   const plan = () => {
     if (tabId === null) {
       return;
@@ -96,17 +102,18 @@ export function PlannerPane({
     setAnswered(false);
     seenBatches.current.clear();
     onBatch([]);
-    onPlan(draft);
-    setSent(draft);
+    const id = onPlan(text);
+    setSent({ text, replaced: direction });
+    setDraft(null);
     setBox(null);
-    window.maple.session.sendPrompt(tabId, directionPrompt(projectKey, draft, cards));
+    window.maple.session.sendPrompt(tabId, directionPrompt(projectKey, text, cards, id));
   };
 
   const refine = () => {
     if (tabId === null) {
       return;
     }
-    window.maple.session.sendPrompt(tabId, refinePrompt(projectKey, rework, sent ?? direction));
+    window.maple.session.sendPrompt(tabId, refinePrompt(projectKey, rework, goal));
   };
 
   const running = busy !== null;
@@ -115,7 +122,7 @@ export function PlannerPane({
   const close = () => {
     setBox(null);
   };
-  const hasDraft = draft.trim() !== '';
+  const hasText = text.trim() !== '';
   const nothingToRefine = refineCount === 0 && rework.length === 0;
   const opening = tabId === null ? 'Planner is opening' : null;
 
@@ -128,8 +135,8 @@ export function PlannerPane({
             onClick={() => {
               setBox('plan');
             }}
-            disabled={tabId === null}
-            reason={opening}
+            disabled={tabId === null || planBlocked !== null}
+            reason={opening ?? planBlocked}
           />
         )}
         <Button
@@ -197,7 +204,8 @@ export function PlannerPane({
               aria-label="Direction"
               placeholder="Where is this project heading next?"
               rows={3}
-              value={draft}
+              value={text}
+              maxLength={DIRECTION_LIMIT}
               autoFocus
               onChange={(e) => {
                 setDraft(e.target.value);
@@ -213,11 +221,11 @@ export function PlannerPane({
           <div className={styles.formButtons}>
             <button onClick={close}>Cancel</button>
             <Button
-              label={hasDraft ? 'Send plan' : 'Plan'}
+              label={hasText ? 'Send plan' : 'Plan'}
               variant="primary"
               onClick={plan}
-              disabled={!hasDraft}
-              reason={hasDraft ? null : 'Write or dictate where the project is heading'}
+              disabled={!hasText || planBlocked !== null}
+              reason={hasText ? planBlocked : 'Write or dictate where the project is heading'}
             />
           </div>
         </>

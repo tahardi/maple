@@ -1,5 +1,6 @@
 import type { TabState } from '@shared/types/tabs/tabState';
 import { refinePrompt } from '@shared/prompts/refinePrompt';
+import { DIRECTION_LIMIT } from '@shared/prompts/directionLimit';
 import { directionPrompt } from '@shared/prompts/directionPrompt';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -26,6 +27,8 @@ const PLANNER: TabState = {
   worktreePaths: [],
 };
 
+const PLAN_ID = 'ab12cd34';
+
 type Options = {
   selected?: readonly string[];
   adding?: readonly string[];
@@ -33,6 +36,7 @@ type Options = {
   readyCount?: number;
   refineCount?: number;
   direction?: string;
+  planBlocked?: string | null;
   rework?: readonly string[];
   drop?: readonly string[];
   failure?: string | null;
@@ -47,6 +51,7 @@ function setup(
     readyCount = 0,
     refineCount = 0,
     direction = 'Vault search next',
+    planBlocked = null,
     rework = [],
     drop = [],
     failure = null,
@@ -70,13 +75,14 @@ function setup(
   const onAccept = vi.fn();
   const onAcceptAndStart = vi.fn();
   const onAdd = vi.fn();
-  const onPlan = vi.fn();
+  const onPlan = vi.fn(() => PLAN_ID);
   const onDelete = vi.fn();
-  const { unmount } = render(
+  const pane = (saved: string) => (
     <PlannerPane
       projectKey="DIG"
       cards={[]}
-      direction={direction}
+      direction={saved}
+      planBlocked={planBlocked}
       onPlan={onPlan}
       rework={rework}
       drop={drop}
@@ -96,10 +102,14 @@ function setup(
       failure={failure}
       busy={busy}
       width={40}
-    />,
+    />
   );
+  const { unmount, rerender } = render(pane(direction));
   return {
     unmount,
+    saveDirection: (saved: string) => {
+      rerender(pane(saved));
+    },
     unsubscribe,
     openPlanner,
     sendPrompt,
@@ -154,7 +164,7 @@ describe('PlannerPane', () => {
     await userEvent.type(box, 'Vault first');
     await userEvent.click(screen.getByRole('button', { name: 'Send plan' }));
     // then
-    expect(sendPrompt).toHaveBeenCalledWith('p1', directionPrompt('DIG', 'Vault first', []));
+    expect(sendPrompt).toHaveBeenCalledWith('p1', directionPrompt('DIG', 'Vault first', [], PLAN_ID));
     expect(onPlan).toHaveBeenCalledWith('Vault first');
     expect(onBatch).toHaveBeenCalledWith([]);
     expect(screen.queryByRole('textbox', { name: 'Direction' })).not.toBeInTheDocument();
@@ -188,6 +198,49 @@ describe('PlannerPane', () => {
     expect(sendPrompt).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
     expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('Half a thought');
+  });
+
+  test('Plan is off with the reason while the cards cannot be trusted', async () => {
+    // given
+    setup({ planBlocked: 'Cards are loading' });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    expect(screen.getByRole('button', { name: 'Plan' })).toBeDisabled();
+    expect(screen.getByText('Cards are loading')).toBeInTheDocument();
+  });
+
+  test('the direction box takes at most as much text as the config keeps', async () => {
+    // given
+    setup();
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    // then
+    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveAttribute('maxlength', String(DIRECTION_LIMIT));
+  });
+
+  test('Plan opens with a direction saved elsewhere, even after an earlier plan', async () => {
+    // given
+    const { saveDirection } = setup();
+    await screen.findByTestId('claude-pane');
+    await sendPlan('Vault first');
+    // when
+    saveDirection('From the config file');
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    // then
+    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('From the config file');
+  });
+
+  test('a sent direction that was not saved stays in the box', async () => {
+    // given
+    setup();
+    await screen.findByTestId('claude-pane');
+    await sendPlan('Vault first');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    // then
+    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('Vault first');
   });
 
   test('a batch event reaches onBatch', async () => {

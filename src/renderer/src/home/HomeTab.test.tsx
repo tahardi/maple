@@ -71,8 +71,14 @@ async function showBacklog() {
   return screen.findByRole('region', { name: 'Backlog' });
 }
 
+const failedRead = () => Promise.resolve({ data: null, error: 'timed out', fetchedAt: null });
+
 async function sendPlan(text: string) {
-  await userEvent.click(await screen.findByRole('button', { name: 'Plan' }));
+  const plan = await screen.findByRole('button', { name: 'Plan' });
+  await waitFor(() => {
+    expect(plan).toBeEnabled();
+  });
+  await userEvent.click(plan);
   await userEvent.type(screen.getByRole('textbox', { name: 'Direction' }), text);
   await userEvent.click(screen.getByRole('button', { name: 'Send plan' }));
 }
@@ -109,14 +115,17 @@ function triageSetup(overrides: Parameters<typeof fakeMaple>[0] = {}) {
   };
   const sprint = vi.fn(() => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }));
   const backlog = vi.fn(() => Promise.resolve({ data: BACKLOG, error: null, fetchedAt: null }));
-  fakeMaple({ ...overrides, jira: { sprint, backlog, ...overrides.jira }, session: { onTriage } });
+  const sendPrompt = vi.fn<Window['maple']['session']['sendPrompt']>();
+  fakeMaple({ ...overrides, jira: { sprint, backlog, ...overrides.jira }, session: { onTriage, sendPrompt } });
   render(<HomeTab projectKey="DIG" />);
   return {
     sprint,
     backlog,
+    sendPrompt,
     mark: (mark: TriageMark) => {
+      const plan = /MAPLE-DROP: <key> \[(\w+)\]/.exec(sendPrompt.mock.lastCall?.[1] ?? '')?.[1];
       act(() => {
-        emit(mark);
+        emit({ ...mark, plan });
       });
     },
   };
@@ -1259,14 +1268,14 @@ describe('HomeTab', () => {
     const save = vi.fn(() => Promise.resolve(null));
     const raw = { projects: [{ jiraKey: 'DIG' }] };
     const { mark } = triageSetup({ config: { raw: () => Promise.resolve({ raw, error: null }), save } });
-    await screen.findByTestId('claude-pane');
     await screen.findByRole('button', { name: /^DIG-41/ });
+    await sendPlan('Vault first');
     mark({ kind: 'drop', key: 'DIG-41' });
     expect(screen.getByRole('button', { name: 'Delete 1 dropped…' })).toBeInTheDocument();
     // when
-    await sendPlan('Vault first');
+    await sendPlan(' and search');
     // then
-    expect(save).toHaveBeenCalledWith({ projects: [{ jiraKey: 'DIG', direction: 'Vault first' }] });
+    expect(save).toHaveBeenNthCalledWith(1, { projects: [{ jiraKey: 'DIG', direction: 'Vault first' }] });
     expect(screen.queryByRole('button', { name: /dropped…$/ })).not.toBeInTheDocument();
   });
 
@@ -1277,7 +1286,10 @@ describe('HomeTab', () => {
     const saved = projects.map((p) => ({ ...p, direction: 'Vault first' }));
     useMaple.setState({ config: { ...FAKE_CONFIG, data: { ...rest, projects: saved } as MapleConfig } });
     triageSetup({ config: { save } });
-    await screen.findByTestId('claude-pane');
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Plan' })).toBeEnabled();
+    });
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
     expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('Vault first');
@@ -1300,6 +1312,9 @@ describe('HomeTab', () => {
     // given
     triageSetup();
     await userEvent.click(await screen.findByRole('button', { name: /^DIG-41/ }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Plan' })).toBeEnabled();
+    });
     await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
     // when
     await userEvent.keyboard('{Escape}');
@@ -1312,8 +1327,8 @@ describe('HomeTab', () => {
     // given
     const deleteCards = vi.fn(() => Promise.resolve());
     const { backlog, mark } = triageSetup({ jira: { deleteCards } });
-    await screen.findByTestId('claude-pane');
     await screen.findByRole('button', { name: /^DIG-41/ });
+    await sendPlan('Vault first');
     mark({ kind: 'drop', key: 'DIG-50' });
     await userEvent.click(await screen.findByRole('button', { name: 'Delete 1 dropped…' }));
     expect(deleteCards).not.toHaveBeenCalled();
@@ -1331,8 +1346,8 @@ describe('HomeTab', () => {
   test('a card dropped while the delete check is open is not added to it', async () => {
     // given
     const { mark } = triageSetup();
-    await screen.findByTestId('claude-pane');
     await screen.findByRole('button', { name: /^DIG-41/ });
+    await sendPlan('Vault first');
     mark({ kind: 'drop', key: 'DIG-50' });
     await userEvent.click(await screen.findByRole('button', { name: 'Delete 1 dropped…' }));
     // when
@@ -1351,8 +1366,8 @@ describe('HomeTab', () => {
         backlog: () => Promise.resolve({ data: [{ epic: null, cards }], error: null, fetchedAt: null }),
       },
     });
-    await screen.findByTestId('claude-pane');
     await screen.findByRole('button', { name: /^DIG-41/ });
+    await sendPlan('Vault first');
     cards.forEach(({ key }) => {
       mark({ kind: 'drop', key });
     });
@@ -1369,8 +1384,8 @@ describe('HomeTab', () => {
     // given
     const deleteCards = vi.fn(() => Promise.reject(new Error('deleting DIG-50: Jira returned 403')));
     const { sprint, mark } = triageSetup({ jira: { deleteCards } });
-    await screen.findByTestId('claude-pane');
     await screen.findByRole('button', { name: /^DIG-41/ });
+    await sendPlan('Vault first');
     mark({ kind: 'drop', key: 'DIG-50' });
     await userEvent.click(await screen.findByRole('button', { name: 'Delete 1 dropped…' }));
     sprint.mockClear();
@@ -1380,6 +1395,42 @@ describe('HomeTab', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('deleting DIG-50: Jira returned 403');
     expect(sprint).toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('Send plan sends the open sprint and backlog cards without the Done ones', async () => {
+    // given
+    const { sendPrompt } = triageSetup();
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    // when
+    await sendPlan('Vault first');
+    // then
+    const sent = sendPrompt.mock.lastCall?.[1].match(/^DIG-\d+(?= \|)/gm);
+    expect(sent).toEqual(['DIG-41', 'DIG-44', 'DIG-45', 'DIG-50', 'DIG-51']);
+  });
+
+  test.each([
+    {
+      name: 'the sprint loads',
+      area: 'sprint',
+      answer: () => new Promise<never>(() => undefined),
+      want: 'Cards are loading',
+    },
+    {
+      name: 'the backlog loads',
+      area: 'backlog',
+      answer: () => new Promise<never>(() => undefined),
+      want: 'Cards are loading',
+    },
+    { name: 'the sprint has failed', area: 'sprint', answer: failedRead, want: 'Jira is unreachable' },
+    { name: 'the backlog has failed', area: 'backlog', answer: failedRead, want: 'Jira is unreachable' },
+  ])('Plan is off while $name', async ({ area, answer, want }) => {
+    // given
+    const overrides = { jira: { [area]: answer } };
+    // when
+    triageSetup(overrides);
+    // then
+    expect(await screen.findByText(want)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Plan' })).toBeDisabled();
   });
 
   test('accepted cards leave the Accept buttons once the backlog reloads without them', async () => {
