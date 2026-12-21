@@ -6,6 +6,7 @@ import { useMaple } from '../store';
 import { ActionBar } from './ActionBar';
 import styles from './ClaudePane.module.css';
 import { DictateButton } from './dictation/DictateButton';
+import { useCancelWhenHidden } from './dictation/useCancelWhenHidden';
 import { useDictation } from './dictation/useDictation';
 import { useDictationKeys } from './dictation/useDictationKeys';
 import { useDictationSettings } from './dictation/useDictationSettings';
@@ -62,6 +63,7 @@ export function ClaudePane({ tabId, actions, approve, focusRequest = 0 }: Claude
   const dictation = useDictation(tabId);
   const ended = status?.sessionAlive === false;
   useDictationKeys(host, dictation, settings?.transcriber != null && !ended);
+  useCancelWhenHidden(host, dictation.cancel);
   const thenFocus = (act: () => void) => () => {
     act();
     focusTerminal();

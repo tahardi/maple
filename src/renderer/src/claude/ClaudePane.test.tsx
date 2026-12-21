@@ -120,13 +120,13 @@ function flush() {
 
 const DICTATION_READY = { transcribers: ['Whisper'], transcriber: 'Whisper', autoSend: true };
 
-async function paneWithMicrophone(getUserMedia: () => Promise<unknown>) {
+async function paneWithMicrophone(getUserMedia: () => Promise<unknown>, stop = vi.fn()) {
   fakeMaple({ dictation: { settings: vi.fn(() => Promise.resolve(DICTATION_READY)) } });
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
   vi.stubGlobal(
     'MediaRecorder',
     vi.fn(function MediaRecorder() {
-      return { start: vi.fn(), stop: vi.fn(), mimeType: 'audio/webm' };
+      return { start: vi.fn(), stop, mimeType: 'audio/webm' };
     }),
   );
   const view = render(<ClaudePane tabId="t1" actions={[]} />);
@@ -144,10 +144,15 @@ describe('ClaudePane', () => {
     vi.clearAllMocks();
     vi.mocked(xterm.terminal.loadAddon).mockReset();
     useMaple.setState(useMaple.getInitialState(), true);
+    resize = () => undefined;
     vi.stubGlobal(
       'ResizeObserver',
       vi.fn(function ResizeObserver(cb: () => void) {
-        resize = cb;
+        const others = resize;
+        resize = () => {
+          others();
+          cb();
+        };
         return { observe: vi.fn(), disconnect };
       }),
     );
@@ -356,7 +361,7 @@ describe('ClaudePane', () => {
     unmount();
     // then
     expect(xterm.stopTyping).toHaveBeenCalledOnce();
-    expect(disconnect).toHaveBeenCalledOnce();
+    expect(disconnect).toHaveBeenCalledTimes(2);
   });
 
   test('switching tabs replaces the terminal and subscribes to the new tab', async () => {
@@ -784,6 +789,22 @@ describe('ClaudePane', () => {
     // then
     expect(tapped).toBe('listening');
     expect(phase()).toBe('idle');
+  });
+
+  test('hiding the pane while listening throws the recording away', async () => {
+    // given
+    const stop = vi.fn();
+    const { container } = await paneWithMicrophone(() => Promise.resolve({ getTracks: () => [] }), stop);
+    fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+    await flush();
+    vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValueOnce(false);
+    // when
+    act(() => {
+      resize();
+    });
+    // then
+    expect(container.firstElementChild).toHaveAttribute('data-dictation', 'idle');
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 
   test('dictation is off once the session has ended', async () => {

@@ -215,7 +215,7 @@ the machine:
 
 To dictate, click Dictate on a Claude pane or double-tap Ctrl, then speak. The pane's outline pulses red while Maple
 listens. Click Stop dictation or double-tap Ctrl again to stop, and the outline pulses blue while Maple transcribes.
-Esc or Cancel throws the recording away.
+Esc or Cancel throws the recording away, and so does switching to another tab while Maple listens.
 
 The Dictation menu picks the transcriber, and its Send automatically checkbox (on by default) decides whether Maple
 also presses Enter after typing the text into the session's prompt. Maple saves both in `state.json`. Maple writes each
