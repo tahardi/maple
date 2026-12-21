@@ -217,7 +217,7 @@ describe('SettingsDialog', () => {
     // when
     await goTo(section);
     // then
-    expect(screen.getAllByText('Asks for your password')).toHaveLength(1);
+    expect(screen.getAllByText('Asks for your password and a YubiKey touch')).toHaveLength(1);
   });
 
   test('drops the VM connection when every field is cleared', async () => {

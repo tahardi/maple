@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { appLogger } from '@main/app/log/log';
+import { authorizeChange } from './authorizeChange';
 import { readRawConfig, saveConfig } from './saveConfig';
+import { touchAuthorize } from './touchAuthorize';
+
+vi.mock('electron', () => ({}));
 
 const base = {
   worktreesDir: '~/wts',
@@ -64,6 +68,22 @@ describe('saveConfig', () => {
     // then
     expect(authorize).toHaveBeenCalledExactlyOnceWith([name]);
     expect(error).toBe('authorizing settings change: not authorized');
+    expect(await saved()).toEqual(base);
+  });
+
+  test('names Xena when it is missing for a risky change', async () => {
+    // given
+    const exec = () => Promise.reject(Object.assign(new Error('spawn xena ENOENT'), { code: 'ENOENT' }));
+    const password = () => Promise.resolve(true);
+    const touch = (keys: readonly string[]) => touchAuthorize(keys, exec, vi.fn());
+    // when
+    const error = await saveConfig(
+      { ...base, transcribers: [] },
+      (keys) => authorizeChange(keys, [password, touch]),
+      dir,
+    );
+    // then
+    expect(error).toBe('authorizing settings change: Xena is not installed, so Maple cannot check your YubiKey');
     expect(await saved()).toEqual(base);
   });
 

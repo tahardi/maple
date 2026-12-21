@@ -1,7 +1,7 @@
+import { authorizeChange } from '@main/app/config/authorizeChange';
 import { currentConfig, reloadConfig } from '@main/app/config/configCache';
 import { pathChoices } from '@main/app/config/pathChoices';
 import { pickPath } from '@main/app/config/pickPath';
-import { polkitAuthorize } from '@main/app/config/polkitAuthorize';
 import { saveConfig } from '@main/app/config/saveConfig';
 import { shownConfig } from '@main/app/config/shownConfig';
 import { setAppMenu } from '@main/app/window/menu';
@@ -47,7 +47,7 @@ export function registerConfig(deps: IpcDeps): void {
     pickPath(deps.window(), kind, start),
   );
   handle('config', 'save', z.tuple([z.record(z.string(), z.unknown())]), async (raw) => {
-    const error = await saveConfig(raw, polkitAuthorize);
+    const error = await saveConfig(raw, authorizeChange);
     if (error !== null) {
       return error;
     }

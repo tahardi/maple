@@ -8,6 +8,7 @@ import type { Fetched } from '@shared/types/app/fetched';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import type { RawConfig } from '@shared/types/config/rawConfig';
+import { authorizeChange } from '@main/app/config/authorizeChange';
 import { registerConfig } from './config';
 import type { Dictation } from '@main/dictation/Dictation';
 import type { MenuActions } from '@main/app/window/menu';
@@ -22,7 +23,7 @@ const { handle, loadConfig, saveConfig, shownConfig, setAppMenu, pathChoices, pi
   pickPath: vi.fn<(window: BrowserWindow | null, kind: string, start: string) => Promise<string | null>>(),
   handle: vi.fn<(channel: string, handler: Handler) => void>(),
   loadConfig: vi.fn(),
-  saveConfig: vi.fn<() => Promise<string | null>>(),
+  saveConfig: vi.fn<(raw: unknown, authorize: unknown) => Promise<string | null>>(),
   shownConfig: vi.fn<(choice: boolean | null) => Promise<RawConfig>>(),
   setAppMenu: vi.fn<(actions: MenuActions) => void>(),
 }));
@@ -330,6 +331,16 @@ describe('registerConfig save', () => {
     expect(error).toBeNull();
     expect(given.setNotifications.mock.calls).toEqual(calls);
     expect(sendToWindow).toHaveBeenCalledWith('config:changed', second);
+  });
+
+  test('config:save asks for the password and then a touch', async () => {
+    // given
+    saveConfig.mockResolvedValue(null);
+    registerConfig(deps());
+    // when
+    await handler('config:save')(event, { transcribers: [] });
+    // then
+    expect(saveConfig).toHaveBeenCalledExactlyOnceWith({ transcribers: [] }, authorizeChange);
   });
 
   test('a refused save changes nothing', async () => {
