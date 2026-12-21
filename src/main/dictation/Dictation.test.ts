@@ -19,6 +19,7 @@ function setup(over: Partial<DictationDeps> = {}, start: DictationChoice = { tra
       return Promise.resolve();
     }),
     sessions: { sendPrompt: vi.fn(), write: vi.fn() },
+    recordPrompt: vi.fn(),
     transcribe: vi.fn(() => Promise.resolve(' hello there\n')),
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     ...over,
@@ -125,6 +126,7 @@ describe('Dictation', () => {
     expect(deps.transcribe).toHaveBeenCalledWith(transcriber('Tiny'), expect.stringMatching(/audio\.webm$/));
     expect(deps.sessions[used]).toHaveBeenCalledWith('tab-1', 'hello there');
     expect(deps.sessions[unused]).not.toHaveBeenCalled();
+    expect(deps.recordPrompt).toHaveBeenCalledWith('tab-1', 'hello there');
   });
 
   test('dictate keeps the recording private and logs only the length', async () => {
@@ -210,6 +212,7 @@ describe('Dictation', () => {
     expect(text).toBe('');
     expect(deps.sessions.sendPrompt).not.toHaveBeenCalled();
     expect(deps.sessions.write).not.toHaveBeenCalled();
+    expect(deps.recordPrompt).not.toHaveBeenCalled();
   });
 
   test('dictate throws when config lists no transcriber', async () => {

@@ -14,6 +14,7 @@ export type DictationDeps = {
   choice: () => DictationChoice;
   saveChoice: (choice: DictationChoice) => Promise<void>;
   sessions: Pick<SessionManager, 'sendPrompt' | 'write'>;
+  recordPrompt: (tabId: string, text: string) => void;
   transcribe: (transcriber: TranscriberConfig, audioPath: string) => Promise<string>;
   log: Logger;
 };
@@ -63,6 +64,7 @@ export class Dictation {
     } else {
       this.deps.sessions.write(tabId, text);
     }
+    this.deps.recordPrompt(tabId, text);
     return text;
   }
 

@@ -211,7 +211,8 @@ the machine:
 
 The Dictation menu picks the transcriber, and its Send automatically checkbox (on by default) decides whether Maple
 also presses Enter after typing the text into the session's prompt. Maple saves both in `state.json`. Maple writes each
-recording to a private temp folder and deletes it once transcribing ends, whether or not it worked.
+recording to a private temp folder and deletes it once transcribing ends, whether or not it worked. The event log
+records each dictated prompt like a typed one, with its tab and length but never the audio or the words.
 
 ## Status
 
