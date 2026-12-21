@@ -40,14 +40,15 @@ audit:
 
 in_vm := $(wildcard /etc/xena/vm)
 try_config_dir := $(CURDIR)/.maple-try
+try_config_src := $(HOME)/.config/maple/config.json
 
 ifneq ($(in_vm),)
-try_config_src := $(HOME)/.config/maple/config.json
 vm_env := MAPLE_LOCAL_RUNNER=1 DISPLAY=$${DISPLAY:-:1}
+try_env := $(vm_env)
 export ELECTRON_GET_USE_PROXY := 1
 else
-try_config_src := $(HOME)/.config/maple-vm/config.json
 vm_env :=
+try_env := MAPLE_LOCAL_RUNNER=1
 endif
 
 .PHONY: run
@@ -67,11 +68,18 @@ try: node_modules/.package-lock.json
 	}
 	@mkdir -p $(try_config_dir)
 	@cp $(try_config_src) $(try_config_dir)/config.json
-	@MAPLE_CONFIG_DIR=$(try_config_dir) \
+	@trap 'bash $(CURDIR)/scripts/try/stop.sh $(try_config_dir)' EXIT; \
+	MAPLE_CONFIG_DIR=$(try_config_dir) \
 	    TMUX_TMPDIR=$(try_config_dir) \
-	    $(vm_env) \
+	    $(try_env) \
 	    npm run dev -- -- --ozone-platform=x11 \
 	    $(dev_stderr)
+
+.PHONY: try-clean
+try-clean:
+	@bash $(CURDIR)/scripts/try/stop.sh $(try_config_dir)
+	@rm -rf $(try_config_dir)
+	@echo 'make: nothing from make try is left'
 
 beta_dir := $(HOME)/Documents/code/wts/maple-beta
 beta_branch := beta

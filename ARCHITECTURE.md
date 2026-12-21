@@ -294,7 +294,7 @@ naming the file, and does not save state that run.
 
 In the VM home: `.xena/maple-tmux.conf`, config for the `maple` tmux server, rewritten each launch.
 
-Outside it: the Jira credentials file at `MAPLE_JIRA_ENV` (default `~/.config/jira/env`), shared with other tools, and `.maple-try/` in the repo, the throwaway config dir `make try` uses, which holds a copy of that machine's Maple config. Run on the desktop, its sessions share the VM's tmux server; tab ids never collide. Run in the VM, they get their own tmux server in `.maple-try/`.
+Outside it: the Jira credentials file at `MAPLE_JIRA_ENV` (default `~/.config/jira/env`), shared with other tools, and `.maple-try/` in the repo, the throwaway config dir `make try` uses, which holds a copy of that machine's Maple config. Its sessions get their own tmux server in `.maple-try/`, which `make try` stops when its window closes and `make try-clean` removes. Given the VM config on the desktop, they share the VM's tmux server instead, and neither command stops them; tab ids never collide.
 
 ## Glossary
 
