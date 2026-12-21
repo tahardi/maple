@@ -203,6 +203,7 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
     vault: {
       list: vi.fn(() => Promise.resolve({ vaults: [], notes: [] })),
       read: vi.fn(() => Promise.resolve('')),
+      search: vi.fn(() => Promise.resolve([])),
       written: vi.fn(() => Promise.resolve([])),
       before: vi.fn(() => Promise.resolve(null)),
       write: vi.fn(() => Promise.resolve()),

@@ -111,6 +111,16 @@ body {
   border-color: var(--danger);
 }
 
+:where(button[data-variant='link']) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--link);
+}
+
+:where(button[data-variant='link']:hover:enabled) {
+  text-decoration: underline;
+}
+
 :where(button[data-variant='primary']:hover:enabled, button[aria-pressed='true']:hover:enabled) {
   filter: brightness(1.2);
 }

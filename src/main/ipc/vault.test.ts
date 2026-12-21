@@ -13,6 +13,7 @@ import type { Vaults } from '@main/vault/anchorhold/vaults';
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
 const {
+  anchorholdSearch,
   currentVaults,
   handle,
   listNotes,
@@ -31,6 +32,7 @@ const {
   openExternal,
 } = vi.hoisted(() => {
   return {
+    anchorholdSearch: vi.fn(),
     currentVaults: vi.fn(),
     renameNote: vi.fn(),
     renameFolder: vi.fn(),
@@ -66,6 +68,7 @@ vi.mock('@main/vault/vault', () => ({
 vi.mock('@main/vault/vaultWrites', () => ({ vaultWrites }));
 vi.mock('@main/vault/snapshots', () => ({ readSnapshot }));
 vi.mock('@main/vault/anchorhold/vaultCatalog', () => ({ currentVaults }));
+vi.mock('@main/vault/anchorhold/anchorholdSearch', () => ({ anchorholdSearch }));
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
@@ -215,6 +218,55 @@ describe('registerVault', () => {
     // then
     expect(got).toBe('# A\n');
     expect(readNote).toHaveBeenCalledWith('/v/infra', 'Projects/a.md');
+  });
+
+  test('vault:search returns what anchorhold finds for the trimmed query', async () => {
+    // given
+    const hits = [{ path: 'personal/a.md', title: 'A', heading: '', snippet: 'a' }];
+    anchorholdSearch.mockResolvedValue(hits);
+    const invoke = register();
+    // when
+    const got = await invoke('vault:search', '  spike ');
+    // then
+    expect(got).toEqual(hits);
+    expect(anchorholdSearch).toHaveBeenCalledWith('spike');
+  });
+
+  test('vault:search logs a failed search', async () => {
+    // given
+    anchorholdSearch.mockRejectedValue(new Error('searching vaults: no index'));
+    const invoke = register();
+    // when
+    const got = invoke('vault:search', 'spike');
+    // then
+    await expect(got).rejects.toThrow('searching vaults: no index');
+    expect(logger.warn).toHaveBeenCalledWith('vault', 'failed', {
+      operation: 'vault:search',
+      args: ['spike'],
+      error: 'searching vaults: no index',
+    });
+  });
+
+  test('vault:search takes a query of 200 characters', async () => {
+    // given
+    anchorholdSearch.mockResolvedValue([]);
+    const invoke = register();
+    // when
+    await invoke('vault:search', 'a'.repeat(200));
+    // then
+    expect(anchorholdSearch).toHaveBeenCalledWith('a'.repeat(200));
+  });
+
+  test.each([
+    { name: 'a blank query', query: '   ' },
+    { name: 'a query longer than 200 characters', query: 'a'.repeat(201) },
+  ])('vault:search rejects $name', ({ query }) => {
+    // given
+    const invoke = register();
+    // when
+    const search = () => invoke('vault:search', query);
+    // then
+    expect(search).toThrow('handling vault:search: arguments are invalid');
   });
 
   test('vault:written lists the notes the tab session wrote', async () => {

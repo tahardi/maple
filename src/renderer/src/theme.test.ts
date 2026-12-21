@@ -413,6 +413,7 @@ describe('theme', () => {
       ":where(button[aria-pressed='true'])",
       ":where(button[data-variant='primary'])",
       ":where(button[data-variant='danger'])",
+      ":where(button[data-variant='link'])",
     ];
 
     // then
@@ -474,6 +475,7 @@ describe('theme', () => {
       ":where(button[aria-pressed='true'])",
       ":where(button[data-variant='primary'])",
       ":where(button[data-variant='danger'])",
+      ":where(button[data-variant='link'])",
     ];
 
     // when
