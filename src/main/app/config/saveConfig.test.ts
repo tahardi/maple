@@ -143,8 +143,10 @@ describe('saveConfig', () => {
   });
 
   test('saves a file only its owner can read', async () => {
+    // given
+    const next = { ...base, maxWorking: 3 };
     // when
-    await saveConfig({ ...base, maxWorking: 3 }, () => Promise.resolve(true), dir);
+    await saveConfig(next, () => Promise.resolve(true), dir);
     // then
     const { mode } = await stat(join(dir, 'config.json'));
     expect(mode & 0o777).toBe(0o600);

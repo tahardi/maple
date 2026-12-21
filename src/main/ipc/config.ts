@@ -1,6 +1,7 @@
 import { currentConfig, reloadConfig } from '@main/app/config/configCache';
 import { polkitAuthorize } from '@main/app/config/polkitAuthorize';
-import { readRawConfig, saveConfig } from '@main/app/config/saveConfig';
+import { saveConfig } from '@main/app/config/saveConfig';
+import { shownConfig } from '@main/app/config/shownConfig';
 import { setAppMenu } from '@main/app/window/menu';
 import { z } from 'zod';
 import type { IpcDeps } from './index';
@@ -44,14 +45,7 @@ export function registerConfig(deps: IpcDeps): void {
   };
   handle('config', 'get', z.tuple([]), () => currentConfig() ?? reloadConfig());
   handle('config', 'reload', z.tuple([]), reload);
-  handle('config', 'raw', z.tuple([]), async () => {
-    const result = await readRawConfig();
-    const on = await deps.notificationsOn();
-    if (result.raw === null || (result.raw.notifications ?? true) === on) {
-      return result;
-    }
-    return { ...result, raw: { ...result.raw, notifications: on } };
-  });
+  handle('config', 'raw', z.tuple([]), () => shownConfig(deps.notificationsChoice()));
   handle('config', 'save', z.tuple([z.record(z.string(), z.unknown())]), async (raw) => {
     const error = await saveConfig(raw, polkitAuthorize);
     if (error !== null) {

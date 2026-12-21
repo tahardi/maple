@@ -131,6 +131,20 @@ describe('ReportDialog', () => {
     expect(button).toHaveAttribute('aria-busy', 'true');
   });
 
+  test('cannot be cancelled while filing', async () => {
+    // given
+    fakeMaple({ jira: { report: vi.fn(() => new Promise<never>(() => undefined)) } });
+    const { onClose } = renderDialog();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Crash');
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    // then
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('Wait for the report to be filed')).toBeInTheDocument();
+  });
+
   test('a failed filing brings Submit back', async () => {
     // given
     fakeMaple({ jira: { report: vi.fn(() => Promise.reject(new Error('filing report: offline'))) } });

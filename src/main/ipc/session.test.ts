@@ -38,7 +38,7 @@ function setup() {
     setActiveTab: () => undefined,
     warnings: () => [],
     xenaStatus: () => null,
-    notificationsOn: () => Promise.resolve(true),
+    notificationsChoice: () => null,
     setNotifications: () => Promise.resolve(),
     setZoom: () => Promise.resolve(),
     configLoaded: () => Promise.resolve(),

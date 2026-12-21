@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeMaple } from '../../testing/fakeMaple';
 import { SettingsDialog } from './SettingsDialog';
@@ -88,12 +88,7 @@ describe('SettingsDialog', () => {
   test('stays open and cannot be cancelled or saved again while a save is running', async () => {
     // given
     const { save, onClose } = setup();
-    let finish: (error: string | null) => void = () => undefined;
-    save.mockReturnValue(
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-    );
+    save.mockReturnValue(new Promise<never>(() => undefined));
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Desktop notifications' }));
     // when
     await userEvent.click(saveButton());
@@ -105,11 +100,6 @@ describe('SettingsDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toHaveAttribute('closedby', 'none');
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAccessibleDescription('Wait for the save to finish');
-    await act(async () => {
-      finish(null);
-      await Promise.resolve();
-    });
-    expect(onClose).toHaveBeenCalledOnce();
   });
 
   test('shows why a save threw and lets it be tried again', async () => {

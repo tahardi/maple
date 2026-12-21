@@ -67,7 +67,7 @@ function invoke(channel: string, ...args: unknown[]): unknown {
       setActiveTab: () => undefined,
       warnings: () => [],
       xenaStatus: () => null,
-      notificationsOn: () => Promise.resolve(true),
+      notificationsChoice: () => null,
       setNotifications: () => Promise.resolve(),
       setZoom: () => Promise.resolve(),
       configLoaded: () => Promise.resolve(),
