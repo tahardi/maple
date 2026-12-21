@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import { appLogger } from '@main/app/log/log';
 import type { ExecInput, ExecResult } from '@main/util/execInput';
 import { readAnchorholdSettings, saveAnchorholdSettings } from './anchorholdSettings';
 
@@ -83,16 +84,58 @@ describe('saveAnchorholdSettings', () => {
     expect(exec).toHaveBeenCalledTimes(allowed ? 2 : 1);
   });
 
-  test('returns the reason anchorhold refused the settings', async () => {
+  test.each([
+    {
+      name: 'the reason anchorhold refused the settings',
+      set: { code: 2, stdout: '', stderr: "saving config: vault 'a' overlaps vault 'b'\n" },
+      why: "saving config: vault 'a' overlaps vault 'b'",
+    },
+    {
+      name: 'a timeout',
+      set: { code: 1, stdout: '', stderr: 'timing out after 20000ms' },
+      why: 'anchorhold config set timed out',
+    },
+    {
+      name: 'a missing anchorhold',
+      set: { code: 127, stdout: '', stderr: '' },
+      why: "anchorhold is not installed or not on Maple's PATH",
+    },
+    { name: 'the exit code when nothing was printed', set: { code: 3, stdout: '', stderr: '' }, why: 'exit code 3' },
+  ])('returns $name', async ({ set, why }) => {
     // given
-    const exec = fakeExec({ code: 2, stdout: '', stderr: "saving config: vault 'a' overlaps vault 'b'\n" });
+    const exec = fakeExec(set);
     // when
     const result = await saveAnchorholdSettings(current, () => Promise.resolve(true), exec);
     // then
-    expect(result).toEqual({
-      error: "saving Anchorhold settings: saving config: vault 'a' overlaps vault 'b'",
-      reindex: false,
-    });
+    expect(result).toEqual({ error: `saving Anchorhold settings: ${why}`, reindex: false });
+  });
+
+  test('counts unreadable output from a good save as saved with no re-index', async () => {
+    // given
+    const exec = fakeExec({ code: 0, stdout: 'done', stderr: '' });
+    // when
+    const result = await saveAnchorholdSettings(current, () => Promise.resolve(true), exec);
+    // then
+    expect(result).toEqual({ error: null, reindex: false });
+  });
+
+  test.each([
+    { name: 'a good save', set: saved, info: [['config', 'anchorhold saved', { reindex: true }]], warn: [] },
+    {
+      name: 'a failed save',
+      set: { code: 3, stdout: '', stderr: '' },
+      info: [],
+      warn: [['config', 'anchorhold save failed', { error: 'saving Anchorhold settings: exit code 3' }]],
+    },
+  ])('logs $name', async ({ set, info, warn }) => {
+    // given
+    const logged = vi.spyOn(appLogger, 'info').mockClear();
+    const warned = vi.spyOn(appLogger, 'warn').mockClear();
+    // when
+    await saveAnchorholdSettings(current, () => Promise.resolve(true), fakeExec(set));
+    // then
+    expect(logged.mock.calls).toEqual(info);
+    expect(warned.mock.calls).toEqual(warn);
   });
 
   test('saves nothing when the current settings cannot be read', async () => {

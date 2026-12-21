@@ -7,6 +7,7 @@ import { shownConfig } from '@main/app/config/shownConfig';
 import { appLogger } from '@main/app/log/log';
 import { setAppMenu } from '@main/app/window/menu';
 import { execInput } from '@main/util/execInput';
+import { anchorholdFailure } from '@main/vault/anchorhold/anchorholdFailure';
 import { readAnchorholdSettings, saveAnchorholdSettings } from '@main/vault/anchorhold/settings/anchorholdSettings';
 import { reloadVaults } from '@main/vault/anchorhold/vaultCatalog';
 import { errorText } from '@shared/errors/errorText';
@@ -50,12 +51,13 @@ export function registerConfig(deps: IpcDeps): void {
     await reloadVaults().catch((err: unknown) => {
       appLogger.warn('vault', 'failed', { operation: 'reloadVaults', error: errorText(err) });
     });
-    emit(deps.window(), 'vault', 'onChanged');
+    deps.vaultsChanged();
   };
   const reindex = async () => {
-    const { code, stderr } = await execInput('anchorhold')(['index', '--quiet'], null, REINDEX_TIMEOUT_MS);
-    if (code !== 0) {
-      appLogger.warn('vault', 'failed', { operation: 'reindex', error: stderr.trim() });
+    const result = await execInput('anchorhold')(['index', '--quiet'], null, REINDEX_TIMEOUT_MS);
+    if (result.code !== 0) {
+      const error = anchorholdFailure('index', result, (last) => last ?? `exit code ${String(result.code)}`);
+      appLogger.warn('vault', 'failed', { operation: 'reindex', error });
     }
     await refreshVaults();
   };

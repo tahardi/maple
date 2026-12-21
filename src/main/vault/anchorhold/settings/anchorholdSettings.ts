@@ -1,4 +1,5 @@
 import type { Authorize } from '@main/app/config/saveConfig';
+import { appLogger } from '@main/app/log/log';
 import { execInput, type ExecInput, type ExecResult } from '@main/util/execInput';
 import { isRecord } from '@main/util/isRecord';
 import type { AnchorholdSaved } from '@shared/types/config/anchorholdSaved';
@@ -34,6 +35,20 @@ export async function saveAnchorholdSettings(
   next: Record<string, unknown>,
   authorize: Authorize,
   exec: ExecInput = execInput('anchorhold'),
+): Promise<AnchorholdSaved> {
+  const saved = await checkAndSave(next, authorize, exec);
+  if (saved.error === null) {
+    appLogger.info('config', 'anchorhold saved', { reindex: saved.reindex });
+  } else {
+    appLogger.warn('config', 'anchorhold save failed', { error: saved.error });
+  }
+  return saved;
+}
+
+async function checkAndSave(
+  next: Record<string, unknown>,
+  authorize: Authorize,
+  exec: ExecInput,
 ): Promise<AnchorholdSaved> {
   const current = await readAnchorholdSettings(exec);
   if (current.raw === null) {

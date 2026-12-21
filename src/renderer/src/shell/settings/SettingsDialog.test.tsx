@@ -450,7 +450,9 @@ describe('SettingsDialog', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Desktop notifications' }));
     await changeSearchLimit('3');
     await userEvent.click(saveButton());
-    expect(await screen.findByRole('alert')).toHaveTextContent('authorizing settings change: not authorized');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Maple's settings are saved, but Anchorhold's are not: authorizing settings change: not authorized",
+    );
     // when
     await userEvent.click(saveButton());
     // then
@@ -473,6 +475,36 @@ describe('SettingsDialog', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { name: 'a Maple field', section: 'Starting cards', label: 'Most cards working at once' },
+    { name: 'an Anchorhold field', section: 'Anchorhold index and search', label: 'Results per search' },
+  ])('stops saying Saved once $name is edited again', async ({ section, label }) => {
+    // given
+    setup(null, raw, undefined, { error: null, reindex: true });
+    await changeSearchLimit('3');
+    await userEvent.click(saveButton());
+    await screen.findByRole('button', { name: 'Close' });
+    // when
+    await goTo(section);
+    await userEvent.type(screen.getByLabelText(label), '1');
+    // then
+    expect(screen.queryByText(/^Saved\./)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+  });
+
+  test('leaves Anchorhold alone when the Maple save is refused', async () => {
+    // given
+    const { saveAnchorhold, onClose } = setup('saving config: maxWorking: too small');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Desktop notifications' }));
+    await changeSearchLimit('3');
+    // when
+    await userEvent.click(saveButton());
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('saving config: maxWorking: too small');
+    expect(saveAnchorhold).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
 

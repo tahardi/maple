@@ -10,6 +10,7 @@ import type { ProjectConfig } from '@shared/types/config/projectConfig';
 import type { AnchorholdSaved } from '@shared/types/config/anchorholdSaved';
 import type { ExecInput } from '@main/util/execInput';
 import type { RawConfig } from '@shared/types/config/rawConfig';
+import { appLogger } from '@main/app/log/log';
 import { registerConfig } from './config';
 import type { Dictation } from '@main/dictation/Dictation';
 import type { MenuActions } from '@main/app/window/menu';
@@ -160,6 +161,7 @@ function deps(window: () => BrowserWindow | null = () => null, dictation = fakeD
     jiraCreds: new Promise<never>(() => undefined),
     watchVault: () => undefined,
     openNoteWindow: () => undefined,
+    vaultsChanged: vi.fn(),
     reviewsDir: '/tmp/maple/reviews',
     runner: fakeRunner(),
     home: '/home/dev',
@@ -432,6 +434,7 @@ describe('registerConfig anchorhold', () => {
   const next = { search: { default_limit: 3 } };
 
   beforeEach(() => {
+    vi.restoreAllMocks();
     vi.clearAllMocks();
     loadConfig.mockReset().mockResolvedValue(first);
     reloadVaults.mockReset().mockResolvedValue({ vaults: [], saveVault: null });
@@ -439,28 +442,46 @@ describe('registerConfig anchorhold', () => {
   });
 
   test.each([
-    { name: 'after a good save', reload: () => Promise.resolve({ vaults: [], saveVault: null }) },
-    { name: 'even when the vault list cannot be read', reload: () => Promise.reject(new Error('reading vaults: x')) },
-  ])('saveAnchorhold refreshes the vaults $name', async ({ reload }) => {
+    { name: 'after a good save', reload: () => Promise.resolve({ vaults: [], saveVault: null }), warned: [] },
+    {
+      name: 'even when the vault list cannot be read',
+      reload: () => Promise.reject(new Error('reading vaults: x')),
+      warned: [['vault', 'failed', { operation: 'reloadVaults', error: 'reading vaults: x' }]],
+    },
+  ])('saveAnchorhold refreshes the vaults $name', async ({ reload, warned }) => {
     // given
+    const warn = vi.spyOn(appLogger, 'warn');
     reloadVaults.mockImplementation(reload);
     saveAnchorholdSettings.mockResolvedValue({ error: null, reindex: false });
-    const { win, sendToWindow } = fakeWindow(false);
-    registerConfig(deps(() => win));
+    const given = deps();
+    registerConfig(given);
     // when
     const saved = await handler('config:saveAnchorhold')(event, next);
     // then
     expect(saved).toEqual({ error: null, reindex: false });
     expect(reloadVaults).toHaveBeenCalledOnce();
-    expect(sendToWindow).toHaveBeenCalledExactlyOnceWith('vault:changed');
+    expect(given.vaultsChanged).toHaveBeenCalledOnce();
+    expect(warn.mock.calls).toEqual(warned);
     expect(runAnchorhold).not.toHaveBeenCalled();
   });
 
   test.each([
-    { name: 'works', result: { code: 0, stdout: '', stderr: '' } },
-    { name: 'fails', result: { code: 1, stdout: '', stderr: 'boom' } },
-  ])('saveAnchorhold re-indexes in the background and refreshes again when it $name', async ({ result }) => {
+    { name: 'works', result: { code: 0, stdout: '', stderr: '' }, warned: [] },
+    {
+      name: 'fails',
+      result: { code: 1, stdout: '', stderr: 'warning\nboom\n' },
+      warned: [['vault', 'failed', { operation: 'reindex', error: 'boom' }]],
+    },
+    {
+      name: 'finds no anchorhold',
+      result: { code: 127, stdout: '', stderr: '' },
+      warned: [
+        ['vault', 'failed', { operation: 'reindex', error: "anchorhold is not installed or not on Maple's PATH" }],
+      ],
+    },
+  ])('saveAnchorhold re-indexes in the background and refreshes again when it $name', async ({ result, warned }) => {
     // given
+    const warn = vi.spyOn(appLogger, 'warn');
     let finish: () => void = () => undefined;
     runAnchorhold.mockReturnValue(
       new Promise((resolve) => {
@@ -470,32 +491,33 @@ describe('registerConfig anchorhold', () => {
       }),
     );
     saveAnchorholdSettings.mockResolvedValue({ error: null, reindex: true });
-    const { win, sendToWindow } = fakeWindow(false);
-    registerConfig(deps(() => win));
+    const given = deps();
+    registerConfig(given);
     // when
     const saved = await handler('config:saveAnchorhold')(event, next);
-    const before = sendToWindow.mock.calls.length;
+    const before = given.vaultsChanged.mock.calls.length;
     finish();
     // then
     expect(saved).toEqual({ error: null, reindex: true });
     expect(before).toBe(1);
     expect(runAnchorhold).toHaveBeenCalledExactlyOnceWith(['index', '--quiet'], null, 1_800_000);
     await vi.waitFor(() => {
-      expect(sendToWindow).toHaveBeenCalledTimes(2);
+      expect(given.vaultsChanged).toHaveBeenCalledTimes(2);
     });
+    expect(warn.mock.calls).toEqual(warned);
   });
 
   test('a refused saveAnchorhold refreshes nothing', async () => {
     // given
     const refused = { error: 'authorizing settings change: not authorized', reindex: false };
     saveAnchorholdSettings.mockResolvedValue(refused);
-    const { win, sendToWindow } = fakeWindow(false);
-    registerConfig(deps(() => win));
+    const given = deps();
+    registerConfig(given);
     // when
     const saved = await handler('config:saveAnchorhold')(event, next);
     // then
     expect(saved).toEqual(refused);
     expect(reloadVaults).not.toHaveBeenCalled();
-    expect(sendToWindow).not.toHaveBeenCalled();
+    expect(given.vaultsChanged).not.toHaveBeenCalled();
   });
 });

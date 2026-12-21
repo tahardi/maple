@@ -58,6 +58,7 @@ export type IpcDeps = {
   jiraCreds: Promise<JiraCreds>;
   watchVault: (dirs: readonly string[]) => void;
   openNoteWindow: (path: string) => void;
+  vaultsChanged: () => void;
   reviewsDir: string;
   runner: Runner;
   home: string;

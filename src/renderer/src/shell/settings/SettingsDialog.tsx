@@ -100,14 +100,29 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     return saved;
   };
 
+  const editMaple = (next: Raw) => {
+    setReindexing(false);
+    setDraft(next);
+  };
+
+  const editAnchorhold = (next: Raw) => {
+    setReindexing(false);
+    setAnchorhold({ raw: next, error: null });
+  };
+
   const save = async (next: Raw) => {
+    const mapleChanged = snapshot(next) !== loaded.current.maple;
     setError(null);
     setReindexing(false);
     setSaving(true);
     try {
       const failed = await saveMaple(next);
       const saved = failed === null ? await saveAnchorhold(anchorhold?.raw ?? null) : { error: failed, reindex: false };
-      setError(saved.error);
+      setError(
+        failed === null && saved.error !== null && mapleChanged
+          ? `Maple's settings are saved, but Anchorhold's are not: ${saved.error}`
+          : saved.error,
+      );
       setReindexing(saved.reindex);
       if (saved.error === null && !saved.reindex) {
         onClose();
@@ -150,18 +165,13 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   <RecordFields
                     record={draft}
                     fields={group.fields.map((field) => shownField(field, inherited, hasVm))}
-                    onChange={setDraft}
+                    onChange={editMaple}
                   />
                 </SettingsGroup>
               ))}
-              <MapleSections draft={draft} inherited={inherited} onChange={setDraft} />
+              <MapleSections draft={draft} inherited={inherited} onChange={editMaple} />
               {anchorhold !== null && anchorhold.raw !== null && (
-                <AnchorholdSettings
-                  settings={anchorhold.raw}
-                  onChange={(raw) => {
-                    setAnchorhold({ raw, error: null });
-                  }}
-                />
+                <AnchorholdSettings settings={anchorhold.raw} onChange={editAnchorhold} />
               )}
               {anchorhold !== null && anchorhold.raw === null && (
                 <SettingsGroup title={ANCHORHOLD} about="Maple could not read Anchorhold's settings.">

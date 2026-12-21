@@ -48,6 +48,38 @@ describe('anchorholdRisks', () => {
       next: { ...base, vaults: [{ name: 'personal', path: '~/personal', shared: false }, tech] },
       want: ['recall turned on for personal'],
     },
+    {
+      name: 'turning recall on by leaving out its section',
+      old: { ...base, recall: { enabled: false } },
+      next: { vaults: base.vaults },
+      want: ['recall turned on'],
+    },
+    {
+      name: 'turning recall on by leaving out enabled',
+      old: { ...base, recall: { enabled: false } },
+      next: { ...base, recall: { min_similarity: 0.45 } },
+      want: ['recall turned on'],
+    },
+    {
+      name: 'a renamed vault as added',
+      next: { ...base, vaults: [{ ...personal, name: 'private' }, tech] },
+      want: ['vault private added'],
+    },
+    {
+      name: 'every risk in one save',
+      old: { ...base, recall: { enabled: false } },
+      next: {
+        ...base,
+        vaults: [{ name: 'personal', path: '~/x', shared: true, recall: true }, tech, { name: 'new', path: '~/new' }],
+      },
+      want: [
+        'path changed for personal',
+        'shared turned on for personal',
+        'recall turned on for personal',
+        'vault new added',
+        'recall turned on',
+      ],
+    },
   ])('lists $name', ({ old = base, next, want }) => {
     // given
     const [before, after] = [old, next];

@@ -82,6 +82,7 @@ function register(reviewsDir: string, runner: Runner = new LocalRunner()) {
       jiraCreds: new Promise<never>(() => undefined),
       watchVault: () => undefined,
       openNoteWindow: () => undefined,
+      vaultsChanged: () => undefined,
       reviewsDir,
       runner,
       home: '/home/dev',
