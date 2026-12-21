@@ -18,6 +18,7 @@ const statusSchema = z.object({
   alerts: z.array(z.object({ time: z.string(), rule: z.string(), severity: z.string() })),
   guard: z.object({ last_run: z.string(), passed: z.boolean() }),
   audit: z.object({ last_run: z.string(), drift: z.number() }),
+  vm_versions: z.object({ xena: z.string(), dotclaude: z.string(), claude_code: z.string() }).nullish(),
 });
 
 type Status = z.infer<typeof statusSchema>;
@@ -38,7 +39,21 @@ function reasonsFor(s: Status): string[] {
   ];
 }
 
-function parse(stdout: string): string[] | null {
+type Parsed = Pick<XenaStatus, 'reasons' | 'vmVersions' | 'vmRecipe'>;
+
+function parsedFrom(s: Status): Parsed {
+  const versions = s.vm_versions;
+  const recipe = s.health.find((h) => h.name === 'vm-recipe');
+  return {
+    reasons: reasonsFor(s),
+    ...(versions != null && {
+      vmVersions: { xena: versions.xena, dotclaude: versions.dotclaude, claudeCode: versions.claude_code },
+    }),
+    ...(recipe !== undefined && { vmRecipe: { ok: recipe.ok, detail: recipe.detail } }),
+  };
+}
+
+function parse(stdout: string): Parsed | null {
   let json: unknown;
   try {
     json = JSON.parse(stdout);
@@ -52,11 +67,11 @@ function parse(stdout: string): string[] | null {
   }
 
   if (version.data.version !== 1) {
-    return [`reading xena status: unknown version ${String(version.data.version)}`];
+    return { reasons: [`reading xena status: unknown version ${String(version.data.version)}`] };
   }
 
   const status = statusSchema.safeParse(json);
-  return status.success ? reasonsFor(status.data) : null;
+  return status.success ? parsedFrom(status.data) : null;
 }
 
 function fallback(code: number, stderr: string): string {
@@ -83,8 +98,8 @@ export async function xenaStatus(
     logger.warn('app', 'failed', { operation: 'xenaStatus', code: result.code, stderr: result.stderr.trim() });
   }
 
-  const reasons = parsed ?? [fallback(result.code, result.stderr)];
-  return { red: reasons.length > 0, reasons, checkedAt: now().toISOString() };
+  const read = parsed ?? { reasons: [fallback(result.code, result.stderr)] };
+  return { ...read, red: read.reasons.length > 0, checkedAt: now().toISOString() };
 }
 
 export function watchXenaStatus(

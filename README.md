@@ -149,6 +149,8 @@ File > Settings… (Ctrl+,) edits the general, card-starting, storage, card butt
 
 The same dialog edits Anchorhold's vaults, recall, and index and search settings. Maple reads and saves them through the `anchorhold` command, so Anchorhold checks the values and writes its own config file. Adding a vault, changing a vault's folder, sharing a vault, moving the index file, or turning recall on first asks for your password and then for a YubiKey touch, like the risky Maple settings above. After a save Maple refreshes the vault list, and when Anchorhold needs a re-index Maple runs it in the background.
 
+When Xena is installed, the dialog also shows the Xena versions here and in the VM, updates, starts, and stops the VM, and edits Xena's audit, backup, key reminder, and GitHub App settings. Maple reads and saves them through the `xena` command, so Xena checks the values and keeps the old file with `.bak` added. Updating the VM asks for your password, starting it asks for a YubiKey touch, changing the script that files key reminders asks for your password and then a YubiKey touch, and saving the GitHub App settings asks for YubiKey touches.
+
 File > Projects…, or Manage projects… at the end of the project menu, lists your projects and adds or removes one. Each change saves to `config.json` at once, with the same checks and backup as Settings. Removing a project only takes it out of `projects`; its repo, worktrees, and Jira space stay. Its queued cards leave the start queue, its tabs close, and their Claude sessions stop. In a config with a `base`, the first change saves the full list there, and later changes to the base's projects no longer show.
 
 ```json
@@ -269,7 +271,7 @@ Maple runs Claude sessions with permissions skipped and holds a Jira token, so i
 - Open in Obsidian passes only Markdown notes inside the vault, with symlinks resolved.
 - CI runs with a read-only token, and every action is pinned to a commit that Dependabot keeps current. `main` needs a PR and passing checks, but no approval.
 - Known gaps: under the local-runner switch, Claude's Write and Edit tools are outside the Bash sandbox, and the hooks events file has no rate limit (XENA-187).
-- With `remote` set, Maple runs `xena status --json` on the desktop every 30 seconds and shows a red notice when Xena reports a cut network, a service that is down, an open alert, a failed guardrail run, or audit drift.
+- With `remote` set, Maple runs `xena status --json` on the desktop every 30 seconds and shows a red notice when Xena reports a cut network, a service that is down, an open alert, a failed guardrail run, or audit drift. The same check says when the VM is out of date, and a bar then offers Update VM, or gives the command when the VM needs a rebuild. Every 15 minutes Maple runs `xena version --json` and says when a newer Xena release is out.
 
 ## Live Tests
 

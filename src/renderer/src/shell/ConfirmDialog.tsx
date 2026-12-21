@@ -30,11 +30,16 @@ export function ConfirmDialog({
         {busy === true ? (
           <Button label="Cancel" disabled reason="Wait for this to finish" />
         ) : (
-          <button onClick={onCancel} data-autofocus>
+          <button type="button" onClick={onCancel} data-autofocus>
             Cancel
           </button>
         )}
-        <button onClick={onConfirm} disabled={busy === true} data-variant={danger === true ? 'danger' : 'primary'}>
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={busy === true}
+          data-variant={danger === true ? 'danger' : 'primary'}
+        >
           {busy === true ? (busyLabel ?? confirmLabel) : confirmLabel}
         </button>
       </div>

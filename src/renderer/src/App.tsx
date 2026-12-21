@@ -18,6 +18,7 @@ import { KeptTabs } from '@renderer/shell/kept/KeptTabs';
 import { BetaStatusBar } from '@renderer/shell/channel/BetaStatusBar';
 import { VibemodeBar } from '@renderer/shell/beta/VibemodeBar';
 import { ReleaseBehindBar } from '@renderer/shell/release/ReleaseBehindBar';
+import { XenaUpdateBar } from '@renderer/shell/xena/XenaUpdateBar';
 import { useMaple } from './store';
 
 const RELOAD_HINT = 'Fix it in Settings (Ctrl+,), or edit ~/.config/maple/config.json and Reload config (Ctrl+Shift+R)';
@@ -85,6 +86,7 @@ export function App() {
       )}
       <VibemodeBar />
       <ReleaseBehindBar />
+      <XenaUpdateBar />
       <KeptTabs />
       <TabBar />
       {cardTabs.map((tab) => (

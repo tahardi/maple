@@ -1,7 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DEFAULT_ACTIONS } from '@shared/prompts/defaultActions';
 import type { AnchorholdSaved } from '@shared/types/config/anchorholdSaved';
+import type { XenaActionResult } from '@shared/types/xena/xenaActionResult';
+import type { XenaFile } from '@shared/types/xena/xenaFile';
+import type { XenaSettings } from '@shared/types/xena/xenaSettings';
+import { useMaple } from '../../store';
 import { fakeMaple } from '../../testing/fakeMaple';
 import { SettingsDialog } from './SettingsDialog';
 
@@ -23,6 +27,27 @@ const anchorholdRaw = {
 
 const remote = { host: '192.0.2.5', user: 'dev', keyPath: '~/.ssh/id', knownHostsPath: '~/kh', vaultSocket: null };
 
+const xenaSettings: XenaSettings = {
+  error: null,
+  files: {
+    inventory: {
+      exists: true,
+      settings: {
+        version: 1,
+        settings: { warn_days: 14, jira_project: 'XENA' },
+        entries: [
+          { name: 'app-key', service: 'github', expires: '2027-01-01T00:00:00Z', can_spend: false },
+          { name: 'api-key', service: 'anthropic', can_spend: true },
+        ],
+      },
+      error: null,
+    },
+    audit: { exists: true, settings: { version: 1, vault: '/v', check_timeout_seconds: 120 }, error: null },
+    backup: { exists: false, settings: null, error: 'loading backup config: no such file' },
+    'github-app': { exists: true, settings: null, error: 'loading github app config: app_id is required' },
+  },
+};
+
 function setup(
   result: string | null = null,
   config: Record<string, unknown> = raw,
@@ -33,6 +58,13 @@ function setup(
   const saveAnchorhold = vi.fn<(next: Record<string, unknown>) => Promise<AnchorholdSaved>>(() =>
     Promise.resolve(saved),
   );
+  const saveXena = vi.fn<(file: XenaFile, next: Record<string, unknown>) => Promise<string | null>>(() =>
+    Promise.resolve(null),
+  );
+  const run = vi.fn<() => Promise<XenaActionResult | null>>(() =>
+    Promise.resolve({ error: null, output: ['vm already stopped'] }),
+  );
+  const check = vi.fn(() => Promise.resolve({ check: null, error: 'checking the Xena VM: vm is off' }));
   fakeMaple({
     config: {
       raw: vi.fn(() => Promise.resolve({ raw: config, error: null, inherited })),
@@ -40,10 +72,11 @@ function setup(
       anchorhold: vi.fn(() => Promise.resolve({ raw: anchorholdRaw, error: null })),
       saveAnchorhold,
     },
+    xena: { settings: vi.fn(() => Promise.resolve(xenaSettings)), saveSettings: saveXena, run, check },
   });
   const onClose = vi.fn();
   render(<SettingsDialog onClose={onClose} />);
-  return { save, saveAnchorhold, onClose };
+  return { save, saveAnchorhold, saveXena, run, check, onClose };
 }
 
 async function goTo(section: string) {
@@ -58,6 +91,13 @@ async function changeSearchLimit(to: string) {
   await userEvent.type(limit, to);
 }
 
+async function changeAuditTimeout(to: string) {
+  await goTo('Xena audit');
+  const timeout = screen.getByLabelText('Seconds each check may take');
+  await userEvent.clear(timeout);
+  await userEvent.type(timeout, to);
+}
+
 async function clearRemote() {
   for (const label of ['VM address', 'VM user', 'SSH key', 'Pinned host key file']) {
     await userEvent.clear(screen.getByLabelText(label));
@@ -68,6 +108,10 @@ const maxWorking = () => screen.getByLabelText('Most cards working at once');
 const saveButton = () => screen.getByRole('button', { name: 'Save and reload' });
 
 describe('SettingsDialog', () => {
+  beforeEach(() => {
+    useMaple.setState({ xenaStatus: null, xenaRunning: null, xenaResult: null });
+  });
+
   test('saves edited values and keeps keys it does not show', async () => {
     // given
     const { save, onClose } = setup();
@@ -505,6 +549,7 @@ describe('SettingsDialog', () => {
       section: 'Anchorhold index and search',
       badge: 'Moving the index file asks for your password and a YubiKey touch',
     },
+    { section: 'Xena key reminders', badge: 'Changing the script asks for your password and a YubiKey touch' },
   ])('says what asks for a password in $section', async ({ section, badge }) => {
     // given
     setup();
@@ -573,5 +618,266 @@ describe('SettingsDialog', () => {
     await goTo('Anchorhold');
     // then
     expect(screen.getByText('reading Anchorhold settings: boom')).toBeInTheDocument();
+  });
+
+  test('saves only the Xena file that changed', async () => {
+    // given
+    const { save, saveXena, onClose } = setup();
+    await changeAuditTimeout('90');
+    // when
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    const want = { version: 1, vault: '/v', check_timeout_seconds: 90 };
+    expect(saveXena).toHaveBeenCalledExactlyOnceWith('audit', want);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  test('stops at the first Xena file that could not be saved and says what was', async () => {
+    // given
+    const { saveXena, saveAnchorhold, onClose } = setup();
+    saveXena.mockResolvedValueOnce(null).mockResolvedValueOnce('saving Xena backup settings: mount is not absolute');
+    await changeAuditTimeout('90');
+    await goTo('Xena backup');
+    await userEvent.type(screen.getByLabelText('Backup drive folder'), 'b');
+    await changeSearchLimit('3');
+    // when
+    await userEvent.click(saveButton());
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Xena audit's settings are saved, but Xena backup's are not: saving Xena backup settings: mount is not absolute",
+    );
+    expect(saveAnchorhold).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test('does not save a Xena file again when only a later one was refused', async () => {
+    // given
+    const { saveXena, onClose } = setup();
+    saveXena.mockResolvedValueOnce(null).mockResolvedValueOnce('saving Xena backup settings: mount is not absolute');
+    await changeAuditTimeout('90');
+    await goTo('Xena backup');
+    await userEvent.type(screen.getByLabelText('Backup drive folder'), 'b');
+    await userEvent.click(saveButton());
+    await screen.findByRole('alert');
+    // when
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(saveXena.mock.calls.map(([file]) => file)).toEqual(['audit', 'backup', 'backup']);
+  });
+
+  test('offers to create a missing Xena file', async () => {
+    // given
+    setup();
+    // when
+    await goTo('Xena backup');
+    // then
+    expect(screen.getByText('No settings file yet. Saving creates it.')).toBeInTheDocument();
+  });
+
+  test('shows why a Xena file could not be read instead of its fields', async () => {
+    // given
+    setup();
+    // when
+    await goTo('Xena GitHub App');
+    // then
+    expect(screen.getByRole('alert')).toHaveTextContent('app_id is required');
+    expect(screen.getByText('Asks for YubiKey touches')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/App ID/)).not.toBeInTheDocument();
+  });
+
+  test('keeps the key reminder settings and keys it does not change', async () => {
+    // given
+    const { saveXena } = setup();
+    await goTo('Xena key reminders');
+    const days = screen.getByLabelText('Days of warning before a key is due');
+    // when
+    await userEvent.clear(days);
+    await userEvent.type(days, '7');
+    const key = screen.getByRole('group', { name: 'app-key' });
+    await userEvent.type(within(key).getByLabelText('Owner'), 'taylor');
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(saveXena).toHaveBeenCalledExactlyOnceWith('inventory', {
+        version: 1,
+        settings: { warn_days: 7, jira_project: 'XENA' },
+        entries: [
+          {
+            name: 'app-key',
+            service: 'github',
+            expires: '2027-01-01T00:00:00Z',
+            can_spend: false,
+            owner: 'taylor',
+          },
+          { name: 'api-key', service: 'anthropic', can_spend: true },
+        ],
+      });
+    });
+  });
+
+  test('stops the VM once confirmed and shows its output', async () => {
+    // given
+    const { run, check, save } = setup();
+    await goTo('Xena VM');
+    expect(await screen.findByText('checking the Xena VM: vm is off')).toBeInTheDocument();
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Stop the VM' }));
+    // then
+    expect(run).toHaveBeenCalledExactlyOnceWith('stop');
+    expect(await screen.findByText('vm already stopped')).toBeInTheDocument();
+    expect(screen.getByText('VM stopped.')).toBeInTheDocument();
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Send Maple settings to the VM' })).not.toBeInTheDocument();
+  });
+
+  test.each([
+    {
+      name: 'cancelled',
+      cancel: (confirm: HTMLElement) => userEvent.click(within(confirm).getByRole('button', { name: 'Cancel' })),
+    },
+    {
+      name: 'cancelled with Escape',
+      cancel: (confirm: HTMLElement) => fireEvent(confirm, new Event('cancel', { cancelable: true })),
+    },
+  ])('leaves the VM and Settings alone when stopping is $name', async ({ cancel }) => {
+    // given
+    const { run, onClose } = setup();
+    await goTo('Xena VM');
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    const confirm = screen.getByRole('dialog', { name: 'Stop the Xena VM?' });
+    // when
+    await cancel(confirm);
+    // then
+    expect(confirm).not.toBeInTheDocument();
+    expect(run).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { name: 'a success', result: { action: 'start' as const, error: null, output: [] }, text: 'VM started.' },
+    { name: 'a failure', result: { action: 'stop' as const, error: 'busy', output: [] }, text: 'busy' },
+  ])('dismisses the notice for $name', async ({ result, text }) => {
+    // given
+    useMaple.setState({ xenaResult: result });
+    setup();
+    await goTo('Xena VM');
+    expect(screen.getByText(text)).toBeInTheDocument();
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    // then
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
+  });
+
+  test('offers only Close in the Xena VM section, which has nothing to save', async () => {
+    // given
+    const { save, saveXena, onClose } = setup();
+    await goTo('Xena VM');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    // then
+    expect(screen.queryByRole('button', { name: 'Save and reload' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(save).not.toHaveBeenCalled();
+    expect(saveXena).not.toHaveBeenCalled();
+  });
+
+  test('shows nothing when the password prompt is cancelled', async () => {
+    // given
+    useMaple.setState({ xenaResult: { action: 'start', error: 'busy', output: [] } });
+    const { run } = setup();
+    run.mockResolvedValue(null);
+    await goTo('Xena VM');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Stop the VM' }));
+    // then
+    expect(await screen.findByRole('button', { name: 'Stop' })).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('VM stopped.')).not.toBeInTheDocument();
+    expect(useMaple.getState().xenaResult).toBeNull();
+  });
+
+  test('says when a command with no output worked', async () => {
+    // given
+    const { run } = setup();
+    run.mockResolvedValue({ error: null, output: [] });
+    await goTo('Xena VM');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    // then
+    expect(await screen.findByText('VM started.')).toBeInTheDocument();
+  });
+
+  test('keeps a running VM command busy and blocks the others when its section is reopened', async () => {
+    // given
+    const { run } = setup();
+    run.mockReturnValue(new Promise<never>(() => undefined));
+    await goTo('Xena VM');
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    // when
+    await goTo('General');
+    await goTo('Xena VM');
+    // then
+    expect(screen.getByRole('button', { name: 'Starting; touch your YubiKey…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled();
+  });
+
+  test('shows the result of a VM command that ended while Settings was closed', async () => {
+    // given
+    const { run } = setup();
+    let finish: (result: XenaActionResult) => void = () => undefined;
+    run.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await goTo('Xena VM');
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    cleanup();
+    // when
+    await act(async () => {
+      finish({ error: 'running xena vm start: no touch', output: [] });
+      await Promise.resolve();
+    });
+    setup();
+    await goTo('Xena VM');
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('running xena vm start: no touch');
+  });
+
+  test('shows the versions in the VM as the status changes', async () => {
+    // given
+    setup();
+    await goTo('Xena VM');
+    expect(screen.getByText(/unknown until the next update/)).toBeInTheDocument();
+    // when
+    const vmVersions = { xena: 'v0.5.64', dotclaude: 'a699dcb1234', claudeCode: '2.1.346' };
+    act(() => {
+      useMaple.setState({ xenaStatus: { red: false, reasons: [], checkedAt: '', vmVersions } });
+    });
+    // then
+    expect(screen.getByText(/Xena v0.5.64, dotclaude a699dcb, Claude Code 2.1.346/)).toBeInTheDocument();
+  });
+
+  test('hides the Xena sections when Xena is not installed', async () => {
+    // given
+    fakeMaple({
+      xena: { settings: vi.fn(() => Promise.resolve({ files: {}, error: 'reading Xena settings: missing' })) },
+    });
+    render(<SettingsDialog onClose={vi.fn()} />);
+    // when
+    const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
+    await act(() => Promise.resolve());
+    // then
+    expect(within(nav).queryByRole('button', { name: 'Xena VM' })).not.toBeInTheDocument();
   });
 });

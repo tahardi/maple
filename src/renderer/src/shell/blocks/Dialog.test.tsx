@@ -54,6 +54,24 @@ describe('Dialog', () => {
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveFocus();
   });
 
+  test('stays open when a dialog inside it is cancelled', () => {
+    // given
+    const outer = vi.fn();
+    const inner = vi.fn();
+    render(
+      <Dialog title="Outer" onClose={outer}>
+        <Dialog title="Inner" onClose={inner}>
+          x
+        </Dialog>
+      </Dialog>,
+    );
+    // when
+    fireEvent(screen.getByRole('dialog', { name: 'Inner' }), new Event('cancel', { cancelable: true }));
+    // then
+    expect(inner).toHaveBeenCalledOnce();
+    expect(outer).not.toHaveBeenCalled();
+  });
+
   test.each([
     { name: 'a click outside it closes a dismissable dialog', at: 500, props: { dismissable: true }, closes: 1 },
     { name: 'a click inside it keeps a dismissable dialog open', at: 0, props: { dismissable: true }, closes: 0 },
