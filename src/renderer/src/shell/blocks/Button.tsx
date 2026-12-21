@@ -6,7 +6,7 @@ type ButtonProps = {
   ariaLabel?: string;
   onClick?: () => void;
   type?: 'button' | 'submit';
-  variant?: 'primary' | 'danger';
+  variant?: 'primary' | 'danger' | 'link';
   haspopup?: 'menu';
   expanded?: boolean;
   pressed?: boolean;

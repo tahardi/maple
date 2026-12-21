@@ -16,6 +16,7 @@ import {
 } from '@main/vault/vault';
 import { vaultWrites } from '@main/vault/vaultWrites';
 import { projectsDir } from '@main/sessions/transcripts/transcripts';
+import { anchorholdSearch } from '@main/vault/anchorhold/anchorholdSearch';
 import { currentVaults } from '@main/vault/anchorhold/vaultCatalog';
 import type { Vaults } from '@main/vault/anchorhold/vaults';
 import { splitVaultPath } from '@shared/vault/splitVaultPath';
@@ -67,6 +68,9 @@ export function registerVault(
         notes: notes.flat(),
       };
     }),
+  );
+  handle('vault', 'search', z.tuple([z.string().trim().min(1).max(200)]), (query) =>
+    logFailure(logger, 'vault', { operation: 'vault:search', args: [query] }, () => anchorholdSearch(query)),
   );
   handle('vault', 'read', z.tuple([z.string().max(4096)]), (path) =>
     logFailure(logger, 'vault', { operation: 'vault:read', args: [path] }, async () => {

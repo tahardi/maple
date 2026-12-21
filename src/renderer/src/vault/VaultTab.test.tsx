@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
 import type { VaultNote } from '@shared/types/files/vaultNote';
+import type { VaultHit } from '@shared/types/vault/vaultHit';
 import type { VaultInfo } from '@shared/types/vault/vaultInfo';
 import type { VaultListing } from '@shared/types/vault/vaultListing';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
@@ -68,6 +69,19 @@ const VAULTS = [
 
 function listing(notes: VaultNote[], vaults: VaultInfo[] = VAULTS): VaultListing {
   return { vaults, notes };
+}
+
+const SPIKE_HIT: VaultHit = {
+  path: 'personal/Projects/Maple/Spike.md',
+  title: 'Spike',
+  heading: 'Findings',
+  snippet: 'it works',
+};
+
+async function searchFor(query: string) {
+  const box = screen.getByRole('searchbox', { name: 'Search vaults' });
+  await userEvent.clear(box);
+  await userEvent.type(box, `${query}{Enter}`);
 }
 
 async function openVault() {
@@ -494,14 +508,13 @@ describe('VaultTab', () => {
     expect(createNote).toHaveBeenCalledWith('personal/Inbox.md');
   });
 
-  test('says new items go in the default save vault until a folder is clicked', async () => {
+  test('names the default save vault as where new items go until a folder is clicked', async () => {
     // given
     fakeVault();
     // when
     render(<VaultTab tab={vaultTab} />);
     // then
-    expect(await screen.findByText('New items go in personal')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Use default vault' })).not.toBeInTheDocument();
+    expect(await screen.findByText('New items go in personal (default)')).toBeInTheDocument();
     expect(screen.getByText('personal', { selector: 'li span' }).parentElement).toHaveAttribute(
       'aria-current',
       'location',
@@ -535,24 +548,234 @@ describe('VaultTab', () => {
     expect(screen.getByText('Maple').parentElement).toHaveAttribute('aria-current', 'location');
   });
 
-  test('Use default vault moves the target back to the default save vault', async () => {
+  test('asks for a folder when anchorhold names no save vault', async () => {
+    // given
+    const list = vi.fn(() => Promise.resolve(listing([], [{ name: 'tech', shared: true, recall: true, save: false }])));
+    fakeVault({ list });
+    // when
+    render(<VaultTab tab={vaultTab} />);
+    // then
+    expect(await screen.findByText('Pick a folder for new items')).toBeInTheDocument();
+  });
+
+  test('Change picks the folder new items go in from every vault and folder', async () => {
     // given
     const createNote = vi.fn(() => Promise.resolve());
     fakeVault({ createNote });
     render(<VaultTab tab={vaultTab} />);
-    await openVault();
-    await userEvent.click(await screen.findByText('Projects'));
+    await screen.findByText('New items go in personal (default)');
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Use default vault' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Change…' }));
+    const picker = screen.getByRole('dialog', { name: 'Pick a folder for new items' });
+    const inTarget = screen.getByText('New items go in personal (default)').parentElement?.contains(picker);
+    const options = within(picker)
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    await userEvent.type(within(picker).getByPlaceholderText('Find a vault or folder'), 'tech{Enter}');
     await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
     await userEvent.keyboard('Plan{Enter}');
     // then
-    expect(screen.getByText('Projects').parentElement).not.toHaveAttribute('aria-current');
-    expect(screen.getByText('personal', { selector: 'li span' }).parentElement).toHaveAttribute(
-      'aria-current',
-      'location',
+    expect(inTarget).toBe(false);
+    expect(options).toEqual(['personal', 'personal/Projects', 'personal/Projects/Maple', 'tech']);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('New items go in tech')).toBeInTheDocument();
+    expect(createNote).toHaveBeenCalledWith('tech/Plan.md');
+  });
+
+  test('a folder picked with Change stays the target when folders and notes are clicked in the tree', async () => {
+    // given
+    const createNote = vi.fn(() => Promise.resolve());
+    fakeVault({ createNote });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('New items go in personal (default)');
+    await userEvent.click(screen.getByRole('button', { name: 'Change…' }));
+    await userEvent.keyboard('tech{Enter}');
+    // when
+    await openVault();
+    await userEvent.click(await screen.findByText('Projects'));
+    await userEvent.click(screen.getByText('Inbox.md'));
+    // then
+    expect(screen.getByText('New items go in tech')).toBeInTheDocument();
+    expect(row('tech')).toHaveAttribute('aria-current', 'location');
+    await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
+    await userEvent.keyboard('Plan{Enter}');
+    expect(createNote).toHaveBeenCalledWith('tech/Plan.md');
+  });
+
+  test('keeps + Note and + Folder in the footer below the tree', async () => {
+    // given
+    fakeVault();
+    // when
+    render(<VaultTab tab={vaultTab} />);
+    const target = await screen.findByText('New items go in personal (default)');
+    // then
+    const footer = screen.getByTestId('vault-footer');
+    expect(footer).toContainElement(screen.getByRole('button', { name: '+ Note' }));
+    expect(footer).toContainElement(screen.getByRole('button', { name: '+ Folder' }));
+    expect(footer).toContainElement(target);
+    expect(row('personal').compareDocumentPosition(footer)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  test('searching the vaults shows matches in place of the tree and opens the one clicked', async () => {
+    // given
+    const search = vi.fn(() => Promise.resolve([SPIKE_HIT]));
+    const { read } = fakeVault({ search });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('personal');
+    // when
+    await searchFor(' spike ');
+    const results = await screen.findByRole('region', { name: 'Search results' });
+    await userEvent.click(await within(results).findByRole('button', { name: 'Spike in personal/Projects/Maple' }));
+    // then
+    expect(search).toHaveBeenCalledWith('spike');
+    expect(within(results).getByRole('heading', { name: '1 match' })).toBeInTheDocument();
+    expect(within(results).getByText('Findings')).toBeInTheDocument();
+    expect(within(results).getByText('it works')).toBeInTheDocument();
+    expect(screen.getByText('personal', { selector: 'li span' })).not.toBeVisible();
+    await waitFor(() => {
+      expect(read).toHaveBeenCalledWith('personal/Projects/Maple/Spike.md');
+    });
+  });
+
+  test('the button on a match adds the note to the notes window', async () => {
+    // given
+    const popOut = vi.fn(() => Promise.resolve());
+    fakeVault({ popOut, search: () => Promise.resolve([{ ...SPIKE_HIT, title: '' }]) });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('personal');
+    await searchFor('spike');
+    // when
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Open Spike in personal/Projects/Maple in notes window' }),
     );
-    expect(createNote).toHaveBeenCalledWith('personal/Plan.md');
+    // then
+    expect(popOut).toHaveBeenCalledWith('personal/Projects/Maple/Spike.md');
+  });
+
+  test('Clear search brings the tree back', async () => {
+    // given
+    fakeVault({ search: () => Promise.resolve([]) });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    await searchFor('nothing');
+    await screen.findByRole('heading', { name: 'No matches' });
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    // then
+    expect(screen.queryByRole('region', { name: 'Search results' })).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search vaults' })).toHaveValue('');
+    expect(screen.getByText('Inbox.md')).toBeVisible();
+  });
+
+  test.each([
+    { name: 'Escape', keys: '{Escape}' },
+    { name: 'emptying the box', keys: '{Backspace}' },
+  ])('$name clears the search', async ({ keys }) => {
+    // given
+    fakeVault({ search: () => Promise.resolve([SPIKE_HIT]) });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('personal');
+    await searchFor('x');
+    await screen.findByRole('heading', { name: '1 match' });
+    // when
+    await userEvent.keyboard(keys);
+    // then
+    expect(screen.queryByRole('region', { name: 'Search results' })).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search vaults' })).toHaveValue('');
+  });
+
+  test('only the latest search updates the results', async () => {
+    // given
+    const answer: { first: (hits: VaultHit[]) => void } = { first: () => undefined };
+    const first = new Promise<VaultHit[]>((resolve) => {
+      answer.first = resolve;
+    });
+    const search = vi.fn((query: string) => (query === 'a' ? first : Promise.resolve([SPIKE_HIT, SPIKE_HIT])));
+    fakeVault({ search });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('personal');
+    await searchFor('a');
+    expect(screen.getByRole('heading', { name: 'Searching…' })).toBeInTheDocument();
+    await searchFor('b');
+    await screen.findByRole('heading', { name: '2 matches' });
+    // when
+    await act(async () => {
+      answer.first([]);
+      await first;
+    });
+    // then
+    expect(screen.getByRole('heading', { name: '2 matches' })).toBeInTheDocument();
+  });
+
+  test('a search cleared while it runs does not come back when it answers', async () => {
+    // given
+    const answer: { hits: (hits: VaultHit[]) => void } = { hits: () => undefined };
+    const answered = new Promise<VaultHit[]>((resolve) => {
+      answer.hits = resolve;
+    });
+    fakeVault({ search: () => answered });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('personal');
+    await searchFor('spike');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    // when
+    await act(async () => {
+      answer.hits([SPIKE_HIT]);
+      await answered;
+    });
+    // then
+    expect(screen.queryByRole('region', { name: 'Search results' })).not.toBeInTheDocument();
+  });
+
+  test('Enter on a box holding only spaces searches nothing', async () => {
+    // given
+    const search = vi.fn(() => Promise.resolve([]));
+    fakeVault({ search });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('personal');
+    // when
+    await searchFor('   ');
+    // then
+    expect(search).not.toHaveBeenCalled();
+    expect(screen.getByText('personal', { selector: 'li span' })).toBeVisible();
+  });
+
+  test('shows why a search failed', async () => {
+    // given
+    fakeVault({ search: () => Promise.reject(new Error('searching vaults: no index')) });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('personal');
+    // when
+    await searchFor('spike');
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('searching vaults: no index');
+  });
+
+  test('+ Note clears the search so its name box shows in the tree', async () => {
+    // given
+    fakeVault({ search: () => Promise.resolve([SPIKE_HIT]) });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('personal');
+    await searchFor('spike');
+    await screen.findByRole('heading', { name: '1 match' });
+    // when
+    await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
+    // then
+    expect(screen.queryByRole('region', { name: 'Search results' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'New note name' })).toBeVisible();
+  });
+
+  test('F2 clears the search so the rename box shows in the tree', async () => {
+    // given
+    fakeVault({ search: () => Promise.resolve([{ ...SPIKE_HIT, path: 'personal/Inbox.md', title: 'Inbox' }]) });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    await searchFor('inbox');
+    await userEvent.click(await screen.findByRole('button', { name: 'Inbox in personal' }));
+    // when
+    fireEvent.keyDown(screen.getByTestId('tree-slot'), { key: 'F2' });
+    // then
+    expect(screen.getByRole('textbox', { name: 'New name for personal/Inbox.md' })).toBeVisible();
   });
 
   test.each([
