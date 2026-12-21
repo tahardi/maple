@@ -105,6 +105,7 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       pickPath: vi.fn(() => Promise.resolve(null)),
       onChanged: vi.fn(unsubscribe),
       onSettingsRequested: vi.fn(unsubscribe),
+      onProjectsRequested: vi.fn(unsubscribe),
       ...overrides.config,
     },
     preflight: {

@@ -7,7 +7,9 @@ export function SettingsLauncher() {
   useEffect(
     () =>
       window.maple.config.onSettingsRequested(() => {
-        setOpen(true);
+        if (document.querySelector('dialog[open]') === null) {
+          setOpen(true);
+        }
       }),
     [],
   );

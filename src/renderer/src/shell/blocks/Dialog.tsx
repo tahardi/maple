@@ -1,10 +1,23 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import styles from './Dialog.module.css';
 
-type DialogProps = { title: string; onClose: () => void; busy?: boolean; children: ReactNode };
+type DialogProps = {
+  title: string;
+  onClose: () => void;
+  busy?: boolean;
+  dismissable?: boolean;
+  children: ReactNode;
+};
 
-export function Dialog({ title, onClose, busy = false, children }: DialogProps) {
+function onBackdrop(e: MouseEvent<HTMLDialogElement>): boolean {
+  const box = e.currentTarget.getBoundingClientRect();
+  const inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+  return e.target === e.currentTarget && !inside;
+}
+
+export function Dialog({ title, onClose, busy = false, dismissable = false, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   const titleId = useId();
 
   useEffect(() => {
@@ -25,6 +38,14 @@ export function Dialog({ title, onClose, busy = false, children }: DialogProps) 
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) {
+          onClose();
+        }
+      }}
+      onMouseDown={(e) => {
+        pressedBackdrop.current = onBackdrop(e);
+      }}
+      onClick={(e) => {
+        if (dismissable && !busy && pressedBackdrop.current && onBackdrop(e)) {
           onClose();
         }
       }}

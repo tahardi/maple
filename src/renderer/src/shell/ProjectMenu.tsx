@@ -5,14 +5,16 @@ import { useMaple } from '../store';
 import styles from './ProjectMenu.module.css';
 import { useDismiss } from '@renderer/shell/menu/useDismiss';
 import { useMenuKeys } from '@renderer/shell/menu/useMenuKeys';
+import { ProjectsDialog } from '@renderer/shell/projects/ProjectsDialog';
 
 export function ProjectMenu() {
-  const projects = useMaple((s) => s.config?.data?.projects);
+  const projects = useMaple((s) => s.config?.data?.projects) ?? [];
   const projectKey = useMaple((s) => s.projectKey);
   const selectProject = useMaple((s) => s.selectProject);
   const tabs = useMaple((s) => s.tabs);
   const statuses = useMaple((s) => s.statuses);
   const [open, setOpen] = useState(false);
+  const [managing, setManaging] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const close = useCallback(() => {
@@ -30,7 +32,7 @@ export function ProjectMenu() {
     return waiting + ready === 0 ? base : `${base} · ${String(waiting)} waiting · ${String(ready)} ready`;
   };
 
-  const selected = projects?.find((p) => p.jiraKey === projectKey);
+  const selected = projects.find((p) => p.jiraKey === projectKey);
   const current = selected ? `${selected.name} (${selected.jiraKey})` : 'No project selected';
 
   return (
@@ -46,29 +48,44 @@ export function ProjectMenu() {
       >
         <span className={styles.label}>{current}</span>▾
       </button>
-      {open &&
-        (projects === undefined || projects.length === 0 ? (
-          <div className={styles.panel}>
-            <p className={styles.empty}>No projects</p>
+      {open && (
+        <div ref={menu} role="menu" className={styles.panel} onKeyDown={onKeyDown}>
+          {projects.length === 0 && <p className={styles.empty}>No projects</p>}
+          {projects.map((p) => (
+            <button
+              key={p.jiraKey}
+              role="menuitemradio"
+              aria-checked={p.jiraKey === projectKey}
+              className={styles.row}
+              onClick={() => {
+                close();
+                selectProject(p.jiraKey);
+              }}
+            >
+              {label(p)}
+            </button>
+          ))}
+          <div className={styles.manage}>
+            <button
+              role="menuitem"
+              className={styles.row}
+              onClick={() => {
+                close();
+                setManaging(true);
+              }}
+            >
+              Manage projects…
+            </button>
           </div>
-        ) : (
-          <div ref={menu} role="menu" className={styles.panel} onKeyDown={onKeyDown}>
-            {projects.map((p) => (
-              <button
-                key={p.jiraKey}
-                role="menuitemradio"
-                aria-checked={p.jiraKey === projectKey}
-                className={styles.row}
-                onClick={() => {
-                  close();
-                  selectProject(p.jiraKey);
-                }}
-              >
-                {label(p)}
-              </button>
-            ))}
-          </div>
-        ))}
+        </div>
+      )}
+      {managing && (
+        <ProjectsDialog
+          onClose={() => {
+            setManaging(false);
+          }}
+        />
+      )}
     </div>
   );
 }

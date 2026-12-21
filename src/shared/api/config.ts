@@ -16,6 +16,7 @@ export type ConfigApi = {
   pickPath(kind: 'file' | 'folder', start: string): Promise<string | null>;
   onChanged(cb: (config: Fetched<MapleConfig>) => void): Unsubscribe;
   onSettingsRequested(cb: () => void): Unsubscribe;
+  onProjectsRequested(cb: () => void): Unsubscribe;
 };
 
 export const CONFIG_CHANNELS = {
@@ -29,4 +30,5 @@ export const CONFIG_CHANNELS = {
   pickPath: 'invoke',
   onChanged: 'event',
   onSettingsRequested: 'event',
+  onProjectsRequested: 'event',
 } as const satisfies { [M in keyof ConfigApi]: ChannelKind };

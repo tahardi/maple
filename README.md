@@ -149,6 +149,8 @@ File > Settings… (Ctrl+,) edits the general, card-starting, storage, card butt
 
 The same dialog edits Anchorhold's vaults, recall, and index and search settings. Maple reads and saves them through the `anchorhold` command, so Anchorhold checks the values and writes its own config file. Adding a vault, changing a vault's folder, sharing a vault, moving the index file, or turning recall on first asks for your password and then for a YubiKey touch, like the risky Maple settings above. After a save Maple refreshes the vault list, and when Anchorhold needs a re-index Maple runs it in the background.
 
+File > Projects…, or Manage projects… at the end of the project menu, lists your projects and adds or removes one. Each change saves to `config.json` at once, with the same checks and backup as Settings. Removing a project only takes it out of `projects`; its repo, worktrees, and Jira space stay. Its queued cards leave the start queue, its tabs close, and their Claude sessions stop. In a config with a `base`, the first change saves the full list there, and later changes to the base's projects no longer show.
+
 ```json
 {
   "version": 1,

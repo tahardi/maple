@@ -53,4 +53,62 @@ describe('Dialog', () => {
     // then
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveFocus();
   });
+
+  test.each([
+    { name: 'a click outside it closes a dismissable dialog', at: 500, props: { dismissable: true }, closes: 1 },
+    { name: 'a click inside it keeps a dismissable dialog open', at: 0, props: { dismissable: true }, closes: 0 },
+    { name: 'a click outside it keeps a plain dialog open', at: 500, props: {}, closes: 0 },
+    {
+      name: 'a click outside it keeps a busy dismissable dialog open',
+      at: 500,
+      props: { dismissable: true, busy: true },
+      closes: 0,
+    },
+  ])('$name', ({ at, props, closes }) => {
+    // given
+    const onClose = vi.fn();
+    render(
+      <Dialog title="Projects" onClose={onClose} {...props}>
+        <p>body</p>
+      </Dialog>,
+    );
+    const dialog = screen.getByRole('dialog');
+    const point = { clientX: at, clientY: at };
+    // when
+    fireEvent.mouseDown(dialog, point);
+    fireEvent.click(dialog, point);
+    // then
+    expect(onClose).toHaveBeenCalledTimes(closes);
+  });
+
+  test('a click on its content keeps a dismissable dialog open', () => {
+    // given
+    const onClose = vi.fn();
+    render(
+      <Dialog title="Projects" onClose={onClose} dismissable>
+        <p>body</p>
+      </Dialog>,
+    );
+    const point = { clientX: 500, clientY: 500 };
+    // when
+    fireEvent.mouseDown(screen.getByText('body'), point);
+    fireEvent.click(screen.getByText('body'), point);
+    // then
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test('a drag that starts on its content and ends outside keeps a dismissable dialog open', () => {
+    // given
+    const onClose = vi.fn();
+    render(
+      <Dialog title="Projects" onClose={onClose} dismissable>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    // when
+    fireEvent.mouseDown(screen.getByRole('textbox', { name: 'Name' }));
+    fireEvent.click(screen.getByRole('dialog'), { clientX: 500, clientY: 500 });
+    // then
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

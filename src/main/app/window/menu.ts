@@ -6,6 +6,7 @@ import type { ZoomChange } from './zoom/zoom';
 export type MenuActions = {
   reloadConfig: () => Promise<unknown>;
   openSettings: () => void;
+  openProjects: () => void;
   setZoom: (change: ZoomChange) => Promise<void>;
   reportBug: () => void;
   showShortcuts: () => void;
@@ -13,13 +14,14 @@ export type MenuActions = {
 };
 
 export function setAppMenu(actions: MenuActions): void {
-  const { reloadConfig, openSettings, setZoom, reportBug, showShortcuts, dictation } = actions;
+  const { reloadConfig, openSettings, openProjects, setZoom, reportBug, showShortcuts, dictation } = actions;
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
         label: 'File',
         submenu: [
           { label: 'Settings…', accelerator: 'CommandOrControl+,', click: openSettings },
+          { label: 'Projects…', click: openProjects },
           { label: 'Reload config', accelerator: 'Ctrl+Shift+R', click: () => void reloadConfig() },
           { type: 'separator' },
           { role: 'quit' },
