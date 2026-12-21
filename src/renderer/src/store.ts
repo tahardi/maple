@@ -34,6 +34,7 @@ type MapleState = {
   drafts: Record<string, Record<string, Draft>>;
   vaultMoves: readonly VaultMove[];
   mergeMainRequests: number;
+  mergeMainStatus: 'ready' | 'starting' | 'merging' | 'restarting';
   init: () => Promise<void>;
   refreshChannel: () => void;
   selectProject: (key: string, tabId?: string | null) => void;
@@ -97,6 +98,7 @@ export const useMaple = create<MapleState>()((set, get) => ({
   drafts: {},
   vaultMoves: [],
   mergeMainRequests: 0,
+  mergeMainStatus: 'ready',
 
   async init() {
     const { maple } = window;

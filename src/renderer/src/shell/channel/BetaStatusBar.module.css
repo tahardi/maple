@@ -9,3 +9,9 @@
   color: var(--warning-text);
   font-size: var(--font-sm);
 }
+
+.merge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

@@ -1,7 +1,7 @@
 import type { BetaBehind } from '@shared/types/app/betaBehind';
 import type { BetaMoves } from '@shared/types/app/betaMoves';
 import type { BetaPhase } from '@shared/types/app/betaPhase';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
@@ -266,6 +266,67 @@ describe('VibemodeBar', () => {
     request();
     // then
     expect(mergeMain).toHaveBeenCalledOnce();
+  });
+
+  test('the status bar does not start a merge while Maple is restarting', async () => {
+    // given
+    const { mergeMain, request, pushPhase } = setup({ behind: { maple: 2, dotclaude: 0 } });
+    await mergeButton();
+    pushPhase('restarting');
+    // when
+    request();
+    // then
+    expect(mergeMain).not.toHaveBeenCalled();
+  });
+
+  test.each<{ phase: BetaPhase; status: string }>([
+    { phase: 'idle', status: 'ready' },
+    { phase: 'merging', status: 'merging' },
+    { phase: 'restarting', status: 'restarting' },
+  ])('tells the status bar the merge is $status while $phase', async ({ phase, status }) => {
+    // given
+    setup({ phase });
+    // when
+    await settle();
+    // then
+    expect(useMaple.getState().mergeMainStatus).toBe(status);
+  });
+
+  test('tells the status bar the merge is starting until it has started', async () => {
+    // given
+    let started: () => void = () => undefined;
+    const { request } = setup(
+      {},
+      {
+        mergeMain: () =>
+          new Promise<void>((resolve) => {
+            started = resolve;
+          }),
+      },
+    );
+    await settle();
+    // when
+    request();
+    const during = useMaple.getState().mergeMainStatus;
+    await act(async () => {
+      started();
+      await Promise.resolve();
+    });
+    // then
+    expect(during).toBe('starting');
+    await waitFor(() => {
+      expect(useMaple.getState().mergeMainStatus).toBe('ready');
+    });
+  });
+
+  test('tells the status bar it can merge again once the merging banner is dismissed', async () => {
+    // given
+    setup({ phase: 'merging' });
+    await screen.findByText(MERGING);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    // then
+    expect(useMaple.getState().mergeMainStatus).toBe('ready');
   });
 
   test('the status bar starts the merge even after Dismiss', async () => {

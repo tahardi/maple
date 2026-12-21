@@ -39,4 +39,33 @@ describe('BetaStatusBar', () => {
     // then
     expect(useMaple.getState().mergeMainRequests).toBe(1);
   });
+
+  test('shows the merge is starting', () => {
+    // given
+    useMaple.setState({
+      channel: { ...RELEASE_CHANNEL, channel: 'beta', host: true },
+      mergeMainStatus: 'starting',
+    });
+    // when
+    render(<BetaStatusBar />);
+    // then
+    const button = screen.getByRole('button', { name: 'Starting merge…' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+  });
+
+  test.each([
+    { status: 'merging' as const, reason: 'A merge is already running.' },
+    { status: 'restarting' as const, reason: 'Maple is restarting.' },
+  ])('says why it cannot merge while $status', ({ status, reason }) => {
+    // given
+    useMaple.setState({ channel: { ...RELEASE_CHANNEL, channel: 'beta', host: true }, mergeMainStatus: status });
+    // when
+    render(<BetaStatusBar />);
+    // then
+    const button = screen.getByRole('button', { name: 'Merge main into Vibemode' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(reason);
+    expect(screen.getByText(reason)).toBeVisible();
+  });
 });

@@ -95,6 +95,15 @@ export function VibemodeBar() {
     }
   }, [mergeRequests]);
 
+  const isRestarting = phase === 'restarting' || restarting;
+  const isMerging = phase === 'merging' && !mergingDismissed;
+  const blocked = isMerging ? 'merging' : isRestarting ? 'restarting' : 'ready';
+  const mergeMainStatus = starting ? 'starting' : blocked;
+
+  useEffect(() => {
+    useMaple.setState({ mergeMainStatus });
+  }, [mergeMainStatus]);
+
   const restart = () => {
     setRestarting(true);
     setError(null);
@@ -116,7 +125,7 @@ export function VibemodeBar() {
   );
 
   let banner: ReactNode = null;
-  if (phase === 'merging' && !mergingDismissed) {
+  if (isMerging) {
     banner = (
       <Notice
         tone="info"
@@ -127,7 +136,7 @@ export function VibemodeBar() {
         Merging main into Vibemode. Maple restarts when it finishes.
       </Notice>
     );
-  } else if (phase === 'restarting' || restarting) {
+  } else if (isRestarting) {
     banner = <Notice tone="info">Maple is restarting into Vibemode. {restartButton(true)}</Notice>;
   } else if (moves !== null && total(moves) > 0) {
     banner = (

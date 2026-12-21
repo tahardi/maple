@@ -88,6 +88,25 @@ describe('setAppMenu', () => {
     expect(openSettings).toHaveBeenCalledOnce();
   });
 
+  test('Edit keeps the standard editing items and ends with Dictation', () => {
+    // when
+    setAppMenu(actions());
+    // then
+    expect(submenu('Edit').map(name)).toEqual([
+      'undo',
+      'redo',
+      undefined,
+      'cut',
+      'copy',
+      'paste',
+      'delete',
+      undefined,
+      'selectAll',
+      undefined,
+      'Dictation',
+    ]);
+  });
+
   test('leaves out Force Reload so Ctrl+Shift+R stays free', () => {
     // given
     setAppMenu(actions());
