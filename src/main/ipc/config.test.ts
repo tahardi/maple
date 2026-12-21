@@ -14,11 +14,12 @@ import type { StartQueue } from '@main/sessions/StartQueue';
 import { fakeRunner } from '@main/testing/fakeRunner';
 import type { IpcDeps as ListsDeps } from './index';
 
-type Handler = (event: IpcMainInvokeEvent) => Promise<unknown>;
+type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
-const { handle, loadConfig, setAppMenu } = vi.hoisted(() => ({
+const { handle, loadConfig, saveConfig, setAppMenu } = vi.hoisted(() => ({
   handle: vi.fn<(channel: string, handler: Handler) => void>(),
   loadConfig: vi.fn(),
+  saveConfig: vi.fn<() => Promise<string | null>>(),
   setAppMenu:
     vi.fn<
       (
@@ -29,12 +30,14 @@ const { handle, loadConfig, setAppMenu } = vi.hoisted(() => ({
         showShortcuts: () => void,
         mergeMain: (() => void) | null,
         dictation: MenuItemConstructorOptions[],
+        openSettings: () => void,
       ) => void
     >(),
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle } }));
 vi.mock('@main/app/config/config', () => ({ loadConfig }));
+vi.mock('@main/app/config/saveConfig', () => ({ readRawConfig: vi.fn(), saveConfig }));
 vi.mock('@main/app/window/menu', () => ({ setAppMenu }));
 
 const event = {} as IpcMainInvokeEvent;
@@ -276,6 +279,19 @@ describe('registerConfig menu', () => {
     expect(sendToWindow).toHaveBeenCalledWith('app:shortcutsRequested');
   });
 
+  test('the menu settings trigger tells the window', () => {
+    // given
+    vi.clearAllMocks();
+    loadConfig.mockResolvedValue(first);
+    const { win, sendToWindow } = fakeWindow(false);
+    registerConfig(deps(() => win));
+    const [[, , , , , , , openSettings]] = setAppMenu.mock.calls;
+    // when
+    openSettings();
+    // then
+    expect(sendToWindow).toHaveBeenCalledWith('config:settingsRequested');
+  });
+
   test('the menu merge main trigger tells the window', () => {
     // given
     vi.clearAllMocks();
@@ -331,5 +347,43 @@ describe('registerConfig menu', () => {
     // then
     expect(setAppMenu).toHaveBeenCalledTimes(2);
     expect(sendToWindow).toHaveBeenCalledWith('dictation:settings', DICTATION_SETTINGS);
+  });
+});
+
+describe('registerConfig save', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    loadConfig.mockReset().mockResolvedValueOnce(first).mockResolvedValue(second);
+  });
+
+  test.each([
+    { name: 'applies the saved notifications choice', raw: { notifications: false }, calls: [[false]] },
+    { name: 'leaves notifications alone when the config does not set them', raw: { maxWorking: 3 }, calls: [] },
+  ])('$name', async ({ raw, calls }) => {
+    // given
+    saveConfig.mockResolvedValue(null);
+    const { win, sendToWindow } = fakeWindow(false);
+    const given = deps(() => win);
+    registerConfig(given);
+    // when
+    const error = await handler('config:save')(event, raw);
+    // then
+    expect(error).toBeNull();
+    expect(given.setNotifications.mock.calls).toEqual(calls);
+    expect(sendToWindow).toHaveBeenCalledWith('config:changed', second);
+  });
+
+  test('a refused save changes nothing', async () => {
+    // given
+    saveConfig.mockResolvedValue('saving config: maxWorking: too small');
+    const { win, sendToWindow } = fakeWindow(false);
+    const given = deps(() => win);
+    registerConfig(given);
+    // when
+    const error = await handler('config:save')(event, { notifications: false });
+    // then
+    expect(error).toBe('saving config: maxWorking: too small');
+    expect(given.setNotifications).not.toHaveBeenCalled();
+    expect(sendToWindow).not.toHaveBeenCalled();
   });
 });

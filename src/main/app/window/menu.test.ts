@@ -54,6 +54,29 @@ describe('setAppMenu', () => {
     expect(setApplicationMenu).toHaveBeenCalledTimes(1);
   });
 
+  test('File > Settings… opens settings with Ctrl+,', () => {
+    // given
+    const openSettings = vi.fn();
+    setAppMenu(
+      () => Promise.resolve(),
+      () => Promise.resolve(),
+      () => Promise.resolve(),
+      vi.fn(),
+      vi.fn(),
+      null,
+      [],
+      openSettings,
+    );
+    const file = buildFromTemplate.mock.calls[0]?.[0].find((top) => top.label === 'File');
+    const item = Array.isArray(file?.submenu) ? file.submenu[0] : undefined;
+    // when
+    item?.click?.({} as never, undefined, {});
+    // then
+    expect(item?.label).toBe('Settings…');
+    expect(item?.accelerator).toBe('CommandOrControl+,');
+    expect(openSettings).toHaveBeenCalledOnce();
+  });
+
   test('leaves out Force Reload so Ctrl+Shift+R stays free', () => {
     // given
     setAppMenu(
