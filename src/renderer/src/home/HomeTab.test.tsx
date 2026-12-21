@@ -1433,6 +1433,20 @@ describe('HomeTab', () => {
     expect(screen.getByRole('button', { name: 'Plan' })).toBeDisabled();
   });
 
+  test.each([
+    { name: 'a failed refresh still holds the older cards', data: SPRINT, error: 'timed out' },
+    { name: 'the project has no active sprint', data: null, error: null },
+  ])('Plan stays on when $name', async ({ data, error }) => {
+    // given
+    const sprint = () => Promise.resolve({ data, error, fetchedAt: null });
+    // when
+    triageSetup({ jira: { sprint } });
+    // then
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Plan' })).toBeEnabled();
+    });
+  });
+
   test('accepted cards leave the Accept buttons once the backlog reloads without them', async () => {
     // given
     const loads = [BACKLOG, [{ epic: null, cards: [card('DIG-51', 'In Progress')] }]];

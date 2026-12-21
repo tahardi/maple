@@ -62,7 +62,8 @@ export function PlannerPane({
   const [tabId, setTabId] = useState<string | null>(null);
   const [answered, setAnswered] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
-  const [sent, setSent] = useState<{ text: string; replaced: string } | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
+  const [saved, setSaved] = useState(direction);
   const [box, setBox] = useState<'plan' | null>(null);
   const seenBatches = useRef(new Set<string>());
 
@@ -92,7 +93,11 @@ export function PlannerPane({
     [projectKey, onBatch],
   );
 
-  const goal = sent?.replaced === direction ? sent.text : direction;
+  if (saved !== direction) {
+    setSaved(direction);
+    setSent(null);
+  }
+  const goal = sent ?? direction;
   const text = draft ?? goal;
 
   const plan = () => {
@@ -103,7 +108,7 @@ export function PlannerPane({
     seenBatches.current.clear();
     onBatch([]);
     const id = onPlan(text);
-    setSent({ text, replaced: direction });
+    setSent(text);
     setDraft(null);
     setBox(null);
     window.maple.session.sendPrompt(tabId, directionPrompt(projectKey, text, cards, id));

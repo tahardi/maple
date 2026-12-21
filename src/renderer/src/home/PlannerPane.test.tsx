@@ -232,6 +232,21 @@ describe('PlannerPane', () => {
     expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('From the config file');
   });
 
+  test('a direction changed back after a plan does not bring the sent text back', async () => {
+    // given
+    const { saveDirection, sendPrompt } = setup({ rework: ['DIG-3'] });
+    await screen.findByTestId('claude-pane');
+    await sendPlan('Vault first');
+    saveDirection('Vault first');
+    // when
+    saveDirection('Vault search next');
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    // then
+    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('Vault search next');
+    expect(sendPrompt).toHaveBeenLastCalledWith('p1', refinePrompt('DIG', ['DIG-3'], 'Vault search next'));
+  });
+
   test('a sent direction that was not saved stays in the box', async () => {
     // given
     setup();
