@@ -4,6 +4,7 @@ import { anchorholdRisks } from './anchorholdRisks';
 const tech = { name: 'tech', path: '~/tech', shared: true, recall: true };
 const personal = { name: 'personal', path: '~/personal', shared: false, recall: false };
 const base = {
+  db: '~/.local/state/anchorhold/index.db',
   vaults: [personal, tech],
   recall: { enabled: true, min_similarity: 0.45 },
   search: { default_limit: 8 },
@@ -51,7 +52,7 @@ describe('anchorholdRisks', () => {
     {
       name: 'turning recall on by leaving out its section',
       old: { ...base, recall: { enabled: false } },
-      next: { vaults: base.vaults },
+      next: { db: base.db, vaults: base.vaults },
       want: ['recall turned on'],
     },
     {
@@ -64,6 +65,11 @@ describe('anchorholdRisks', () => {
       name: 'a renamed vault as added',
       next: { ...base, vaults: [{ ...personal, name: 'private' }, tech] },
       want: ['vault private added'],
+    },
+    {
+      name: 'moving the index file',
+      next: { ...base, db: '~/Sync/index.db' },
+      want: ['index file moved'],
     },
     {
       name: 'every risk in one save',

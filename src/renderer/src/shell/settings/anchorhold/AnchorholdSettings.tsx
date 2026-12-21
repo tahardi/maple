@@ -54,6 +54,7 @@ export function AnchorholdSettings({ settings, onChange }: AnchorholdSettingsPro
       <SettingsGroup
         title={ANCHORHOLD_SECTIONS.search}
         about="What Anchorhold skips, how many results a search returns, and where it keeps its index."
+        badge="Moving the index file asks for your password"
       >
         <RecordFields
           record={part(settings, 'index')}

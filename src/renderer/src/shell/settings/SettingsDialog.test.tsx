@@ -495,6 +495,19 @@ describe('SettingsDialog', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
   });
 
+  test.each([
+    { section: 'Anchorhold vaults', badge: 'Adding, moving, sharing or recalling asks for your password' },
+    { section: 'Anchorhold recall', badge: 'Turning recall on asks for your password' },
+    { section: 'Anchorhold index and search', badge: 'Moving the index file asks for your password' },
+  ])('says what asks for a password in $section', async ({ section, badge }) => {
+    // given
+    setup();
+    // when
+    await goTo(section);
+    // then
+    expect(screen.getByText(badge)).toBeInTheDocument();
+  });
+
   test('locks the fields while a save is running', async () => {
     // given
     const { save } = setup();

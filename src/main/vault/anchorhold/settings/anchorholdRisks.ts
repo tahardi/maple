@@ -26,6 +26,7 @@ export function anchorholdRisks(old: Raw, next: Raw): string[] {
   const before = vaultsByName(old);
   return [
     ...[...vaultsByName(next)].flatMap(([name, vault]) => vaultRisks(name, before.get(name), vault)),
+    ...(next.db !== old.db ? ['index file moved'] : []),
     ...(recallOn(next) && !recallOn(old) ? ['recall turned on'] : []),
   ];
 }
