@@ -29,6 +29,7 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
         label: 'Pause starts above this load per core',
         kind: 'number',
         placeholder: '0.8',
+        step: 0.1,
       },
       {
         key: 'minFreeMegabytes',

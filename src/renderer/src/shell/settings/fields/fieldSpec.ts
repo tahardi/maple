@@ -4,6 +4,7 @@ export type FieldSpec = {
   kind: 'text' | 'number' | 'boolean' | 'list' | 'file' | 'folder';
   placeholder?: string;
   hint?: string;
+  step?: number;
   required?: boolean;
   restart?: boolean;
   multiline?: boolean;

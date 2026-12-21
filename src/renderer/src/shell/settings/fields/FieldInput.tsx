@@ -27,6 +27,19 @@ function parse(field: FieldSpec, text: string): unknown {
   return trimmed;
 }
 
+function wasTyped(event: Event): boolean {
+  return event instanceof InputEvent && event.inputType !== '';
+}
+
+function counted(field: FieldSpec, before: string, after: string): string {
+  const change = Number(after) - Number(before);
+  if (after === '' || Math.abs(Math.abs(change) - 1) > 1e-9) {
+    return after;
+  }
+  const from = Number(before === '' ? (field.placeholder ?? 0) : before);
+  return String(Number((from + Math.sign(change) * (field.step ?? 1)).toFixed(6)));
+}
+
 type FieldInputProps = { field: FieldSpec; value: unknown; onChange: (value: unknown) => void };
 
 export function FieldInput({ field, value, onChange }: FieldInputProps) {
@@ -94,7 +107,8 @@ export function FieldInput({ field, value, onChange }: FieldInputProps) {
           type={field.kind === 'number' ? 'number' : 'text'}
           step={field.kind === 'number' ? 'any' : undefined}
           onChange={(e) => {
-            edit(e.target.value);
+            const next = e.target.value;
+            edit(field.kind === 'number' && !wasTyped(e.nativeEvent) ? counted(field, text, next) : next);
           }}
         />
       )}
