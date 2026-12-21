@@ -868,6 +868,53 @@ describe('SettingsDialog', () => {
     expect(screen.getByText(/Xena v0.5.64, dotclaude a699dcb, Claude Code 2.1.346/)).toBeInTheDocument();
   });
 
+  test('shows the VM setup read only with when each change applies', async () => {
+    // given
+    setup();
+    window.maple.xena.guardrails = vi.fn(() =>
+      Promise.resolve({
+        vm: { cpus: 8, repos: ['tahardi/maple', 'tahardi/xena'] },
+        hosts: ['github.com'],
+        tokenHosts: [],
+        alwaysHosts: ['motd.ubuntu.com (port 443)'],
+        errors: [],
+      }),
+    );
+    // when
+    await goTo('Xena VM setup');
+    // then
+    const cpus = await screen.findByRole('row', { name: /CPUs/ });
+    expect(cpus).toHaveTextContent('8');
+    expect(cpus).toHaveTextContent('Needs a rebuild');
+    expect(screen.getByRole('row', { name: /Repos cloned/ })).toHaveTextContent('tahardi/maple, tahardi/xena');
+    expect(screen.getByText('motd.ubuntu.com (port 443)')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save and reload' })).not.toBeInTheDocument();
+  });
+
+  test('restarts idle sessions and says how many are still busy', async () => {
+    // given
+    setup();
+    window.maple.xena.restartSessions = vi.fn(() => Promise.resolve({ restarted: 3, busy: 1 }));
+    await goTo('Xena VM');
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Restart idle sessions' }));
+    // then
+    expect(await screen.findByText(/Restarted 3 sessions. 1 session still working/)).toBeInTheDocument();
+  });
+
+  test('blocks restarting sessions while a VM command runs', async () => {
+    // given
+    const { run } = setup();
+    run.mockReturnValue(new Promise<never>(() => undefined));
+    await goTo('Xena VM');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    // then
+    expect(screen.getByRole('button', { name: 'Restart idle sessions' })).toBeDisabled();
+    expect(screen.getByText('Wait for the VM command to finish')).toBeInTheDocument();
+  });
+
   test('hides the Xena sections when Xena is not installed', async () => {
     // given
     fakeMaple({

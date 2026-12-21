@@ -172,6 +172,13 @@ export class SessionManager extends EventEmitter<Events> {
     this.processes.launch(this.tabs.require(tabId), { resume: true, prompt: null });
   }
 
+  async restart(tabId: string): Promise<void> {
+    const tab = this.tabs.require(tabId);
+    await this.processes.kill(tabId);
+    this.processes.launch(tab, { resume: true, prompt: null });
+    this.changed();
+  }
+
   async startFresh(tabId: string): Promise<void> {
     if (isListed(this.tabs.require(tabId).kind)) {
       throw new Error('starting fresh: start a new session from New session instead');

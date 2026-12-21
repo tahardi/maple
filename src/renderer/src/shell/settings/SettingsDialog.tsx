@@ -23,6 +23,7 @@ import { useXenaSettings } from './xena/useXenaSettings';
 import { XENA_SECTIONS } from './xena/xenaFields';
 import { XenaSettingsGroups } from './xena/XenaSettingsGroups';
 import { XenaVmControls } from './xena/XenaVmControls';
+import { XenaGuardrailsView } from './xena/XenaGuardrailsView';
 import styles from './SettingsDialog.module.css';
 
 type Raw = Record<string, unknown>;
@@ -47,7 +48,9 @@ function xenaNav(files: XenaSettings['files'] | null): readonly NavGroup[] {
     return [];
   }
   const shown = XENA_FILES.filter((file) => files[file] !== undefined);
-  return [{ heading: 'Xena', titles: [XENA_SECTIONS.vm, ...shown.map((file) => XENA_SECTIONS[file])] }];
+  return [
+    { heading: 'Xena', titles: [XENA_SECTIONS.vm, XENA_SECTIONS.setup, ...shown.map((file) => XENA_SECTIONS[file])] },
+  ];
 }
 
 const POSSESSIVES = new Intl.ListFormat('en');
@@ -172,7 +175,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   }
 
   const folderHint = vmFolderHint({ ...inherited, ...draft });
-  const onVm = active === XENA_SECTIONS.vm;
+  const readOnly = active === XENA_SECTIONS.vm || active === XENA_SECTIONS.setup;
 
   return (
     <Dialog title="Settings" onClose={onClose} busy={saving}>
@@ -217,6 +220,12 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   >
                     <XenaVmControls />
                   </SettingsGroup>
+                  <SettingsGroup
+                    title={XENA_SECTIONS.setup}
+                    about="Read only. These change only through a reviewed Xena pull request, then make install."
+                  >
+                    <XenaGuardrailsView />
+                  </SettingsGroup>
                   <XenaSettingsGroups
                     files={xena.files}
                     drafts={xena.drafts}
@@ -236,12 +245,12 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         )}
         <div className={styles.buttons}>
           <Button
-            label={reindexing || onVm ? 'Close' : 'Cancel'}
+            label={reindexing || readOnly ? 'Close' : 'Cancel'}
             onClick={onClose}
             disabled={saving}
             reason={saving ? 'Wait for the save to finish' : null}
           />
-          {!onVm && (
+          {!readOnly && (
             <Button label="Save and reload" type="submit" variant="primary" busy={saving} busyLabel="Saving…" />
           )}
         </div>

@@ -4,6 +4,7 @@ import { useMaple } from '@renderer/store';
 import type { XenaRelease } from '@shared/types/xena/xenaRelease';
 import { recipeNeed } from './recipeNeed';
 import { XenaActionButton } from './XenaActionButton';
+import { RestartSessionsButton } from './RestartSessionsButton';
 
 export const XENA_RELEASE_MS = 15 * 60_000;
 
@@ -85,7 +86,8 @@ export function XenaUpdateBar() {
       )}
       {updated && (
         <Notice tone="info" onDismiss={clearResult}>
-          Xena VM updated. Claude sessions already open keep the old Claude Code until you restart them.
+          Xena VM updated. Claude sessions already open keep the old Claude Code until you restart them.{' '}
+          <RestartSessionsButton />
         </Notice>
       )}
     </>

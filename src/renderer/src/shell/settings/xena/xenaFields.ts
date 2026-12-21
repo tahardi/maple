@@ -83,6 +83,7 @@ export const GITHUB_FIELDS: readonly FieldSpec[] = [
 
 export const XENA_SECTIONS = {
   vm: 'Xena VM',
+  setup: 'Xena VM setup',
   audit: 'Xena audit',
   backup: 'Xena backup',
   inventory: 'Xena key reminders',

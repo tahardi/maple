@@ -58,6 +58,7 @@ describe('XenaUpdateBar', () => {
     // then
     expect(run).toHaveBeenCalledExactlyOnceWith('update');
     expect(await screen.findByText(/Xena VM updated/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Restart idle sessions' })).toBeInTheDocument();
     expect(outOfDate()).not.toBeInTheDocument();
   });
 

@@ -6,6 +6,7 @@ import type { XenaRelease } from '@shared/types/xena/xenaRelease';
 import { useMaple } from '../../../store';
 import { Notice } from '../../blocks/Notice';
 import { XenaActionButton } from '../../xena/XenaActionButton';
+import { RestartSessionsButton } from '../../xena/RestartSessionsButton';
 import styles from '../SettingsDialog.module.css';
 
 function checkText(checked: XenaChecked | null): string {
@@ -91,6 +92,7 @@ export function XenaVmControls() {
         />
         <XenaActionButton action="start" label="Start" busyLabel="Starting; touch your YubiKey…" />
         <XenaActionButton action="stop" label="Stop" busyLabel="Stopping…" confirm={CONFIRM_STOP} />
+        <RestartSessionsButton />
       </div>
       {result !== null && result.error !== null && (
         <Notice tone="danger" onDismiss={clearResult}>
