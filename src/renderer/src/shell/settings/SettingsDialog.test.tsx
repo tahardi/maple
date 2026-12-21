@@ -495,6 +495,19 @@ describe('SettingsDialog', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
   });
 
+  test('locks the fields while a save is running', async () => {
+    // given
+    const { save } = setup();
+    save.mockReturnValue(new Promise<never>(() => undefined));
+    const notifications = await screen.findByRole('checkbox', { name: 'Desktop notifications' });
+    await userEvent.click(notifications);
+    expect(notifications.closest('[inert]')).toBeNull();
+    // when
+    await userEvent.click(saveButton());
+    // then
+    expect(notifications.closest('[inert]')).not.toBeNull();
+  });
+
   test('leaves Anchorhold alone when the Maple save is refused', async () => {
     // given
     const { saveAnchorhold, onClose } = setup('saving config: maxWorking: too small');

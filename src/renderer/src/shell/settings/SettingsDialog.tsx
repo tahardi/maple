@@ -158,7 +158,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       >
         <div className={styles.layout}>
           <SettingsNav groups={navGroups(anchorhold)} active={active} onPick={setActive} />
-          <div key={active} className={styles.scroll}>
+          <div key={active} className={styles.scroll} inert={saving}>
             <ActiveSection.Provider value={active}>
               {SETTING_GROUPS.map((group) => (
                 <SettingsGroup key={group.title} title={group.title} about={group.about}>

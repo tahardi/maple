@@ -767,7 +767,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     jiraCreds: creds,
     watchVault,
     openNoteWindow,
-    vaultsChanged,
+    vaultsChanged: () => {
+      vaultsChanged();
+      watchAllVaults();
+    },
     reviewsDir,
     setActiveTab: (tabId) => {
       if (activeTabId !== null && activeTabId !== tabId) {
