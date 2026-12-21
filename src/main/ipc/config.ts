@@ -14,26 +14,20 @@ export function registerConfig(deps: IpcDeps): void {
     emit(deps.window(), 'dictation', 'onToggle');
   };
   const buildMenu = () => {
-    setAppMenu(
-      reload,
-      deps.setNotifications,
-      deps.setZoom,
-      () => {
-        emit(deps.window(), 'app', 'onReportRequested');
-      },
-      () => {
-        emit(deps.window(), 'app', 'onShortcutsRequested');
-      },
-      deps.mergeMain === null
-        ? null
-        : () => {
-            emit(deps.window(), 'app', 'onMergeMainRequested');
-          },
-      deps.dictation.menu(toggleDictation),
-      () => {
+    setAppMenu({
+      reloadConfig: reload,
+      openSettings: () => {
         emit(deps.window(), 'config', 'onSettingsRequested');
       },
-    );
+      setZoom: deps.setZoom,
+      reportBug: () => {
+        emit(deps.window(), 'app', 'onReportRequested');
+      },
+      showShortcuts: () => {
+        emit(deps.window(), 'app', 'onShortcutsRequested');
+      },
+      dictation: deps.dictation.menu(toggleDictation),
+    });
   };
   const reload = async () => {
     const result = await reloadConfig();

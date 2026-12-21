@@ -4,6 +4,7 @@ import type { BetaPhase } from '@shared/types/app/betaPhase';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
+import { useMaple } from '@renderer/store';
 import { errorText } from '@shared/errors/errorText';
 import { commitCounts } from './commitCounts';
 
@@ -21,6 +22,8 @@ export function VibemodeBar() {
   const phaseRef = useRef<BetaPhase>('idle');
   const startingRef = useRef(false);
   const mergingDismissedRef = useRef(false);
+  const mergeRequests = useMaple((s) => s.mergeMainRequests);
+  const seenRequests = useRef(mergeRequests);
 
   const dismissMerging = (dismissed: boolean) => {
     mergingDismissedRef.current = dismissed;
@@ -72,7 +75,6 @@ export function VibemodeBar() {
       window.maple.app.onBetaPhase(takePhase),
       window.maple.app.onBetaMoves(setMoves),
       window.maple.app.onBetaBehind(setBehind),
-      window.maple.app.onMergeMainRequested(startMerge),
       window.maple.app.onBetaRestartFailed((text) => {
         setRestarting(false);
         setError(text);
@@ -85,6 +87,13 @@ export function VibemodeBar() {
       });
     };
   }, []);
+
+  useEffect(() => {
+    if (mergeRequests !== seenRequests.current) {
+      seenRequests.current = mergeRequests;
+      startMerge();
+    }
+  }, [mergeRequests]);
 
   const restart = () => {
     setRestarting(true);

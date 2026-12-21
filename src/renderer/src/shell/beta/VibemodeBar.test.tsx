@@ -3,6 +3,7 @@ import type { BetaMoves } from '@shared/types/app/betaMoves';
 import type { BetaPhase } from '@shared/types/app/betaPhase';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useMaple } from '@renderer/store';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { VibemodeBar } from './VibemodeBar';
 
@@ -16,7 +17,6 @@ function setup({ phase = 'idle', moves = null, behind = null }: State = {}, api:
   let pushPhase: (p: BetaPhase) => void = () => undefined;
   let pushMoves: (m: BetaMoves) => void = () => undefined;
   let pushBehind: (b: BetaBehind) => void = () => undefined;
-  let request: () => void = () => undefined;
   let pushFailed: (error: string) => void = () => undefined;
   const mergeMain = vi.fn(api.mergeMain ?? (() => Promise.resolve()));
   const restartIntoBeta = vi.fn(api.restartIntoBeta ?? (() => Promise.resolve()));
@@ -39,10 +39,6 @@ function setup({ phase = 'idle', moves = null, behind = null }: State = {}, api:
       }),
       mergeMain,
       restartIntoBeta,
-      onMergeMainRequested: vi.fn((cb: () => void) => {
-        request = cb;
-        return () => undefined;
-      }),
       onBetaRestartFailed: vi.fn((cb: (error: string) => void) => {
         pushFailed = cb;
         return () => undefined;
@@ -66,7 +62,7 @@ function setup({ phase = 'idle', moves = null, behind = null }: State = {}, api:
     pushFailed: wrap<string>(() => pushFailed),
     request: () => {
       act(() => {
-        request();
+        useMaple.getState().requestMergeMain();
       });
     },
   };
@@ -78,6 +74,10 @@ const restart = () => screen.findByRole('button', { name: /Restart/ });
 const settle = () => act(() => Promise.resolve());
 
 describe('VibemodeBar', () => {
+  beforeEach(() => {
+    useMaple.setState(useMaple.getInitialState(), true);
+  });
+
   test.each<{ moves: BetaMoves | null; behind: BetaBehind | null }>([
     { moves: null, behind: null },
     { moves: { maple: 0, dotclaude: 0 }, behind: { maple: 0, dotclaude: 0 } },
@@ -137,22 +137,25 @@ describe('VibemodeBar', () => {
     expect(await mergeButton()).toBeInTheDocument();
   });
 
-  test.each(['button', 'menu'])('the %s starts a merge again after the merging banner is dismissed', async (via) => {
-    // given
-    const { mergeMain, request } = setup({ phase: 'merging', behind: { maple: 2, dotclaude: 0 } });
-    await screen.findByText(MERGING);
-    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
-    // when
-    if (via === 'button') {
-      await userEvent.click(await mergeButton());
-    } else {
-      request();
-    }
-    // then
-    expect(mergeMain).toHaveBeenCalledOnce();
-  });
+  test.each(['button', 'status bar'])(
+    'the %s starts a merge again after the merging banner is dismissed',
+    async (via) => {
+      // given
+      const { mergeMain, request } = setup({ phase: 'merging', behind: { maple: 2, dotclaude: 0 } });
+      await screen.findByText(MERGING);
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+      // when
+      if (via === 'button') {
+        await userEvent.click(await mergeButton());
+      } else {
+        request();
+      }
+      // then
+      expect(mergeMain).toHaveBeenCalledOnce();
+    },
+  );
 
-  test('the menu waits again once a new merge starts after Dismiss', async () => {
+  test('the status bar waits again once a new merge starts after Dismiss', async () => {
     // given
     const { mergeMain, request, pushPhase } = setup({ phase: 'merging', behind: { maple: 2, dotclaude: 0 } });
     await screen.findByText(MERGING);
@@ -249,7 +252,7 @@ describe('VibemodeBar', () => {
   test.each([
     { state: 'starting', pending: true },
     { state: 'running', pending: false },
-  ])('the menu does not start a second merge while one is $state', async ({ pending }) => {
+  ])('the status bar does not start a second merge while one is $state', async ({ pending }) => {
     // given
     const { mergeMain, request, pushPhase } = setup(
       { behind: { maple: 2, dotclaude: 0 } },
@@ -265,7 +268,7 @@ describe('VibemodeBar', () => {
     expect(mergeMain).toHaveBeenCalledOnce();
   });
 
-  test('the menu starts the merge even after Dismiss', async () => {
+  test('the status bar starts the merge even after Dismiss', async () => {
     // given
     const { mergeMain, request } = setup({ behind: { maple: 2, dotclaude: 0 } });
     await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
@@ -273,6 +276,16 @@ describe('VibemodeBar', () => {
     request();
     // then
     expect(mergeMain).toHaveBeenCalledOnce();
+  });
+
+  test('a request made before the bar mounts starts nothing', async () => {
+    // given
+    useMaple.setState({ mergeMainRequests: 1 });
+    // when
+    const { mergeMain } = setup({ behind: { maple: 2, dotclaude: 0 } });
+    await mergeButton();
+    // then
+    expect(mergeMain).not.toHaveBeenCalled();
   });
 
   test('shows why the merge could not start', async () => {
