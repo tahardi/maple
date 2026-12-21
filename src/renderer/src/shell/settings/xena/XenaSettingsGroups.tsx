@@ -22,6 +22,11 @@ const ABOUT: Record<XenaFile, string> = {
   'github-app': 'The GitHub App that gives the VM its hourly repo token. Saving restarts the token service.',
 };
 
+const BADGES: Partial<Record<XenaFile, string>> = {
+  inventory: 'Changing the script asks for your password',
+  'github-app': 'Asks for YubiKey touches',
+};
+
 export function XenaSettingsGroups({ files, drafts, onChange }: XenaSettingsGroupsProps) {
   const body = (file: XenaFile, draft: Raw) => {
     const set = (next: Raw) => {
@@ -67,12 +72,7 @@ export function XenaSettingsGroups({ files, drafts, onChange }: XenaSettingsGrou
           return null;
         }
         return (
-          <SettingsGroup
-            key={file}
-            title={XENA_SECTIONS[file]}
-            about={ABOUT[file]}
-            badge={file === 'github-app' ? 'Asks for YubiKey touches' : undefined}
-          >
+          <SettingsGroup key={file} title={XENA_SECTIONS[file]} about={ABOUT[file]} badge={BADGES[file]}>
             {!shown.exists && <Notice tone="info">No settings file yet. Saving creates it.</Notice>}
             {shown.exists && shown.error !== null && <Notice tone="danger">{shown.error}</Notice>}
             {draft !== undefined && body(file, draft)}

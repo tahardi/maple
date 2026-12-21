@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { polkitAuthorize } from '@main/app/config/polkitAuthorize';
 import { readXenaSettings, saveXenaSettings } from '@main/xena/xenaSettings';
 import { checkXenaVm, runXenaVm, xenaRelease } from '@main/xena/xenaVm';
 import { XENA_ACTIONS } from '@shared/types/xena/xenaAction';
@@ -8,7 +9,7 @@ import { handle } from './handle';
 export function registerXena(): void {
   handle('xena', 'settings', z.tuple([]), () => readXenaSettings());
   handle('xena', 'saveSettings', z.tuple([z.enum(XENA_FILES), z.record(z.string(), z.unknown())]), (file, settings) =>
-    saveXenaSettings(file, settings),
+    saveXenaSettings(file, settings, polkitAuthorize),
   );
   handle('xena', 'check', z.tuple([]), () => checkXenaVm());
   handle('xena', 'release', z.tuple([]), () => xenaRelease());

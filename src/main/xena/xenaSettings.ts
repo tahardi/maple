@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { expandHome } from '@main/app/config/config';
+import type { Authorize } from '@main/app/config/saveConfig';
 import { appLogger } from '@main/app/log/log';
 import { execInput, type ExecInput } from '@main/util/execInput';
 import type { XenaFile } from '@shared/types/xena/xenaFile';
 import type { XenaSettings } from '@shared/types/xena/xenaSettings';
 import { logXenaFailure } from './logXenaFailure';
 import { parseXena } from './parseXena';
+import { reminderScripts } from './reminderScripts';
 import { xenaFailure } from './xenaFailure';
 
 const READ_TIMEOUT_MS = 20_000;
@@ -62,11 +64,27 @@ export async function readXenaSettings(exec: ExecInput = execInput('xena')): Pro
   return { files, error: null };
 }
 
+async function refusal(file: XenaFile, next: Raw, authorize: Authorize, exec: ExecInput): Promise<string | null> {
+  if (file !== 'inventory') {
+    return null;
+  }
+  const { files, error } = await readXenaSettings(exec);
+  if (error !== null || reminderScripts(files.inventory?.settings) === reminderScripts(next)) {
+    return error;
+  }
+  return (await authorize(['Xena reminder script'])) ? null : 'authorizing settings change: not authorized';
+}
+
 export async function saveXenaSettings(
   file: XenaFile,
   settings: Raw,
+  authorize: Authorize,
   exec: ExecInput = execInput('xena'),
 ): Promise<string | null> {
+  const refused = await refusal(file, settings, authorize, exec);
+  if (refused !== null) {
+    return refused;
+  }
   const result = await exec(['config', 'set', file], JSON.stringify(forXena(file, settings)), SAVE_TIMEOUT_MS);
   if (result.code !== 0) {
     const error = `saving Xena ${file} settings: ${xenaFailure(result)}`;
