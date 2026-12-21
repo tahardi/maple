@@ -14,11 +14,18 @@ vi.mock('electron', () => ({ ipcMain: { handle } }));
 
 const SETTINGS = { transcribers: ['Whisper'], transcriber: 'Whisper', autoSend: true };
 
+const BAD_AUDIO = [
+  { name: 'empty audio', audio: new Uint8Array() },
+  { name: 'audio over 25 MB', audio: new Uint8Array(25 * 1024 * 1024 + 1) },
+  { name: 'text instead of audio', audio: 'hello' },
+];
+
 function setup() {
   let changed: () => void = () => undefined;
   const dictation = {
     settings: vi.fn(() => SETTINGS),
     dictate: vi.fn(() => Promise.resolve('hello')),
+    transcribe: vi.fn(() => Promise.resolve('hello')),
     onChanged: vi.fn((cb: () => void) => {
       changed = cb;
     }),
@@ -68,11 +75,7 @@ describe('registerDictation', () => {
     expect(got).toBe('hello');
   });
 
-  test.each([
-    { name: 'empty audio', audio: new Uint8Array() },
-    { name: 'audio over 25 MB', audio: new Uint8Array(25 * 1024 * 1024 + 1) },
-    { name: 'text instead of audio', audio: 'hello' },
-  ])('dictation:dictate refuses $name', ({ audio }) => {
+  test.each(BAD_AUDIO)('dictation:dictate refuses $name', ({ audio }) => {
     // given
     const { dictation } = setup();
     // when
@@ -80,6 +83,27 @@ describe('registerDictation', () => {
     // then
     expect(call).toThrow('handling dictation:dictate: arguments are invalid');
     expect(dictation.dictate).not.toHaveBeenCalled();
+  });
+
+  test('dictation:transcribe passes the audio on', async () => {
+    // given
+    const { dictation } = setup();
+    const audio = new Uint8Array([1, 2, 3]);
+    // when
+    const got = await handler('dictation:transcribe')({} as IpcMainInvokeEvent, audio);
+    // then
+    expect(dictation.transcribe).toHaveBeenCalledWith(audio);
+    expect(got).toBe('hello');
+  });
+
+  test.each(BAD_AUDIO)('dictation:transcribe refuses $name', ({ audio }) => {
+    // given
+    const { dictation } = setup();
+    // when
+    const call = () => handler('dictation:transcribe')({} as IpcMainInvokeEvent, audio);
+    // then
+    expect(call).toThrow('handling dictation:transcribe: arguments are invalid');
+    expect(dictation.transcribe).not.toHaveBeenCalled();
   });
 
   test('a settings change is sent to the window', () => {

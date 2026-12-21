@@ -35,6 +35,14 @@ function moveFetch(status: (path: string) => number): typeof fetch {
   });
 }
 
+function transitionsFetch(transitions: { id: string; to: { name: string } }[]): typeof fetch {
+  return vi.fn<typeof fetch>((_input, init) =>
+    Promise.resolve(
+      init?.method === 'POST' ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ transitions })),
+    ),
+  );
+}
+
 const activeRoutes = {
   '/rest/agile/1.0/board/7/sprint': fixture('board-sprint-active.json'),
   '/rest/api/3/search/jql': fixture('sprint-issues.json'),
@@ -418,6 +426,40 @@ describe('JiraClient', () => {
     // then
     await expect(result).rejects.toThrow('deleting HALO-21: Jira returned 403');
     expect(logger.info.mock.calls).toEqual([['jira', 'deleted', { key: 'HALO-20' }]]);
+  });
+
+  test('moveToDone takes each card through its Done transition', async () => {
+    // given
+    const fetchFn = transitionsFetch([
+      { id: '11', to: { name: 'In Progress' } },
+      { id: '41', to: { name: 'Done' } },
+    ]);
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const client = new JiraClient(creds, fetchFn, logger);
+    // when
+    await client.moveToDone(['HALO-20', 'HALO-21']);
+    // then
+    const posts = vi
+      .mocked(fetchFn)
+      .mock.calls.filter(([, init]) => init?.method === 'POST')
+      .map(([url, init]) => ({ url: urlOf(url), body: init?.body }));
+    expect(posts).toEqual([
+      { url: `${creds.site}/rest/api/3/issue/HALO-20/transitions`, body: '{"transition":{"id":"41"}}' },
+      { url: `${creds.site}/rest/api/3/issue/HALO-21/transitions`, body: '{"transition":{"id":"41"}}' },
+    ]);
+    expect(logger.info.mock.calls).toEqual([
+      ['jira', 'moved to Done', { key: 'HALO-20' }],
+      ['jira', 'moved to Done', { key: 'HALO-21' }],
+    ]);
+  });
+
+  test('moveToDone says so when a card has no way to Done', async () => {
+    // given
+    const client = new JiraClient(creds, transitionsFetch([{ id: '11', to: { name: 'In Progress' } }]));
+    // when
+    const result = client.moveToDone(['HALO-20']);
+    // then
+    await expect(result).rejects.toThrow('moving HALO-20 to Done: no transition to Done');
   });
 
   test('moveToSprint assigns each card to the creds user after moving it', async () => {

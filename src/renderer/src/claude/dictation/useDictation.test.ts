@@ -32,20 +32,32 @@ class FakeRecorder {
 const stopTrack = vi.fn();
 const stream = { getTracks: () => [{ stop: stopTrack }] };
 
-type Overrides = { getUserMedia?: () => Promise<unknown>; dictate?: () => Promise<string>; strict?: boolean };
+type Into = ((text: string) => void) | null;
 
-function setup({ getUserMedia, dictate, strict = false }: Overrides = {}) {
+type Overrides = {
+  getUserMedia?: () => Promise<unknown>;
+  dictate?: () => Promise<string>;
+  into?: Into;
+  strict?: boolean;
+};
+
+function setup({ getUserMedia, dictate, into = null, strict = false }: Overrides = {}) {
   const fakeDictate = vi.fn(dictate ?? (() => Promise.resolve('hello')));
   const fakeGetUserMedia = vi.fn(getUserMedia ?? (() => Promise.resolve(stream)));
-  fakeMaple({ dictation: { dictate: fakeDictate } });
+  const transcribe = vi.fn(() => Promise.resolve('plan the vault'));
+  fakeMaple({ dictation: { dictate: fakeDictate, transcribe } });
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
     value: { getUserMedia: fakeGetUserMedia },
   });
   vi.stubGlobal('MediaRecorder', FakeRecorder);
-  const hook = renderHook(() => useDictation('tab-1'), strict ? { wrapper: StrictMode } : {});
+  const hook = renderHook((props: { into: Into }) => useDictation('tab-1', props.into), {
+    initialProps: { into },
+    ...(strict ? { wrapper: StrictMode } : {}),
+  });
   return {
     dictate: fakeDictate,
+    transcribe,
     getUserMedia: fakeGetUserMedia,
     hook,
     press: (name: 'toggle' | 'cancel' | 'dismiss') => {
@@ -113,6 +125,50 @@ describe('useDictation', () => {
     expect(dictate).toHaveBeenCalledWith('tab-1', new Uint8Array([1, 2, 3]));
     expect(stopTrack).toHaveBeenCalledTimes(1);
     expect(hook.result.current.notice).toBeNull();
+  });
+
+  test('with a text target the words go to it instead of the session', async () => {
+    // given
+    const into = vi.fn();
+    const { dictate, transcribe, press, reach } = setup({ into });
+    press('toggle');
+    await reach('listening');
+    // when
+    press('toggle');
+    // then
+    await reach('idle');
+    expect(into).toHaveBeenCalledWith('plan the vault');
+    expect(transcribe).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]));
+    expect(dictate).not.toHaveBeenCalled();
+  });
+
+  test('a new text target while listening gets the words without a second recording', async () => {
+    // given
+    const into = vi.fn();
+    const { getUserMedia, hook, press, reach } = setup({ into: vi.fn() });
+    press('toggle');
+    await reach('listening');
+    // when
+    hook.rerender({ into });
+    press('toggle');
+    // then
+    await reach('idle');
+    expect(into).toHaveBeenCalledWith('plan the vault');
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
+  test('closing the text target while listening throws the recording away', async () => {
+    // given
+    const { dictate, transcribe, hook, press, reach } = setup({ into: vi.fn() });
+    press('toggle');
+    await reach('listening');
+    // when
+    hook.rerender({ into: null });
+    // then
+    await reach('idle');
+    expect(stopTrack).toHaveBeenCalledTimes(1);
+    expect(transcribe).not.toHaveBeenCalled();
+    expect(dictate).not.toHaveBeenCalled();
   });
 
   test('cancel stops listening without transcribing', async () => {

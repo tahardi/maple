@@ -152,6 +152,20 @@ describe('Dictation', () => {
     },
   );
 
+  test('transcribe returns the text without touching any session', async () => {
+    // given
+    const sessions = { isAlive: vi.fn(() => false), sendPrompt: vi.fn(), write: vi.fn() };
+    const { deps, dictation } = setup({ sessions, transcribe: () => Promise.resolve(' plan the vault ') });
+    // when
+    const text = await dictation.transcribe(audio);
+    // then
+    expect(text).toBe('plan the vault');
+    expect(sessions.sendPrompt).not.toHaveBeenCalled();
+    expect(sessions.write).not.toHaveBeenCalled();
+    expect(deps.recordPrompt).not.toHaveBeenCalled();
+    expect(deps.log.warn).not.toHaveBeenCalled();
+  });
+
   test('dictate keeps the recording private and logs only the length', async () => {
     // given
     const modes: number[] = [];

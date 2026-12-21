@@ -22,11 +22,12 @@ function release(stream: MediaStream | null): void {
   });
 }
 
-export function useDictation(tabId: string): Dictation {
+export function useDictation(tabId: string, into: ((text: string) => void) | null = null): Dictation {
   const [phase, setPhase] = useState<DictationPhase>('idle');
   const [notice, setNotice] = useState<DictationNotice | null>(null);
   const phaseRef = useRef<DictationPhase>('idle');
   const current = useRef<Recording | null>(null);
+  const intoRef = useRef(into);
 
   const go = useCallback((next: DictationPhase) => {
     phaseRef.current = next;
@@ -36,11 +37,16 @@ export function useDictation(tabId: string): Dictation {
   const transcribe = useCallback(
     async (blob: Blob) => {
       go('transcribing');
+      const target = intoRef.current;
+      const api = window.maple.dictation;
       try {
         const audio = new Uint8Array(await blob.arrayBuffer());
-        const text = audio.byteLength === 0 ? '' : await window.maple.dictation.dictate(tabId, audio);
+        const send = () => (target === null ? api.dictate(tabId, audio) : api.transcribe(audio));
+        const text = audio.byteLength === 0 ? '' : await send();
         if (text === '') {
           setNotice({ tone: 'info', text: 'Heard no speech' });
+        } else {
+          target?.(text);
         }
       } catch (err) {
         setNotice({ tone: 'danger', text: errorText(err) });
@@ -113,6 +119,14 @@ export function useDictation(tabId: string): Dictation {
   const dismiss = useCallback(() => {
     setNotice(null);
   }, []);
+
+  useEffect(() => {
+    const closed = intoRef.current !== null && into === null;
+    intoRef.current = into;
+    if (closed) {
+      cancel();
+    }
+  }, [into, cancel]);
 
   useEffect(() => discard, [discard]);
 

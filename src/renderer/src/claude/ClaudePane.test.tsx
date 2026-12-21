@@ -4,6 +4,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useMaple } from '../store';
 import { fakeMaple } from '../testing/fakeMaple';
 import { ClaudePane } from './ClaudePane';
@@ -120,7 +121,11 @@ function flush() {
 
 const DICTATION_READY = { transcribers: ['Whisper'], transcriber: 'Whisper', autoSend: true };
 
-async function paneWithMicrophone(getUserMedia: () => Promise<unknown>, stop = vi.fn()) {
+async function paneWithMicrophone(
+  getUserMedia: () => Promise<unknown>,
+  stop = vi.fn(),
+  dictateInto: ((text: string) => void) | null = null,
+) {
   fakeMaple({ dictation: { settings: vi.fn(() => Promise.resolve(DICTATION_READY)) } });
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
   vi.stubGlobal(
@@ -129,7 +134,7 @@ async function paneWithMicrophone(getUserMedia: () => Promise<unknown>, stop = v
       return { start: vi.fn(), stop, mimeType: 'audio/webm' };
     }),
   );
-  const view = render(<ClaudePane tabId="t1" actions={[]} />);
+  const view = render(<ClaudePane tabId="t1" actions={[]} bar={<textarea />} dictateInto={dictateInto} />);
   await flush();
   return view;
 }
@@ -853,6 +858,22 @@ describe('ClaudePane', () => {
       expect(xterm.terminal.focus).toHaveBeenCalledTimes(1);
     },
   );
+
+  test('a text box taking the words keeps the keyboard, even once the session has ended', async () => {
+    // given
+    useMaple.setState({
+      statuses: { t1: { tabId: 't1', dot: 'idle', sessionAlive: false, exitCode: 1, resumeFailed: false, sync: null } },
+    });
+    await paneWithMicrophone(() => Promise.resolve({ getTracks: () => [] }), vi.fn(), vi.fn());
+    const box = screen.getByRole('textbox');
+    await userEvent.click(box);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+    // then
+    expect(await screen.findByText('Listening. Double-tap Ctrl to finish, Esc to cancel')).toBeInTheDocument();
+    expect(box).toHaveFocus();
+    expect(xterm.terminal.focus).not.toHaveBeenCalled();
+  });
 
   test('shows a dictation failure as a notice', async () => {
     // given

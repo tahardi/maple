@@ -122,6 +122,17 @@ describe('uiActionRecorder', () => {
     },
   );
 
+  test('records a new card against its project', () => {
+    // given
+    const { append, record } = setup();
+
+    // when
+    record('jira:newCard', ['MPL', { summary: 'Search the vault', note: 'private' }]);
+
+    // then
+    expect(append.mock.calls).toEqual([[projectRefs, { channel: 'jira:newCard', action: null, length: null }]]);
+  });
+
   test('records a planner prompt with no action', () => {
     // given
     const { append, record } = setup(plannerTab);
@@ -142,6 +153,7 @@ describe('uiActionRecorder', () => {
   test.each([
     { channel: 'jira:moveToSprint', args: [5, ['MPL-1', 'ABC-2']] },
     { channel: 'jira:deleteCards', args: [['MPL-1', 'ABC-2']] },
+    { channel: 'jira:closeCards', args: [['MPL-1', 'ABC-2']] },
   ])('records one event per card for $channel', ({ channel, args }) => {
     // given
     const { append, record } = setup();

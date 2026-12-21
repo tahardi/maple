@@ -232,12 +232,15 @@ the machine:
 
 To dictate, click Dictate on a Claude pane or double-tap Ctrl, then speak. The pane's outline pulses red while Maple
 listens. Click Stop dictation or double-tap Ctrl again to stop, and the outline pulses blue while Maple transcribes.
-Esc or Cancel throws the recording away, and so does switching to another tab while Maple listens.
+Esc or Cancel throws the recording away, and so does switching to another tab while Maple listens. While Home's
+direction box or new card form is open, the words go into it instead of the session, even if the session has ended.
+Closing the box while Maple listens throws the recording away.
 
 Edit > Dictation picks the transcriber, and its Send automatically checkbox (on by default) decides whether Maple
 also presses Enter after typing the text into the session's prompt. Maple saves both in `state.json`. Maple writes each
 recording to a private temp folder and deletes it once transcribing ends, whether or not it worked. The event log
-records each dictated prompt like a typed one, with its tab and length but never the audio or the words.
+records each dictated prompt like a typed one, with its tab and length but never the audio or the words. Words
+dictated into one of Home's boxes are not recorded.
 
 ## Status
 

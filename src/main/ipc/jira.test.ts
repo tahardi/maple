@@ -473,6 +473,106 @@ describe('registerJira', () => {
     await expect(got).rejects.toThrow('handling jira:deleteCards: arguments are invalid');
   });
 
+  test('closeCards moves the cards to Done and clears the sprint and backlog caches', async () => {
+    // given
+    const routes = jiraFetch(() => 200);
+    const pathOf = (input: string | URL | Request) =>
+      new URL(input instanceof Request ? input.url : input.toString()).pathname;
+    const moved: string[] = [];
+    const fetchFn = vi.fn<typeof fetch>((input, init) => {
+      if (!pathOf(input).endsWith('/transitions')) {
+        return routes(input, init);
+      }
+      if (init?.method === 'POST') {
+        moved.push(pathOf(input));
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return Promise.resolve(new Response(JSON.stringify({ transitions: [{ id: '41', to: { name: 'Done' } }] })));
+    });
+    registerJira(withJira(fetchFn), logger);
+    const readBoth = async () => {
+      await sprintHandler()({} as IpcMainInvokeEvent, 'HALO');
+      await handler('jira:backlog')({} as IpcMainInvokeEvent, 'HALO');
+    };
+    await readBoth();
+    // when
+    await handler('jira:closeCards')({} as IpcMainInvokeEvent, ['HALO-20', 'HALO-21']);
+    // then
+    expect(moved).toEqual(['/rest/api/3/issue/HALO-20/transitions', '/rest/api/3/issue/HALO-21/transitions']);
+    fetchFn.mockClear();
+    await readBoth();
+    expect(fetchFn.mock.calls.filter(([url]) => pathOf(url).endsWith('/search/jql'))).toHaveLength(2);
+  });
+
+  describe('jira:newCard', () => {
+    type Posted = { fields: { summary: string; labels: string[]; project: { key: string }; description: unknown } };
+
+    function createFetch(status = 200): typeof fetch {
+      return vi.fn<typeof fetch>(() => Promise.resolve(new Response('{"key":"HALO-90"}', { status })));
+    }
+
+    function posted(fetchFn: typeof fetch): Posted {
+      return JSON.parse(vi.mocked(fetchFn).mock.calls[0]?.[1]?.body as string) as Posted;
+    }
+
+    test('newCard files a needs-refinement task with the note as its description', async () => {
+      // given
+      const fetchFn = createFetch();
+      registerJira(withJira(fetchFn), logger);
+      const card = { summary: ' Search the vault ', note: 'From Home' };
+      // when
+      const got = await handler('jira:newCard')({} as IpcMainInvokeEvent, 'HALO', card);
+      // then
+      expect(got).toEqual({ key: 'HALO-90', url: 'https://example.atlassian.net/browse/HALO-90' });
+      const { fields } = posted(fetchFn);
+      expect(fields).toMatchObject({
+        summary: 'Search the vault',
+        labels: ['needs-refinement'],
+        project: { key: 'HALO' },
+        issuetype: { name: 'Task' },
+      });
+      expect(fields).not.toHaveProperty('parent');
+      expect(JSON.stringify(fields.description)).toContain('From Home');
+    });
+
+    test('newCard labels a [TEST] card as a test card', async () => {
+      // given
+      const fetchFn = createFetch();
+      registerJira(withJira(fetchFn), logger);
+      const card = { summary: '[TEST] Search the vault', note: '' };
+      // when
+      await handler('jira:newCard')({} as IpcMainInvokeEvent, 'HALO', card);
+      // then
+      expect(posted(fetchFn).fields.labels).toEqual(['needs-refinement', 'test-card']);
+    });
+
+    test('newCard refuses an empty summary', async () => {
+      // given
+      const fetchFn = createFetch();
+      registerJira(withJira(fetchFn), logger);
+      // when
+      const got = Promise.resolve().then(() =>
+        handler('jira:newCard')({} as IpcMainInvokeEvent, 'HALO', { summary: '  ', note: '' }),
+      );
+      // then
+      await expect(got).rejects.toThrow('handling jira:newCard: arguments are invalid');
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
+
+    test('a newCard that fails says so and is logged', async () => {
+      // given
+      registerJira(withJira(createFetch(500)), logger);
+      // when
+      const got = handler('jira:newCard')({} as IpcMainInvokeEvent, 'HALO', { summary: 'Crash', note: '' });
+      // then
+      await expect(got).rejects.toThrow('creating card: creating issue: Jira returned 500');
+      expect(logger.warn).toHaveBeenCalledWith('jira', 'failed', {
+        operation: 'jira:newCard',
+        error: 'creating card: creating issue: Jira returned 500',
+      });
+    });
+  });
+
   test('logs a failed move at warn', async () => {
     // given
     registerJira(withJira(vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 400 })))), logger);
