@@ -567,6 +567,7 @@ describe('VaultTab', () => {
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Change…' }));
     const picker = screen.getByRole('dialog', { name: 'Pick a folder for new items' });
+    const inTarget = screen.getByText('New items go in personal (default)').parentElement?.contains(picker);
     const options = within(picker)
       .getAllByRole('option')
       .map((o) => o.textContent);
@@ -574,6 +575,7 @@ describe('VaultTab', () => {
     await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
     await userEvent.keyboard('Plan{Enter}');
     // then
+    expect(inTarget).toBe(false);
     expect(options).toEqual(['personal', 'personal/Projects', 'personal/Projects/Maple', 'tech']);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText('New items go in tech')).toBeInTheDocument();
@@ -685,6 +687,39 @@ describe('VaultTab', () => {
     expect(screen.getByRole('heading', { name: '2 matches' })).toBeInTheDocument();
   });
 
+  test('a search cleared while it runs does not come back when it answers', async () => {
+    // given
+    const answer: { hits: (hits: VaultHit[]) => void } = { hits: () => undefined };
+    const answered = new Promise<VaultHit[]>((resolve) => {
+      answer.hits = resolve;
+    });
+    fakeVault({ search: () => answered });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('personal');
+    await searchFor('spike');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    // when
+    await act(async () => {
+      answer.hits([SPIKE_HIT]);
+      await answered;
+    });
+    // then
+    expect(screen.queryByRole('region', { name: 'Search results' })).not.toBeInTheDocument();
+  });
+
+  test('Enter on a box holding only spaces searches nothing', async () => {
+    // given
+    const search = vi.fn(() => Promise.resolve([]));
+    fakeVault({ search });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('personal');
+    // when
+    await searchFor('   ');
+    // then
+    expect(search).not.toHaveBeenCalled();
+    expect(screen.getByText('personal', { selector: 'li span' })).toBeVisible();
+  });
+
   test('shows why a search failed', async () => {
     // given
     fakeVault({ search: () => Promise.reject(new Error('searching vaults: no index')) });
@@ -693,7 +728,7 @@ describe('VaultTab', () => {
     // when
     await searchFor('spike');
     // then
-    expect(await screen.findByText('searching vaults: no index')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('searching vaults: no index');
   });
 
   test('+ Note clears the search so its name box shows in the tree', async () => {

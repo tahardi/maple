@@ -231,11 +231,39 @@ describe('registerVault', () => {
     expect(anchorholdSearch).toHaveBeenCalledWith('spike');
   });
 
-  test('vault:search rejects a blank query', () => {
+  test('vault:search logs a failed search', async () => {
+    // given
+    anchorholdSearch.mockRejectedValue(new Error('searching vaults: no index'));
+    const invoke = register();
+    // when
+    const got = invoke('vault:search', 'spike');
+    // then
+    await expect(got).rejects.toThrow('searching vaults: no index');
+    expect(logger.warn).toHaveBeenCalledWith('vault', 'failed', {
+      operation: 'vault:search',
+      args: ['spike'],
+      error: 'searching vaults: no index',
+    });
+  });
+
+  test('vault:search takes a query of 200 characters', async () => {
+    // given
+    anchorholdSearch.mockResolvedValue([]);
+    const invoke = register();
+    // when
+    await invoke('vault:search', 'a'.repeat(200));
+    // then
+    expect(anchorholdSearch).toHaveBeenCalledWith('a'.repeat(200));
+  });
+
+  test.each([
+    { name: 'a blank query', query: '   ' },
+    { name: 'a query longer than 200 characters', query: 'a'.repeat(201) },
+  ])('vault:search rejects $name', ({ query }) => {
     // given
     const invoke = register();
     // when
-    const search = () => invoke('vault:search', '   ');
+    const search = () => invoke('vault:search', query);
     // then
     expect(search).toThrow('handling vault:search: arguments are invalid');
   });

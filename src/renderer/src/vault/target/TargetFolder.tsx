@@ -14,18 +14,20 @@ type Props = {
 export function TargetFolder({ tabId, target, saveVault, folders, onPick }: Props) {
   const [picking, setPicking] = useState(false);
   return (
-    <div className={styles.target}>
-      <span className={styles.name}>
-        {target === null
-          ? 'Pick a folder for new items'
-          : `New items go in ${target}${target === saveVault ? ' (default)' : ''}`}
-      </span>
-      <Button
-        label="Change…"
-        onClick={() => {
-          setPicking(true);
-        }}
-      />
+    <>
+      <div className={styles.target}>
+        <span className={styles.name}>
+          {target === null
+            ? 'Pick a folder for new items'
+            : `New items go in ${target}${target === saveVault ? ' (default)' : ''}`}
+        </span>
+        <Button
+          label="Change…"
+          onClick={() => {
+            setPicking(true);
+          }}
+        />
+      </div>
       {picking && (
         <QuickOpen
           tabId={tabId}
@@ -42,6 +44,6 @@ export function TargetFolder({ tabId, target, saveVault, folders, onPick }: Prop
           }}
         />
       )}
-    </div>
+    </>
   );
 }

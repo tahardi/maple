@@ -21,8 +21,9 @@ Maple is one Electron app that drives Claude sessions running in tmux on the Xen
 - **Hook events file.** Each Claude hook runs one `jq` command that turns the hook's stdin into one JSON line and appends it to the file `MAPLE_HOOKS_FILE` names. Maple follows that file through the runner.
 - **Outside tools.** `git` runs in the VM through the runner, and so do worktree file reads, metadata, path checks, and
   writes from the viewer. `gh` runs as a desktop child process. Both take argument arrays and timeouts. Jira is called
-  over REST by one client, `src/main/jira/JiraClient.ts`. `anchorhold status --json` runs as a desktop child process
-  with a timeout and lists the vaults (`src/main/vault/anchorhold/`). `src/shared/` holds types and pure helpers both
+  over REST by one client, `src/main/jira/JiraClient.ts`. `anchorhold` runs as a desktop child process
+  with a timeout (`src/main/vault/anchorhold/`): `anchorhold status --json` lists the vaults, and
+  `anchorhold search --json` finds notes for the Vaults page's search. `src/shared/` holds types and pure helpers both
   sides import.
 
 ```mermaid

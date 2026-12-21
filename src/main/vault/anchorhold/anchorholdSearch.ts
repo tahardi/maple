@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defaultRunner, type Runner } from '@main/app/preflight';
 import type { VaultHit } from '@shared/types/vault/vaultHit';
+import { anchorholdFailure } from './anchorholdFailure';
 
 export const ANCHORHOLD_SEARCH_TIMEOUT_MS = 30_000;
 export const SEARCH_LIMIT = 25;
@@ -32,12 +33,12 @@ export async function anchorholdSearch(query: string, run: Runner = defaultRunne
     ANCHORHOLD_SEARCH_TIMEOUT_MS,
   );
   if (result.code !== 0) {
-    const last = result.stderr
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line !== '')
-      .at(-1);
-    throw new Error(`searching vaults: ${last ?? `anchorhold exited with code ${String(result.code)}`}`);
+    const why = anchorholdFailure(
+      'search',
+      result,
+      (last) => last ?? `anchorhold exited with code ${String(result.code)}`,
+    );
+    throw new Error(`searching vaults: ${why}`);
   }
   const hits = parse(result.stdout);
   if (hits === null) {
