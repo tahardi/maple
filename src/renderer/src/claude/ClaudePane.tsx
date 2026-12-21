@@ -60,13 +60,24 @@ export function ClaudePane({ tabId, actions, approve, focusRequest = 0 }: Claude
   }, [focusRequest, focusTerminal]);
   const settings = useDictationSettings();
   const dictation = useDictation(tabId);
-  useDictationKeys(host, dictation, settings?.transcriber != null);
+  const ended = status?.sessionAlive === false;
+  useDictationKeys(host, dictation, settings?.transcriber != null && !ended);
+  const thenFocus = (act: () => void) => () => {
+    act();
+    focusTerminal();
+  };
 
   return (
     <div className={styles.pane} data-dictation={dictation.phase}>
       <ActionBar actions={actions}>
         {approve}
-        {settings !== null && <DictateButton dictation={dictation} settings={settings} />}
+        {settings !== null && (
+          <DictateButton
+            dictation={{ ...dictation, toggle: thenFocus(dictation.toggle), cancel: thenFocus(dictation.cancel) }}
+            settings={settings}
+            ended={ended}
+          />
+        )}
         <ScrollSpeed value={wheelLines} onChange={setWheelLines} onClose={focusTerminal} />
       </ActionBar>
       {dictation.notice !== null && (
@@ -76,9 +87,7 @@ export function ClaudePane({ tabId, actions, approve, focusRequest = 0 }: Claude
       )}
       <div className={styles.body}>
         <div ref={host} className={styles.terminal} />
-        {status?.sessionAlive === false && (
-          <SessionEnded tabId={tabId} exitCode={status.exitCode} resumeFailed={status.resumeFailed} />
-        )}
+        {ended && <SessionEnded tabId={tabId} exitCode={status.exitCode} resumeFailed={status.resumeFailed} />}
       </div>
     </div>
   );

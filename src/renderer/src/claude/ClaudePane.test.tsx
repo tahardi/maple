@@ -769,6 +769,59 @@ describe('ClaudePane', () => {
     expect(screen.getByText('Listening. Double-tap Ctrl to send, Esc to cancel')).toBeInTheDocument();
   });
 
+  test('a double Ctrl tap starts listening and Esc cancels', async () => {
+    // given
+    const { container } = await paneWithMicrophone(() => Promise.resolve({ getTracks: () => [] }));
+    const phase = () => container.firstElementChild?.getAttribute('data-dictation');
+    // when
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.keyDown(document.body, { key: 'Control' });
+      fireEvent.keyUp(document.body, { key: 'Control' });
+    }
+    await flush();
+    const tapped = phase();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    // then
+    expect(tapped).toBe('listening');
+    expect(phase()).toBe('idle');
+  });
+
+  test('dictation is off once the session has ended', async () => {
+    // given
+    const getUserMedia = vi.fn(() => Promise.resolve({ getTracks: () => [] }));
+    useMaple.setState({
+      statuses: { t1: { tabId: 't1', dot: 'idle', sessionAlive: false, exitCode: 1, resumeFailed: false, sync: null } },
+    });
+    await paneWithMicrophone(getUserMedia);
+    // when
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.keyDown(document.body, { key: 'Control' });
+      fireEvent.keyUp(document.body, { key: 'Control' });
+    }
+    // then
+    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Dictate' })).toBeDisabled();
+    expect(screen.getByText('Resume the session to dictate')).toBeInTheDocument();
+  });
+
+  test.each([{ label: 'Dictate' }, { label: 'Stop dictation' }, { label: 'Cancel' }])(
+    'clicking $label focuses the terminal',
+    async ({ label }) => {
+      // given
+      await paneWithMicrophone(() => Promise.resolve({ getTracks: () => [] }));
+      if (label !== 'Dictate') {
+        fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+        await flush();
+      }
+      xterm.terminal.focus.mockClear();
+      // when
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      await flush();
+      // then
+      expect(xterm.terminal.focus).toHaveBeenCalledTimes(1);
+    },
+  );
+
   test('shows a dictation failure as a notice', async () => {
     // given
     await paneWithMicrophone(() => Promise.reject(new Error('Permission denied')));

@@ -14,8 +14,9 @@ export function useDictationKeys(host: RefObject<HTMLElement | null>, dictation:
   useEffect(() => {
     const shown = () => host.current?.checkVisibility() === true;
     const toggle = () => {
-      if (latest.current.enabled) {
-        latest.current.dictation.toggle();
+      const { dictation: now, enabled: on } = latest.current;
+      if (on || now.phase !== 'idle') {
+        now.toggle();
       }
     };
     const tap = doubleTap(DOUBLE_TAP_MS);

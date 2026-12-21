@@ -2,12 +2,15 @@ import { Button } from '@renderer/shell/blocks/Button';
 import type { DictationSettings } from '@shared/types/dictation/dictationSettings';
 import type { Dictation } from './useDictation';
 
-type DictateButtonProps = { dictation: Dictation; settings: DictationSettings };
+type DictateButtonProps = { dictation: Dictation; settings: DictationSettings; ended: boolean };
 
-export function DictateButton({ dictation, settings }: DictateButtonProps) {
+export function DictateButton({ dictation, settings, ended }: DictateButtonProps) {
   const { phase, toggle, cancel } = dictation;
-  if (settings.transcriber === null) {
+  if (phase === 'idle' && settings.transcriber === null) {
     return <Button label="Dictate" disabled reason="Add a transcriber to config to dictate" />;
+  }
+  if (phase === 'idle' && ended) {
+    return <Button label="Dictate" disabled reason="Resume the session to dictate" />;
   }
   if (phase === 'listening') {
     return (

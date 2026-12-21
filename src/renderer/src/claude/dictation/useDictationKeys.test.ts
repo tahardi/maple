@@ -7,11 +7,12 @@ type Setup = { phase?: DictationPhase; hidden?: boolean; enabled?: boolean };
 
 function setup({ phase = 'idle', hidden = false, enabled = true }: Setup = {}) {
   let menuToggle: () => void = () => undefined;
+  const unsubscribe = vi.fn();
   fakeMaple({
     dictation: {
       onToggle: vi.fn((cb: () => void) => {
         menuToggle = cb;
-        return () => undefined;
+        return unsubscribe;
       }),
     },
   });
@@ -19,11 +20,13 @@ function setup({ phase = 'idle', hidden = false, enabled = true }: Setup = {}) {
   const pane = document.createElement('div');
   pane.checkVisibility = () => !hidden;
   const host = { current: pane };
-  renderHook(() => {
+  const { unmount } = renderHook(() => {
     useDictationKeys(host, dictation, enabled);
   });
   return {
     dictation,
+    unmount,
+    unsubscribe,
     menuToggle: () => {
       menuToggle();
     },
@@ -60,17 +63,40 @@ describe('useDictationKeys', () => {
   });
 
   test.each([
-    { phase: 'listening' as const, cancels: 1 },
-    { phase: 'starting' as const, cancels: 1 },
-    { phase: 'idle' as const, cancels: 0 },
-    { phase: 'transcribing' as const, cancels: 0 },
-  ])('Esc while $phase cancels $cancels times', ({ phase, cancels }) => {
+    { phase: 'listening' as const, hidden: false, cancels: 1 },
+    { phase: 'starting' as const, hidden: false, cancels: 1 },
+    { phase: 'idle' as const, hidden: false, cancels: 0 },
+    { phase: 'transcribing' as const, hidden: false, cancels: 0 },
+    { phase: 'listening' as const, hidden: true, cancels: 0 },
+  ])('Esc while $phase cancels $cancels times when hidden is $hidden', ({ phase, hidden, cancels }) => {
     // given
-    const { dictation } = setup({ phase });
+    const { dictation } = setup({ phase, hidden });
     // when
     fireEvent.keyDown(window, { key: 'Escape' });
     // then
     expect(dictation.cancel).toHaveBeenCalledTimes(cancels);
+  });
+
+  test('a double Ctrl tap still stops a recording when dictation is turned off', () => {
+    // given
+    const { dictation } = setup({ phase: 'listening', enabled: false });
+    // when
+    tapCtrl();
+    tapCtrl();
+    // then
+    expect(dictation.toggle).toHaveBeenCalledTimes(1);
+  });
+
+  test('unmounting stops reacting to keys and the menu', () => {
+    // given
+    const { dictation, unmount, unsubscribe } = setup();
+    unmount();
+    // when
+    tapCtrl();
+    tapCtrl();
+    // then
+    expect(dictation.toggle).not.toHaveBeenCalled();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
   test('Esc that cancels never reaches the terminal', () => {

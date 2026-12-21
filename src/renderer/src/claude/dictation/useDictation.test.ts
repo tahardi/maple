@@ -6,6 +6,7 @@ import { useDictation } from './useDictation';
 class FakeRecorder {
   static readonly all: FakeRecorder[] = [];
   static startError: Error | null = null;
+  static bytes = [1, 2, 3];
   ondataavailable: ((e: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
   mimeType = 'audio/webm';
@@ -23,7 +24,7 @@ class FakeRecorder {
   }
 
   stop(): void {
-    this.ondataavailable?.({ data: new Blob([new Uint8Array([1, 2, 3])]) });
+    this.ondataavailable?.({ data: new Blob([new Uint8Array(FakeRecorder.bytes)]) });
     this.onstop?.();
   }
 }
@@ -79,6 +80,7 @@ describe('useDictation', () => {
     vi.clearAllMocks();
     FakeRecorder.all.length = 0;
     FakeRecorder.startError = null;
+    FakeRecorder.bytes = [1, 2, 3];
   });
 
   afterEach(() => {
@@ -201,6 +203,65 @@ describe('useDictation', () => {
     });
     expect(hook.result.current.phase).toBe('idle');
     expect(stopTrack).toHaveBeenCalledTimes('getUserMedia' in over ? 0 : 1);
+  });
+
+  test('an empty recording shows a notice and is never transcribed', async () => {
+    // given
+    FakeRecorder.bytes = [];
+    const { dictate, hook, press, reach } = setup();
+    press('toggle');
+    await reach('listening');
+    // when
+    press('toggle');
+    // then
+    await reach('idle');
+    expect(hook.result.current.notice).toEqual({ tone: 'info', text: 'Heard no speech' });
+    expect(dictate).not.toHaveBeenCalled();
+  });
+
+  test('toggle while starting does nothing', () => {
+    // given
+    const { getUserMedia, hook, press } = setup(slowMicrophone());
+    press('toggle');
+    // when
+    press('toggle');
+    // then
+    expect(hook.result.current.phase).toBe('starting');
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([{ action: 'toggle' as const }, { action: 'cancel' as const }])(
+    '$action while transcribing does nothing',
+    async ({ action }) => {
+      // given
+      const { dictate, getUserMedia, hook, press, reach } = setup({ dictate: () => new Promise(() => undefined) });
+      press('toggle');
+      await reach('listening');
+      press('toggle');
+      await waitFor(() => {
+        expect(dictate).toHaveBeenCalledTimes(1);
+      });
+      // when
+      press(action);
+      // then
+      expect(hook.result.current.phase).toBe('transcribing');
+      expect(getUserMedia).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('starting again clears the last notice', async () => {
+    // given
+    const { hook, press, reach } = setup({ dictate: () => Promise.resolve('') });
+    press('toggle');
+    await reach('listening');
+    press('toggle');
+    await reach('idle');
+    expect(hook.result.current.notice).not.toBeNull();
+    // when
+    press('toggle');
+    // then
+    await reach('listening');
+    expect(hook.result.current.notice).toBeNull();
   });
 
   test('dismiss clears the notice', async () => {

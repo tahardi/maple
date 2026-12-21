@@ -12,6 +12,16 @@ describe('doubleTap', () => {
       want: [false, false, false, true],
     },
     {
+      name: 'two Ctrl taps exactly 400 ms apart',
+      keys: [...press('Control', 0), ...press('Control', 400)],
+      want: [false, false, false, true],
+    },
+    {
+      name: 'two Ctrl taps 401 ms apart',
+      keys: [...press('Control', 0), ...press('Control', 401)],
+      want: [false, false, false, false],
+    },
+    {
       name: 'two slow Ctrl taps',
       keys: [...press('Control', 0), ...press('Control', 600)],
       want: [false, false, false, false],

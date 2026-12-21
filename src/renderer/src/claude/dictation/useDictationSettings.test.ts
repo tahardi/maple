@@ -8,18 +8,21 @@ const NEXT: DictationSettings = { transcribers: ['Large', 'Tiny'], transcriber: 
 
 function setup(settings: () => Promise<DictationSettings>) {
   let push: (s: DictationSettings) => void = () => undefined;
+  const unsubscribe = vi.fn();
   fakeMaple({
     dictation: {
       settings: vi.fn(settings),
       onSettings: vi.fn((cb: (s: DictationSettings) => void) => {
         push = cb;
-        return () => undefined;
+        return unsubscribe;
       }),
     },
   });
-  const { result } = renderHook(() => useDictationSettings());
+  const { result, unmount } = renderHook(() => useDictationSettings());
   return {
     result,
+    unmount,
+    unsubscribe,
     push: (s: DictationSettings) => {
       act(() => {
         push(s);
@@ -39,6 +42,15 @@ describe('useDictationSettings', () => {
     push(NEXT);
     // then
     expect(result.current).toEqual(NEXT);
+  });
+
+  test('unmounting stops following changes', () => {
+    // given
+    const { unmount, unsubscribe } = setup(() => Promise.resolve(FIRST));
+    // when
+    unmount();
+    // then
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
   test('a change that arrives before the first load wins', async () => {
