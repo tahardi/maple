@@ -41,6 +41,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const moves = useMaple((s) => s.vaultMoves);
   const [applied, setApplied] = useState(moves.length);
   const [folder, setFolder] = useState('');
+  const [folderPicked, setFolderPicked] = useState(false);
   const [naming, setNaming] = useState<'note' | 'folder' | null>(null);
   const [busy, setBusy] = useState(false);
   const [madeFolders, setMadeFolders] = useState<readonly string[]>([]);
@@ -94,8 +95,14 @@ export function VaultTab({ tab }: { tab: TabState }) {
     setActiveFile(next.activeFile);
   };
 
+  const clickFolder = (path: string) => {
+    if (!folderPicked) {
+      setFolder(path);
+    }
+  };
+
   const selectNote = (path: string) => {
-    setFolder(parentOf(path));
+    clickFolder(parentOf(path));
     openNote(path);
   };
 
@@ -361,7 +368,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
             )}
             selected={activeNote}
             onSelect={selectNote}
-            onSelectFolder={setFolder}
+            onSelectFolder={clickFolder}
             folderBadges={badges}
             onFileMenu={(path, x, y) => {
               setMenu({ path, x, y });
@@ -425,7 +432,10 @@ export function VaultTab({ tab }: { tab: TabState }) {
               [...vault.vaults.map((v) => v.name), ...madeFolders],
               vault.notes.map((note) => note.path),
             )}
-            onPick={setFolder}
+            onPick={(path) => {
+              setFolder(path);
+              setFolderPicked(true);
+            }}
           />
         </div>
         {menu !== null && (

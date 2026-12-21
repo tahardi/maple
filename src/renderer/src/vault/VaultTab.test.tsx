@@ -582,6 +582,26 @@ describe('VaultTab', () => {
     expect(createNote).toHaveBeenCalledWith('tech/Plan.md');
   });
 
+  test('a folder picked with Change stays the target when folders and notes are clicked in the tree', async () => {
+    // given
+    const createNote = vi.fn(() => Promise.resolve());
+    fakeVault({ createNote });
+    render(<VaultTab tab={vaultTab} />);
+    await screen.findByText('New items go in personal (default)');
+    await userEvent.click(screen.getByRole('button', { name: 'Change…' }));
+    await userEvent.keyboard('tech{Enter}');
+    // when
+    await openVault();
+    await userEvent.click(await screen.findByText('Projects'));
+    await userEvent.click(screen.getByText('Inbox.md'));
+    // then
+    expect(screen.getByText('New items go in tech')).toBeInTheDocument();
+    expect(row('tech')).toHaveAttribute('aria-current', 'location');
+    await userEvent.click(screen.getByRole('button', { name: '+ Note' }));
+    await userEvent.keyboard('Plan{Enter}');
+    expect(createNote).toHaveBeenCalledWith('tech/Plan.md');
+  });
+
   test('keeps + Note and + Folder in the footer below the tree', async () => {
     // given
     fakeVault();
