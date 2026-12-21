@@ -1,0 +1,91 @@
+import { useId, useState } from 'react';
+import type { FieldSpec } from './fieldSpec';
+import styles from '../SettingsDialog.module.css';
+
+function format(value: unknown): string {
+  if (Array.isArray(value)) {
+    return value.join(', ');
+  }
+  return typeof value === 'number' || typeof value === 'string' ? String(value) : '';
+}
+
+function parse(field: FieldSpec, text: string): unknown {
+  const trimmed = text.trim();
+  if (trimmed === '') {
+    return undefined;
+  }
+  if (field.kind === 'number') {
+    return Number(trimmed);
+  }
+  if (field.kind === 'list') {
+    return trimmed
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part !== '');
+  }
+  return trimmed;
+}
+
+type FieldInputProps = { field: FieldSpec; value: unknown; onChange: (value: unknown) => void };
+
+export function FieldInput({ field, value, onChange }: FieldInputProps) {
+  const [text, setText] = useState(() => format(value));
+  const id = useId();
+  const noteId = useId();
+  const note = field.restart === true ? 'Applies after restart' : (field.hint ?? null);
+
+  if (field.kind === 'boolean') {
+    return (
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          checked={value !== false}
+          onChange={(e) => {
+            onChange(e.target.checked);
+          }}
+        />
+        {field.label}
+      </label>
+    );
+  }
+
+  const edit = (next: string) => {
+    setText(next);
+    onChange(parse(field, next));
+  };
+  const shared = {
+    id,
+    spellCheck: false,
+    placeholder: field.placeholder,
+    value: text,
+    'aria-describedby': note === null ? undefined : noteId,
+  };
+  return (
+    <div className={styles.field}>
+      <label htmlFor={id}>{field.label}</label>
+      {field.multiline === true ? (
+        <textarea
+          {...shared}
+          rows={3}
+          onChange={(e) => {
+            edit(e.target.value);
+          }}
+        />
+      ) : (
+        <input
+          {...shared}
+          type={field.kind === 'number' ? 'number' : 'text'}
+          step={field.kind === 'number' ? 'any' : undefined}
+          onChange={(e) => {
+            edit(e.target.value);
+          }}
+        />
+      )}
+      {note !== null && (
+        <span id={noteId} className={styles.note}>
+          {note}
+        </span>
+      )}
+    </div>
+  );
+}

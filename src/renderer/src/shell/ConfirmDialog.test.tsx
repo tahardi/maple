@@ -63,6 +63,18 @@ describe('ConfirmDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
+  test('cannot be cancelled while its action runs', async () => {
+    // given
+    const onCancel = vi.fn();
+    render(<ConfirmDialog title="t" body="b" confirmLabel="Close" busy onConfirm={vi.fn()} onCancel={onCancel} />);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    // then
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByText('Wait for this to finish')).toBeInTheDocument();
+  });
+
   test('shows the title and body', () => {
     // given
     renderDialog();
