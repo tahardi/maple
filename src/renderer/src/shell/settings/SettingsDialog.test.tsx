@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DEFAULT_ACTIONS } from '@shared/prompts/defaultActions';
+import type { AnchorholdSaved } from '@shared/types/config/anchorholdSaved';
 import { fakeMaple } from '../../testing/fakeMaple';
 import { SettingsDialog } from './SettingsDialog';
 
@@ -12,23 +13,49 @@ const raw = {
   transcribers: [{ name: 'tiny', kind: 'whisper-cli', command: 'whisper-cli', model: '/m/tiny.bin' }],
 };
 
+const anchorholdRaw = {
+  db: '~/.local/state/anchorhold/index.db',
+  vaults: [{ name: 'personal', path: '~/notes', shared: false, recall: true }],
+  index: { exclude: ['.git'] },
+  search: { default_limit: 8 },
+  recall: { enabled: true, min_similarity: 0.45, notice: true, agents: true },
+};
+
 const remote = { host: '192.0.2.5', user: 'dev', keyPath: '~/.ssh/id', knownHostsPath: '~/kh', vaultSocket: null };
 
 function setup(
   result: string | null = null,
   config: Record<string, unknown> = raw,
   inherited?: Record<string, unknown>,
+  saved: AnchorholdSaved = { error: null, reindex: false },
 ) {
   const save = vi.fn<(next: Record<string, unknown>) => Promise<string | null>>(() => Promise.resolve(result));
-  fakeMaple({ config: { raw: vi.fn(() => Promise.resolve({ raw: config, error: null, inherited })), save } });
+  const saveAnchorhold = vi.fn<(next: Record<string, unknown>) => Promise<AnchorholdSaved>>(() =>
+    Promise.resolve(saved),
+  );
+  fakeMaple({
+    config: {
+      raw: vi.fn(() => Promise.resolve({ raw: config, error: null, inherited })),
+      save,
+      anchorhold: vi.fn(() => Promise.resolve({ raw: anchorholdRaw, error: null })),
+      saveAnchorhold,
+    },
+  });
   const onClose = vi.fn();
   render(<SettingsDialog onClose={onClose} />);
-  return { save, onClose };
+  return { save, saveAnchorhold, onClose };
 }
 
 async function goTo(section: string) {
   const nav = await screen.findByRole('navigation', { name: 'Settings sections' });
   await userEvent.click(within(nav).getByRole('button', { name: section }));
+}
+
+async function changeSearchLimit(to: string) {
+  await goTo('Anchorhold index and search');
+  const limit = screen.getByLabelText('Results per search');
+  await userEvent.clear(limit);
+  await userEvent.type(limit, to);
 }
 
 async function clearRemote() {
@@ -371,5 +398,116 @@ describe('SettingsDialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'saving config: Dictation: New transcriber 2 needs a value for whisper-cli program',
     );
+  });
+
+  test('saves only Anchorhold when only its settings changed', async () => {
+    // given
+    const { save, saveAnchorhold, onClose } = setup();
+    await changeSearchLimit('3');
+    // when
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(save).not.toHaveBeenCalled();
+    expect(saveAnchorhold).toHaveBeenCalledExactlyOnceWith({ ...anchorholdRaw, search: { default_limit: 3 } });
+  });
+
+  test('saves only Maple when only its settings changed', async () => {
+    // given
+    const { save, saveAnchorhold, onClose } = setup();
+    await screen.findByRole('button', { name: 'Anchorhold vaults' });
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Desktop notifications' }));
+    // when
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(save).toHaveBeenCalledOnce();
+    expect(saveAnchorhold).not.toHaveBeenCalled();
+  });
+
+  test('closes without saving when an Anchorhold value is typed back', async () => {
+    // given
+    const { saveAnchorhold, onClose } = setup();
+    await goTo('Anchorhold recall');
+    const score = screen.getByLabelText('Lowest match score to include (0 to 1)');
+    await userEvent.clear(score);
+    await userEvent.type(score, '0.45');
+    // when
+    await userEvent.click(saveButton());
+    // then
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(saveAnchorhold).not.toHaveBeenCalled();
+  });
+
+  test('does not save Maple again when only the Anchorhold save was refused', async () => {
+    // given
+    const refused = { error: 'authorizing settings change: not authorized', reindex: false };
+    const { save, saveAnchorhold, onClose } = setup(null, raw, undefined, refused);
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Desktop notifications' }));
+    await changeSearchLimit('3');
+    await userEvent.click(saveButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('authorizing settings change: not authorized');
+    // when
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(saveAnchorhold).toHaveBeenCalledTimes(2);
+    });
+    expect(save).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test('stays open and says Anchorhold is re-indexing when the save needs it', async () => {
+    // given
+    const { onClose } = setup(null, raw, undefined, { error: null, reindex: true });
+    await changeSearchLimit('3');
+    // when
+    await userEvent.click(saveButton());
+    // then
+    expect(
+      await screen.findByText('Saved. Anchorhold is re-indexing in the background; new notes show up as it goes.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test('adds a vault that is private and recalled by default', async () => {
+    // given
+    const { saveAnchorhold } = setup();
+    await goTo('Anchorhold vaults');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add vault' }));
+    const added = screen.getByRole('group', { name: 'New vault 2' });
+    await userEvent.type(within(added).getByLabelText('Name'), 'work');
+    await userEvent.type(within(added).getByLabelText('Folder'), '~/work');
+    await userEvent.click(saveButton());
+    // then
+    await waitFor(() => {
+      expect(saveAnchorhold).toHaveBeenCalled();
+    });
+    expect(saveAnchorhold.mock.calls[0]?.[0].vaults).toEqual([
+      ...anchorholdRaw.vaults,
+      { shared: false, recall: true, name: 'work', path: '~/work' },
+    ]);
+  });
+
+  test('shows why Anchorhold settings could not be read', async () => {
+    // given
+    fakeMaple({
+      config: {
+        raw: vi.fn(() => Promise.resolve({ raw, error: null })),
+        anchorhold: vi.fn(() => Promise.resolve({ raw: null, error: 'reading Anchorhold settings: boom' })),
+      },
+    });
+    render(<SettingsDialog onClose={vi.fn()} />);
+    // when
+    await goTo('Anchorhold');
+    // then
+    expect(screen.getByText('reading Anchorhold settings: boom')).toBeInTheDocument();
   });
 });

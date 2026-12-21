@@ -4,11 +4,18 @@ import { pickPath } from '@main/app/config/pickPath';
 import { polkitAuthorize } from '@main/app/config/polkitAuthorize';
 import { saveConfig } from '@main/app/config/saveConfig';
 import { shownConfig } from '@main/app/config/shownConfig';
+import { appLogger } from '@main/app/log/log';
 import { setAppMenu } from '@main/app/window/menu';
+import { execInput } from '@main/util/execInput';
+import { readAnchorholdSettings, saveAnchorholdSettings } from '@main/vault/anchorhold/settings/anchorholdSettings';
+import { reloadVaults } from '@main/vault/anchorhold/vaultCatalog';
+import { errorText } from '@shared/errors/errorText';
 import { z } from 'zod';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
 import { handle } from './handle';
+
+const REINDEX_TIMEOUT_MS = 30 * 60_000;
 
 export function registerConfig(deps: IpcDeps): void {
   void reloadConfig();
@@ -39,6 +46,19 @@ export function registerConfig(deps: IpcDeps): void {
     emit(deps.window(), 'dictation', 'onSettings', deps.dictation.settings());
     return result;
   };
+  const refreshVaults = async () => {
+    await reloadVaults().catch((err: unknown) => {
+      appLogger.warn('vault', 'failed', { operation: 'reloadVaults', error: errorText(err) });
+    });
+    emit(deps.window(), 'vault', 'onChanged');
+  };
+  const reindex = async () => {
+    const { code, stderr } = await execInput('anchorhold')(['index', '--quiet'], null, REINDEX_TIMEOUT_MS);
+    if (code !== 0) {
+      appLogger.warn('vault', 'failed', { operation: 'reindex', error: stderr.trim() });
+    }
+    await refreshVaults();
+  };
   handle('config', 'get', z.tuple([]), () => currentConfig() ?? reloadConfig());
   handle('config', 'reload', z.tuple([]), reload);
   handle('config', 'raw', z.tuple([]), () => shownConfig(deps.notificationsChoice()));
@@ -56,6 +76,17 @@ export function registerConfig(deps: IpcDeps): void {
     }
     await reload();
     return null;
+  });
+  handle('config', 'anchorhold', z.tuple([]), () => readAnchorholdSettings());
+  handle('config', 'saveAnchorhold', z.tuple([z.record(z.string(), z.unknown())]), async (raw) => {
+    const saved = await saveAnchorholdSettings(raw, polkitAuthorize);
+    if (saved.error === null) {
+      await refreshVaults();
+      if (saved.reindex) {
+        void reindex();
+      }
+    }
+    return saved;
   });
   buildMenu();
   deps.dictation.onChanged(buildMenu);

@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@shared/errors/errorText';
+import type { AnchorholdSaved } from '@shared/types/config/anchorholdSaved';
+import type { RawConfig } from '@shared/types/config/rawConfig';
 import { Button } from '../blocks/Button';
 import { Dialog } from '../blocks/Dialog';
 import { Notice } from '../blocks/Notice';
 import { ActiveSection } from './activeSection';
+import { ANCHORHOLD_SECTIONS } from './anchorhold/anchorholdFields';
+import { AnchorholdSettings } from './anchorhold/AnchorholdSettings';
 import type { FieldSpec } from './fields/fieldSpec';
 import { RecordFields } from './fields/RecordFields';
 import { MapleSections } from './sections/MapleSections';
@@ -16,9 +20,20 @@ import styles from './SettingsDialog.module.css';
 
 type Raw = Record<string, unknown>;
 
-const NAV_GROUPS: readonly NavGroup[] = [
-  { heading: 'Maple', titles: [...SETTING_GROUPS.map((group) => group.title), ...Object.values(MAPLE_SECTIONS)] },
-];
+const ANCHORHOLD = 'Anchorhold';
+
+const MAPLE_NAV: NavGroup = {
+  heading: 'Maple',
+  titles: [...SETTING_GROUPS.map((group) => group.title), ...Object.values(MAPLE_SECTIONS)],
+};
+
+function navGroups(anchorhold: RawConfig | null): readonly NavGroup[] {
+  if (anchorhold === null) {
+    return [MAPLE_NAV];
+  }
+  const titles = anchorhold.raw === null ? [ANCHORHOLD] : Object.values(ANCHORHOLD_SECTIONS);
+  return [MAPLE_NAV, { heading: ANCHORHOLD, titles }];
+}
 
 const VM_FOLDER_HINT = "This is a folder in the VM, but suggestions and Browse… show this computer's folders";
 
@@ -33,40 +48,69 @@ function shownField(field: FieldSpec, inherited: Raw, hasVm: boolean): FieldSpec
 }
 
 function snapshot(raw: Raw | null): string {
-  return JSON.stringify(Object.entries(raw ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+  return JSON.stringify(raw ?? {}, (_key, value: unknown) =>
+    isRecord(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value,
+  );
 }
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [draft, setDraft] = useState<Raw | null>(null);
   const [inherited, setInherited] = useState<Raw>({});
+  const [anchorhold, setAnchorhold] = useState<RawConfig | null>(null);
+  const [reindexing, setReindexing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [active, setActive] = useState(SETTING_GROUPS[0].title);
-  const loaded = useRef('');
+  const loaded = useRef({ maple: '', anchorhold: '' });
 
   useEffect(() => {
     void window.maple.config.raw().then((result) => {
-      loaded.current = snapshot(result.raw);
+      loaded.current.maple = snapshot(result.raw);
       setDraft(result.raw);
       setInherited(result.inherited ?? {});
       setError(result.error);
     });
+    void window.maple.config.anchorhold().then((result) => {
+      loaded.current.anchorhold = snapshot(result.raw);
+      setAnchorhold(result);
+    });
   }, []);
 
-  const save = async (next: Raw) => {
-    if (snapshot(next) === loaded.current) {
-      onClose();
-      return;
+  const saveMaple = async (next: Raw): Promise<string | null> => {
+    if (snapshot(next) === loaded.current.maple) {
+      return null;
     }
+    const failed = await window.maple.config.save(next);
+    if (failed === null) {
+      loaded.current.maple = snapshot(next);
+      return null;
+    }
+    const empty = emptyField(failed, { ...inherited, ...next });
+    return empty === null ? failed : `saving config: ${empty}`;
+  };
+
+  const saveAnchorhold = async (next: Raw | null): Promise<AnchorholdSaved> => {
+    if (next === null || snapshot(next) === loaded.current.anchorhold) {
+      return { error: null, reindex: false };
+    }
+    const saved = await window.maple.config.saveAnchorhold(next);
+    if (saved.error === null) {
+      loaded.current.anchorhold = snapshot(next);
+    }
+    return saved;
+  };
+
+  const save = async (next: Raw) => {
     setError(null);
+    setReindexing(false);
     setSaving(true);
     try {
-      const failed = await window.maple.config.save(next);
-      if (failed === null) {
+      const failed = await saveMaple(next);
+      const saved = failed === null ? await saveAnchorhold(anchorhold?.raw ?? null) : { error: failed, reindex: false };
+      setError(saved.error);
+      setReindexing(saved.reindex);
+      if (saved.error === null && !saved.reindex) {
         onClose();
-      } else {
-        const empty = emptyField(failed, { ...inherited, ...next });
-        setError(empty === null ? failed : `saving config: ${empty}`);
       }
     } catch (err) {
       setError(errorText(err));
@@ -98,7 +142,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         }}
       >
         <div className={styles.layout}>
-          <SettingsNav groups={NAV_GROUPS} active={active} onPick={setActive} />
+          <SettingsNav groups={navGroups(anchorhold)} active={active} onPick={setActive} />
           <div key={active} className={styles.scroll}>
             <ActiveSection.Provider value={active}>
               {SETTING_GROUPS.map((group) => (
@@ -111,13 +155,29 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 </SettingsGroup>
               ))}
               <MapleSections draft={draft} inherited={inherited} onChange={setDraft} />
+              {anchorhold !== null && anchorhold.raw !== null && (
+                <AnchorholdSettings
+                  settings={anchorhold.raw}
+                  onChange={(raw) => {
+                    setAnchorhold({ raw, error: null });
+                  }}
+                />
+              )}
+              {anchorhold !== null && anchorhold.raw === null && (
+                <SettingsGroup title={ANCHORHOLD} about="Maple could not read Anchorhold's settings.">
+                  <Notice tone="warning">{anchorhold.error}</Notice>
+                </SettingsGroup>
+              )}
             </ActiveSection.Provider>
           </div>
         </div>
         {error !== null && <Notice tone="danger">{error}</Notice>}
+        {reindexing && (
+          <Notice tone="info">Saved. Anchorhold is re-indexing in the background; new notes show up as it goes.</Notice>
+        )}
         <div className={styles.buttons}>
           <Button
-            label="Cancel"
+            label={reindexing ? 'Close' : 'Cancel'}
             onClick={onClose}
             disabled={saving}
             reason={saving ? 'Wait for the save to finish' : null}

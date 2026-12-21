@@ -7,6 +7,8 @@ import type { Terminals } from '@main/sessions/Terminals';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
+import type { AnchorholdSaved } from '@shared/types/config/anchorholdSaved';
+import type { ExecInput } from '@main/util/execInput';
 import type { RawConfig } from '@shared/types/config/rawConfig';
 import { registerConfig } from './config';
 import type { Dictation } from '@main/dictation/Dictation';
@@ -17,7 +19,21 @@ import type { IpcDeps as ListsDeps } from './index';
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
 
-const { handle, loadConfig, saveConfig, shownConfig, setAppMenu, pathChoices, pickPath } = vi.hoisted(() => ({
+const {
+  handle,
+  loadConfig,
+  saveConfig,
+  shownConfig,
+  setAppMenu,
+  pathChoices,
+  pickPath,
+  reloadVaults,
+  saveAnchorholdSettings,
+  runAnchorhold,
+} = vi.hoisted(() => ({
+  reloadVaults: vi.fn<() => Promise<unknown>>(),
+  saveAnchorholdSettings: vi.fn<() => Promise<AnchorholdSaved>>(),
+  runAnchorhold: vi.fn<ExecInput>(),
   pathChoices: vi.fn<(text: string) => Promise<string[]>>(),
   pickPath: vi.fn<(window: BrowserWindow | null, kind: string, start: string) => Promise<string | null>>(),
   handle: vi.fn<(channel: string, handler: Handler) => void>(),
@@ -33,6 +49,12 @@ vi.mock('@main/app/config/pathChoices', () => ({ pathChoices }));
 vi.mock('@main/app/config/pickPath', () => ({ pickPath }));
 vi.mock('@main/app/config/saveConfig', () => ({ saveConfig }));
 vi.mock('@main/app/config/shownConfig', () => ({ shownConfig }));
+vi.mock('@main/vault/anchorhold/vaultCatalog', () => ({ reloadVaults }));
+vi.mock('@main/vault/anchorhold/settings/anchorholdSettings', () => ({
+  readAnchorholdSettings: vi.fn(),
+  saveAnchorholdSettings,
+}));
+vi.mock('@main/util/execInput', () => ({ execInput: () => runAnchorhold }));
 vi.mock('@main/app/window/menu', () => ({ setAppMenu }));
 
 const event = {} as IpcMainInvokeEvent;
@@ -403,5 +425,77 @@ describe('registerConfig paths', () => {
     // then
     expect(picked).toBe('~/wts');
     expect(pickPath).toHaveBeenCalledExactlyOnceWith(win, 'folder', '~/');
+  });
+});
+
+describe('registerConfig anchorhold', () => {
+  const next = { search: { default_limit: 3 } };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    loadConfig.mockReset().mockResolvedValue(first);
+    reloadVaults.mockReset().mockResolvedValue({ vaults: [], saveVault: null });
+    runAnchorhold.mockReset().mockResolvedValue({ code: 0, stdout: '', stderr: '' });
+  });
+
+  test.each([
+    { name: 'after a good save', reload: () => Promise.resolve({ vaults: [], saveVault: null }) },
+    { name: 'even when the vault list cannot be read', reload: () => Promise.reject(new Error('reading vaults: x')) },
+  ])('saveAnchorhold refreshes the vaults $name', async ({ reload }) => {
+    // given
+    reloadVaults.mockImplementation(reload);
+    saveAnchorholdSettings.mockResolvedValue({ error: null, reindex: false });
+    const { win, sendToWindow } = fakeWindow(false);
+    registerConfig(deps(() => win));
+    // when
+    const saved = await handler('config:saveAnchorhold')(event, next);
+    // then
+    expect(saved).toEqual({ error: null, reindex: false });
+    expect(reloadVaults).toHaveBeenCalledOnce();
+    expect(sendToWindow).toHaveBeenCalledExactlyOnceWith('vault:changed');
+    expect(runAnchorhold).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { name: 'works', result: { code: 0, stdout: '', stderr: '' } },
+    { name: 'fails', result: { code: 1, stdout: '', stderr: 'boom' } },
+  ])('saveAnchorhold re-indexes in the background and refreshes again when it $name', async ({ result }) => {
+    // given
+    let finish: () => void = () => undefined;
+    runAnchorhold.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => {
+          resolve(result);
+        };
+      }),
+    );
+    saveAnchorholdSettings.mockResolvedValue({ error: null, reindex: true });
+    const { win, sendToWindow } = fakeWindow(false);
+    registerConfig(deps(() => win));
+    // when
+    const saved = await handler('config:saveAnchorhold')(event, next);
+    const before = sendToWindow.mock.calls.length;
+    finish();
+    // then
+    expect(saved).toEqual({ error: null, reindex: true });
+    expect(before).toBe(1);
+    expect(runAnchorhold).toHaveBeenCalledExactlyOnceWith(['index', '--quiet'], null, 1_800_000);
+    await vi.waitFor(() => {
+      expect(sendToWindow).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  test('a refused saveAnchorhold refreshes nothing', async () => {
+    // given
+    const refused = { error: 'authorizing settings change: not authorized', reindex: false };
+    saveAnchorholdSettings.mockResolvedValue(refused);
+    const { win, sendToWindow } = fakeWindow(false);
+    registerConfig(deps(() => win));
+    // when
+    const saved = await handler('config:saveAnchorhold')(event, next);
+    // then
+    expect(saved).toEqual(refused);
+    expect(reloadVaults).not.toHaveBeenCalled();
+    expect(sendToWindow).not.toHaveBeenCalled();
   });
 });
