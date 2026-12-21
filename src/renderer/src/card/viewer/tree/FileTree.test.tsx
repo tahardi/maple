@@ -567,4 +567,15 @@ describe('FileTree', () => {
     expect(screen.getByText('src').closest('li')).toHaveAttribute('data-depth', '0');
     expect(screen.getByText('a.ts').closest('li')).toHaveAttribute('data-depth', '1');
   });
+
+  test('draws the file extra on file rows only, and not on the row being renamed', () => {
+    // given
+    const nodes = buildTree(['src/a.ts', 'src/b.ts'], [], false);
+    const renaming = { path: 'src/b.ts', box: <input aria-label="New name" /> };
+    const fileExtra = (path: string, name: string) => <i data-testid="extra">{`${path} ${name}`}</i>;
+    // when
+    render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} renaming={renaming} fileExtra={fileExtra} />);
+    // then
+    expect(screen.getAllByTestId('extra').map((extra) => extra.textContent)).toEqual(['src/a.ts a.ts']);
+  });
 });
