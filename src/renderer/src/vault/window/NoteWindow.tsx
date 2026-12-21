@@ -26,7 +26,7 @@ export function NoteWindow({ first }: { first: string | null }) {
   return (
     <div className={styles.window}>
       {notes.openFiles.length === 0 ? (
-        <p className={styles.empty}>Right-click a note on the Vaults page and pick Open in notes window.</p>
+        <p className={styles.empty}>Open a note here from the Vaults page with its ↗ button.</p>
       ) : (
         <FileViewer
           tabId={NOTE_WINDOW_TAB}
