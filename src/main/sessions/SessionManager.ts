@@ -186,6 +186,10 @@ export class SessionManager extends EventEmitter<Events> {
     return this.deps.config().projects.some((p) => p.jiraKey === projectKey);
   }
 
+  firstProject(): string | null {
+    return this.deps.config().projects[0]?.jiraKey ?? null;
+  }
+
   get(tabId: string): TabState | null {
     return this.tabs.get(tabId);
   }

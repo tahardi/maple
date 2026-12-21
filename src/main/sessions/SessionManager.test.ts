@@ -851,6 +851,18 @@ describe('SessionManager', () => {
   });
 
   test.each([
+    { name: 'the first project', projects: config.projects, want: 'DIG' },
+    { name: 'null with no projects', projects: [], want: null },
+  ])('firstProject is $name', ({ projects, want }) => {
+    // given
+    const { manager } = setup({}, { ...config, projects });
+    // when
+    const first = manager.firstProject();
+    // then
+    expect(first).toBe(want);
+  });
+
+  test.each([
     {
       name: 'resume',
       restart: (m: SessionManager, id: string) => {
