@@ -357,6 +357,17 @@ describe('SessionManager', () => {
     expect(manager.get(tab.id)?.sessionId).toBe(tab.sessionId);
   });
 
+  test('restart of an unknown tab rejects and ends nothing', async () => {
+    // given
+    const { manager, ptys, endTmux } = setup();
+    // when
+    const restarting = manager.restart('missing');
+    // then
+    await expect(restarting).rejects.toThrow();
+    expect(endTmux).not.toHaveBeenCalled();
+    expect(ptys).toHaveLength(0);
+  });
+
   test('resume respawns the tab with its session id', () => {
     // given
     const { manager, ptys } = setup();

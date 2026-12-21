@@ -9,10 +9,11 @@ function plural(n: number, word: string): string {
   return `${String(n)} ${word}${n === 1 ? '' : 's'}`;
 }
 
-function restartedText({ restarted, busy }: RestartedSessions): string {
+function restartedText({ restarted, busy, failed }: RestartedSessions): string {
   const left =
     busy === 0 ? '' : ` ${plural(busy, 'session')} still working or waiting on you; restart again once they finish.`;
-  return `Restarted ${plural(restarted, 'session')}.${left}`;
+  const broken = failed === 0 ? '' : ` ${plural(failed, 'session')} could not restart; see main.log.`;
+  return `Restarted ${plural(restarted, 'session')}.${left}${broken}`;
 }
 
 export function RestartSessionsButton() {

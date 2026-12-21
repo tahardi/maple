@@ -18,5 +18,7 @@ export function registerXena(deps: IpcDeps): void {
   handle('xena', 'release', z.tuple([]), () => xenaRelease());
   handle('xena', 'run', z.tuple([z.enum(XENA_ACTIONS)]), (action) => runXenaVm(action));
   handle('xena', 'guardrails', z.tuple([]), () => readXenaGuardrails());
-  handle('xena', 'restartSessions', z.tuple([]), () => restartIdleSessions(deps.sessions, deps.status.statuses()));
+  handle('xena', 'restartSessions', z.tuple([]), () =>
+    restartIdleSessions(deps.sessions, () => deps.status.statuses()),
+  );
 }

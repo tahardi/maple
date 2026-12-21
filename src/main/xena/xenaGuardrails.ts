@@ -4,6 +4,7 @@ import { parse } from 'yaml';
 import { z } from 'zod';
 import { errorText } from '@shared/errors/errorText';
 import type { XenaGuardrails } from '@shared/types/xena/xenaGuardrails';
+import { logXenaFailure } from './logXenaFailure';
 
 const CONFIG_DIR = '/usr/local/share/xena/config';
 const PROXY_DIR = '/var/lib/xena-proxy';
@@ -21,11 +22,15 @@ function hostText({ host, ports }: { host: string; ports?: number[] }): string {
 
 export async function readXenaGuardrails(configDir = CONFIG_DIR, proxyDir = PROXY_DIR): Promise<XenaGuardrails> {
   const errors: string[] = [];
+  const fail = (error: string) => {
+    logXenaFailure('readXenaGuardrails', error);
+    errors.push(error);
+  };
   const read = async (path: string): Promise<unknown> => {
     try {
       return parse(await readFile(path, 'utf8')) as unknown;
     } catch (err) {
-      errors.push(`reading ${path}: ${errorText(err)}`);
+      fail(`reading ${path}: ${errorText(err)}`);
       return null;
     }
   };
@@ -36,7 +41,7 @@ export async function readXenaGuardrails(configDir = CONFIG_DIR, proxyDir = PROX
     }
     const list = allowlistSchema.safeParse(raw);
     if (!list.success) {
-      errors.push(`reading ${path}: the host list is unreadable`);
+      fail(`reading ${path}: the host list is unreadable`);
       return [];
     }
     return (list.data.hosts ?? []).map(hostText);

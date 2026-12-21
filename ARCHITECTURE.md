@@ -26,7 +26,10 @@ Maple is one Electron app that drives Claude sessions running in tmux on the Xen
   `anchorhold search --json` finds notes for the Vaults page's search. The Settings dialog reads and saves
   Anchorhold's settings with `anchorhold config show --json` and `anchorhold config set`. `xena` also runs as a desktop
   child process with a timeout (`src/main/xena/`): the Settings dialog reads and saves Xena's four settings files with
-  `xena config show --json` and `xena config set`, and updates, starts, stops, and checks the VM with `xena vm`.
+  `xena config show --json` and `xena config set`, and updates, starts, stops, and checks the VM with `xena vm`. The
+  read-only Xena VM setup section reads Xena's installed VM files directly (`src/main/xena/xenaGuardrails.ts`):
+  `vm.yaml` and both allowlists in `/usr/local/share/xena/config`, and `/var/lib/xena-proxy/overlay.yaml`, and never
+  writes them.
   `src/shared/` holds types and pure helpers both sides import.
 
 ```mermaid

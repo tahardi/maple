@@ -37,7 +37,7 @@ describe('registerXena', () => {
     // when
     const got = await restartSessions?.({});
     // then
-    expect(got).toEqual({ restarted: 1, busy: 1 });
+    expect(got).toEqual({ restarted: 1, busy: 1, failed: 0 });
     expect(restart).toHaveBeenCalledExactlyOnceWith('a');
   });
 });

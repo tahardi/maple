@@ -3,6 +3,7 @@ import { errorText } from '@shared/errors/errorText';
 import { Notice } from '../../blocks/Notice';
 import type { XenaGuardrails } from '@shared/types/xena/xenaGuardrails';
 import { APPLIES, VM_ROWS } from './vmRows';
+import { HostList } from './HostList';
 import styles from '../SettingsDialog.module.css';
 
 function valueAt(record: unknown, path: readonly string[]): string {
@@ -14,23 +15,6 @@ function valueAt(record: unknown, path: readonly string[]): string {
     return value.join(', ');
   }
   return typeof value === 'string' || typeof value === 'number' ? String(value) : '—';
-}
-
-function Hosts({ title, hosts }: { title: string; hosts: readonly string[] }) {
-  return (
-    <div>
-      <h4>{title}</h4>
-      {hosts.length === 0 ? (
-        <p className={styles.note}>None.</p>
-      ) : (
-        <ul className={styles.hosts}>
-          {hosts.map((h) => (
-            <li key={h}>{h}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
 }
 
 export function XenaGuardrailsView() {
@@ -83,9 +67,9 @@ export function XenaGuardrailsView() {
           </tbody>
         </table>
       )}
-      <Hosts title="Websites the VM can reach" hosts={g.hosts} />
-      <Hosts title="Websites the token service can reach" hosts={g.tokenHosts} />
-      <Hosts title="Websites you allowed with “always”" hosts={g.alwaysHosts} />
+      <HostList title="Websites the VM can reach" hosts={g.hosts} />
+      <HostList title="Websites the token service can reach" hosts={g.tokenHosts} />
+      <HostList title="Websites you allowed with “always”" hosts={g.alwaysHosts} />
     </>
   );
 }

@@ -294,7 +294,7 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       release: vi.fn(() => Promise.resolve({ installed: '', latest: '', updateAvailable: false, error: 'not faked' })),
       run: vi.fn(() => Promise.resolve({ error: null, output: [] })),
       guardrails: vi.fn(() => Promise.resolve({ vm: null, hosts: [], tokenHosts: [], alwaysHosts: [], errors: [] })),
-      restartSessions: vi.fn(() => Promise.resolve({ restarted: 0, busy: 0 })),
+      restartSessions: vi.fn(() => Promise.resolve({ restarted: 0, busy: 0, failed: 0 })),
       ...overrides.xena,
     },
   };
