@@ -712,6 +712,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     addNote: (win, path) => {
       emit(win, 'vault', 'onPopIn', path);
     },
+    zoom: (change) => {
+      void zoom.set(change);
+    },
   });
   const watchVault = vaultWatcher(() => {
     emit(mainWindow, 'vault', 'onChanged');

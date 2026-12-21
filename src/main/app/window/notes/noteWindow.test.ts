@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { BrowserWindow } from 'electron';
 import { NOTE_WINDOW_TITLE, noteWindow, SAVE_BOUNDS_MS } from './noteWindow';
 import type { WindowBounds } from './savedNoteWindow';
+import type { ZoomChange } from '../zoom/zoom';
 
 const { made } = vi.hoisted(() => ({ made: [] as unknown[] }));
 
@@ -43,7 +44,7 @@ type Made = {
   focus: ReturnType<typeof vi.fn>;
   restore: ReturnType<typeof vi.fn>;
   isMinimized: ReturnType<typeof vi.fn>;
-  webContents: { emit: (event: string) => boolean; setZoomLevel: ReturnType<typeof vi.fn> };
+  webContents: { emit: (event: string, ...args: unknown[]) => boolean; setZoomLevel: ReturnType<typeof vi.fn> };
   loadURL: ReturnType<typeof vi.fn>;
   loadFile: ReturnType<typeof vi.fn>;
   emit: (event: string, ...args: unknown[]) => boolean;
@@ -61,6 +62,7 @@ function close(win: Made) {
 
 function setup(rendererUrl?: string) {
   const saved: (WindowBounds | null)[] = [];
+  const zooms: ZoomChange[] = [];
   const added: { win: BrowserWindow; path: string }[] = [];
   const quit = { value: false };
   const notes = noteWindow({
@@ -77,8 +79,11 @@ function setup(rendererUrl?: string) {
     addNote: (win, path) => {
       added.push({ win, path });
     },
+    zoom: (change) => {
+      zooms.push(change);
+    },
   });
-  return { notes, saved, added, quit, last: () => saved.at(-1) };
+  return { notes, saved, added, zooms, quit, last: () => saved.at(-1) };
 }
 
 describe('noteWindow', () => {
@@ -296,5 +301,30 @@ describe('noteWindow', () => {
 
     // then
     expect(event.preventDefault).toHaveBeenCalled();
+  });
+
+  test.each([
+    { key: '=', want: ['in'] },
+    { key: '-', want: ['out'] },
+    { key: '0', want: ['reset'] },
+    { key: 'a', want: [] },
+  ])('Ctrl+$key in the window zooms $want', ({ key, want }) => {
+    // given
+    const { notes, zooms } = setup();
+    notes.open('personal/a.md');
+    const event = { preventDefault: vi.fn() };
+
+    // when
+    window(0).webContents.emit('before-input-event', event, {
+      key,
+      control: true,
+      meta: false,
+      alt: false,
+      type: 'keyDown',
+    });
+
+    // then
+    expect(zooms).toEqual(want);
+    expect(event.preventDefault).toHaveBeenCalledTimes(want.length);
   });
 });
