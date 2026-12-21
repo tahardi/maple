@@ -12,6 +12,7 @@ import { xenaFailure } from './xenaFailure';
 const CHECK_TIMEOUT_MS = 60_000;
 const UPDATE_TIMEOUT_MS = 30 * 60_000;
 const ACTION_TIMEOUT_MS = 15 * 60_000;
+const CANCELLED = /authentication cancelled/;
 
 const checkSchema = z.object({
   version: z.literal(1),
@@ -78,8 +79,15 @@ async function run(action: XenaAction, exec: ExecInput): Promise<XenaActionResul
   };
 }
 
-export async function runXenaVm(action: XenaAction, exec: ExecInput = execInput('xena')): Promise<XenaActionResult> {
+export async function runXenaVm(
+  action: XenaAction,
+  exec: ExecInput = execInput('xena'),
+): Promise<XenaActionResult | null> {
   const result = await run(action, exec);
+  if (result.error !== null && CANCELLED.test(result.error)) {
+    appLogger.info('xena', 'vm command cancelled', { action });
+    return null;
+  }
   if (result.error === null) {
     appLogger.info('xena', 'vm command done', { action });
   } else {

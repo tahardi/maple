@@ -61,7 +61,7 @@ function setup(
   const saveXena = vi.fn<(file: XenaFile, next: Record<string, unknown>) => Promise<string | null>>(() =>
     Promise.resolve(null),
   );
-  const run = vi.fn<() => Promise<XenaActionResult>>(() =>
+  const run = vi.fn<() => Promise<XenaActionResult | null>>(() =>
     Promise.resolve({ error: null, output: ['vm already stopped'] }),
   );
   const check = vi.fn(() => Promise.resolve({ check: null, error: 'checking the Xena VM: vm is off' }));
@@ -774,6 +774,22 @@ describe('SettingsDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     // then
     expect(screen.queryByText(text)).not.toBeInTheDocument();
+  });
+
+  test('shows nothing when the password prompt is cancelled', async () => {
+    // given
+    useMaple.setState({ xenaResult: { action: 'start', error: 'busy', output: [] } });
+    const { run } = setup();
+    run.mockResolvedValue(null);
+    await goTo('Xena VM');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Stop the VM' }));
+    // then
+    expect(await screen.findByRole('button', { name: 'Stop' })).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('VM stopped.')).not.toBeInTheDocument();
+    expect(useMaple.getState().xenaResult).toBeNull();
   });
 
   test('says when a command with no output worked', async () => {

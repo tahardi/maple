@@ -14,7 +14,7 @@ type XenaActionButtonProps = {
   confirm?: { title: string; body: string; label: string };
 };
 
-async function runAction(action: XenaAction): Promise<XenaActionResult> {
+async function runAction(action: XenaAction): Promise<XenaActionResult | null> {
   try {
     return await window.maple.xena.run(action);
   } catch (err) {
@@ -31,7 +31,7 @@ export function XenaActionButton({ action, label, busyLabel, variant, confirm }:
     setAsking(false);
     useMaple.setState({ xenaRunning: action, xenaResult: null });
     const result = await runAction(action);
-    useMaple.setState({ xenaRunning: null, xenaResult: { ...result, action } });
+    useMaple.setState({ xenaRunning: null, xenaResult: result === null ? null : { ...result, action } });
   };
 
   return (

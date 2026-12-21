@@ -106,6 +106,33 @@ describe('runXenaVm', () => {
     expect(run).toHaveBeenCalledWith(['vm', action, '--yes'], null, 900_000);
     expect(appLogger[level]).toHaveBeenCalledOnce();
   });
+
+  const cancelled = 'connecting to libvirt: authentication cancelled: user cancelled authentication process';
+
+  test.each([
+    {
+      action: 'stop',
+      stdout: '',
+      stderr: JSON.stringify({ level: 'ERROR', msg: 'running xena', error: `stopping vm: ${cancelled}` }),
+    },
+    {
+      action: 'update',
+      stdout: JSON.stringify({ version: 1, outcome: 'failed', output: [], error: `updating vm: ${cancelled}` }),
+      stderr: '',
+    },
+  ] as const)(
+    'returns nothing when the password prompt for $action is cancelled',
+    async ({ action, stdout, stderr }) => {
+      // given
+      const run = exec(1, stdout, stderr);
+      // when
+      const got = await runXenaVm(action, run);
+      // then
+      expect(got).toBeNull();
+      expect(appLogger.info).toHaveBeenCalledExactlyOnceWith('xena', 'vm command cancelled', { action });
+      expect(appLogger.warn).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('xenaRelease', () => {
