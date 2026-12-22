@@ -55,9 +55,12 @@
   white-space: nowrap;
 }
 
-.row:hover,
-.row[aria-checked='true'] {
+.row:hover {
   background: var(--surface-hover);
+}
+
+.row[aria-checked='true'] {
+  background: var(--selected);
 }
 
 .manage {

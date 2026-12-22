@@ -137,6 +137,7 @@ export function FileViewer({
                 aria-selected={path === activeFile}
                 title={path}
                 className={path === preview ? `${styles.label} ${styles.preview}` : styles.label}
+                data-variant="ghost"
                 onClick={() => {
                   onActivate(path);
                 }}
@@ -153,6 +154,7 @@ export function FileViewer({
               <button
                 aria-label={`Close ${NAMED_TABS.includes(path) ? baseName(path) : path}`}
                 className={styles.close}
+                data-variant="ghost"
                 onClick={() => {
                   onCloseFiles([path]);
                 }}

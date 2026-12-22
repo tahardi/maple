@@ -7,7 +7,6 @@ import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { SessionsPage } from './SessionsPage';
-import css from './SessionsPage.module.css?raw';
 
 vi.mock('@renderer/claude/ClaudePane', () => ({
   ClaudePane: ({ tabId, focusRequest }: { tabId: string; focusRequest?: number }) => (
@@ -425,13 +424,17 @@ describe('SessionsPage', () => {
     expect(screen.queryByRole('button', { name: /^(first|second)/ })).not.toBeInTheDocument();
   });
 
-  test('only the Vibemode page colors its start button', () => {
+  test.each([
+    ['beta' as const, 'New vibe'],
+    ['general' as const, 'New session'],
+  ])('%s: %s is the main action and Close is a ghost button', async (kind, start) => {
     // given
-    const yellow = [...css.matchAll(/([^{}]+)\{[^}]*var\(--warning-bg\)[^}]*\}/g)].map((m) => m[1].trim());
+    setup({}, kind);
     // when
-    const unscoped = yellow.filter((selector) => !selector.includes("[data-kind='beta']"));
+    const closes = await screen.findAllByRole('button', { name: /^Close / });
     // then
-    expect(yellow.length).toBeGreaterThan(0);
-    expect(unscoped).toEqual([]);
+    expect(screen.getByRole('button', { name: start })).toHaveAttribute('data-variant', 'primary');
+    expect(closes.length).toBeGreaterThan(0);
+    expect(closes.filter((b) => b.getAttribute('data-variant') !== 'ghost')).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 .dialog {
   background: var(--bg-raised);
   color: var(--text);
-  border: 1px solid var(--divider);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: var(--space-4);
   min-width: 320px;

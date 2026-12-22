@@ -224,6 +224,19 @@ describe('FileViewer', () => {
     expect(screen.queryByRole('heading', { name: 'From the card' })).not.toBeInTheDocument();
   });
 
+  test('file tabs and their close buttons are ghost buttons', async () => {
+    // given
+    renderViewer(changed);
+    await screen.findByTestId('editor');
+    // when
+    const buttons = [
+      screen.getByRole('tab', { name: 'README.md' }),
+      screen.getByRole('button', { name: 'Close src/a.ts' }),
+    ];
+    // then
+    expect(buttons.map((b) => b.getAttribute('data-variant'))).toEqual(['ghost', 'ghost']);
+  });
+
   test('activates and closes file tabs', async () => {
     // given
     const { props } = renderViewer(changed);

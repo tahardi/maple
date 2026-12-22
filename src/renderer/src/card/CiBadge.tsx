@@ -61,6 +61,7 @@ export function CiBadge({ pr, reviewError }: Props) {
     <span ref={root} className={styles.ci}>
       <button
         className={styles.button}
+        data-variant="ghost"
         aria-haspopup="dialog"
         aria-expanded={open}
         title="Show CI checks"

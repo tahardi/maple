@@ -71,7 +71,13 @@ export function CardDetail(props: Props) {
     >
       <div className={styles.top}>
         <h3>{`${card.key} ${card.summary}`}</h3>
-        <button className={styles.close} aria-label="Close details" title="Close details" onClick={onClose}>
+        <button
+          className={styles.close}
+          data-variant="ghost"
+          aria-label="Close details"
+          title="Close details"
+          onClick={onClose}
+        >
           ×
         </button>
       </div>

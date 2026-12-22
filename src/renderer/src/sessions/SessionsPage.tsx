@@ -144,6 +144,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
             <Button
               label="Close"
               ariaLabel={`Close ${name}`}
+              variant="ghost"
               busy={closing === tab.id}
               busyLabel="Closing…"
               onClick={() => {
@@ -162,6 +163,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         <div className={styles.start}>
           <Button
             label={page.start}
+            variant="primary"
             onClick={() => {
               setNaming(true);
             }}

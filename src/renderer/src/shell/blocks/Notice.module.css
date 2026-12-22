@@ -30,6 +30,6 @@
 }
 
 .notice[data-tone='info'] {
-  border-left-color: var(--link);
-  background: color-mix(in srgb, var(--link) 15%, transparent);
+  border-left-color: var(--info);
+  background: color-mix(in srgb, var(--info) 15%, transparent);
 }

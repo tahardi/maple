@@ -4,9 +4,7 @@
   height: 24px;
   margin-left: auto;
   padding: 0;
-  border: none;
   border-radius: var(--radius-sm);
-  background: transparent;
   color: var(--text-muted);
   font-size: var(--font-lg);
   line-height: 1;
@@ -14,14 +12,13 @@
   transition: opacity 120ms ease;
 }
 
+.popOut:hover {
+  color: var(--text-strong);
+}
+
 :hover > .popOut,
 :has(> :focus-visible) > .popOut {
   opacity: 1;
-}
-
-.popOut:hover {
-  background: var(--surface);
-  color: var(--text-strong);
 }
 
 @media (prefers-reduced-motion: reduce) {
