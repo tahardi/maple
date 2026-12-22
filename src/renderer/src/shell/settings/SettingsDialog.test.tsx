@@ -868,6 +868,105 @@ describe('SettingsDialog', () => {
     expect(screen.getByText(/Xena v0.5.64, dotclaude a699dcb, Claude Code 2.1.346/)).toBeInTheDocument();
   });
 
+  test('shows the VM setup read only with when each change applies', async () => {
+    // given
+    setup();
+    window.maple.xena.guardrails = vi.fn(() =>
+      Promise.resolve({
+        vm: { cpus: 8, repos: ['tahardi/maple', 'tahardi/xena'] },
+        hosts: ['github.com'],
+        tokenHosts: [],
+        alwaysHosts: ['motd.ubuntu.com (port 443)'],
+        errors: [],
+      }),
+    );
+    // when
+    await goTo('Xena VM setup');
+    // then
+    const cpus = await screen.findByRole('row', { name: /CPUs/ });
+    expect(cpus).toHaveTextContent('8');
+    expect(cpus).toHaveTextContent('Needs a rebuild');
+    expect(screen.getByRole('row', { name: /Repos cloned/ })).toHaveTextContent('tahardi/maple, tahardi/xena');
+    expect(screen.getByText('motd.ubuntu.com (port 443)')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save and reload' })).not.toBeInTheDocument();
+  });
+
+  test.each([
+    {
+      name: 'how many are still busy',
+      result: { restarted: 3, busy: 1, failed: 0 },
+      text: 'Restarted 3 sessions. 1 session still working or waiting on you; restart again once they finish.',
+      tone: 'info',
+    },
+    {
+      name: 'one session and none busy',
+      result: { restarted: 1, busy: 0, failed: 0 },
+      text: 'Restarted 1 session.',
+      tone: 'info',
+    },
+    {
+      name: 'how many failed',
+      result: { restarted: 0, busy: 2, failed: 1 },
+      text:
+        'Restarted 0 sessions. 2 sessions still working or waiting on you; restart again once they finish. ' +
+        '1 session could not restart; see main.log.',
+      tone: 'warning',
+    },
+  ])('restarts idle sessions and says $name', async ({ result, text, tone }) => {
+    // given
+    setup();
+    window.maple.xena.restartSessions = vi.fn(() => Promise.resolve(result));
+    await goTo('Xena VM');
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Restart idle sessions' }));
+    // then
+    expect(await screen.findByText(text)).toHaveAttribute('data-tone', tone);
+  });
+
+  test('says why restarting sessions failed', async () => {
+    // given
+    setup();
+    window.maple.xena.restartSessions = vi.fn(() => Promise.reject(new Error('no runner')));
+    await goTo('Xena VM');
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Restart idle sessions' }));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('restarting sessions: no runner');
+  });
+
+  test('warns about VM setup files it could not read and marks missing values', async () => {
+    // given
+    setup();
+    window.maple.xena.guardrails = vi.fn(() =>
+      Promise.resolve({
+        vm: { cpus: 8 },
+        hosts: [],
+        tokenHosts: [],
+        alwaysHosts: [],
+        errors: ['reading /var/lib/xena-proxy/overlay.yaml: no such file'],
+      }),
+    );
+    // when
+    await goTo('Xena VM setup');
+    // then
+    expect(await screen.findByText('reading /var/lib/xena-proxy/overlay.yaml: no such file')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Memory/ })).toHaveTextContent('—');
+    expect(screen.getAllByText('None')).toHaveLength(3);
+  });
+
+  test('blocks restarting sessions while a VM command runs', async () => {
+    // given
+    const { run } = setup();
+    run.mockReturnValue(new Promise<never>(() => undefined));
+    await goTo('Xena VM');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    // then
+    expect(screen.getByRole('button', { name: 'Restart idle sessions' })).toBeDisabled();
+    expect(screen.getByText('Wait for the VM command to finish')).toBeInTheDocument();
+  });
+
   test('hides the Xena sections when Xena is not installed', async () => {
     // given
     fakeMaple({

@@ -345,6 +345,47 @@ describe('SessionManager', () => {
     expect(ptys[0].resized).toEqual([]);
   });
 
+  test('restart ends the running session and resumes it with the same id', async () => {
+    // given
+    const { manager, ptys, endTmux } = setup();
+    const tab = manager.startCard('DIG', 'DIG-44');
+    // when
+    await manager.restart(tab.id);
+    // then
+    expect(endTmux).toHaveBeenCalledWith(`maple-${tab.id}`);
+    expect(spawned(ptys[1])).toEqual(wrappedCard(tab.id, [...base, '--resume', tab.sessionId]));
+    expect(manager.get(tab.id)?.sessionId).toBe(tab.sessionId);
+  });
+
+  test('restart starts a session with no saved conversation fresh under the same id', async () => {
+    // given
+    const { manager, ptys, exec } = setup();
+    const tab = await manager.openListed('DIG', 'tab-1', 'general', {
+      sessionId: PLANNER_SESSION,
+      name: 'Session: Slow',
+      resume: false,
+      prompt: null,
+    });
+    exec.mockResolvedValue({ stdout: '', stderr: '', code: 0 });
+    // when
+    await manager.restart(tab.id);
+    // then
+    expect(spawned(ptys[1])).toContain('--session-id');
+    expect(spawned(ptys[1])).not.toContain('--resume');
+    expect(spawned(ptys[1])).toContain(PLANNER_SESSION);
+  });
+
+  test('restart of an unknown tab rejects and ends nothing', async () => {
+    // given
+    const { manager, ptys, endTmux } = setup();
+    // when
+    const restarting = manager.restart('missing');
+    // then
+    await expect(restarting).rejects.toThrow();
+    expect(endTmux).not.toHaveBeenCalled();
+    expect(ptys).toHaveLength(0);
+  });
+
   test('resume respawns the tab with its session id', () => {
     // given
     const { manager, ptys } = setup();

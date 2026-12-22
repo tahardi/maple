@@ -293,6 +293,8 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       check: vi.fn(() => Promise.resolve({ check: null, error: 'checking the Xena VM: not faked' })),
       release: vi.fn(() => Promise.resolve({ installed: '', latest: '', updateAvailable: false, error: 'not faked' })),
       run: vi.fn(() => Promise.resolve({ error: null, output: [] })),
+      guardrails: vi.fn(() => Promise.resolve({ vm: null, hosts: [], tokenHosts: [], alwaysHosts: [], errors: [] })),
+      restartSessions: vi.fn(() => Promise.resolve({ restarted: 0, busy: 0, failed: 0 })),
       ...overrides.xena,
     },
   };
