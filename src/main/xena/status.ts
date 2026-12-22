@@ -39,7 +39,19 @@ function reasonsFor(s: Status): string[] {
   ];
 }
 
-type Parsed = { reasons: string[]; vmVersions?: XenaStatus['vmVersions'] };
+type Parsed = Pick<XenaStatus, 'reasons' | 'vmVersions' | 'vmRecipe'>;
+
+function parsedFrom(s: Status): Parsed {
+  const versions = s.vm_versions;
+  const recipe = s.health.find((h) => h.name === 'vm-recipe');
+  return {
+    reasons: reasonsFor(s),
+    ...(versions != null && {
+      vmVersions: { xena: versions.xena, dotclaude: versions.dotclaude, claudeCode: versions.claude_code },
+    }),
+    ...(recipe !== undefined && { vmRecipe: { ok: recipe.ok, detail: recipe.detail } }),
+  };
+}
 
 function parse(stdout: string): Parsed | null {
   let json: unknown;
@@ -59,14 +71,7 @@ function parse(stdout: string): Parsed | null {
   }
 
   const status = statusSchema.safeParse(json);
-  if (!status.success) {
-    return null;
-  }
-  const v = status.data.vm_versions;
-  const reasons = reasonsFor(status.data);
-  return v == null
-    ? { reasons }
-    : { reasons, vmVersions: { xena: v.xena, dotclaude: v.dotclaude, claudeCode: v.claude_code } };
+  return status.success ? parsedFrom(status.data) : null;
 }
 
 function fallback(code: number, stderr: string): string {
@@ -93,9 +98,8 @@ export async function xenaStatus(
     logger.warn('app', 'failed', { operation: 'xenaStatus', code: result.code, stderr: result.stderr.trim() });
   }
 
-  const { reasons, vmVersions } = parsed ?? { reasons: [fallback(result.code, result.stderr)] };
-  const checked = { red: reasons.length > 0, reasons, checkedAt: now().toISOString() };
-  return vmVersions === undefined ? checked : { ...checked, vmVersions };
+  const read = parsed ?? { reasons: [fallback(result.code, result.stderr)] };
+  return { ...read, red: read.reasons.length > 0, checkedAt: now().toISOString() };
 }
 
 export function watchXenaStatus(

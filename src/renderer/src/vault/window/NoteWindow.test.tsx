@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { useMaple } from '@renderer/store';
 import { NOTE_WINDOW_TAB, NoteWindow } from './NoteWindow';
@@ -115,5 +116,83 @@ describe('NoteWindow', () => {
 
     // then
     expect(write).toHaveBeenCalledWith('personal/Scratch.md', '- milk');
+  });
+
+  test('loads only saved vault notes and falls back to the first when the saved active one is not open', () => {
+    // given
+    fakeNotes();
+    localStorage.setItem(
+      'maple.noteWindow',
+      JSON.stringify({
+        openFiles: ['vault:personal/a.md', 'src/main.ts', 7, 'vault:personal/b.md'],
+        activeFile: 'src/main.ts',
+      }),
+    );
+
+    // when
+    render(<NoteWindow first={null} />);
+
+    // then
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['a.md', 'b.md']);
+    expect(screen.getByRole('tab', { name: 'a.md' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('shows the empty message when the saved tabs cannot be read', () => {
+    // given
+    fakeNotes();
+    localStorage.setItem('maple.noteWindow', '{not json');
+
+    // when
+    render(<NoteWindow first={null} />);
+
+    // then
+    expect(screen.getByText('Open a note here from the Vaults page with its ↗ button.')).toBeInTheDocument();
+  });
+
+  test('selects a popped-in note that is already open without a second tab', () => {
+    // given
+    const { poppedIn } = fakeNotes();
+    render(<NoteWindow first="personal/Scratch.md" />);
+    act(() => {
+      poppedIn.value('personal/Plan.md');
+    });
+
+    // when
+    act(() => {
+      poppedIn.value('personal/Scratch.md');
+    });
+
+    // then
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Scratch.md', 'Plan.md']);
+    expect(screen.getByRole('tab', { name: 'Scratch.md' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('shows the empty message and saves no tabs after the last tab closes', async () => {
+    // given
+    fakeNotes();
+    render(<NoteWindow first="personal/Scratch.md" />);
+
+    // when
+    await userEvent.click(screen.getByRole('button', { name: /^Close / }));
+
+    // then
+    expect(screen.getByText('Open a note here from the Vaults page with its ↗ button.')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('maple.noteWindow') ?? 'null')).toEqual({ openFiles: [], activeFile: null });
+  });
+
+  test('stops saving edits on close once it is gone', () => {
+    // given
+    const { write } = fakeNotes();
+    const shown = render(<NoteWindow first="personal/Scratch.md" />);
+    act(() => {
+      useMaple.getState().setDraft(NOTE_WINDOW_TAB, 'vault:personal/Scratch.md', { text: '- milk', disk: '' });
+    });
+    shown.unmount();
+
+    // when
+    window.dispatchEvent(new Event('beforeunload'));
+
+    // then
+    expect(write).not.toHaveBeenCalled();
   });
 });

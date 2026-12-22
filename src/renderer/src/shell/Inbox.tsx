@@ -68,7 +68,7 @@ export function Inbox() {
                     setClearing(true);
                   }}
                 >
-                  Clear all
+                  Clear all…
                 </button>
               </div>
               {clearing && (
@@ -76,7 +76,6 @@ export function Inbox() {
                   title="Clear all?"
                   body="Every item leaves the inbox until its tab changes again."
                   confirmLabel="Clear all"
-                  danger
                   onConfirm={() => {
                     setClearing(false);
                     markSeen(items.map((i) => i.tabId));

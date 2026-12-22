@@ -1,8 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { card, SPRINT } from '../testing/sprintFixture';
+import { useMaple } from '../store';
+import { fakeMaple } from '../testing/fakeMaple';
 import { Board } from './Board';
-import { useMaple } from '@renderer/store';
 
 const START = {
   me: null,
@@ -18,6 +19,7 @@ describe('Board', () => {
   beforeEach(() => {
     localStorage.clear();
     useMaple.setState(useMaple.getInitialState(), true);
+    fakeMaple();
   });
 
   test.each([
@@ -37,13 +39,20 @@ describe('Board', () => {
     expect(tiles.map((t) => t.dataset.key)).toEqual(keys);
   });
 
-  test('In Progress puts cards whose session needs you first', () => {
+  test.each([
+    {
+      name: 'In Progress puts cards whose session needs you first',
+      column: 'In Progress' as const,
+      want: ['DIG-62', 'DIG-60', 'DIG-61'],
+    },
+    { name: 'In Review keeps sprint order', column: 'In Review' as const, want: ['DIG-60', 'DIG-61', 'DIG-62'] },
+  ])('$name', ({ column, want }) => {
     // given
     const sprint = {
       ...SPRINT,
-      cards: [card('DIG-60', 'In Progress'), card('DIG-61', 'In Progress'), card('DIG-62', 'In Progress')],
+      cards: [card('DIG-60', column), card('DIG-61', column), card('DIG-62', column)],
     };
-    const tabFor = (id: string, cardKey: string) => ({
+    const tab = (id: string, cardKey: string) => ({
       id,
       projectKey: 'DIG',
       kind: 'card' as const,
@@ -61,7 +70,7 @@ describe('Board', () => {
       sync: null,
     });
     useMaple.setState({
-      tabs: [tabFor('t1', 'DIG-60'), tabFor('t2', 'DIG-62')],
+      tabs: [tab('t1', 'DIG-60'), tab('t2', 'DIG-62')],
       statuses: { t1: status('t1', 'working'), t2: status('t2', 'waiting') },
     });
     // when
@@ -69,10 +78,8 @@ describe('Board', () => {
       <Board projectKey="DIG" sprint={sprint} selected={new Set()} onSelect={vi.fn()} onToggle={vi.fn()} {...START} />,
     );
     // then
-    const tiles = within(screen.getByRole('region', { name: 'In Progress' }))
-      .getAllByRole('button')
-      .filter((b) => b.dataset.key !== undefined);
-    expect(tiles.map((t) => t.dataset.key)).toEqual(['DIG-62', 'DIG-60', 'DIG-61']);
+    const tiles = within(screen.getByRole('region', { name: column })).getAllByRole('button');
+    expect(tiles.map((t) => t.dataset.key)).toEqual(want);
   });
 
   test('every column header shows its card count', () => {

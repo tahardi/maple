@@ -11,6 +11,7 @@ export function execInput(cmd: string): ExecInput {
         const code = !error ? 0 : error.code === 'ENOENT' ? 127 : typeof error.code === 'number' ? error.code : 1;
         resolve({ code, stdout, stderr: error?.killed === true ? `timing out after ${String(timeoutMs)}ms` : stderr });
       });
+      child.stdin?.on('error', () => undefined);
       child.stdin?.end(input ?? '');
     });
 }

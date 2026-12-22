@@ -1,19 +1,28 @@
-import type { ReactNode } from 'react';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { refinePrompt } from '@shared/prompts/refinePrompt';
+import { DIRECTION_LIMIT } from '@shared/prompts/directionLimit';
+import { NEW_CARD_LIMITS } from '@shared/jira/newCardLimits';
 import { directionPrompt } from '@shared/prompts/directionPrompt';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { fakeMaple } from '../testing/fakeMaple';
 import { PlannerPane } from './PlannerPane';
 
+type Into = ((text: string) => void) | null;
+
+const pane = vi.hoisted((): { dictateInto: Into } => ({ dictateInto: null }));
+
 vi.mock('../claude/ClaudePane', () => ({
-  ClaudePane: ({ tabId, bar }: { tabId: string; bar?: ReactNode }) => (
-    <div>
-      {bar}
-      <div data-testid="claude-pane">{tabId}</div>
-    </div>
-  ),
+  ClaudePane: ({ tabId, bar, dictateInto }: { tabId: string; bar?: ReactNode; dictateInto: Into }) => {
+    pane.dictateInto = dictateInto;
+    return (
+      <div>
+        {bar}
+        <div data-testid="claude-pane">{tabId}</div>
+      </div>
+    );
+  },
 }));
 
 const PLANNER: TabState = {
@@ -26,20 +35,23 @@ const PLANNER: TabState = {
   worktreePaths: [],
 };
 
+const PLAN_ID = 'ab12cd34';
+
 type Options = {
   selected?: readonly string[];
   adding?: readonly string[];
   toAccept?: readonly string[];
   readyCount?: number;
   refineCount?: number;
-  failure?: string | null;
-  busy?: 'start' | 'accept' | 'acceptAndStart' | 'add' | null;
   direction?: string;
+  planBlocked?: string | null;
   rework?: readonly string[];
   drop?: readonly string[];
   refinedCount?: number;
   testCount?: number;
-  newCard?: Promise<string | null>;
+  newCard?: () => Promise<string | null>;
+  failure?: string | null;
+  busy?: 'start' | 'accept' | 'acceptAndStart' | 'add' | 'addRefined' | null;
 };
 
 function setup(
@@ -49,14 +61,15 @@ function setup(
     toAccept = [],
     readyCount = 0,
     refineCount = 0,
-    failure = null,
-    busy = null,
     direction = 'Vault search next',
+    planBlocked = null,
     rework = [],
     drop = [],
     refinedCount = 0,
     testCount = 0,
-    newCard = Promise.resolve('DIG-77'),
+    newCard = () => Promise.resolve('DIG-77'),
+    failure = null,
+    busy = null,
   }: Options = {},
   planner: Promise<TabState> = Promise.resolve(PLANNER),
 ) {
@@ -76,17 +89,18 @@ function setup(
   const onAccept = vi.fn();
   const onAcceptAndStart = vi.fn();
   const onAdd = vi.fn();
-  const onPlan = vi.fn();
+  const onPlan = vi.fn(() => PLAN_ID);
   const onDelete = vi.fn();
-  const onNewCard = vi.fn(() => newCard);
+  const onNewCard = vi.fn(newCard);
   const onRefine = vi.fn();
   const onAddRefined = vi.fn();
   const onCloseTests = vi.fn();
-  const { unmount } = render(
+  const plannerPane = (saved: string) => (
     <PlannerPane
       projectKey="DIG"
       cards={[]}
-      direction={direction}
+      direction={saved}
+      planBlocked={planBlocked}
       onPlan={onPlan}
       rework={rework}
       drop={drop}
@@ -112,10 +126,14 @@ function setup(
       failure={failure}
       busy={busy}
       width={40}
-    />,
+    />
   );
+  const { unmount, rerender } = render(plannerPane(direction));
   return {
     unmount,
+    saveDirection: (saved: string) => {
+      rerender(plannerPane(saved));
+    },
     unsubscribe,
     openPlanner,
     sendPrompt,
@@ -141,6 +159,30 @@ function setup(
   };
 }
 
+async function openNewCard(summary: string, note = '') {
+  await screen.findByTestId('claude-pane');
+  await userEvent.click(screen.getByRole('button', { name: 'New card' }));
+  if (summary !== '') {
+    await userEvent.keyboard(summary);
+  }
+  if (note !== '') {
+    await userEvent.type(screen.getByRole('textbox', { name: 'Card note' }), note);
+  }
+}
+
+function speak(text: string) {
+  act(() => {
+    pane.dictateInto?.(text);
+  });
+}
+
+async function sendPlan(text: string) {
+  await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+  await userEvent.clear(screen.getByRole('textbox', { name: 'Direction' }));
+  await userEvent.type(screen.getByRole('textbox', { name: 'Direction' }), text);
+  await userEvent.click(screen.getByRole('button', { name: 'Send plan' }));
+}
+
 describe('PlannerPane', () => {
   test('opens the project planner and shows its session', async () => {
     // given
@@ -154,16 +196,20 @@ describe('PlannerPane', () => {
 
   test('Plan opens a focused direction box and Send plan sends it, reports it, and clears the batch', async () => {
     // given
-    const { sendPrompt, onBatch, onPlan } = setup({ selected: ['DIG-44'], direction: '' });
+    const { sendPrompt, onBatch, onPlan } = setup({ selected: ['DIG-44'] });
     await screen.findByTestId('claude-pane');
-    expect(screen.queryByRole('textbox', { name: 'Direction' })).not.toBeInTheDocument();
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
-    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveFocus();
-    await userEvent.keyboard('Vault first');
+    // then
+    const box = screen.getByRole('textbox', { name: 'Direction' });
+    expect(box).toHaveFocus();
+    expect(box).toHaveValue('Vault search next');
+    // when
+    await userEvent.clear(box);
+    await userEvent.type(box, 'Vault first');
     await userEvent.click(screen.getByRole('button', { name: 'Send plan' }));
     // then
-    expect(sendPrompt).toHaveBeenCalledWith('p1', directionPrompt('DIG', 'Vault first', []));
+    expect(sendPrompt).toHaveBeenCalledWith('p1', directionPrompt('DIG', 'Vault first', [], PLAN_ID));
     expect(onPlan).toHaveBeenCalledWith('Vault first');
     expect(onBatch).toHaveBeenCalledWith([]);
     expect(screen.queryByRole('textbox', { name: 'Direction' })).not.toBeInTheDocument();
@@ -171,13 +217,14 @@ describe('PlannerPane', () => {
 
   test('an empty direction box cannot be sent and says why', async () => {
     // given
-    setup({ direction: '  ' });
+    setup({ direction: '' });
     await screen.findByTestId('claude-pane');
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
     // then
     expect(screen.getByRole('button', { name: 'Plan' })).toBeDisabled();
-    expect(screen.getByText('Write or dictate where the project is heading')).toBeVisible();
+    expect(screen.getByText('Write or dictate where the project is heading')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send plan' })).not.toBeInTheDocument();
   });
 
   test.each([
@@ -185,100 +232,75 @@ describe('PlannerPane', () => {
     { name: 'Escape', close: () => userEvent.keyboard('{Escape}') },
   ])('$name closes the direction box and keeps the text', async ({ close }) => {
     // given
-    setup({ direction: 'Vault' });
+    const { sendPrompt } = setup({ direction: '' });
     await screen.findByTestId('claude-pane');
     await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Direction' }), 'Half a thought');
     // when
     await close();
     // then
     expect(screen.queryByRole('textbox', { name: 'Direction' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
-    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('Vault');
-  });
-
-  test('Refine with rework cards refines just those cards with the direction', async () => {
-    // given
-    const { sendPrompt } = setup({ rework: ['DIG-3', 'DIG-5'] });
-    await screen.findByTestId('claude-pane');
-    // when
-    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
-    // then
-    expect(sendPrompt).toHaveBeenCalledWith('p1', refinePrompt('DIG', ['DIG-3', 'DIG-5'], 'Vault search next'));
-  });
-
-  test('New card creates the card, then refines it with the direction', async () => {
-    // given
-    const { onNewCard, sendPrompt } = setup();
-    await screen.findByTestId('claude-pane');
-    // when
-    await userEvent.click(screen.getByRole('button', { name: 'New card' }));
-    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveFocus();
-    await userEvent.keyboard('Search the vault');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Card note' }), 'From Home');
-    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
-    // then
-    expect(onNewCard).toHaveBeenCalledWith({ summary: 'Search the vault', note: 'From Home' });
-    await waitFor(() => {
-      expect(sendPrompt).toHaveBeenCalledWith('p1', refinePrompt('DIG', ['DIG-77'], 'Vault search next'));
-    });
-    expect(screen.queryByRole('textbox', { name: 'Card summary' })).not.toBeInTheDocument();
-  });
-
-  test('a card that fails to create keeps the form open and refines nothing', async () => {
-    // given
-    const { sendPrompt } = setup({ newCard: Promise.resolve(null) });
-    await screen.findByTestId('claude-pane');
-    await userEvent.click(screen.getByRole('button', { name: 'New card' }));
-    await userEvent.keyboard('Search');
-    // when
-    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
-    // then
-    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('Search');
     expect(sendPrompt).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('Half a thought');
   });
 
-  test('Create card needs a summary and says why', async () => {
+  test('Plan is off with the reason while the cards cannot be trusted', async () => {
+    // given
+    setup({ planBlocked: 'Cards are loading' });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    expect(screen.getByRole('button', { name: 'Plan' })).toBeDisabled();
+    expect(screen.getByText('Cards are loading')).toBeInTheDocument();
+  });
+
+  test('the direction box takes at most as much text as the config keeps', async () => {
     // given
     setup();
     await screen.findByTestId('claude-pane');
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'New card' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
     // then
-    expect(screen.getByRole('button', { name: 'Create card' })).toBeDisabled();
-    expect(screen.getByText('Give the card a summary')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveAttribute('maxlength', String(DIRECTION_LIMIT));
   });
 
-  test('Refine reports that a refine started', async () => {
+  test('Plan opens with a direction saved elsewhere, even after an earlier plan', async () => {
     // given
-    const { onRefine } = setup({ refineCount: 1 });
+    const { saveDirection } = setup();
     await screen.findByTestId('claude-pane');
+    await sendPlan('Vault first');
     // when
+    saveDirection('From the config file');
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    // then
+    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('From the config file');
+  });
+
+  test('a direction changed back after a plan does not bring the sent text back', async () => {
+    // given
+    const { saveDirection, sendPrompt } = setup({ rework: ['DIG-3'] });
+    await screen.findByTestId('claude-pane');
+    await sendPlan('Vault first');
+    saveDirection('Vault first');
+    // when
+    saveDirection('Vault search next');
     await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
     // then
-    expect(onRefine).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('Vault search next');
+    expect(sendPrompt).toHaveBeenLastCalledWith('p1', refinePrompt('DIG', ['DIG-3'], 'Vault search next'));
   });
 
-  test.each([
-    { name: 'Add 2 refined to sprint', options: { refinedCount: 2 }, handler: 'onAddRefined' as const },
-    { name: 'Move 3 test cards to Done…', options: { testCount: 3 }, handler: 'onCloseTests' as const },
-  ])('$name calls its handler', async ({ name, options, handler }) => {
+  test('a sent direction that was not saved stays in the box', async () => {
     // given
-    const handlers = setup(options);
+    setup();
     await screen.findByTestId('claude-pane');
+    await sendPlan('Vault first');
     // when
-    await userEvent.click(screen.getByRole('button', { name }));
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
     // then
-    expect(handlers[handler]).toHaveBeenCalledTimes(1);
-  });
-
-  test('dropped cards show a delete button that asks first', async () => {
-    // given
-    const { onDelete } = setup({ drop: ['DIG-7'] });
-    await screen.findByTestId('claude-pane');
-    // when
-    await userEvent.click(screen.getByRole('button', { name: 'Delete 1 dropped…' }));
-    // then
-    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('Vault first');
   });
 
   test('a batch event reaches onBatch', async () => {
@@ -339,8 +361,7 @@ describe('PlannerPane', () => {
     const { onBatch, emit } = setup();
     await screen.findByTestId('claude-pane');
     emit(['DIG-44']);
-    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Send plan' }));
+    await sendPlan('Vault first');
     onBatch.mockClear();
     // when
     emit(['DIG-44']);
@@ -366,7 +387,225 @@ describe('PlannerPane', () => {
     await screen.findByTestId('claude-pane');
     // then
     expect(screen.getByRole('button', { name: 'Refine' })).toBeDisabled();
-    expect(screen.getByText('Nothing to refine')).toBeVisible();
+    expect(screen.getByText('Nothing to refine')).toBeInTheDocument();
+  });
+
+  test('Refine with rework cards refines just those cards with the direction', async () => {
+    // given
+    const { sendPrompt } = setup({ rework: ['DIG-3', 'DIG-5'] });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    // then
+    expect(sendPrompt).toHaveBeenCalledWith('p1', refinePrompt('DIG', ['DIG-3', 'DIG-5'], 'Vault search next'));
+  });
+
+  test('Refine uses the direction just sent, not text left unsent', async () => {
+    // given
+    const { sendPrompt } = setup({ rework: ['DIG-3'] });
+    await screen.findByTestId('claude-pane');
+    await sendPlan('Vault first');
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Direction' }), ' or maybe not');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    // then
+    expect(sendPrompt).toHaveBeenLastCalledWith('p1', refinePrompt('DIG', ['DIG-3'], 'Vault first'));
+  });
+
+  test('New card creates the card, then refines it with the direction', async () => {
+    // given
+    const { onNewCard, sendPrompt } = setup();
+    await openNewCard('Search the vault', 'From Home');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
+    // then
+    expect(onNewCard).toHaveBeenCalledWith({ summary: 'Search the vault', note: 'From Home' });
+    expect(sendPrompt).toHaveBeenCalledWith('p1', refinePrompt('DIG', ['DIG-77'], 'Vault search next'));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    await openNewCard('');
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Card note' })).toHaveValue('');
+  });
+
+  test('New card refines with the direction last sent, not text left unsent', async () => {
+    // given
+    const { sendPrompt } = setup();
+    await screen.findByTestId('claude-pane');
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Direction' }), ' or maybe not');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await openNewCard('Search the vault');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
+    // then
+    expect(sendPrompt).toHaveBeenCalledWith('p1', refinePrompt('DIG', ['DIG-77'], 'Vault search next'));
+  });
+
+  test('a card that fails to create keeps the form open and refines nothing', async () => {
+    // given
+    const { sendPrompt } = setup({ newCard: () => Promise.resolve(null) });
+    await openNewCard('Search the vault', 'From Home');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
+    // then
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('Search the vault');
+    expect(screen.getByRole('textbox', { name: 'Card note' })).toHaveValue('From Home');
+    expect(screen.getByRole('button', { name: 'Create card' })).toBeEnabled();
+    expect(sendPrompt).not.toHaveBeenCalled();
+  });
+
+  test('while the card is created the form cannot change or close', async () => {
+    // given
+    setup({ newCard: () => new Promise(() => undefined) });
+    await openNewCard('Search the vault');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Card summary' }), ' twice{Escape}');
+    // then
+    expect(screen.getByRole('button', { name: 'Creating…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('Search the vault');
+  });
+
+  test.each([
+    { name: 'without a summary', summary: '', planBlocked: null, want: 'Give the card a summary' },
+    {
+      name: 'while the sprint is unknown',
+      summary: 'Vault',
+      planBlocked: 'Cards are loading',
+      want: 'Cards are loading',
+    },
+  ])('Create card is off $name and says why', async ({ summary, planBlocked, want }) => {
+    // given
+    setup({ planBlocked });
+    // when
+    await openNewCard(summary);
+    // then
+    const create = screen.getByRole('button', { name: 'Create card' });
+    expect(create).toBeDisabled();
+    expect(create).toHaveAccessibleDescription(want);
+  });
+
+  test.each([
+    { name: 'Cancel', close: () => userEvent.click(screen.getByRole('button', { name: 'Cancel' })) },
+    { name: 'Escape', close: () => userEvent.keyboard('{Escape}') },
+  ])('$name closes the new card form and keeps the text', async ({ close }) => {
+    // given
+    const { onNewCard } = setup();
+    await openNewCard('Search the vault');
+    // when
+    await close();
+    // then
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(onNewCard).not.toHaveBeenCalled();
+    await openNewCard('');
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('Search the vault');
+  });
+
+  test('Refine reports that a refine started', async () => {
+    // given
+    const { onRefine } = setup({ refineCount: 1 });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    // then
+    expect(onRefine).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    { name: 'Add 2 refined to sprint', handler: 'onAddRefined' as const },
+    { name: 'Move 3 test cards to Done…', handler: 'onCloseTests' as const },
+  ])('$name calls its handler', async ({ name, handler }) => {
+    // given
+    const handlers = setup({ refinedCount: 2, testCount: 3 });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name }));
+    // then
+    expect(handlers[handler]).toHaveBeenCalledTimes(1);
+  });
+
+  test('Add refined to sprint reads Adding… while it runs', async () => {
+    // given
+    setup({ refinedCount: 2, busy: 'addRefined' });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    expect(screen.getByRole('button', { name: 'Adding…' })).toBeDisabled();
+  });
+
+  test('Add refined to sprint says to wait while another action runs', async () => {
+    // given
+    setup({ refinedCount: 2, busy: 'add', adding: ['DIG-50'] });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    const add = screen.getByRole('button', { name: 'Add 2 refined to sprint' });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAccessibleDescription('Wait for the current action');
+  });
+
+  test('with nothing refined and no test cards neither button shows', async () => {
+    // given
+    setup();
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    expect(screen.queryByRole('button', { name: /refined to sprint|to Done/ })).not.toBeInTheDocument();
+  });
+
+  test('dictation fills the open direction box', async () => {
+    // given
+    setup();
+    await screen.findByTestId('claude-pane');
+    expect(pane.dictateInto).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    // when
+    speak('and search');
+    // then
+    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('Vault search next and search');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(pane.dictateInto).toBeNull();
+  });
+
+  test('dictation fills the note of a new card', async () => {
+    // given
+    setup();
+    await openNewCard('Search the vault');
+    // when
+    speak('from Home');
+    speak('with filters');
+    // then
+    expect(screen.getByRole('textbox', { name: 'Card note' })).toHaveValue('from Home with filters');
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('Search the vault');
+  });
+
+  test.each([
+    { box: 'Direction', button: 'Plan', limit: DIRECTION_LIMIT },
+    { box: 'Card note', button: 'New card', limit: NEW_CARD_LIMITS.note },
+  ])('words dictated into $box are cut to its limit', async ({ box, button, limit }) => {
+    // given
+    setup();
+    await screen.findByTestId('claude-pane');
+    await userEvent.click(screen.getByRole('button', { name: button }));
+    // when
+    speak('x'.repeat(limit + 1));
+    // then
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: box }).value).toHaveLength(limit);
+  });
+
+  test('dropped cards show a delete button that asks first', async () => {
+    // given
+    const { onDelete, sendPrompt } = setup({ drop: ['DIG-7'] });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Delete 1 dropped…' }));
+    // then
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(sendPrompt).not.toHaveBeenCalled();
   });
 
   test('Refine is disabled until the planner opens', async () => {
@@ -408,7 +647,18 @@ describe('PlannerPane', () => {
     await screen.findByTestId('claude-pane');
     // then
     expect(screen.getByRole('button', { name: 'Select ready (0)' })).toBeDisabled();
-    expect(screen.getByText('No cards are ready')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Select ready (0)' })).toHaveAccessibleDescription('No cards are ready');
+  });
+
+  test('while an action runs, Select ready and Clear say to wait', async () => {
+    // given
+    setup({ selected: ['DIG-41'], readyCount: 1, busy: 'start' });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    expect(screen.getByRole('button', { name: 'Select ready (1)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
+    expect(screen.getAllByText('Wait for the current action')).toHaveLength(2);
   });
 
   test('a selection shows Start N selected and Clear', async () => {
@@ -435,6 +685,18 @@ describe('PlannerPane', () => {
       .map((b) => b.textContent);
     expect(batch).toEqual(['Select ready (0)', 'Start 1 selected', 'Add 2 to sprint', 'Clear']);
     expect(onAdd).toHaveBeenCalledTimes(1);
+  });
+
+  test('while the planner suggests cards, the one add button adds only its suggestions', async () => {
+    // given
+    const { onAdd, onAccept } = setup({ adding: ['DIG-50', 'DIG-51'], toAccept: ['DIG-60'] });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 to sprint…' }));
+    // then
+    expect(screen.queryByRole('button', { name: 'Add 2 to sprint' })).not.toBeInTheDocument();
+    expect(onAccept).toHaveBeenCalledTimes(1);
+    expect(onAdd).not.toHaveBeenCalled();
   });
 
   test('Add to sprint reads Adding… while it runs', async () => {
@@ -471,36 +733,8 @@ describe('PlannerPane', () => {
     // then
     for (const name of disabled) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
+      expect(screen.getByRole('button', { name })).toHaveAccessibleDescription('Wait for the current action');
     }
-  });
-
-  test('while an action runs, Select ready and Clear say to wait', async () => {
-    // given
-    setup({ selected: ['DIG-41'], readyCount: 1, busy: 'start' });
-    // when
-    await screen.findByTestId('claude-pane');
-    // then
-    expect(screen.getByRole('button', { name: 'Select ready (1)' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
-    expect(screen.getAllByText('Wait for the current action')).toHaveLength(2);
-  });
-
-  test.each([
-    { open: 'Plan', buttons: ['Cancel', 'Send plan'] },
-    { open: 'New card', buttons: ['Cancel', 'Create card'] },
-  ])('the $open form ends with Cancel, then its main button', async ({ open, buttons }) => {
-    // given
-    setup();
-    await screen.findByTestId('claude-pane');
-    // when
-    await userEvent.click(screen.getByRole('button', { name: open }));
-    // then
-    expect(
-      screen
-        .getAllByRole('button')
-        .map((b) => b.textContent)
-        .slice(-2),
-    ).toEqual(buttons);
   });
 
   test('no selection shows neither Start nor Clear', async () => {
@@ -591,7 +825,8 @@ describe('PlannerPane', () => {
     // when
     emit([]);
     // then
-    expect(screen.getByText('Nothing to start right now').closest('[role="group"]')).toBeNull();
+    const nothing = screen.getByText('Nothing to start right now');
+    expect(nothing.closest('[role="group"]')).toBeNull();
   });
 
   test('shows Nothing to start and a failure on the same status line', async () => {
@@ -608,10 +843,9 @@ describe('PlannerPane', () => {
     // given
     setup();
     // when
-    await screen.findByTestId('claude-pane');
+    const pane = await screen.findByTestId('claude-pane');
     // then
-    expect(screen.queryByText('Nothing to start right now')).not.toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Batch' }).nextElementSibling).toBe(pane);
   });
 
   test('Accept N and Accept N and start all show the count and call their handlers', async () => {
@@ -691,15 +925,12 @@ describe('PlannerPane', () => {
     await userEvent.click(button);
     // then
     expect(button).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'New card' })).toBeDisabled();
-    expect(screen.getAllByText('Planner is opening')).toHaveLength(2);
     expect(sendPrompt).not.toHaveBeenCalled();
     await act(async () => {
       open(PLANNER);
       await Promise.resolve();
     });
     expect(screen.getByRole('button', { name: 'Plan' })).toBeEnabled();
-    expect(screen.queryByText('Planner is opening')).not.toBeInTheDocument();
   });
 
   test('Send plan hides Nothing to start until the next answer', async () => {
@@ -709,8 +940,7 @@ describe('PlannerPane', () => {
     emit([]);
     expect(screen.getByText('Nothing to start right now')).toBeInTheDocument();
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Send plan' }));
+    await sendPlan('Vault first');
     // then
     expect(screen.queryByText('Nothing to start right now')).not.toBeInTheDocument();
   });

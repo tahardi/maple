@@ -19,20 +19,28 @@ function setup(openKeys: readonly string[]) {
       });
     });
   };
-  return { hook, onTriage, send };
+  const reset = () => {
+    let plan = '';
+    act(() => {
+      plan = hook.result.current.reset();
+    });
+    return plan;
+  };
+  return { hook, onTriage, send, reset };
 }
 
 describe('useTriage', () => {
   test('collects marks for the project once each, latest kind wins', () => {
     // given
-    const { hook, onTriage, send } = setup(['DIG-1', 'DIG-2', 'DIG-3']);
+    const { hook, onTriage, send, reset } = setup(['DIG-1', 'DIG-2', 'DIG-3']);
+    const plan = reset();
     // when
     send(
-      { kind: 'rework', key: 'DIG-1' },
-      { kind: 'drop', key: 'DIG-2' },
-      { kind: 'drop', key: 'DIG-2' },
-      { kind: 'drop', key: 'DIG-3' },
-      { kind: 'rework', key: 'DIG-3' },
+      { kind: 'rework', key: 'DIG-1', plan },
+      { kind: 'drop', key: 'DIG-2', plan },
+      { kind: 'drop', key: 'DIG-2', plan },
+      { kind: 'drop', key: 'DIG-3', plan },
+      { kind: 'rework', key: 'DIG-3', plan },
     );
     // then
     expect(onTriage).toHaveBeenCalledWith('DIG', expect.any(Function));
@@ -42,22 +50,47 @@ describe('useTriage', () => {
 
   test('ignores keys that are not open cards', () => {
     // given
-    const { hook, send } = setup(['DIG-1']);
+    const { hook, send, reset } = setup(['DIG-1']);
+    const plan = reset();
     // when
-    send({ kind: 'drop', key: 'DIG-1' }, { kind: 'drop', key: 'OTHER-9' });
+    send({ kind: 'drop', key: 'DIG-1', plan }, { kind: 'drop', key: 'OTHER-9', plan });
     // then
     expect(hook.result.current.drop).toEqual(['DIG-1']);
   });
 
   test('reset clears every mark', () => {
     // given
-    const { hook, send } = setup(['DIG-1']);
-    send({ kind: 'drop', key: 'DIG-1' });
+    const { hook, send, reset } = setup(['DIG-1']);
+    send({ kind: 'drop', key: 'DIG-1', plan: reset() });
+    expect(hook.result.current.drop).toEqual(['DIG-1']);
     // when
-    act(() => {
-      hook.result.current.reset();
-    });
+    reset();
     // then
     expect(hook.result.current.drop).toEqual([]);
   });
+
+  test('a redrawn answer to an earlier plan marks nothing and leaves the new marks alone', () => {
+    // given
+    const { hook, send, reset } = setup(['DIG-1', 'DIG-2']);
+    const old = reset();
+    const plan = reset();
+    send({ kind: 'rework', key: 'DIG-2', plan });
+    // when
+    send({ kind: 'drop', key: 'DIG-1', plan: old }, { kind: 'drop', key: 'DIG-2', plan: old });
+    // then
+    expect(hook.result.current.drop).toEqual([]);
+    expect(hook.result.current.rework).toEqual(['DIG-2']);
+  });
+
+  test.each([{ plan: undefined }, { plan: 'ab12cd34' }])(
+    'before any plan, a mark with plan $plan is ignored',
+    (mark) => {
+      // given
+      const { hook, send } = setup(['DIG-1']);
+      // when
+      send({ kind: 'drop', key: 'DIG-1', ...mark });
+      // then
+      expect(hook.result.current.drop).toEqual([]);
+    },
+  );
 });

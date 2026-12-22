@@ -44,9 +44,9 @@ describe('ReportDialog', () => {
       await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), title);
     }
     // then
-    const submit = screen.getByRole('button', { name: 'Submit' });
-    expect(submit).toBeDisabled();
-    expect(submit).toHaveAccessibleDescription('Give it a title');
+    const button = screen.getByRole('button', { name: 'Submit' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('Give it a title');
     expect(screen.getByText('Give it a title')).toBeVisible();
   });
 
@@ -132,6 +132,20 @@ describe('ReportDialog', () => {
     const button = screen.getByRole('button', { name: 'Submitting…' });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('aria-busy', 'true');
+  });
+
+  test('cannot be cancelled while filing', async () => {
+    // given
+    fakeMaple({ jira: { report: vi.fn(() => new Promise<never>(() => undefined)) } });
+    const { onClose } = renderDialog();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Crash');
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    // then
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('Wait for the report to be filed')).toBeInTheDocument();
   });
 
   test('a failed filing brings Submit back', async () => {

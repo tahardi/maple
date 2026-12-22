@@ -167,17 +167,28 @@ describe('Inbox', () => {
     expect(button).toHaveTextContent('Inbox 2');
   });
 
+  test('Clear all… asks with a confirm that is not danger', async () => {
+    // given
+    render(<Inbox />);
+    const button = screen.getByRole('button', { name: /^Inbox/ });
+    await userEvent.click(button);
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear all…' }));
+    // then
+    const dialog = screen.getByRole('dialog', { name: 'Clear all?' });
+    expect(dialog).toHaveTextContent('Every item leaves the inbox until its tab changes again.');
+    expect(within(dialog).getByRole('button', { name: 'Clear all' })).toHaveAttribute('data-variant', 'primary');
+    expect(button).toHaveTextContent('Inbox 2');
+  });
+
   test('Clear all asks first, then empties the list and keeps the panel open', async () => {
     // given
     render(<Inbox />);
     const button = screen.getByRole('button', { name: /^Inbox/ });
     await userEvent.click(button);
-    await userEvent.click(await screen.findByRole('button', { name: 'Clear all' }));
-    const dialog = screen.getByRole('dialog', { name: 'Clear all?' });
-    const confirm = within(dialog).getByRole('button', { name: 'Clear all' });
-    expect(confirm).toHaveAttribute('data-variant', 'danger');
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear all…' }));
     // when
-    await userEvent.click(confirm);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear all' }));
     // then
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(button).toHaveTextContent('Inbox 0');
@@ -189,7 +200,7 @@ describe('Inbox', () => {
     render(<Inbox />);
     const button = screen.getByRole('button', { name: /^Inbox/ });
     await userEvent.click(button);
-    await userEvent.click(await screen.findByRole('button', { name: 'Clear all' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear all…' }));
     // when
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     // then
@@ -205,7 +216,7 @@ describe('Inbox', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Inbox/ }));
     // then
     expect(await screen.findByText('Nothing needs you')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Clear all/ })).not.toBeInTheDocument();
   });
 
   test('a cleared tab returns after it works and stops again', async () => {
@@ -213,7 +224,7 @@ describe('Inbox', () => {
     render(<Inbox />);
     const button = screen.getByRole('button', { name: /^Inbox/ });
     await userEvent.click(button);
-    await userEvent.click(await screen.findByRole('button', { name: 'Clear all' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear all…' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear all' }));
     // when
     act(() => {

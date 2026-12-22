@@ -34,8 +34,8 @@ const BETA: ChannelInfo = {
   sha: 'abc1234',
   built: '2026-12-19T10:00:00.000Z',
   switchable: true,
-  reason: null,
   host: true,
+  reason: null,
 };
 
 const keptTab = (id: string, reason: string): KeptTab => ({ tab: tab(id, 'DIG'), reason });
@@ -242,6 +242,17 @@ describe('useMaple', () => {
       { from: 'a.md', to: 'b.md' },
       { from: 'Projects', to: 'Work' },
     ]);
+  });
+
+  test('requestMergeMain counts each request', () => {
+    // given
+    const before = useMaple.getState().mergeMainRequests;
+    // when
+    useMaple.getState().requestMergeMain();
+    useMaple.getState().requestMergeMain();
+    // then
+    expect(before).toBe(0);
+    expect(useMaple.getState().mergeMainRequests).toBe(2);
   });
 
   test('tabs:changed replaces the tabs and returns to Home when the active tab closes', async () => {

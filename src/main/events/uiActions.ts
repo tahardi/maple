@@ -17,6 +17,7 @@ const RECORDED_CHANNELS: ReadonlySet<string> = new Set([
   'tabs:selectWorktree',
   'tabs:setActive',
   'session:sendPrompt',
+  'dictation:prompt',
   'jira:moveToSprint',
   'jira:deleteCards',
   'jira:closeCards',
@@ -69,15 +70,15 @@ export function uiActionRecorder(
   const entries = (channel: string, args: readonly unknown[]): Entry[] => {
     const first = asString(args[0]);
     const plain: UiActionData = { channel, action: null, length: null };
-    if (channel === 'session:sendPrompt') {
+    if (channel === 'session:sendPrompt' || channel === 'dictation:prompt') {
       const tab = lookup(first);
       const text = asString(args[1]) ?? '';
       const action = matchedAction(deps.actions(), text, tab?.cardKey ?? null);
       return [[tabRefs(first, tab), { channel, action, length: text.length }]];
     }
     if (channel === 'jira:moveToSprint' || channel === 'jira:deleteCards' || channel === 'jira:closeCards') {
-      const keyArg: unknown = channel === 'jira:moveToSprint' ? args[1] : args[0];
-      const keys: readonly unknown[] = Array.isArray(keyArg) ? keyArg : [];
+      const arg = channel === 'jira:moveToSprint' ? args[1] : args[0];
+      const keys: readonly unknown[] = Array.isArray(arg) ? arg : [];
       return keys.flatMap((k) => asString(k) ?? []).map((key) => [cardRefs(key), plain]);
     }
     if (channel === 'tabs:startCard' || channel === 'tabs:openCard' || channel === 'tabs:reviewCard') {

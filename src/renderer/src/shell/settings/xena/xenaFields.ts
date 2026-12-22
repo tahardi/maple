@@ -1,11 +1,30 @@
 import type { FieldSpec } from '../fields/fieldSpec';
 
 export const AUDIT_FIELDS: readonly FieldSpec[] = [
-  { key: 'vault', label: 'Notes vault to check', kind: 'folder', placeholder: '~/Documents/obsidian-vault' },
-  { key: 'claude_code_version', label: 'Claude Code version to expect', kind: 'text', placeholder: '2.1.319' },
-  { key: 'min_ubuntu_version', label: 'Oldest Ubuntu version allowed', kind: 'text', placeholder: '26.04' },
+  {
+    key: 'vault',
+    required: true,
+    label: 'Notes vault to check',
+    kind: 'folder',
+    placeholder: '~/Documents/obsidian-vault',
+  },
+  {
+    key: 'claude_code_version',
+    required: true,
+    label: 'Claude Code version to expect',
+    kind: 'text',
+    placeholder: '2.1.319',
+  },
+  {
+    key: 'min_ubuntu_version',
+    required: true,
+    label: 'Oldest Ubuntu version allowed',
+    kind: 'text',
+    placeholder: '26.04',
+  },
   {
     key: 'gh_scopes',
+    required: true,
     label: 'GitHub CLI scopes allowed, comma separated',
     kind: 'list',
     placeholder: 'repo, read:org',
@@ -20,7 +39,7 @@ export const AUDIT_FIELDS: readonly FieldSpec[] = [
 ];
 
 export const BACKUP_FIELDS: readonly FieldSpec[] = [
-  { key: 'mount', label: 'Backup drive folder', kind: 'folder', placeholder: '/media/backup' },
+  { key: 'mount', required: true, label: 'Backup drive folder', kind: 'folder', placeholder: '/media/backup' },
 ];
 
 export const REMINDER_FIELDS: readonly FieldSpec[] = [
@@ -37,21 +56,28 @@ export const REMINDER_FIELDS: readonly FieldSpec[] = [
 ];
 
 export const KEY_FIELDS: readonly FieldSpec[] = [
-  { key: 'name', label: 'Name', kind: 'text', placeholder: 'github-app-key' },
-  { key: 'service', label: 'Service', kind: 'text', placeholder: 'github' },
+  { key: 'name', required: true, label: 'Name', kind: 'text', placeholder: 'github-app-key' },
+  { key: 'service', required: true, label: 'Service', kind: 'text', placeholder: 'github' },
   { key: 'owner', label: 'Owner', kind: 'text', placeholder: 'taylor' },
   { key: 'scope', label: 'What it can do', kind: 'text' },
-  { key: 'stored', label: 'Where it is kept', kind: 'text', placeholder: 'secrets:github-app-key' },
-  { key: 'rotated', label: 'Last rotated', kind: 'text', placeholder: '2026-11-04T00:00:00Z' },
-  { key: 'rotation_days', label: 'Rotate every this many days (0 for never)', kind: 'number', placeholder: '365' },
+  { key: 'stored', required: true, label: 'Where it is kept', kind: 'text', placeholder: 'secrets:github-app-key' },
+  {
+    key: 'rotated',
+    required: true,
+    label: 'Last rotated',
+    kind: 'text',
+    placeholder: '2026-11-04T00:00:00Z',
+    hint: 'A date and time, not just a date',
+  },
+  { key: 'rotation_days', label: 'Rotate every this many days (0 for never)', kind: 'number', placeholder: '90' },
   { key: 'can_spend', label: 'Can spend money', kind: 'boolean' },
   { key: 'spend_cap', label: 'Spending cap', kind: 'text' },
-  { key: 'rotate', label: 'How to rotate it', kind: 'text', multiline: true },
+  { key: 'rotate', required: true, label: 'How to rotate it', kind: 'text', multiline: true },
 ];
 
 export const GITHUB_FIELDS: readonly FieldSpec[] = [
-  { key: 'app_id', label: 'App ID', kind: 'number' },
-  { key: 'installation_id', label: 'Installation ID', kind: 'number' },
+  { key: 'app_id', required: true, label: 'App ID', kind: 'number' },
+  { key: 'installation_id', required: true, label: 'Installation ID', kind: 'number' },
   { key: 'repos', label: 'Repos the VM token covers, comma separated', kind: 'list', placeholder: 'maple, xena' },
 ];
 

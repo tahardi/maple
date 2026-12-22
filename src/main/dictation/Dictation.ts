@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MenuItemConstructorOptions } from 'electron';
-import type { Logger } from '@main/app/log/log';
+import { logFailure, type Logger } from '@main/app/log/log';
 import type { SessionManager } from '@main/sessions/SessionManager';
 import type { TranscriberConfig } from '@shared/types/config/transcriberConfig';
 import type { DictationChoice } from '@shared/types/dictation/dictationChoice';
@@ -13,7 +13,8 @@ export type DictationDeps = {
   transcribers: () => TranscriberConfig[];
   choice: () => DictationChoice;
   saveChoice: (choice: DictationChoice) => Promise<void>;
-  sessions: Pick<SessionManager, 'sendPrompt' | 'write'>;
+  sessions: Pick<SessionManager, 'isAlive' | 'sendPrompt' | 'write'>;
+  recordPrompt: (tabId: string, text: string) => void;
   transcribe: (transcriber: TranscriberConfig, audioPath: string) => Promise<string>;
   log: Logger;
 };
@@ -24,11 +25,10 @@ export class Dictation {
   constructor(private readonly deps: DictationDeps) {}
 
   settings(): DictationSettings {
-    const { autoSend } = this.deps.choice();
     return {
       transcribers: this.deps.transcribers().map((t) => t.name),
       transcriber: this.selected()?.name ?? null,
-      autoSend,
+      autoSend: this.deps.choice().autoSend,
     };
   }
 
@@ -44,38 +44,38 @@ export class Dictation {
     await this.save({ ...this.deps.choice(), autoSend: on });
   }
 
-  async dictate(tabId: string, audio: Uint8Array): Promise<string> {
-    const text = await this.transcribe(audio, tabId);
-    if (text === '') {
-      return text;
-    }
-    if (this.deps.choice().autoSend) {
-      this.deps.sessions.sendPrompt(tabId, text);
-    } else {
-      this.deps.sessions.write(tabId, text);
-    }
-    return text;
-  }
-
   async transcribe(audio: Uint8Array, tabId: string | null = null): Promise<string> {
     const transcriber = this.selected();
     if (transcriber === null) {
       throw new Error('transcribing: no transcribers are set up in config');
     }
-    const dir = await mkdtemp(join(tmpdir(), 'maple-dictation-'));
-    let text: string;
-    try {
-      const path = join(dir, 'audio.webm');
-      await writeFile(path, audio, { mode: 0o600 });
-      text = dictationText(await this.deps.transcribe(transcriber, path));
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+    const fields = { operation: 'dictate', tabId, transcriber: transcriber.name };
+    const text = await logFailure(this.deps.log, 'session', fields, () => this.hear(transcriber, audio));
     this.deps.log.info('session', 'dictation transcribed', {
       tabId,
       transcriber: transcriber.name,
       length: text.length,
     });
+    return text;
+  }
+
+  async dictate(tabId: string, audio: Uint8Array): Promise<string> {
+    const text = await this.transcribe(audio, tabId);
+    if (text === '') {
+      return text;
+    }
+    const fields = { operation: 'dictate', tabId, transcriber: this.selected()?.name };
+    logFailure(this.deps.log, 'session', fields, () => {
+      if (!this.deps.sessions.isAlive(tabId)) {
+        throw new Error('sending dictation: the session has ended');
+      }
+    });
+    if (this.deps.choice().autoSend) {
+      this.deps.sessions.sendPrompt(tabId, text);
+    } else {
+      this.deps.sessions.write(tabId, text);
+    }
+    this.deps.recordPrompt(tabId, text);
     return text;
   }
 
@@ -88,7 +88,7 @@ export class Dictation {
             label: name,
             type: 'radio',
             checked: name === transcriber,
-            click: () => void this.select(name),
+            click: () => void this.select(name).catch(() => undefined),
           }));
     return [
       { label: 'Start or stop dictation (double-tap Ctrl)', click: toggle },
@@ -97,11 +97,22 @@ export class Dictation {
         label: 'Send automatically',
         type: 'checkbox',
         checked: autoSend,
-        click: (item) => void this.setAutoSend(item.checked),
+        click: (item) => void this.setAutoSend(item.checked).catch(() => undefined),
       },
       { type: 'separator' },
       ...choices,
     ];
+  }
+
+  private async hear(transcriber: TranscriberConfig, audio: Uint8Array): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), 'maple-dictation-'));
+    try {
+      const path = join(dir, 'audio.webm');
+      await writeFile(path, audio, { mode: 0o600 });
+      return dictationText(await this.deps.transcribe(transcriber, path));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   }
 
   private selected(): TranscriberConfig | null {
@@ -111,9 +122,14 @@ export class Dictation {
   }
 
   private async save(choice: DictationChoice): Promise<void> {
-    await this.deps.saveChoice(choice);
-    for (const cb of this.listeners) {
-      cb();
+    try {
+      await logFailure(this.deps.log, 'session', { operation: 'saveDictationChoice' }, () =>
+        this.deps.saveChoice(choice),
+      );
+    } finally {
+      for (const cb of this.listeners) {
+        cb();
+      }
     }
   }
 }

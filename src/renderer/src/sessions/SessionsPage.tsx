@@ -1,4 +1,5 @@
 import { errorText } from '@shared/errors/errorText';
+import { MERGE_MAIN } from '@shared/sessionList/mergeMain';
 import { DOT_LABELS } from '@shared/status/dots';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import type { ListedSession } from '@shared/types/sessionList/listedSession';
@@ -6,6 +7,7 @@ import type { SessionList } from '@shared/types/sessionList/sessionList';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { useEffect, useState } from 'react';
+import { useStoredFlag } from '@renderer/shell/stored/useStoredFlag';
 import { ClaudePane } from '@renderer/claude/ClaudePane';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
@@ -15,7 +17,6 @@ import { useMaple } from '@renderer/store';
 import { LIST_PAGES } from './listPages';
 import { SessionNameForm } from './SessionNameForm';
 import styles from './SessionsPage.module.css';
-import { useStoredFlag } from '@renderer/shell/stored/useStoredFlag';
 
 type Props = { kind: ListKind; active: TabState | null; tabs: readonly TabState[] };
 
@@ -26,7 +27,6 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const activate = useMaple((s) => s.activate);
   const closeTab = useMaple((s) => s.closeTab);
   const [list, setList] = useState<SessionList>({ current: null, sessions: [] });
-  const [loaded, setLoaded] = useState(false);
   const [naming, setNaming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
@@ -34,11 +34,9 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const [asking, setAsking] = useState<{ tabId: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [focus, setFocus] = useState<{ tabId: string | null; n: number }>({ tabId: null, n: 0 });
-  const focusOn = (tabId: string) => {
-    setFocus((f) => ({ tabId, n: f.n + 1 }));
-  };
   const [showMerges, setShowMerges] = useStoredFlag('maple.showMerges', false);
+  const [loaded, setLoaded] = useState(false);
+  const [focus, setFocus] = useState<{ tabId: string | null; n: number }>({ tabId: null, n: 0 });
   const openTabs = tabs.map((t) => `${t.id}:${t.sessionId}`).join(',');
 
   useEffect(() => {
@@ -52,8 +50,8 @@ export function SessionsPage({ kind, active, tabs }: Props) {
       },
       (err: unknown) => {
         if (live) {
-          setLoaded(true);
           setError(errorText(err));
+          setLoaded(true);
         }
       },
     );
@@ -61,6 +59,10 @@ export function SessionsPage({ kind, active, tabs }: Props) {
       live = false;
     };
   }, [kind, openTabs]);
+
+  const focusOn = (tabId: string) => {
+    setFocus((f) => ({ tabId, n: f.n + 1 }));
+  };
 
   const run = (work: Promise<TabState>, sessionId: string | null) => {
     setBusy(true);
@@ -110,16 +112,17 @@ export function SessionsPage({ kind, active, tabs }: Props) {
     const tab = tabOf(session);
     return tab === undefined || !Object.hasOwn(statuses, tab.id) ? null : statuses[tab.id].dot;
   };
-  const nameOf = (session: ListedSession) =>
+  const nameOf = (session: ListedSession): string =>
     page.prefix !== null && session.name.startsWith(`${page.prefix} `)
       ? session.name.slice(page.prefix.length + 1)
       : session.name;
-  const search = query.trim().toLowerCase();
-  const found = list.sessions.filter((s) => nameOf(s).toLowerCase().includes(search));
+  const needle = query.trim().toLowerCase();
+  const found = list.sessions.filter((s) => nameOf(s).toLowerCase().includes(needle));
   const open = found.filter((s) => tabOf(s) !== undefined);
   const allClosed = found.filter((s) => tabOf(s) === undefined);
-  const merges = allClosed.filter((s) => nameOf(s).startsWith('Merge main'));
-  const closed = search !== '' || showMerges ? allClosed : allClosed.filter((s) => !merges.includes(s));
+  const isMerge = (s: ListedSession) => nameOf(s).startsWith(MERGE_MAIN);
+  const merges = needle === '' ? allClosed.filter(isMerge).length : 0;
+  const closed = merges > 0 && !showMerges ? allClosed.filter((s) => !isMerge(s)) : allClosed;
   const row = (session: ListedSession) => {
     const tab = tabOf(session);
     const name = nameOf(session);
@@ -145,9 +148,9 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         {tab !== undefined && (
           <span className={styles.close}>
             <Button
-              label="Close"
-              variant="ghost"
+              label="Close…"
               ariaLabel={`Close ${name}`}
+              variant="ghost"
               busy={closing === tab.id}
               busyLabel="Closing…"
               onClick={() => {
@@ -176,7 +179,6 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         {page.about !== null && <p className={styles.note}>{page.about}</p>}
         {naming && (
           <SessionNameForm
-            prefix={page.prefix}
             busy={busy}
             onStart={(text) => {
               if (projectKey !== null) {
@@ -208,11 +210,15 @@ export function SessionsPage({ kind, active, tabs }: Props) {
             setQuery(e.target.value);
           }}
         />
-        {!loaded && <p className={styles.note}>Loading sessions…</p>}
+        {!loaded && (
+          <p role="status" className={styles.note}>
+            Loading sessions…
+          </p>
+        )}
         {open.length > 0 && <h3 className={styles.heading}>{page.running}</h3>}
         {open.map(row)}
         {allClosed.length > 0 && <h3 className={styles.heading}>{page.closed}</h3>}
-        {merges.length > 0 && search === '' && (
+        {merges > 0 && (
           <label className={styles.toggle}>
             <input
               type="checkbox"
@@ -221,7 +227,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
                 setShowMerges(e.target.checked);
               }}
             />
-            Show merge main vibes ({merges.length})
+            Show merge main vibes ({merges})
           </label>
         )}
         {closed.map(row)}
@@ -245,22 +251,22 @@ export function SessionsPage({ kind, active, tabs }: Props) {
             </p>
           </div>
         )}
-        {asking !== null && (
-          <ConfirmDialog
-            title={`Close ${asking.name}?`}
-            body="The session ends. You can resume it later from the closed list."
-            confirmLabel="Close session"
-            danger
-            onConfirm={() => {
-              close(asking.tabId);
-              setAsking(null);
-            }}
-            onCancel={() => {
-              setAsking(null);
-            }}
-          />
-        )}
       </nav>
+      {asking !== null && (
+        <ConfirmDialog
+          title={`Close ${asking.name}?`}
+          body="The session ends. You can resume it later from the closed list."
+          confirmLabel="Close session"
+          danger
+          onConfirm={() => {
+            setAsking(null);
+            close(asking.tabId);
+          }}
+          onCancel={() => {
+            setAsking(null);
+          }}
+        />
+      )}
       <div className={styles.claude}>
         {active === null && <p className={styles.empty}>{page.empty}</p>}
         {tabs.map((tab) => (

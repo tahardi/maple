@@ -4,6 +4,8 @@ import { reloadOnCrash } from '../reloadOnCrash';
 import { lockDown, webPreferences } from '../security';
 import { onScreen } from './onScreen';
 import type { WindowBounds } from './savedNoteWindow';
+import type { ZoomChange } from '../zoom/zoom';
+import { zoomKey } from '../zoom/zoomKey';
 
 export const SAVE_BOUNDS_MS = 500;
 
@@ -25,6 +27,7 @@ type Page = {
   quitting: () => boolean;
   save: (bounds: WindowBounds | null) => void;
   addNote: (win: BrowserWindow, path: string) => void;
+  zoom: (change: ZoomChange) => void;
 };
 
 export function noteWindow(page: Page): NoteWindow {
@@ -70,6 +73,13 @@ export function noteWindow(page: Page): NoteWindow {
     });
     made.webContents.on('did-finish-load', () => {
       made.webContents.setZoomLevel(page.zoomLevel());
+    });
+    made.webContents.on('before-input-event', (event, input) => {
+      const change = zoomKey(input);
+      if (change) {
+        event.preventDefault();
+        page.zoom(change);
+      }
     });
     made.on('move', persistSoon);
     made.on('resize', persistSoon);

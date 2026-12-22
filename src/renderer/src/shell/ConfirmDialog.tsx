@@ -24,12 +24,16 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   return (
-    <Dialog title={title} onClose={onCancel}>
+    <Dialog title={title} onClose={onCancel} busy={busy}>
       <p className={styles.body}>{body}</p>
       <div className={styles.buttons}>
-        <button type="button" onClick={onCancel} data-autofocus>
-          Cancel
-        </button>
+        {busy === true ? (
+          <Button label="Cancel" disabled reason="Wait for this to finish" />
+        ) : (
+          <button type="button" onClick={onCancel} data-autofocus>
+            Cancel
+          </button>
+        )}
         <Button
           label={confirmLabel}
           variant={danger === true ? 'danger' : 'primary'}

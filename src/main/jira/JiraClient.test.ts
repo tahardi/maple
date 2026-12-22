@@ -35,6 +35,19 @@ function moveFetch(status: (path: string) => number): typeof fetch {
   });
 }
 
+function transitionsFetch(
+  transitions: { id: string; to: { name: string } }[],
+  status: (path: string) => number = () => 204,
+): typeof fetch {
+  return vi.fn<typeof fetch>((input, init) =>
+    Promise.resolve(
+      init?.method === 'POST'
+        ? new Response(null, { status: status(urlOf(input)) })
+        : new Response(JSON.stringify({ transitions })),
+    ),
+  );
+}
+
 const activeRoutes = {
   '/rest/agile/1.0/board/7/sprint': fixture('board-sprint-active.json'),
   '/rest/api/3/search/jql': fixture('sprint-issues.json'),
@@ -383,6 +396,92 @@ describe('JiraClient', () => {
     expect(headers.get('Authorization')).toBe(`Basic ${Buffer.from('me@example.com:secret').toString('base64')}`);
   });
 
+  test('deleteCards deletes each card in turn', async () => {
+    // given
+    const fetchFn = moveFetch(() => 204);
+    const client = new JiraClient(creds, fetchFn);
+    // when
+    await client.deleteCards(['HALO-20', 'HALO-21']);
+    // then
+    const calls = vi.mocked(fetchFn).mock.calls.map(([url, init]) => ({ url: urlOf(url), method: init?.method }));
+    expect(calls).toEqual([
+      { url: `${creds.site}/rest/api/3/issue/HALO-20`, method: 'DELETE' },
+      { url: `${creds.site}/rest/api/3/issue/HALO-21`, method: 'DELETE' },
+    ]);
+  });
+
+  test('deleteCards stops at the first failure and names the card', async () => {
+    // given
+    const fetchFn = moveFetch((path) => (path.endsWith('HALO-20') ? 403 : 204));
+    const client = new JiraClient(creds, fetchFn);
+    // when
+    const result = client.deleteCards(['HALO-20', 'HALO-21']);
+    // then
+    await expect(result).rejects.toThrow('deleting HALO-20: Jira returned 403');
+    expect(vi.mocked(fetchFn).mock.calls).toHaveLength(1);
+  });
+
+  test('deleteCards logs each card it deleted before a failure', async () => {
+    // given
+    const fetchFn = moveFetch((path) => (path.endsWith('HALO-21') ? 403 : 204));
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const client = new JiraClient(creds, fetchFn, logger);
+    // when
+    const result = client.deleteCards(['HALO-20', 'HALO-21']);
+    // then
+    await expect(result).rejects.toThrow('deleting HALO-21: Jira returned 403');
+    expect(logger.info.mock.calls).toEqual([['jira', 'deleted', { key: 'HALO-20' }]]);
+  });
+
+  test('moveToDone takes each card through its Done transition', async () => {
+    // given
+    const fetchFn = transitionsFetch([
+      { id: '11', to: { name: 'In Progress' } },
+      { id: '41', to: { name: 'Done' } },
+    ]);
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const client = new JiraClient(creds, fetchFn, logger);
+    // when
+    await client.moveToDone(['HALO-20', 'HALO-21']);
+    // then
+    const posts = vi
+      .mocked(fetchFn)
+      .mock.calls.filter(([, init]) => init?.method === 'POST')
+      .map(([url, init]) => ({ url: urlOf(url), body: init?.body }));
+    expect(posts).toEqual([
+      { url: `${creds.site}/rest/api/3/issue/HALO-20/transitions`, body: '{"transition":{"id":"41"}}' },
+      { url: `${creds.site}/rest/api/3/issue/HALO-21/transitions`, body: '{"transition":{"id":"41"}}' },
+    ]);
+    expect(logger.info.mock.calls).toEqual([
+      ['jira', 'moved to Done', { key: 'HALO-20' }],
+      ['jira', 'moved to Done', { key: 'HALO-21' }],
+    ]);
+  });
+
+  test('moveToDone stops at the first failure, names the card, and logs the ones already moved', async () => {
+    // given
+    const fetchFn = transitionsFetch([{ id: '41', to: { name: 'Done' } }], (path) =>
+      path.includes('HALO-21') ? 400 : 204,
+    );
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const client = new JiraClient(creds, fetchFn, logger);
+    // when
+    const result = client.moveToDone(['HALO-20', 'HALO-21', 'HALO-22']);
+    // then
+    await expect(result).rejects.toThrow('moving HALO-21 to Done: Jira returned 400');
+    expect(logger.info.mock.calls).toEqual([['jira', 'moved to Done', { key: 'HALO-20' }]]);
+    expect(vi.mocked(fetchFn).mock.calls.some(([url]) => urlOf(url).includes('HALO-22'))).toBe(false);
+  });
+
+  test('moveToDone says so when a card has no way to Done', async () => {
+    // given
+    const client = new JiraClient(creds, transitionsFetch([{ id: '11', to: { name: 'In Progress' } }]));
+    // when
+    const result = client.moveToDone(['HALO-20']);
+    // then
+    await expect(result).rejects.toThrow('moving HALO-20 to Done: no transition to Done');
+  });
+
   test('moveToSprint assigns each card to the creds user after moving it', async () => {
     // given
     const fetchFn = moveFetch(() => 204);
@@ -400,65 +499,6 @@ describe('JiraClient', () => {
       { url: `${creds.site}/rest/api/3/issue/HALO-20/assignee`, method: 'PUT', body: JSON.stringify({ accountId }) },
       { url: `${creds.site}/rest/api/3/issue/HALO-21/assignee`, method: 'PUT', body: JSON.stringify({ accountId }) },
     ]);
-  });
-
-  test('deleteCards deletes each card in turn', async () => {
-    // given
-    const fetchFn = moveFetch(() => 204);
-    const client = new JiraClient(creds, fetchFn);
-    // when
-    await client.deleteCards(['HALO-20', 'HALO-21']);
-    // then
-    const deletes = vi
-      .mocked(fetchFn)
-      .mock.calls.filter(([, init]) => init?.method === 'DELETE')
-      .map(([url]) => urlOf(url));
-    expect(deletes).toEqual([`${creds.site}/rest/api/3/issue/HALO-20`, `${creds.site}/rest/api/3/issue/HALO-21`]);
-  });
-
-  test('deleteCards stops at the first failure and names the card', async () => {
-    // given
-    const fetchFn = moveFetch((path) => (path.endsWith('HALO-20') ? 403 : 204));
-    const client = new JiraClient(creds, fetchFn);
-    // when
-    const result = client.deleteCards(['HALO-20', 'HALO-21']);
-    // then
-    await expect(result).rejects.toThrow('deleting HALO-20: Jira returned 403');
-    expect(vi.mocked(fetchFn).mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1);
-  });
-
-  test('moveToDone takes each card through its Done transition', async () => {
-    // given
-    const transitions = {
-      transitions: [
-        { id: '11', to: { name: 'In Progress' } },
-        { id: '41', to: { name: 'Done' } },
-      ],
-    };
-    const fetchFn = vi.fn<typeof fetch>((_input, init) =>
-      Promise.resolve(
-        init?.method === 'POST' ? new Response(null, { status: 204 }) : new Response(JSON.stringify(transitions)),
-      ),
-    );
-    const client = new JiraClient(creds, fetchFn);
-    // when
-    await client.moveToDone(['HALO-20']);
-    // then
-    const post = vi.mocked(fetchFn).mock.calls.find(([, init]) => init?.method === 'POST');
-    expect(post && urlOf(post[0])).toBe(`${creds.site}/rest/api/3/issue/HALO-20/transitions`);
-    expect(post?.[1]?.body).toBe('{"transition":{"id":"41"}}');
-  });
-
-  test('moveToDone says so when a card has no way to Done', async () => {
-    // given
-    const fetchFn = vi.fn<typeof fetch>(() =>
-      Promise.resolve(new Response(JSON.stringify({ transitions: [{ id: '11', to: { name: 'In Progress' } }] }))),
-    );
-    const client = new JiraClient(creds, fetchFn);
-    // when
-    const result = client.moveToDone(['HALO-20']);
-    // then
-    await expect(result).rejects.toThrow('moving HALO-20 to Done: no transition to Done');
   });
 
   test('myself reads the account id once', async () => {

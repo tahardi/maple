@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { QuickOpen } from '@renderer/card/viewer/quickOpen/QuickOpen';
+import { Button } from '@renderer/shell/blocks/Button';
 import styles from './TargetFolder.module.css';
 
 type Props = {
@@ -13,21 +14,20 @@ type Props = {
 export function TargetFolder({ tabId, target, saveVault, folders, onPick }: Props) {
   const [picking, setPicking] = useState(false);
   return (
-    <div className={styles.target}>
-      <span className={styles.name} title={target ?? undefined}>
-        {target === null
-          ? 'Pick a folder for new items'
-          : `New items go in ${target}${target === saveVault ? ' (default)' : ''}`}
-      </span>
-      <button
-        className={styles.change}
-        data-variant="link"
-        onClick={() => {
-          setPicking(true);
-        }}
-      >
-        Change
-      </button>
+    <>
+      <div className={styles.target}>
+        <span className={styles.name}>
+          {target === null
+            ? 'Pick a folder for new items'
+            : `New items go in ${target}${target === saveVault ? ' (default)' : ''}`}
+        </span>
+        <Button
+          label="Change…"
+          onClick={() => {
+            setPicking(true);
+          }}
+        />
+      </div>
       {picking && (
         <QuickOpen
           tabId={tabId}
@@ -44,6 +44,6 @@ export function TargetFolder({ tabId, target, saveVault, folders, onPick }: Prop
           }}
         />
       )}
-    </div>
+    </>
   );
 }

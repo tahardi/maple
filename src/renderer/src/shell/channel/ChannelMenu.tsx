@@ -20,13 +20,13 @@ const ITEMS: readonly { channel: Channel; name: string; detail: string }[] = [
 
 const CONFIRM = {
   release: {
-    title: 'Switch to release',
+    title: 'Switch to release?',
     body: `Maple closes and reopens as the installed release. ${SESSIONS}`,
     confirmLabel: 'Switch to release',
     busyLabel: 'Switching to release…',
   },
   beta: {
-    title: 'Switch to Vibemode',
+    title: 'Switch to Vibemode?',
     body: `Maple closes and reopens as Vibemode after building it. ${SESSIONS}`,
     confirmLabel: 'Build and switch to Vibemode',
     busyLabel: 'Building Vibemode…',
@@ -128,7 +128,7 @@ export function ChannelMenu() {
       {confirming !== null && (
         <ConfirmDialog
           title={CONFIRM[confirming].title}
-          body={confirming === 'beta' ? `${CONFIRM.beta.body} ${risk}` : CONFIRM.release.body}
+          body={confirming === 'beta' ? `${CONFIRM.beta.body} ${risk}` : CONFIRM[confirming].body}
           confirmLabel={CONFIRM[confirming].confirmLabel}
           onConfirm={() => {
             switchTo(confirming);

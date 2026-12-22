@@ -4,8 +4,8 @@ import type { BetaPhase } from '@shared/types/app/betaPhase';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
-import { errorText } from '@shared/errors/errorText';
 import { useMaple } from '@renderer/store';
+import { errorText } from '@shared/errors/errorText';
 import { commitCounts } from './commitCounts';
 
 const total = (c: BetaMoves | BetaBehind | null): number => (c === null ? 0 : c.maple + c.dotclaude);
@@ -22,8 +22,8 @@ export function VibemodeBar() {
   const phaseRef = useRef<BetaPhase>('idle');
   const startingRef = useRef(false);
   const mergingDismissedRef = useRef(false);
-  const requests = useMaple((s) => s.mergeMainRequests);
-  const seenRequests = useRef(requests);
+  const mergeRequests = useMaple((s) => s.mergeMainRequests);
+  const seenRequests = useRef(mergeRequests);
 
   const dismissMerging = (dismissed: boolean) => {
     mergingDismissedRef.current = dismissed;
@@ -89,11 +89,20 @@ export function VibemodeBar() {
   }, []);
 
   useEffect(() => {
-    if (requests !== seenRequests.current) {
-      seenRequests.current = requests;
+    if (mergeRequests !== seenRequests.current) {
+      seenRequests.current = mergeRequests;
       startMerge();
     }
-  }, [requests]);
+  }, [mergeRequests]);
+
+  const isRestarting = phase === 'restarting' || restarting;
+  const isMerging = phase === 'merging' && !mergingDismissed;
+  const blocked = isMerging ? 'merging' : isRestarting ? 'restarting' : 'ready';
+  const mergeMainStatus = starting ? 'starting' : blocked;
+
+  useEffect(() => {
+    useMaple.setState({ mergeMainStatus });
+  }, [mergeMainStatus]);
 
   const restart = () => {
     setRestarting(true);
@@ -116,7 +125,7 @@ export function VibemodeBar() {
   );
 
   let banner: ReactNode = null;
-  if (phase === 'merging' && !mergingDismissed) {
+  if (isMerging) {
     banner = (
       <Notice
         tone="info"
@@ -127,7 +136,7 @@ export function VibemodeBar() {
         Merging main into Vibemode. Maple restarts when it finishes.
       </Notice>
     );
-  } else if (phase === 'restarting' || restarting) {
+  } else if (isRestarting) {
     banner = <Notice tone="info">Maple is restarting into Vibemode. {restartButton(true)}</Notice>;
   } else if (moves !== null && total(moves) > 0) {
     banner = (

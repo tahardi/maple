@@ -24,8 +24,8 @@ const CHANNEL: ChannelInfo = {
   sha: 'abc1234',
   built: '2026-12-19T10:00:00.000Z',
   switchable: true,
-  reason: null,
   host: true,
+  reason: null,
 };
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
@@ -117,6 +117,7 @@ function setup(
     terminals: {} as Terminals,
     status: { statuses: () => statuses } as unknown as StatusEngine,
     setActiveTab: () => undefined,
+    notificationsChoice: () => null,
     setNotifications,
     setZoom: () => Promise.resolve(),
     warnings: () => warnings,
@@ -138,6 +139,7 @@ function setup(
     jiraCreds: new Promise<never>(() => undefined),
     watchVault: () => undefined,
     openNoteWindow: () => undefined,
+    vaultsChanged: () => undefined,
     reviewsDir: '/tmp/maple/reviews',
     runner: fakeRunner(),
     home: '/home/dev',

@@ -30,8 +30,9 @@
   background: var(--surface-hover);
 }
 
-.selected {
-  background: var(--accent);
+.selected,
+.selected:hover {
+  background: var(--selected);
 }
 
 .target {
@@ -112,13 +113,12 @@
 }
 
 .tree[data-roomy] .selected {
-  background: color-mix(in srgb, var(--accent-strong) 22%, transparent);
   color: var(--text-strong);
 }
 
 .tree[data-roomy] .target {
   box-shadow: none;
-  background: color-mix(in srgb, var(--accent-strong) 10%, transparent);
+  background: var(--selected-soft);
 }
 
 .tree[data-roomy] .dir,

@@ -124,6 +124,27 @@ describe('xenaStatus', () => {
     expect(got.vmVersions).toEqual({ xena: 'v0.5.64', dotclaude: 'a699dcb', claudeCode: '2.1.346' });
   });
 
+  test('reads the VM recipe check', async () => {
+    // given
+    const detail = 'update in place with make vm-update: dotclaude';
+    const health = [...fine.health, { name: 'vm-recipe', ok: false, detail }];
+    const run = runner(JSON.stringify({ ...fine, health }));
+    // when
+    const got = await xenaStatus(run, fakeLogger(), now);
+    // then
+    expect(got.vmRecipe).toEqual({ ok: false, detail });
+  });
+
+  test('leaves out the VM recipe when Xena has no vm-recipe check', async () => {
+    // given
+    const run = runner(JSON.stringify({ ...fine, vm_versions: null }));
+    // when
+    const got = await xenaStatus(run, fakeLogger(), now);
+    // then
+    expect(got).not.toHaveProperty('vmRecipe');
+    expect(got).not.toHaveProperty('vmVersions');
+  });
+
   test('is red when xena is missing', async () => {
     // given
     const run = runner('', 127, 'spawn xena ENOENT');

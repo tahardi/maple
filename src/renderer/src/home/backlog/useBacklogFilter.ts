@@ -1,14 +1,24 @@
+import type { Card } from '@shared/types/jira/card';
 import type { JiraStatus } from '@shared/types/jira/jiraStatus';
 import { useState } from 'react';
+import { epicKey } from './epicKey';
+
+export type BacklogFilter = {
+  epic: string | null;
+  pickEpic: (epic: string | null) => void;
+  statuses: ReadonlySet<JiraStatus>;
+  toggleStatus: (status: JiraStatus) => void;
+  isShown: (card: Card) => boolean;
+};
 
 export const STATUSES: readonly JiraStatus[] = ['To Do', 'In Progress', 'In Review', 'Done'];
 
-const epicKey = (projectKey: string) => `maple.backlogEpic.${projectKey}`;
-const statusesKey = (projectKey: string) => `maple.backlogStatuses.${projectKey}`;
+const epicStorageKey = (projectKey: string) => `maple.backlogEpic.${projectKey}`;
+const statusesStorageKey = (projectKey: string) => `maple.backlogStatuses.${projectKey}`;
 
 function loadEpic(projectKey: string): string | null {
   try {
-    return localStorage.getItem(epicKey(projectKey));
+    return localStorage.getItem(epicStorageKey(projectKey));
   } catch {
     return null;
   }
@@ -16,7 +26,7 @@ function loadEpic(projectKey: string): string | null {
 
 function loadStatuses(projectKey: string): ReadonlySet<JiraStatus> {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(statusesKey(projectKey)) ?? '');
+    const saved: unknown = JSON.parse(localStorage.getItem(statusesStorageKey(projectKey)) ?? '');
     if (Array.isArray(saved)) {
       return new Set(STATUSES.filter((s) => saved.includes(s)));
     }
@@ -34,36 +44,35 @@ function save(write: () => void) {
   }
 }
 
-export function useBacklogFilter(projectKey: string): {
-  epic: string | null;
-  pickEpic: (epic: string | null) => void;
-  statuses: ReadonlySet<JiraStatus>;
-  toggleStatus: (status: JiraStatus) => void;
-} {
-  const [epic, setEpic] = useState(() => loadEpic(projectKey));
+export function useBacklogFilter(projectKey: string, cards: readonly Card[]): BacklogFilter {
+  const [picked, setPicked] = useState(() => loadEpic(projectKey));
   const [statuses, setStatuses] = useState(() => loadStatuses(projectKey));
+  const epic = cards.some((c) => epicKey(c) === picked) ? picked : null;
 
   const pickEpic = (next: string | null) => {
-    setEpic(next);
+    setPicked(next);
     save(() => {
       if (next === null) {
-        localStorage.removeItem(epicKey(projectKey));
+        localStorage.removeItem(epicStorageKey(projectKey));
       } else {
-        localStorage.setItem(epicKey(projectKey), next);
+        localStorage.setItem(epicStorageKey(projectKey), next);
       }
     });
   };
 
   const toggleStatus = (status: JiraStatus) => {
-    const next = new Set(statuses);
-    if (!next.delete(status)) {
-      next.add(status);
-    }
+    const next = new Set(STATUSES.filter((s) => (s === status ? !statuses.has(s) : statuses.has(s))));
     setStatuses(next);
     save(() => {
-      localStorage.setItem(statusesKey(projectKey), JSON.stringify(STATUSES.filter((s) => next.has(s))));
+      localStorage.setItem(statusesStorageKey(projectKey), JSON.stringify([...next]));
     });
   };
 
-  return { epic, pickEpic, statuses, toggleStatus };
+  return {
+    epic,
+    pickEpic,
+    statuses,
+    toggleStatus,
+    isShown: (card) => statuses.has(card.status) && (epic === null || epicKey(card) === epic),
+  };
 }

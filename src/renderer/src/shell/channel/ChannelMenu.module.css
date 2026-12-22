@@ -46,8 +46,9 @@
   background: var(--surface-hover);
 }
 
-.row[aria-checked='true'] {
-  background: color-mix(in srgb, var(--accent-strong) 22%, transparent);
+.row[aria-checked='true'],
+.row[aria-checked='true']:hover:not(:disabled) {
+  background: var(--selected);
 }
 
 .row:disabled {

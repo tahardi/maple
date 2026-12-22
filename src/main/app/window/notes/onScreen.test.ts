@@ -11,6 +11,7 @@ describe('onScreen', () => {
     { name: 'across both monitors', bounds: { x: 2200, y: 0, width: 760, height: 960 }, want: true },
     { name: 'on a monitor that is gone', bounds: { x: 5200, y: 100, width: 760, height: 960 }, want: false },
     { name: 'above every monitor', bounds: { x: 100, y: -1200, width: 760, height: 960 }, want: false },
+    { name: 'touching the last monitor edge', bounds: { x: 5120, y: 100, width: 760, height: 960 }, want: false },
   ])('$name is $want', ({ bounds, want }) => {
     // when
     const got = onScreen(bounds, [left, right]);

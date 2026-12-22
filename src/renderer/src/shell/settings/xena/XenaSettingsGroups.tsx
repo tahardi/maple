@@ -1,16 +1,13 @@
 import { Notice } from '../../blocks/Notice';
 import { ListEditor } from '../fields/ListEditor';
 import { RecordFields } from '../fields/RecordFields';
+import { isRecord, records } from '../sections/records';
 import { SettingsGroup } from '../SettingsGroup';
 import { XENA_FILES, type XenaFile } from '@shared/types/xena/xenaFile';
 import type { XenaSettings } from '@shared/types/xena/xenaSettings';
 import { AUDIT_FIELDS, BACKUP_FIELDS, GITHUB_FIELDS, KEY_FIELDS, REMINDER_FIELDS, XENA_SECTIONS } from './xenaFields';
 
 type Raw = Record<string, unknown>;
-
-function isRecord(value: unknown): value is Raw {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 type XenaSettingsGroupsProps = {
   files: XenaSettings['files'];
@@ -23,6 +20,11 @@ const ABOUT: Record<XenaFile, string> = {
   backup: 'Where the nightly backup writes its encrypted archives.',
   inventory: 'When Xena files a card to remind you that a key or token is due for rotation.',
   'github-app': 'The GitHub App that gives the VM its hourly repo token. Saving restarts the token service.',
+};
+
+const BADGES: Partial<Record<XenaFile, string>> = {
+  inventory: 'Changing the script asks for your password and a YubiKey touch',
+  'github-app': 'Asks for YubiKey touches',
 };
 
 export function XenaSettingsGroups({ files, drafts, onChange }: XenaSettingsGroupsProps) {
@@ -48,7 +50,7 @@ export function XenaSettingsGroups({ files, drafts, onChange }: XenaSettingsGrou
               }}
             />
             <ListEditor
-              items={Array.isArray(draft.entries) ? draft.entries.filter(isRecord) : []}
+              items={records(draft.entries)}
               fields={KEY_FIELDS}
               noun="key"
               newItem={{ can_spend: false }}
@@ -66,15 +68,13 @@ export function XenaSettingsGroups({ files, drafts, onChange }: XenaSettingsGrou
       {XENA_FILES.map((file) => {
         const shown = files[file];
         const draft = drafts[file];
+        if (shown === undefined) {
+          return null;
+        }
         return (
-          <SettingsGroup
-            key={file}
-            title={XENA_SECTIONS[file]}
-            about={ABOUT[file]}
-            badge={file === 'github-app' ? 'Asks for YubiKey touches' : undefined}
-          >
-            {shown?.exists === false && <Notice tone="info">No settings file yet. Saving creates it.</Notice>}
-            {shown?.exists === true && shown.error !== null && <Notice tone="danger">{shown.error}</Notice>}
+          <SettingsGroup key={file} title={XENA_SECTIONS[file]} about={ABOUT[file]} badge={BADGES[file]}>
+            {!shown.exists && <Notice tone="info">No settings file yet. Saving creates it.</Notice>}
+            {shown.exists && shown.error !== null && <Notice tone="danger">{shown.error}</Notice>}
             {draft !== undefined && body(file, draft)}
           </SettingsGroup>
         );

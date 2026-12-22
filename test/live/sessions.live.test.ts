@@ -76,6 +76,8 @@ describe('SessionManager with a real claude', () => {
       worktreesDir: dir,
       notifications: false,
       backgroundWaitMinutes: 15,
+      limitRetryMinutes: 15,
+      limitGiveUpHours: 3,
       eventKeepDays: 365,
       eventMaxMegabytes: 200,
       stateBackups: 3,

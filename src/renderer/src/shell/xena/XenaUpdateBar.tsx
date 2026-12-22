@@ -1,91 +1,95 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Notice } from '@renderer/shell/blocks/Notice';
-import type { XenaActionResult } from '@shared/types/xena/xenaActionResult';
-import type { XenaCheck } from '@shared/types/xena/xenaCheck';
+import { useMaple } from '@renderer/store';
 import type { XenaRelease } from '@shared/types/xena/xenaRelease';
+import { recipeNeed } from './recipeNeed';
 import { XenaActionButton } from './XenaActionButton';
 import { RestartSessionsButton } from './RestartSessionsButton';
 
-export const XENA_CHECK_MS = 15 * 60_000;
+export const XENA_RELEASE_MS = 15 * 60_000;
 
 export function XenaUpdateBar() {
-  const [check, setCheck] = useState<XenaCheck | null>(null);
+  const recipe = useMaple((s) => s.xenaStatus?.vmRecipe);
   const [release, setRelease] = useState<XenaRelease | null>(null);
-  const [result, setResult] = useState<XenaActionResult | null>(null);
-  const [dismissed, setDismissed] = useState<readonly string[]>([]);
-
-  const refresh = useCallback(() => {
-    void window.maple.xena.check().then((c) => {
-      setCheck(c.check);
-    });
-    void window.maple.xena.release().then(setRelease);
-  }, []);
+  const result = useMaple((s) => s.xenaResult);
+  const [lastResult, setLastResult] = useState(result);
+  const [lastDetail, setLastDetail] = useState<string | null>(null);
+  const [hidden, setHidden] = useState(false);
+  const [hiddenRelease, setHiddenRelease] = useState<string | null>(null);
 
   useEffect(() => {
-    refresh();
-    const timer = setInterval(refresh, XENA_CHECK_MS);
+    const check = () => {
+      window.maple.xena.release().then(setRelease, () => undefined);
+    };
+    check();
+    const timer = setInterval(check, XENA_RELEASE_MS);
     return () => {
       clearInterval(timer);
     };
-  }, [refresh]);
+  }, []);
 
-  const dismiss = (key: string) => () => {
-    setDismissed((d) => [...d, key]);
+  const need = recipeNeed(recipe);
+  const readable = recipe !== undefined && (recipe.ok || need !== null);
+  if (readable && recipe.detail !== lastDetail) {
+    setLastDetail(recipe.detail);
+    setHidden(false);
+  }
+  const updated = result !== null && result.action === 'update' && result.error === null;
+  if (result !== lastResult) {
+    setLastResult(result);
+    if (updated) {
+      setHidden(true);
+    }
+  }
+
+  const hide = () => {
+    setHidden(true);
   };
-  const shown = (key: string) => !dismissed.includes(key);
-  const stale = check !== null && !check.upToDate ? check : null;
-  const newer = release?.updateAvailable === true ? release : null;
+  const clearResult = () => {
+    useMaple.setState({ xenaResult: null });
+  };
 
   return (
     <>
-      {stale !== null && !stale.needsRebuild && shown(stale.summary) && (
-        <Notice tone="info" onDismiss={dismiss(stale.summary)}>
-          Xena VM is out of date: {stale.changes.map((c) => c.part).join(', ')}.{' '}
+      {need === 'update' && !hidden && (
+        <Notice tone="info" onDismiss={hide}>
+          Xena VM is out of date: {recipe?.detail}.{' '}
           <XenaActionButton
             action="update"
             label="Update VM"
             variant="primary"
             busyLabel="Updating the VM; approve the password prompt…"
-            onDone={(r) => {
-              setResult(r);
-              refresh();
-            }}
           />
         </Notice>
       )}
-      {stale?.needsRebuild === true && shown(stale.summary) && (
-        <Notice tone="warning" onDismiss={dismiss(stale.summary)}>
-          Xena VM needs a rebuild: {stale.summary}. Run <code>make vm-rebuild</code> in the Xena checkout. It replaces
+      {need === 'rebuild' && !hidden && (
+        <Notice tone="warning" onDismiss={hide}>
+          Xena VM needs a rebuild: {recipe?.detail}. Run <code>make vm-rebuild</code> in the Xena checkout. It replaces
           the VM and its disk.
         </Notice>
       )}
-      {newer !== null && shown(newer.latest) && (
-        <Notice tone="info" onDismiss={dismiss(newer.latest)}>
-          Xena {newer.latest} is out; this computer has {newer.installed}. Install it with <code>make install</code> in
-          the Xena checkout.
+      {release?.updateAvailable === true && release.latest !== hiddenRelease && (
+        <Notice
+          tone="info"
+          onDismiss={() => {
+            setHiddenRelease(release.latest);
+          }}
+        >
+          Xena {release.latest} is out; this computer has {release.installed}. Install it with <code>make install</code>{' '}
+          in the Xena checkout.
         </Notice>
       )}
-      {result !== null &&
-        (result.error !== null ? (
-          <Notice
-            tone="danger"
-            onDismiss={() => {
-              setResult(null);
-            }}
-          >
-            {result.error}
-          </Notice>
-        ) : (
-          <Notice
-            tone="info"
-            onDismiss={() => {
-              setResult(null);
-            }}
-          >
-            Xena VM updated. Claude sessions already open keep the old Claude Code until you restart them.{' '}
-            <RestartSessionsButton />
-          </Notice>
-        ))}
+      {result !== null && result.error !== null && (
+        <Notice tone="danger" onDismiss={clearResult}>
+          {result.error}
+        </Notice>
+      )}
+      {updated && (
+        <Notice tone="info" onDismiss={clearResult}>
+          Xena VM updated. Claude sessions already open keep the old Claude Code until you restart them.{' '}
+          <RestartSessionsButton />
+        </Notice>
+      )}
     </>
   );
 }

@@ -218,6 +218,26 @@ describe('state', () => {
     expect(result.state).toEqual({ ...savedState, lastProject: null });
   });
 
+  test('defaults noteWindow to null when missing', async () => {
+    // given
+    const withoutNoteWindow = { ...savedState, noteWindow: undefined };
+    await writeFile(join(dir, 'state.json'), JSON.stringify(withoutNoteWindow));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state).toEqual({ ...savedState, noteWindow: null });
+  });
+
+  test('reads a badly shaped noteWindow as null and keeps the rest', async () => {
+    // given
+    const badNoteWindow = { ...savedState, noteWindow: { bounds: { x: 'a' } } };
+    await writeFile(join(dir, 'state.json'), JSON.stringify(badNoteWindow));
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state).toEqual({ ...savedState, noteWindow: null });
+  });
+
   test('defaults seen to empty when missing', async () => {
     // given
     const withoutSeen = { ...savedState, seen: undefined };

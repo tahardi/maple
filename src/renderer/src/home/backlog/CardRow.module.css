@@ -4,22 +4,23 @@
   gap: var(--space-2);
 }
 
-.row[data-highlighted='true'] .button {
+.row[data-highlighted='true'] {
   outline: 2px solid var(--accent-strong);
   outline-offset: -1px;
 }
 
 .button {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--space-2);
-  width: 100%;
   min-width: 0;
   text-align: left;
   background: var(--surface);
   border: 1px solid var(--divider);
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
+  cursor: pointer;
 }
 
 .button:hover {
@@ -41,9 +42,13 @@
 
 .meta {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-2);
-  flex-shrink: 0;
+}
+
+.meta > [data-color] {
+  max-width: 160px;
 }
 
 .points {

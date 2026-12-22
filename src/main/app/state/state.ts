@@ -5,11 +5,11 @@ import type { QueuedCard } from '@shared/types/queue/queueState';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { DictationChoice } from '@shared/types/dictation/dictationChoice';
 import type { TabState } from '@shared/types/tabs/tabState';
-import type { SavedNoteWindow } from '@main/app/window/notes/savedNoteWindow';
 import { z } from 'zod';
 import { backupState, STATE_BACKUPS } from './backupState';
 import { configDir } from '@main/app/config/config';
 import { dotSchema } from './dotSchema';
+import type { SavedNoteWindow } from '@main/app/window/notes/savedNoteWindow';
 import { errorText } from '@shared/errors/errorText';
 import { upgrade, type UpgradeStep } from '@main/util/upgrade';
 import { isMissing } from '@main/util/isMissing';
@@ -46,6 +46,8 @@ function dropLearningTabs(tabs: unknown): unknown {
 
 const channelSchema = z.enum(['release', 'beta']).catch('release');
 
+const DEFAULT_DICTATION: DictationChoice = { transcriber: null, autoSend: true };
+
 const stateSchema = z.object({
   version: z.literal(2),
   tabs: z.preprocess(
@@ -73,7 +75,7 @@ const stateSchema = z.object({
   channel: channelSchema,
   dictation: z
     .object({ transcriber: z.string().nullable(), autoSend: z.boolean() })
-    .catch({ transcriber: null, autoSend: true }),
+    .catch(() => ({ ...DEFAULT_DICTATION })),
   noteWindow: z
     .object({ bounds: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }) })
     .nullable()
@@ -92,7 +94,7 @@ function emptyState(): SavedState {
     dots: {},
     queue: [],
     channel: 'release',
-    dictation: { transcriber: null, autoSend: true },
+    dictation: { ...DEFAULT_DICTATION },
     noteWindow: null,
   };
 }

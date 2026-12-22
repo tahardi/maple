@@ -1,5 +1,6 @@
 import { ListEditor } from '../fields/ListEditor';
 import { RecordFields } from '../fields/RecordFields';
+import { isRecord, records } from '../sections/records';
 import { SettingsGroup } from '../SettingsGroup';
 import {
   ANCHORHOLD_SECTIONS,
@@ -12,10 +13,6 @@ import {
 
 type Raw = Record<string, unknown>;
 
-function isRecord(value: unknown): value is Raw {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function part(settings: Raw, key: string): Raw {
   const value = settings[key];
   return isRecord(value) ? value : {};
@@ -24,28 +21,27 @@ function part(settings: Raw, key: string): Raw {
 type AnchorholdSettingsProps = { settings: Raw; onChange: (settings: Raw) => void };
 
 export function AnchorholdSettings({ settings, onChange }: AnchorholdSettingsProps) {
-  const vaults = Array.isArray(settings.vaults) ? settings.vaults.filter(isRecord) : [];
   return (
     <>
       <SettingsGroup
         title={ANCHORHOLD_SECTIONS.vaults}
-        about="The note folders Anchorhold indexes. The first private vault is where Claude saves notes."
-        badge="Adding, moving, sharing or recalling asks for your password"
+        about="The note folders Anchorhold indexes. Claude saves new notes in the first vault that is not shared."
+        badge="Adding, moving, sharing or recalling asks for your password and a YubiKey touch"
       >
         <ListEditor
-          items={vaults}
+          items={records(settings.vaults)}
           fields={VAULT_FIELDS}
           noun="vault"
           newItem={{ shared: false, recall: true }}
-          onChange={(next) => {
-            onChange({ ...settings, vaults: next });
+          onChange={(vaults) => {
+            onChange({ ...settings, vaults });
           }}
         />
       </SettingsGroup>
       <SettingsGroup
         title={ANCHORHOLD_SECTIONS.recall}
         about="Notes that match what you type are read into Claude's prompts."
-        badge="Turning recall on asks for your password"
+        badge="Turning recall on asks for your password and a YubiKey touch"
       >
         <RecordFields
           record={part(settings, 'recall')}
@@ -56,8 +52,9 @@ export function AnchorholdSettings({ settings, onChange }: AnchorholdSettingsPro
         />
       </SettingsGroup>
       <SettingsGroup
-        title={ANCHORHOLD_SECTIONS.index}
-        about="What Anchorhold skips, where it keeps its index, and how many results a search returns."
+        title={ANCHORHOLD_SECTIONS.search}
+        about="What Anchorhold skips, how many results a search returns, and where it keeps its index."
+        badge="Moving the index file asks for your password and a YubiKey touch"
       >
         <RecordFields
           record={part(settings, 'index')}

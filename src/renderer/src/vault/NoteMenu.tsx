@@ -54,9 +54,6 @@ export function NoteMenu({
         </span>
         {reason}
       </button>
-      <button role="menuitem" onClick={onPopOut}>
-        Open in new window
-      </button>
       <button role="menuitem" onClick={onDuplicate}>
         Duplicate
       </button>
@@ -66,10 +63,13 @@ export function NoteMenu({
       <button role="menuitem" onClick={onOpenInObsidian}>
         Open in Obsidian
       </button>
+      <button role="menuitem" onClick={onPopOut}>
+        Open in notes window
+      </button>
       <hr className={styles.divider} />
       <button role="menuitem" className={styles.danger} disabled={unsaved} aria-keyshortcuts="Delete" onClick={onTrash}>
         <span className={styles.label}>
-          Move to trash
+          Move to trash…
           <kbd aria-hidden>Del</kbd>
         </span>
         {reason}

@@ -7,7 +7,7 @@ type SettingsGroupProps = { title: string; about: ReactNode; badge?: string; chi
 
 export function SettingsGroup({ title, about, badge, children }: SettingsGroupProps) {
   const active = useContext(ActiveSection);
-  if (active !== null && active !== title) {
+  if (active !== title) {
     return null;
   }
   return (

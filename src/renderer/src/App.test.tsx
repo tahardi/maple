@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './App';
 import { useMaple } from './store';
-import { fakeMaple, RELEASE_CHANNEL } from './testing/fakeMaple';
+import { FAKE_CONFIG, fakeMaple, RELEASE_CHANNEL } from './testing/fakeMaple';
 
 vi.mock('./claude/ClaudePane', () => ({
   ClaudePane: () => <div data-testid="claude-pane" />,
@@ -488,6 +488,30 @@ describe('App', () => {
     expect(screen.getAllByTestId('home')).toHaveLength(1);
     expect(sprint).not.toHaveBeenCalledWith('DIG');
   });
+
+  test('unmounts Home for a project taken out of the config', async () => {
+    // given
+    fakeMaple();
+    render(<App />);
+    await screen.findByText('No active sprint');
+    act(() => {
+      useMaple.getState().selectProject('DIG');
+    });
+    expect(screen.getAllByTestId('home')).toHaveLength(2);
+    const { data } = FAKE_CONFIG;
+    // when
+    act(() => {
+      useMaple.setState({
+        config: {
+          ...FAKE_CONFIG,
+          data: data && { ...data, projects: data.projects.filter((p) => p.jiraKey === 'DIG') },
+        },
+      });
+    });
+    // then
+    expect(screen.getAllByTestId('home')).toHaveLength(1);
+  });
+
   test('switching away and back keeps the same card tab', async () => {
     // given
     fakeMaple({

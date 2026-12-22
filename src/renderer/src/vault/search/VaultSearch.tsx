@@ -1,57 +1,32 @@
-import { errorText } from '@shared/errors/errorText';
-import type { VaultHit } from '@shared/types/vault/vaultHit';
-import { useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
+import { parentOf } from '../path/parentOf';
 import { PopOutButton } from '../PopOutButton';
+import type { VaultSearchState } from './useVaultSearch';
 import styles from './VaultSearch.module.css';
 
 type Props = {
+  search: VaultSearchState;
   selected: string | null;
   onOpen: (path: string) => void;
   onPopOut: (path: string) => void;
   children: ReactNode;
 };
 
-type Results = { hits: VaultHit[] } | { error: string };
+function headingFor(results: NonNullable<VaultSearchState['results']>): string {
+  if (results === 'searching') {
+    return 'Searching…';
+  }
+  if ('error' in results) {
+    return 'Search failed';
+  }
+  const count = results.hits.length;
+  return count === 0 ? 'No matches' : count === 1 ? '1 match' : `${String(count)} matches`;
+}
 
-export function VaultSearch({ selected, onOpen, onPopOut, children }: Props) {
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Results | null>(null);
-  const [busy, setBusy] = useState(false);
-  const latest = useRef(0);
-
-  const clear = () => {
-    latest.current++;
-    setQuery('');
-    setResults(null);
-    setBusy(false);
-  };
-
-  const search = () => {
-    const asked = query.trim();
-    if (asked === '') {
-      return;
-    }
-    const call = ++latest.current;
-    setBusy(true);
-    window.maple.vault.search(asked).then(
-      (hits) => {
-        if (call === latest.current) {
-          setBusy(false);
-          setResults({ hits });
-        }
-      },
-      (err: unknown) => {
-        if (call === latest.current) {
-          setBusy(false);
-          setResults({ error: errorText(err) });
-        }
-      },
-    );
-  };
-
-  const showing = busy || results !== null;
-
+export function VaultSearch({ search, selected, onOpen, onPopOut, children }: Props) {
+  const { query, results, type, run, clear } = search;
   return (
     <>
       <div className={styles.box}>
@@ -60,18 +35,15 @@ export function VaultSearch({ selected, onOpen, onPopOut, children }: Props) {
           type="search"
           aria-label="Search vaults"
           placeholder="Search notes, press Enter"
+          maxLength={200}
           value={query}
           onChange={(e) => {
-            if (e.target.value === '') {
-              clear();
-            } else {
-              setQuery(e.target.value);
-            }
+            type(e.target.value);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              search();
+              run();
             } else if (e.key === 'Escape') {
               e.preventDefault();
               clear();
@@ -79,23 +51,19 @@ export function VaultSearch({ selected, onOpen, onPopOut, children }: Props) {
           }}
         />
       </div>
-      {showing && (
+      {results !== null && (
         <section className={styles.results} aria-label="Search results">
           <div className={styles.heading}>
-            <h3 className={styles.title}>
-              {busy ? 'Searching…' : results !== null && 'hits' in results ? resultCount(results.hits) : 'Search'}
-            </h3>
-            <button className={styles.clear} data-variant="link" onClick={clear}>
-              Clear search
-            </button>
+            <h3 className={styles.title}>{headingFor(results)}</h3>
+            <Button label="Clear search" variant="link" onClick={clear} />
           </div>
-          {!busy && results !== null && 'error' in results && <Notice tone="danger">{results.error}</Notice>}
-          {!busy && results !== null && 'hits' in results && (
+          {results !== 'searching' && 'error' in results && <Notice tone="danger">{results.error}</Notice>}
+          {results !== 'searching' && 'hits' in results && (
             <ul className={styles.list}>
               {results.hits.map((hit, i) => {
-                const slash = hit.path.lastIndexOf('/');
-                const name = hit.title !== '' ? hit.title : hit.path.slice(slash + 1).replace(/\.md$/, '');
-                const folder = hit.path.slice(0, Math.max(slash, 0));
+                const name = hit.title === '' ? hit.path.replace(/^.*\/|\.md$/g, '') : hit.title;
+                const folder = parentOf(hit.path);
+                const label = `${name} in ${folder}`;
                 return (
                   <li
                     key={`${hit.path}:${String(i)}`}
@@ -103,7 +71,7 @@ export function VaultSearch({ selected, onOpen, onPopOut, children }: Props) {
                   >
                     <button
                       className={styles.open}
-                      aria-label={`${name} in ${folder}`}
+                      aria-label={label}
                       title={hit.path}
                       onClick={() => {
                         onOpen(hit.path);
@@ -111,13 +79,13 @@ export function VaultSearch({ selected, onOpen, onPopOut, children }: Props) {
                     >
                       <span className={styles.line}>
                         <span className={styles.name}>{name}</span>
-                        <span className={styles.folder}>{folder}</span>
+                        <span className={styles.detail}>{folder}</span>
                       </span>
-                      {hit.heading !== '' && <span className={styles.section}>{hit.heading}</span>}
+                      {hit.heading !== '' && <span className={styles.detail}>{hit.heading}</span>}
                       {hit.snippet !== '' && <span className={styles.snippet}>{hit.snippet}</span>}
                     </button>
                     <PopOutButton
-                      name={`${name} in ${folder}`}
+                      name={label}
                       onClick={() => {
                         onPopOut(hit.path);
                       }}
@@ -129,13 +97,9 @@ export function VaultSearch({ selected, onOpen, onPopOut, children }: Props) {
           )}
         </section>
       )}
-      <div className={styles.rest} hidden={showing}>
+      <div className={styles.rest} hidden={results !== null}>
         {children}
       </div>
     </>
   );
-}
-
-function resultCount(hits: readonly VaultHit[]): string {
-  return hits.length === 0 ? 'No matches' : hits.length === 1 ? '1 match' : `${String(hits.length)} matches`;
 }

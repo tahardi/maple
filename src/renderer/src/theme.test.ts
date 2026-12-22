@@ -45,11 +45,14 @@ const palette = [
   ['--warning-bg', '#4d3f00'],
   ['--warning-text', '#f7e27a'],
   ['--success', '#57ab5a'],
+  ['--idle', '#8b949e'],
   ['--info', '#4fa3e0'],
   ['--vibe', '#d4b106'],
   ['--vibe-bg', '#4d3f00'],
   ['--vibe-text', '#f7e27a'],
-  ['--idle', '#8b949e'],
+  ['--selected', 'color-mix(in srgb, var(--accent-strong) 22%, transparent)'],
+  ['--selected-soft', 'color-mix(in srgb, var(--accent-strong) 10%, transparent)'],
+  ['--highlight-ring', 'color-mix(in srgb, var(--accent-strong) 40%, transparent)'],
   ['--diff-add-bg', 'rgba(87, 171, 90, 0.15)'],
   ['--diff-chg-bg', 'rgba(79, 163, 224, 0.15)'],
   ['--diff-del', '#e5534b'],
@@ -74,6 +77,7 @@ const palette = [
   ['--font-reading', '15px'],
   ['--font-subheading', '17px'],
   ['--font-heading', '20px'],
+  ['--font-title', '26px'],
   ['--space-1', '4px'],
   ['--space-2', '8px'],
   ['--space-3', '12px'],
@@ -298,6 +302,17 @@ describe('theme', () => {
     expect(matches, `${path} contains ${matches.join(', ')}`).toEqual([]);
   });
 
+  test.each(modules)('%s never forces uppercase', (path, css) => {
+    // given
+    const source = css;
+
+    // when
+    const forced = /text-transform:\s*uppercase/.test(source);
+
+    // then
+    expect(forced, `${path} forces uppercase`).toBe(false);
+  });
+
   const paneOverlays = modules.filter(([, css]) =>
     /background:\s*var\(--overlay\)/.test(css.replace(/::backdrop\s*\{[^}]*\}/g, '')),
   );
@@ -345,6 +360,155 @@ describe('theme', () => {
 
     // then
     expect(paths).toEqual(['./shell/blocks/Badge.module.css', './shell/blocks/Notice.module.css']);
+  });
+
+  test('only Vibemode marks use the Vibemode colors', () => {
+    // given
+    const vibe = /var\(--vibe/;
+
+    // when
+    const paths = modules.filter(([, css]) => vibe.test(css)).map(([path]) => path);
+
+    // then
+    expect(paths).toEqual([
+      './App.module.css',
+      './shell/channel/BetaStatusBar.module.css',
+      './shell/channel/ChannelMenu.module.css',
+    ]);
+  });
+
+  test.each(['./shell/blocks/Badge.module.css', './shell/blocks/Notice.module.css'])(
+    '%s draws the info tone with --info',
+    (path) => {
+      // given
+      const css = styles[path] ?? '';
+
+      // when
+      const usesInfo = css.includes('var(--info)');
+
+      // then
+      expect(usesInfo).toBe(true);
+      expect(css).not.toContain('var(--link)');
+    },
+  );
+
+  test.each(modules)('%s takes the selected tint from --selected', (path, css) => {
+    // given
+    const handMixed = /color-mix\(in srgb, var\(--accent-strong\)/;
+
+    // when
+    const mixed = handMixed.test(css);
+
+    // then
+    expect(mixed, `${path} mixes its own accent tint`).toBe(false);
+  });
+
+  test.each(modules)('%s keeps pills for badges and dots', (path, css) => {
+    // given
+    const pills = [
+      './shell/blocks/Badge.module.css',
+      './shell/tabs/TabBar.module.css',
+      './home/startQueue/StartQueue.module.css',
+    ];
+
+    // when
+    const usesPill = css.includes('--radius-full');
+
+    // then
+    expect(!usesPill || pills.includes(path), `${path} uses --radius-full`).toBe(true);
+  });
+
+  test('ghost and link buttons never fill on hover, and ghost text brightens', () => {
+    // given
+    const css = theme;
+
+    const rule = (selector: string): string =>
+      new RegExp(`${selector.replace(/[[\]().*+?^$|]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+
+    // when
+    const both = rule(":where(button[data-variant='ghost']:hover:enabled, button[data-variant='link']:hover:enabled)");
+    const ghost = rule(":where(button[data-variant='ghost']:hover:enabled)");
+
+    // then
+    expect(both).toMatch(/background:\s*transparent/);
+    expect(ghost).toMatch(/color:\s*var\(--text-strong\)/);
+  });
+
+  const rules = (css: string): { selectors: string[]; body: string }[] =>
+    [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({
+      selectors: m[1].split(',').map((s) => s.trim()),
+      body: m[2],
+    }));
+
+  test.each([
+    ['./shell/ProjectMenu.module.css', ".row[aria-checked='true']"],
+    ['./shell/channel/ChannelMenu.module.css', ".row[aria-checked='true']"],
+    ['./card/viewer/tree/WorktreeMenu.module.css', ".row[aria-checked='true']"],
+    ['./shell/settings/SettingsDialog.module.css', ".nav button[aria-current='true']"],
+    ['./sessions/SessionsPage.module.css', ".session > button[aria-current='true']"],
+    ['./card/viewer/tree/FileTree.module.css', '.selected'],
+    ['./vault/recent/RecentNotes.module.css', '.selected'],
+    ['./vault/search/VaultSearch.module.css', '.selected'],
+    ['./card/viewer/quickOpen/QuickOpen.module.css', '.active'],
+  ])('%s tints its selected row %s with --selected and keeps hover grey', (path, selected) => {
+    // given
+    const parsed = rules(styles[path] ?? '');
+
+    // when
+    const selectedRule = parsed.find((r) => r.selectors.includes(selected));
+    const hoverTints = parsed.filter(
+      (r) => r.selectors.some((s) => s.includes(':hover') && !s.includes(selected)) && r.body.includes('--selected'),
+    );
+
+    // then
+    expect(selectedRule?.body ?? '').toMatch(/background:\s*var\(--selected\)/);
+    expect(hoverTints).toEqual([]);
+  });
+
+  test.each([
+    ['./shell/channel/ChannelMenu.module.css', ".row[aria-checked='true']:hover:not(:disabled)"],
+    ['./shell/settings/SettingsDialog.module.css', ".nav button[aria-current='true']:hover:enabled"],
+    ['./sessions/SessionsPage.module.css', ".session > button[aria-current='true']:hover:enabled"],
+    ['./card/viewer/tree/FileTree.module.css', '.selected:hover'],
+    ['./vault/recent/RecentNotes.module.css', '.selected:hover'],
+    ['./vault/search/VaultSearch.module.css', '.selected:hover'],
+  ])('%s keeps the selected tint while hovered', (path, hovered) => {
+    // given
+    const parsed = rules(styles[path] ?? '');
+
+    // when
+    const rule = parsed.find((r) => r.selectors.includes(hovered));
+
+    // then
+    expect(rule?.body ?? '').toMatch(/background:\s*var\(--selected\)/);
+  });
+
+  test.each([
+    ['./shell/settings/SettingsDialog.module.css', '.nav h4'],
+    ['./sessions/SessionsPage.module.css', '.heading'],
+    ['./card/viewer/tree/FileTree.module.css', ".tree[data-roomy] .row[data-depth='0']"],
+  ])('%s styles the section label %s like every other', (path, selector) => {
+    // given
+    const parsed = rules(styles[path] ?? '');
+
+    // when
+    const body = parsed.find((r) => r.selectors.includes(selector))?.body ?? '';
+
+    // then
+    expect(body).toMatch(/font-size:\s*var\(--font-sm\)/);
+    expect(body).toMatch(/font-weight:\s*600/);
+    expect(body).toMatch(/color:\s*var\(--text-muted\)/);
+  });
+
+  test('the dialog uses the menu border', () => {
+    // given
+    const css = styles['./shell/blocks/Dialog.module.css'] ?? '';
+
+    // when
+    const border = /border:\s*1px solid var\(--border\)/.test(css);
+
+    // then
+    expect(border).toBe(true);
   });
 
   test('every variable a module uses is defined', () => {
@@ -409,6 +573,11 @@ describe('theme', () => {
       ":where(button[aria-pressed='true'])",
       ":where(button[data-variant='primary'])",
       ":where(button[data-variant='danger'])",
+      ":where(button[data-variant='link'])",
+      ":where(button[data-variant='ghost'], button[data-variant='link'])",
+      ":where(button[data-variant='ghost'])",
+      ":where(button[data-variant='ghost']:hover:enabled, button[data-variant='link']:hover:enabled)",
+      ":where(button[data-variant='ghost']:hover:enabled)",
     ];
 
     // then
@@ -441,6 +610,22 @@ describe('theme', () => {
     expect(button).toContain('padding: var(--space-1) var(--space-3)');
   });
 
+  test('a text box is sunken with a soft rounded edge, and other inputs are left alone', () => {
+    // given
+    const css = theme;
+
+    // when
+    const [, selector = '', box = ''] = /(:where\(textarea[^{]*)\{([^}]*)\}/.exec(css) ?? [];
+
+    // then
+    expect(selector).toContain('textarea:not(.xterm-helper-textarea)');
+    expect(selector).toContain("input:not([type='checkbox'], [type='radio'], [type='range'])");
+    expect(box).toContain('background: var(--bg-sunken)');
+    expect(box).toContain('border: 1px solid var(--divider)');
+    expect(box).toContain('border-radius: var(--radius-md)');
+    expect(box).toContain('padding: var(--space-2) var(--space-3)');
+  });
+
   test('filled buttons change on hover', () => {
     // given
     const css = theme;
@@ -470,6 +655,7 @@ describe('theme', () => {
       ":where(button[aria-pressed='true'])",
       ":where(button[data-variant='primary'])",
       ":where(button[data-variant='danger'])",
+      ":where(button[data-variant='link'])",
     ];
 
     // when

@@ -122,6 +122,17 @@ describe('uiActionRecorder', () => {
     },
   );
 
+  test('records a new card against its project', () => {
+    // given
+    const { append, record } = setup();
+
+    // when
+    record('jira:newCard', ['MPL', { summary: 'Search the vault', note: 'private' }]);
+
+    // then
+    expect(append.mock.calls).toEqual([[projectRefs, { channel: 'jira:newCard', action: null, length: null }]]);
+  });
+
   test('records a planner prompt with no action', () => {
     // given
     const { append, record } = setup(plannerTab);
@@ -192,6 +203,7 @@ describe('uiActionRecorder', () => {
   test.each([
     { channel: 'tabs:resume', args: ['gone'], data: { action: null, length: null } },
     { channel: 'session:sendPrompt', args: ['gone', '/card MPL-7'], data: { action: null, length: 11 } },
+    { channel: 'dictation:prompt', args: ['gone', 'hello there'], data: { action: null, length: 11 } },
   ])('keeps the tab id and nulls the rest for an unknown tab on $channel', ({ channel, args, data }) => {
     // given
     const { append, record } = setup();

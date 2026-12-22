@@ -356,7 +356,7 @@ describe('CardDetail', () => {
     expect((button as HTMLButtonElement).disabled).toBe(disabled);
   });
 
-  test('the close button is not primary', () => {
+  test('the close button is a ghost button', () => {
     // given
     const todo = card('DIG-41', 'To Do');
     // when

@@ -1,14 +1,18 @@
 import { z } from 'zod';
+import { appLogger } from '@main/app/log/log';
 import { execInput, type ExecInput, type ExecResult } from '@main/util/execInput';
 import type { XenaAction } from '@shared/types/xena/xenaAction';
 import type { XenaActionResult } from '@shared/types/xena/xenaActionResult';
 import type { XenaChecked } from '@shared/types/xena/xenaChecked';
 import type { XenaRelease } from '@shared/types/xena/xenaRelease';
+import { logXenaFailure } from './logXenaFailure';
+import { parseXena } from './parseXena';
 import { xenaFailure } from './xenaFailure';
 
 const CHECK_TIMEOUT_MS = 60_000;
 const UPDATE_TIMEOUT_MS = 30 * 60_000;
 const ACTION_TIMEOUT_MS = 15 * 60_000;
+const CANCELLED = /authentication cancelled/;
 
 const checkSchema = z.object({
   version: z.literal(1),
@@ -32,24 +36,17 @@ const releaseSchema = z.object({
   error: z.string().optional(),
 });
 
-function parse<T>(schema: z.ZodType<T>, stdout: string): T | null {
-  try {
-    const parsed = schema.safeParse(JSON.parse(stdout));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
-}
-
 function lines(text: string): string[] {
   return text.split('\n').filter((line) => line.trim() !== '');
 }
 
 export async function checkXenaVm(exec: ExecInput = execInput('xena')): Promise<XenaChecked> {
   const result = await exec(['vm', 'check', '--json'], null, CHECK_TIMEOUT_MS);
-  const c = parse(checkSchema, result.stdout);
+  const c = parseXena(checkSchema, result.stdout);
   if (c === null) {
-    return { check: null, error: `checking the Xena VM: ${xenaFailure(result)}` };
+    const error = `checking the Xena VM: ${xenaFailure(result)}`;
+    logXenaFailure('checkXenaVm', error);
+    return { check: null, error };
   }
   return {
     check: {
@@ -63,14 +60,15 @@ export async function checkXenaVm(exec: ExecInput = execInput('xena')): Promise<
 }
 
 function updated(result: ExecResult): XenaActionResult {
-  const u = parse(updateSchema, result.stdout);
+  const u = parseXena(updateSchema, result.stdout);
   if (u === null) {
     return { error: `updating the Xena VM: ${xenaFailure(result)}`, output: [] };
   }
-  return { error: u.error === undefined ? null : `updating the Xena VM: ${u.error}`, output: u.output };
+  const failed = u.error ?? (result.code === 0 ? null : xenaFailure(result));
+  return { error: failed === null ? null : `updating the Xena VM: ${failed}`, output: u.output };
 }
 
-export async function runXenaVm(action: XenaAction, exec: ExecInput = execInput('xena')): Promise<XenaActionResult> {
+async function run(action: XenaAction, exec: ExecInput): Promise<XenaActionResult> {
   if (action === 'update') {
     return updated(await exec(['vm', 'update', '--yes', '--json'], null, UPDATE_TIMEOUT_MS));
   }
@@ -81,12 +79,33 @@ export async function runXenaVm(action: XenaAction, exec: ExecInput = execInput(
   };
 }
 
+export async function runXenaVm(
+  action: XenaAction,
+  exec: ExecInput = execInput('xena'),
+): Promise<XenaActionResult | null> {
+  const result = await run(action, exec);
+  if (result.error !== null && CANCELLED.test(result.error)) {
+    appLogger.info('xena', 'vm command cancelled', { action });
+    return null;
+  }
+  if (result.error === null) {
+    appLogger.info('xena', 'vm command done', { action });
+  } else {
+    logXenaFailure('runXenaVm', result.error);
+  }
+  return result;
+}
+
 export async function xenaRelease(exec: ExecInput = execInput('xena')): Promise<XenaRelease> {
   const result = await exec(['version', '--json'], null, CHECK_TIMEOUT_MS);
-  const r = parse(releaseSchema, result.stdout);
+  const r = parseXena(releaseSchema, result.stdout);
   if (r === null) {
-    const reason = result.code === 0 ? 'xena printed unreadable output' : xenaFailure(result);
-    return { installed: '', latest: '', updateAvailable: false, error: `checking for a Xena release: ${reason}` };
+    const error = `checking for a Xena release: ${xenaFailure(result)}`;
+    logXenaFailure('xenaRelease', error);
+    return { installed: '', latest: '', updateAvailable: false, error };
+  }
+  if (r.error !== undefined) {
+    logXenaFailure('xenaRelease', r.error);
   }
   return { installed: r.installed, latest: r.latest, updateAvailable: r.update_available, error: r.error ?? null };
 }

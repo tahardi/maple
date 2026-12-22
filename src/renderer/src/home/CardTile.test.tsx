@@ -1,71 +1,16 @@
+import type { PrInfo } from '@shared/types/github/prInfo';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useMaple } from '@renderer/store';
+import { fakeMaple } from '../testing/fakeMaple';
 import { card } from '../testing/sprintFixture';
 import { CardTile } from './CardTile';
-import { fakeMaple } from '@renderer/testing/fakeMaple';
+import styles from './CardTile.module.css';
+import css from './CardTile.module.css?raw';
+import { useMaple } from '../store';
 
 describe('CardTile', () => {
   beforeEach(() => {
     useMaple.setState(useMaple.getInitialState(), true);
-  });
-
-  test.each([
-    { status: 'In Review' as const, badge: 'Checks failing' },
-    { status: 'In Progress' as const, badge: null },
-  ])('a $status card with a tab shows PR badge $badge', async ({ status, badge }) => {
-    // given
-    const get = vi.fn(() =>
-      Promise.resolve({
-        data: {
-          number: 1,
-          url: '',
-          title: '',
-          state: 'OPEN' as const,
-          deviations: null,
-          needsTaylor: null,
-          cardImpacts: null,
-          body: '',
-          headSha: 'a',
-          mergeable: 'MERGEABLE' as const,
-          checks: { passed: 0, failed: 1, pending: 0, total: 1, runs: [] },
-        },
-        error: null,
-        fetchedAt: null,
-      }),
-    );
-    fakeMaple({ pr: { get } });
-    useMaple.setState({
-      tabs: [
-        {
-          id: 'tab-1',
-          projectKey: 'DIG',
-          kind: 'card',
-          cardKey: 'DIG-45',
-          sessionId: 's-1',
-          worktreePath: null,
-          worktreePaths: [],
-        },
-      ],
-    });
-    // when
-    render(
-      <CardTile
-        card={card('DIG-45', status)}
-        selected={false}
-        onSelect={vi.fn()}
-        onToggle={null}
-        onStart={null}
-        starting={false}
-        queued={[]}
-      />,
-    );
-    // then
-    if (badge === null) {
-      expect(get).not.toHaveBeenCalled();
-    } else {
-      expect(await screen.findByText(badge)).toBeInTheDocument();
-    }
   });
 
   test.each([
@@ -114,6 +59,60 @@ describe('CardTile', () => {
       expect(screen.queryByRole('img')).not.toBeInTheDocument();
     } else {
       expect(screen.getByRole('img', { name: label })).toBeInTheDocument();
+    }
+  });
+
+  test.each([
+    { status: 'In Review' as const, badge: 'Checks failing' },
+    { status: 'In Progress' as const, badge: null },
+  ])('a $status card with a tab shows PR badge $badge', async ({ status, badge }) => {
+    // given
+    const failing: PrInfo = {
+      number: 1,
+      url: 'https://github.com/o/r/pull/1',
+      title: 'PR',
+      state: 'OPEN',
+      deviations: null,
+      needsTaylor: null,
+      cardImpacts: null,
+      body: '',
+      headSha: 'abc',
+      mergeable: 'MERGEABLE',
+      checks: { passed: 0, failed: 1, pending: 0, total: 1, runs: [] },
+    };
+    const get = vi.fn(() => Promise.resolve({ data: failing, error: null, fetchedAt: null }));
+    fakeMaple({ pr: { get } });
+    useMaple.setState({
+      tabs: [
+        {
+          id: 'tab-1',
+          projectKey: 'DIG',
+          kind: 'card',
+          cardKey: 'DIG-45',
+          sessionId: 's1',
+          worktreePath: null,
+          worktreePaths: [],
+        },
+      ],
+    });
+    // when
+    render(
+      <CardTile
+        card={card('DIG-45', status)}
+        selected={false}
+        onSelect={vi.fn()}
+        onToggle={null}
+        onStart={null}
+        starting={false}
+        queued={[]}
+      />,
+    );
+    // then
+    if (badge === null) {
+      expect(get).not.toHaveBeenCalled();
+    } else {
+      expect(await screen.findByText(badge)).toHaveAttribute('data-tone', 'danger');
+      expect(get).toHaveBeenCalledWith('tab-1');
     }
   });
 
@@ -323,6 +322,28 @@ describe('CardTile', () => {
     expect(screen.getByRole('button', { name: 'Remove DIG-44 from the queue' })).toBeInTheDocument();
   });
 
+  test('a failed queue move shows its error outside the hover-only controls', async () => {
+    // given
+    fakeMaple({ tabs: { moveQueued: vi.fn(() => Promise.reject(new Error('moving card: boom'))) } });
+    render(
+      <CardTile
+        card={card('DIG-44', 'To Do')}
+        selected={false}
+        onSelect={vi.fn()}
+        onToggle={null}
+        onStart={null}
+        starting={false}
+        queued={['DIG-40', 'DIG-44']}
+      />,
+    );
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Move DIG-44 up' }));
+    // then
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('moving card: boom');
+    expect(alert.closest(`.${styles.queueControls}`)).toBeNull();
+  });
+
   test('a queued card hides the checkbox and Start it is given', () => {
     // given
     // when
@@ -378,5 +399,14 @@ describe('CardTile', () => {
     );
     // then
     expect(screen.getByText('Unassigned')).toBeInTheDocument();
+  });
+
+  test('the details row centers its items so the epic text sits in the middle', () => {
+    // given
+    const rule = /\.meta \{[^}]*\}/.exec(css)?.[0] ?? '';
+    // when
+    const centered = /align-items:\s*center/.test(rule);
+    // then
+    expect(centered).toBe(true);
   });
 });

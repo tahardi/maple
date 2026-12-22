@@ -23,12 +23,12 @@ describe('reopenBeta', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  test('throws reopening the Beta tab when it fails', async () => {
+  test('throws reopening the Vibe tab when it fails', async () => {
     // given
-    const open = vi.fn(() => Promise.reject(new Error('resuming beta session: gone')));
+    const open = vi.fn(() => Promise.reject(new Error('resuming vibe session: gone')));
     // when
     const got = reopenBeta([REOPEN_BETA_FLAG], 'MPL', open);
     // then
-    await expect(got).rejects.toThrow('reopening the Beta tab: resuming beta session: gone');
+    await expect(got).rejects.toThrow('reopening the Vibe tab: resuming vibe session: gone');
   });
 });

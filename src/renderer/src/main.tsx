@@ -3,8 +3,8 @@ import { createRoot } from 'react-dom/client';
 import './theme.css';
 import { App } from './App';
 import { WindowErrorBoundary } from './shell/WindowErrorBoundary';
-import { noteFromHash } from './vault/window/noteFromHash';
 import { NoteWindow } from './vault/window/NoteWindow';
+import { noteFromHash } from './vault/window/noteFromHash';
 
 const root = document.getElementById('root');
 if (!root) {
@@ -12,8 +12,8 @@ if (!root) {
 }
 
 const note = noteFromHash(window.location.hash);
-const noteWindow = note !== null || window.location.hash === '#notes';
-if (noteWindow) {
+const notesWindow = note !== null || window.location.hash === '#notes';
+if (notesWindow) {
   window.history.replaceState(null, '', '#notes');
 }
 
@@ -24,7 +24,7 @@ createRoot(root).render(
         window.location.reload();
       }}
     >
-      {noteWindow ? <NoteWindow first={note} /> : <App />}
+      {notesWindow ? <NoteWindow first={note} /> : <App />}
     </WindowErrorBoundary>
   </StrictMode>,
 );

@@ -106,14 +106,14 @@ describe('TabBar', () => {
   test('a failed Beta open shows the error', async () => {
     // given
     const activate = vi.fn();
-    const openList = vi.fn(() => Promise.reject(new Error('resuming Beta session: x is not a Beta session')));
+    const openList = vi.fn(() => Promise.reject(new Error('resuming vibe session: x is not a vibe session')));
     fakeMaple({ tabs: { openList } });
     useMaple.setState({ activate });
     render(<TabBar />);
     // when
     await userEvent.click(screen.getByRole('tab', { name: 'Vibes' }));
     // then
-    expect(await screen.findByRole('alert')).toHaveTextContent('resuming Beta session: x is not a Beta session');
+    expect(await screen.findByRole('alert')).toHaveTextContent('resuming vibe session: x is not a vibe session');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(activate).not.toHaveBeenCalled();
   });
@@ -254,6 +254,16 @@ describe('TabBar', () => {
     expect(screen.queryByRole('button', { name: 'Close Vaults' })).not.toBeInTheDocument();
   });
 
+  test('tabs and their close buttons are ghost buttons', () => {
+    // given
+    render(<TabBar />);
+    // when
+    const buttons = [...screen.getAllByRole('tab'), ...screen.getAllByRole('button', { name: /^Close / })];
+    // then
+    expect(buttons.length).toBeGreaterThan(4);
+    expect(buttons.filter((b) => b.getAttribute('data-variant') !== 'ghost')).toEqual([]);
+  });
+
   test('pinned tabs sit before the divider and card tabs after it', () => {
     // given
     const pinned = ['Home', 'Vaults', 'Vibes', 'Sessions'];
@@ -277,7 +287,7 @@ describe('TabBar', () => {
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Close BEAR-2' }));
     // then
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Close tab?' });
     expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveAttribute('data-variant', 'danger');
   });
 
@@ -377,6 +387,7 @@ describe('TabBar', () => {
     { dot: 'waiting' as const, label: 'Needs you' },
     { dot: 'ready' as const, label: 'Ready for review' },
     { dot: 'merged' as const, label: 'Merged' },
+    { dot: 'limited' as const, label: 'Waiting for usage reset' },
     { dot: 'idle' as const, label: 'Idle' },
   ])('shows a $dot dot labeled $label', ({ dot, label }) => {
     // given
@@ -407,6 +418,7 @@ describe('TabBar', () => {
     ['waiting', '--accent-strong'],
     ['ready', '--success'],
     ['merged', '--merged'],
+    ['limited', '--limited'],
     ['idle', '--idle'],
   ])('colors the %s dot with %s', (dot, token) => {
     // given
@@ -532,8 +544,9 @@ describe('TabBar', () => {
     const close = screen.getByRole('button', { name: 'Close BEAR-2' });
     expect(close).toBeDisabled();
     expect(close).toHaveAttribute('aria-busy', 'true');
-    expect(close).toHaveAttribute('data-variant', 'ghost');
+    // when
     fail(new Error('closing tab: boom'));
+    // then
     expect(await screen.findByText('closing tab: boom')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Close BEAR-2' })).toBeEnabled();
   });

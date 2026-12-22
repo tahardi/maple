@@ -38,7 +38,7 @@ export function useRecentNotes() {
       update((current) => pushRecent(current, path));
     },
     move: (from: string, to: string) => {
-      update((current) => current.map((path) => movedPath(path, from, to)));
+      update((current) => [...new Set(current.map((path) => movedPath(path, from, to)))]);
     },
   };
 }

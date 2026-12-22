@@ -1,8 +1,12 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { readXenaGuardrails } from './xenaGuardrails';
+
+const { logXenaFailure } = vi.hoisted(() => ({ logXenaFailure: vi.fn() }));
+
+vi.mock('./logXenaFailure', () => ({ logXenaFailure }));
 
 async function dirs() {
   const config = await mkdtemp(join(tmpdir(), 'xena-config-'));
@@ -42,5 +46,52 @@ describe('readXenaGuardrails', () => {
     expect(got.hosts).toEqual(['github.com', 'archive.ubuntu.com (ports 80, 443)']);
     expect(got.alwaysHosts).toEqual([]);
     expect(got.errors).toEqual([expect.stringMatching(/^reading .*overlay\.yaml: /)]);
+  });
+
+  test.each([
+    {
+      name: 'a host list of the wrong shape',
+      file: 'allowlist.yaml',
+      text: 'hosts: github.com\n',
+      want: { hosts: [], vm: { version: 1, cpus: 8, git: { name: 'bot' } } },
+      error: /allowlist\.yaml: the host list is unreadable$/,
+    },
+    {
+      name: 'a VM file that is not a mapping',
+      file: 'vm.yaml',
+      text: '- cpus\n',
+      want: { hosts: ['github.com', 'archive.ubuntu.com (ports 80, 443)'], vm: null },
+      error: /vm\.yaml: the VM settings are unreadable$/,
+    },
+    {
+      name: 'an empty host list',
+      file: 'allowlist.yaml',
+      text: 'version: 1\nhosts:\n',
+      want: { hosts: [], vm: { version: 1, cpus: 8, git: { name: 'bot' } } },
+      error: null,
+    },
+  ])('reads $name', async ({ file, text, want, error }) => {
+    // given
+    const { config, proxy } = await dirs();
+    await writeFile(join(proxy, 'overlay.yaml'), 'version: 1\nhosts:\n');
+    await writeFile(join(config, file), text);
+    // when
+    const got = await readXenaGuardrails(config, proxy);
+    // then
+    expect({ hosts: got.hosts, vm: got.vm }).toEqual(want);
+    expect(got.errors).toEqual(error === null ? [] : [expect.stringMatching(error)]);
+  });
+
+  test('logs each file it could not read', async () => {
+    // given
+    const { config, proxy } = await dirs();
+    logXenaFailure.mockClear();
+    // when
+    await readXenaGuardrails(config, proxy);
+    // then
+    expect(logXenaFailure).toHaveBeenCalledExactlyOnceWith(
+      'readXenaGuardrails',
+      expect.stringMatching(/^reading .*overlay\.yaml: /),
+    );
   });
 });

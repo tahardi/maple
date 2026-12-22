@@ -546,11 +546,36 @@ describe('FileTree', () => {
   ])('indents nested rows by the roomy setting $roomy', ({ roomy, indent }) => {
     // given
     const nodes = buildTree(['src/a.ts'], [], false);
-
+    const nameBox = { folder: 'src', box: <input aria-label="New note name" /> };
     // when
-    render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} roomy={roomy} />);
-
+    render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} nameBox={nameBox} roomy={roomy} />);
     // then
     expect(screen.getByText('a.ts').closest('li')).toHaveStyle({ paddingLeft: indent });
+    expect(screen.getByLabelText('New note name').closest('li')).toHaveStyle({ paddingLeft: indent });
+  });
+
+  test.each([
+    { roomy: true, marked: true },
+    { roomy: false, marked: false },
+  ])('marks a roomy tree and each row depth when roomy is $roomy', ({ roomy, marked }) => {
+    // given
+    const nodes = buildTree(['src/a.ts'], [], false);
+    // when
+    const { container } = render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} roomy={roomy} />);
+    // then
+    expect(container.firstElementChild?.hasAttribute('data-roomy')).toBe(marked);
+    expect(screen.getByText('src').closest('li')).toHaveAttribute('data-depth', '0');
+    expect(screen.getByText('a.ts').closest('li')).toHaveAttribute('data-depth', '1');
+  });
+
+  test('draws the file extra on file rows only, and not on the row being renamed', () => {
+    // given
+    const nodes = buildTree(['src/a.ts', 'src/b.ts'], [], false);
+    const renaming = { path: 'src/b.ts', box: <input aria-label="New name" /> };
+    const fileExtra = (path: string, name: string) => <i data-testid="extra">{`${path} ${name}`}</i>;
+    // when
+    render(<FileTree nodes={nodes} selected={null} onSelect={vi.fn()} renaming={renaming} fileExtra={fileExtra} />);
+    // then
+    expect(screen.getAllByTestId('extra').map((extra) => extra.textContent)).toEqual(['src/a.ts a.ts']);
   });
 });

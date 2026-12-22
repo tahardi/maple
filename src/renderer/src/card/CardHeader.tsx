@@ -64,6 +64,7 @@ export function CardHeader({
       {card ? (
         <button
           className={styles.title}
+          data-variant="ghost"
           title={`${card.summary}\nClick to open the card description`}
           onClick={onOpenCard}
         >

@@ -1,9 +1,10 @@
-import type { TriageMark } from '@shared/types/jira/triageMark';
 import { EventEmitter } from 'node:events';
 import { cardPrompt } from '@shared/prompts/cardPrompt';
 import { reviewPrompt } from '@shared/prompts/reviewPrompt';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { KeptTab } from '@shared/types/tabs/keptTab';
+import type { TriageMark } from '@shared/types/jira/triageMark';
+import type { HookEvent } from '@shared/types/tabs/hookEvent';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import { isListed } from '@shared/sessionList/isListed';
@@ -14,6 +15,9 @@ import { ClaudeProcesses } from './manager/ClaudeProcesses';
 import { TabRegistry } from './manager/TabRegistry';
 import { TabSaver } from './manager/TabSaver';
 import { WorktreeTracker } from './manager/WorktreeTracker';
+import { lastAnswer } from './planner/lastAnswer';
+import { PlannerAnswers } from './planner/PlannerAnswers';
+import { projectsDir, transcriptFiles } from './transcripts/transcripts';
 import { withSelectedWorktree, withWorktrees } from './manager/worktreeSelection';
 
 export type SessionDeps = {
@@ -48,6 +52,7 @@ export class SessionManager extends EventEmitter<Events> {
   private readonly saver: TabSaver;
   private readonly worktrees: WorktreeTracker;
   private readonly processes: ClaudeProcesses;
+  private readonly answers: PlannerAnswers;
 
   constructor(private readonly deps: SessionDeps) {
     super();
@@ -69,8 +74,19 @@ export class SessionManager extends EventEmitter<Events> {
     this.processes.on('exit', (...args) => this.emit('exit', ...args));
     this.processes.on('input', (...args) => this.emit('input', ...args));
     this.processes.on('interrupt', (...args) => this.emit('interrupt', ...args));
-    this.processes.on('batch', (...args) => this.emit('batch', ...args));
-    this.processes.on('triage', (...args) => this.emit('triage', ...args));
+    this.answers = new PlannerAnswers(
+      (sessionId) => lastAnswer(deps.runner, sessionId, projectsDir(deps.home)),
+      this.log,
+    );
+    this.answers.on('batch', (...args) => this.emit('batch', ...args));
+    this.answers.on('triage', (...args) => this.emit('triage', ...args));
+  }
+
+  hook(event: HookEvent): void {
+    const tab = this.tabs.get(event.tabId);
+    if (event.event === 'Stop' && tab?.kind === 'planner') {
+      void this.answers.stopped(tab.projectKey, event.sessionId ?? tab.sessionId);
+    }
   }
 
   startCard(projectKey: string, cardKey: string, failures: readonly string[] = []): TabState {
@@ -158,8 +174,9 @@ export class SessionManager extends EventEmitter<Events> {
 
   async restart(tabId: string): Promise<void> {
     const tab = this.tabs.require(tabId);
+    const saved = await transcriptFiles(this.deps.runner, tab.sessionId, projectsDir(this.deps.home)).catch(() => []);
     await this.processes.kill(tabId);
-    this.processes.launch(tab, { resume: true, prompt: null });
+    this.processes.launch(tab, { resume: saved !== null, prompt: null });
     this.changed();
   }
 
@@ -194,6 +211,10 @@ export class SessionManager extends EventEmitter<Events> {
 
   hasProject(projectKey: string): boolean {
     return this.deps.config().projects.some((p) => p.jiraKey === projectKey);
+  }
+
+  firstProject(): string | null {
+    return this.deps.config().projects[0]?.jiraKey ?? null;
   }
 
   get(tabId: string): TabState | null {

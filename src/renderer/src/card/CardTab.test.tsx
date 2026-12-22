@@ -89,7 +89,7 @@ const lineComment: ReviewComment = {
 
 async function clickApprove() {
   await userEvent.click(
-    await within(screen.getByTestId('claude-slot')).findByRole('button', { name: 'Approve & merge' }),
+    await within(screen.getByTestId('claude-slot')).findByRole('button', { name: 'Approve & merge…' }),
   );
 }
 
@@ -714,7 +714,7 @@ describe('CardTab', () => {
       want: ['README.md', 'a.ts'],
     },
     {
-      name: 'Close All clears the preview',
+      name: 'Close all clears the preview',
       setup: () => {
         fakeRepo(false);
       },
@@ -727,7 +727,7 @@ describe('CardTab', () => {
       want: ['a.ts'],
     },
     {
-      name: 'Close Others on the preview tab keeps it replaceable',
+      name: 'Close others on the preview tab keeps it replaceable',
       setup: () => {
         fakeMaple({ repo: { listFiles: () => Promise.resolve(['README.md', 'a.ts', 'b.ts']) } });
       },
@@ -1185,7 +1185,7 @@ describe('CardTab', () => {
     expect(screen.getByText('README.md').closest('li')?.className).not.toMatch(/selected/);
   });
 
-  test('Close Others on a file tab keeps only that file open and active', async () => {
+  test('Close others on a file tab keeps only that file open and active', async () => {
     // given
     fakeMaple({ repo: { listFiles: () => Promise.resolve(['README.md', 'a.ts', 'b.ts']) } });
     render(<CardTab tab={tab} />);
@@ -1200,7 +1200,7 @@ describe('CardTab', () => {
     expect(screen.getByRole('tab', { name: 'a.ts', selected: true })).toBeInTheDocument();
   });
 
-  test('Close Others on the active file tab keeps it active', async () => {
+  test('Close others on the active file tab keeps it active', async () => {
     // given
     fakeMaple({ repo: { listFiles: () => Promise.resolve(['README.md', 'a.ts', 'b.ts']) } });
     render(<CardTab tab={tab} />);
@@ -1228,7 +1228,7 @@ describe('CardTab', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  test('Close All on a file tab clears the selection', async () => {
+  test('Close all on a file tab clears the selection', async () => {
     // given
     fakeMaple({ repo: { listFiles: () => Promise.resolve(['README.md', 'a.ts', 'b.ts']) } });
     render(<CardTab tab={tab} />);
@@ -1261,9 +1261,9 @@ describe('CardTab', () => {
     await userEvent.click(slot.getByRole('button', { name: 'Sync' }));
     // then
     expect(sendPrompt).toHaveBeenCalledWith('t1', 'Sync MPL-20');
-    expect(await slot.findByRole('button', { name: 'Approve & merge' })).toBeEnabled();
-    expect(slot.getAllByRole('button').map((b) => b.textContent)).toEqual(['Sync', 'Approve & merge']);
-    expect(within(screen.getByRole('banner')).queryByRole('button', { name: 'Approve & merge' })).toBeNull();
+    expect(await slot.findByRole('button', { name: 'Approve & merge…' })).toBeEnabled();
+    expect(slot.getAllByRole('button').map((b) => b.textContent)).toEqual(['Sync', 'Approve & merge…']);
+    expect(within(screen.getByRole('banner')).queryByRole('button', { name: 'Approve & merge…' })).toBeNull();
   });
 
   test('Approve & merge always asks before approving', async () => {
@@ -1342,7 +1342,7 @@ describe('CardTab', () => {
     // then
     const slot = within(screen.getByTestId('claude-slot'));
     expect(slot.queryByText('Merged') !== null).toBe(shown);
-    expect(slot.getByRole('button', { name: 'Approve & merge' })).toBeInTheDocument();
+    expect(slot.getByRole('button', { name: 'Approve & merge…' })).toBeInTheDocument();
   });
 
   test('a Done card without a worktree shows a success notice with Close tab', async () => {
@@ -1421,7 +1421,69 @@ describe('CardTab', () => {
     // when
     await userEvent.click(await screen.findByRole('button', { name: 'Close tab' }));
     // then
-    expect(screen.getByRole('button', { name: 'Closing…' })).toBeDisabled();
+    const closing = screen.getByRole('button', { name: 'Closing…' });
+    expect(closing).toBeDisabled();
+    expect(closing).toHaveAttribute('aria-busy', 'true');
+  });
+
+  test('a failed Close tab on the merged notice shows the error and can be tried again', async () => {
+    // given
+    const card: Card = {
+      key: 'MPL-20',
+      summary: 'File Tree',
+      status: 'Done',
+      points: 3,
+      labels: [],
+      blockedBy: [],
+      epic: null,
+      assignee: null,
+      descriptionMd: '',
+      url: 'https://example.atlassian.net/browse/MPL-20',
+    };
+    const sprint = { id: 1, name: 'S1', startDate: '', endDate: '', cards: [card] };
+    const close = vi.fn(() => Promise.reject(new Error('closing tab: tmux is gone')));
+    fakeMaple({
+      jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) },
+      tabs: { close },
+    });
+    render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Close tab' }));
+    // then
+    expect(await screen.findByText('closing tab: tmux is gone')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Close tab' })).toBeEnabled();
+  });
+
+  test('a Close tab that works after a failure clears the error', async () => {
+    // given
+    const card: Card = {
+      key: 'MPL-20',
+      summary: 'File Tree',
+      status: 'Done',
+      points: 3,
+      labels: [],
+      blockedBy: [],
+      epic: null,
+      assignee: null,
+      descriptionMd: '',
+      url: 'https://example.atlassian.net/browse/MPL-20',
+    };
+    const sprint = { id: 1, name: 'S1', startDate: '', endDate: '', cards: [card] };
+    const close = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('closing tab: tmux is gone'))
+      .mockResolvedValueOnce({ closed: true, needsConfirm: false });
+    fakeMaple({
+      jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) },
+      tabs: { close },
+    });
+    render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Close tab' }));
+    await screen.findByText('closing tab: tmux is gone');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Close tab' }));
+    // then
+    expect(screen.queryByText('closing tab: tmux is gone')).not.toBeInTheDocument();
   });
 
   test('a failed Approve shows its error until the next Approve', async () => {
@@ -1473,7 +1535,7 @@ describe('CardTab', () => {
     });
     // then
     expect(await banner.findByText('Updated to ddddddd')).toBeInTheDocument();
-    expect(within(screen.getByTestId('claude-slot')).getByRole('button', { name: 'Approve & merge' })).toBeEnabled();
+    expect(within(screen.getByTestId('claude-slot')).getByRole('button', { name: 'Approve & merge…' })).toBeEnabled();
   });
 
   test('keeps the Viewed check only on files the new commits did not change', async () => {
@@ -1650,7 +1712,7 @@ describe('CardTab', () => {
       await Promise.resolve();
     });
     // then
-    expect(within(screen.getByTestId('claude-slot')).getByRole('button', { name: 'Approve & merge' })).toBeEnabled();
+    expect(within(screen.getByTestId('claude-slot')).getByRole('button', { name: 'Approve & merge…' })).toBeEnabled();
   });
 
   test('a failed merge restores Approve & merge and shows the error', async () => {
@@ -1668,7 +1730,7 @@ describe('CardTab', () => {
     await confirmApprove();
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent('approving PR: offline');
-    expect(within(screen.getByTestId('claude-slot')).getByRole('button', { name: 'Approve & merge' })).toBeEnabled();
+    expect(within(screen.getByTestId('claude-slot')).getByRole('button', { name: 'Approve & merge…' })).toBeEnabled();
   });
 
   test('Reload review beside a blocked Approve & merge reloads the review', async () => {
@@ -1681,13 +1743,13 @@ describe('CardTab', () => {
     render(<CardTab tab={tab} />);
     const pane = within(screen.getByTestId('claude-slot'));
     await vi.waitFor(() => {
-      expect(pane.getByRole('button', { name: 'Approve & merge' })).toHaveAccessibleDescription('Review not loaded');
+      expect(pane.getByRole('button', { name: 'Approve & merge…' })).toHaveAccessibleDescription('Review not loaded');
     });
     // when
     await userEvent.click(pane.getByRole('button', { name: 'Reload review' }));
     // then
     await vi.waitFor(() => {
-      expect(pane.getByRole('button', { name: 'Approve & merge' })).toBeEnabled();
+      expect(pane.getByRole('button', { name: 'Approve & merge…' })).toBeEnabled();
     });
     expect(review).toHaveBeenCalledTimes(2);
   });
@@ -1754,7 +1816,7 @@ describe('CardTab', () => {
     render(<CardTab tab={tab} />);
     // then
     const slot = within(screen.getByTestId('claude-slot'));
-    await slot.findByRole('button', { name: 'Approve & merge' });
+    await slot.findByRole('button', { name: 'Approve & merge…' });
     expect(slot.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
   });
 
@@ -1785,7 +1847,7 @@ describe('CardTab', () => {
     // when
     render(<CardTab tab={tab} />);
     // then
-    const approve = await within(screen.getByTestId('claude-slot')).findByRole('button', { name: 'Approve & merge' });
+    const approve = await within(screen.getByTestId('claude-slot')).findByRole('button', { name: 'Approve & merge…' });
     await vi.waitFor(() => {
       expect(approve).toHaveAccessibleDescription('Review not loaded');
     });
@@ -1802,7 +1864,7 @@ describe('CardTab', () => {
     // when
     render(<CardTab tab={tab} />);
     // then
-    const approve = await within(screen.getByTestId('claude-slot')).findByRole('button', { name: 'Approve & merge' });
+    const approve = await within(screen.getByTestId('claude-slot')).findByRole('button', { name: 'Approve & merge…' });
     await vi.waitFor(() => {
       expect(approve).toHaveAccessibleDescription('Agent is working');
     });
@@ -1824,26 +1886,52 @@ describe('CardTab', () => {
   test('remembers that the terminal was shown for the card', async () => {
     // given
     fakeMaple();
-    const first = render(<CardTab tab={tab} />);
+    const { unmount } = render(<CardTab tab={tab} />);
     await userEvent.click(screen.getByRole('button', { name: 'Terminal' }));
-    first.unmount();
+    unmount();
     // when
     render(<CardTab tab={tab} />);
     // then
     expect(screen.getByTestId('terminal-pane')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Terminal' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a remembered terminal opens only for its own card', async () => {
+    // given
+    fakeMaple();
+    const { unmount } = render(<CardTab tab={tab} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Terminal' }));
+    unmount();
+    // when
+    render(<CardTab tab={{ ...tab, id: 't9', cardKey: 'DIG-99' }} />);
+    // then
+    expect(screen.queryByTestId('terminal-pane')).not.toBeInTheDocument();
+  });
+
+  test('a terminal hidden before quitting starts closed', async () => {
+    // given
+    fakeMaple();
+    const { unmount } = render(<CardTab tab={tab} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Terminal' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Terminal' }));
+    unmount();
+    // when
+    render(<CardTab tab={tab} />);
+    // then
+    expect(screen.queryByTestId('terminal-pane')).not.toBeInTheDocument();
   });
 
   test('remembers the vault files shown choice', async () => {
     // given
-    const now = new Date().toISOString();
-    fakeVault([{ path: 'One.md', modifiedAt: now }]);
-    const first = render(<CardTab tab={{ ...tab, worktreePath: null }} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'All files' }));
-    first.unmount();
+    fakeMaple();
+    const { unmount } = render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    await userEvent.click(await within(screen.getByTestId('tree-slot')).findByRole('button', { name: 'All files' }));
+    unmount();
     // when
     render(<CardTab tab={{ ...tab, worktreePath: null }} />);
     // then
-    expect(await screen.findByRole('button', { name: 'All files', pressed: true })).toBeInTheDocument();
+    const allFiles = await within(screen.getByTestId('tree-slot')).findByRole('button', { name: 'All files' });
+    expect(allFiles).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('Ctrl+backtick hides the panel without closing anything', async () => {
@@ -2277,7 +2365,7 @@ describe('CardTab', () => {
     // then
     expect(await screen.findByRole('button', { name: 'maple PR #13' })).toBeInTheDocument();
     expect(within(screen.getByRole('banner')).getByText('Review')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Approve & merge' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve & merge…' })).not.toBeInTheDocument();
   });
 
   test('a review tab shows Approve and Request changes', async () => {

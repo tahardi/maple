@@ -6,7 +6,7 @@ function cardLine(card: Card): string {
   return [card.key, card.status, card.epic?.summary ?? '-', notes.join(', ') || '-', card.summary].join(' | ');
 }
 
-export function directionPrompt(jiraKey: string, direction: string, cards: readonly Card[]): string {
+export function directionPrompt(jiraKey: string, direction: string, cards: readonly Card[], plan: string): string {
   const goal = direction.replace(/\s+/g, ' ').trim();
   return [
     `My new direction for ${jiraKey}: ${goal}`,
@@ -23,8 +23,9 @@ export function directionPrompt(jiraKey: string, direction: string, cards: reado
       'drop. Then list, in plain sentences, the new cards the direction needs that no card covers. Change nothing in ' +
       'Jira.',
     '',
-    'After that, write one line for each rework card in the form MAPLE-REWORK: <key> and one line for each drop ' +
-      'card in the form MAPLE-DROP: <key>, each on its own line with nothing else on it. End your answer with ' +
-      'exactly one line in this format and nothing after it: MAPLE-BATCH: KEY-1, KEY-2 (or MAPLE-BATCH: none).',
+    `After that, write one line for each rework card in the form MAPLE-REWORK: <key> [${plan}] and one line for each ` +
+      `drop card in the form MAPLE-DROP: <key> [${plan}], each on its own line with nothing else on it, and with ` +
+      `[${plan}] copied exactly. End your answer with exactly one line in this format and nothing after it: ` +
+      'MAPLE-BATCH: KEY-1, KEY-2 (or MAPLE-BATCH: none).',
   ].join('\n');
 }

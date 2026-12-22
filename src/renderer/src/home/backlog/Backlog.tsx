@@ -1,15 +1,17 @@
 import type { BacklogGroup } from '@shared/types/jira/backlogGroup';
 import type { Card } from '@shared/types/jira/card';
+import type { JiraStatus } from '@shared/types/jira/jiraStatus';
 import type { Sprint } from '@shared/types/jira/sprint';
 import { CardRow } from './CardRow';
-import { EpicPanel, NO_EPIC, type EpicCount } from './EpicPanel';
-import { STATUSES, useBacklogFilter } from './useBacklogFilter';
+import { epicKey } from './epicKey';
+import { EpicPanel, type EpicCount } from './EpicPanel';
+import { STATUSES, type BacklogFilter } from './useBacklogFilter';
 import styles from './Backlog.module.css';
 
 type Props = {
-  projectKey: string;
   sprint: Sprint | null;
   groups: readonly BacklogGroup[];
+  filter: BacklogFilter;
   highlighted?: readonly string[];
   queued?: readonly string[];
   picked?: readonly string[];
@@ -17,34 +19,43 @@ type Props = {
   onToggle?: (key: string) => void;
 };
 
-function epicCounts(cards: readonly Card[]): EpicCount[] {
+function epicCounts(
+  cards: readonly Card[],
+  statuses: ReadonlySet<JiraStatus>,
+  pickedEpic: string | null,
+): readonly EpicCount[] {
   const counts = new Map<string, EpicCount>();
   for (const card of cards) {
-    const key = card.epic?.key ?? NO_EPIC;
-    const now = counts.get(key);
-    counts.set(key, { epic: card.epic, count: (now?.count ?? 0) + 1 });
+    const shown = statuses.has(card.status);
+    if (shown || epicKey(card) === pickedEpic) {
+      const count = counts.get(epicKey(card))?.count ?? 0;
+      counts.set(epicKey(card), { epic: card.epic, count: count + (shown ? 1 : 0) });
+    }
   }
-  return [...counts.values()].sort((a, b) =>
-    a.epic === null ? 1 : b.epic === null ? -1 : a.epic.summary.localeCompare(b.epic.summary),
-  );
+  return [...counts.values()].sort((a, b) => {
+    if (a.epic === null || b.epic === null) {
+      return Number(a.epic === null) - Number(b.epic === null);
+    }
+    return a.epic.summary.localeCompare(b.epic.summary);
+  });
 }
 
 export function Backlog({
-  projectKey,
   sprint,
   groups,
+  filter,
   highlighted = [],
   queued = [],
   picked = [],
   onSelect,
   onToggle,
 }: Props) {
-  const { epic, pickEpic, statuses, toggleStatus } = useBacklogFilter(projectKey);
-  const sprintCards = (sprint?.cards ?? []).filter((c) => statuses.has(c.status));
-  const backlogCards = groups.flatMap((g) => g.cards).filter((c) => statuses.has(c.status));
-  const shown = (card: Card) => epic === null || (card.epic?.key ?? NO_EPIC) === epic;
-  const inSprint = sprintCards.filter(shown);
-  const inBacklog = backlogCards.filter(shown);
+  const { epic, pickEpic, statuses, toggleStatus, isShown } = filter;
+  const sprintCards = sprint?.cards ?? [];
+  const backlogCards = groups.flatMap((g) => g.cards);
+  const allCards = [...sprintCards, ...backlogCards];
+  const inSprint = sprintCards.filter(isShown);
+  const inBacklog = backlogCards.filter(isShown);
   const row = (card: Card, toggle?: (key: string) => void) => (
     <CardRow
       key={card.key}
@@ -60,8 +71,8 @@ export function Backlog({
   return (
     <div className={styles.view}>
       <EpicPanel
-        epics={epicCounts([...sprintCards, ...backlogCards])}
-        total={sprintCards.length + backlogCards.length}
+        epics={epicCounts(allCards, statuses, epic)}
+        total={allCards.filter((c) => statuses.has(c.status)).length}
         picked={epic}
         onPick={pickEpic}
       />
@@ -84,7 +95,10 @@ export function Backlog({
         {sprint && (
           <section aria-label={sprint.name} className={styles.block}>
             <h3 className={styles.heading}>
-              {sprint.name} <span className={styles.count}>{`${String(inSprint.length)} cards`}</span>
+              {sprint.name}{' '}
+              <span
+                className={styles.count}
+              >{`${String(inSprint.length)} ${inSprint.length === 1 ? 'card' : 'cards'}`}</span>
             </h3>
             {inSprint.length === 0 ? (
               <p className={styles.empty}>No sprint cards here</p>

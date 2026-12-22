@@ -43,7 +43,7 @@ describe('QuitGuard', () => {
     // when
     request(keys);
     // then
-    expect(screen.getByRole('dialog')).toHaveTextContent(body);
+    expect(screen.getByRole('dialog', { name: 'Quit Maple?' })).toHaveTextContent(body);
   });
 
   test('the Quit confirm is danger', () => {

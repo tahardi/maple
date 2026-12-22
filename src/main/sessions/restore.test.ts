@@ -51,6 +51,7 @@ function fakeSessions(projects: string[]) {
     holdSaves: vi.fn(() => release),
     keep: vi.fn(),
     hasProject: vi.fn((key: string) => projects.includes(key)),
+    firstProject: vi.fn((): string | null => projects[0] ?? null),
     openCard: vi.fn((projectKey: string, cardKey: string, id: string | null, tabId: string | null = null) =>
       open(projectKey, 'card', cardKey, id, tabId),
     ),
@@ -107,22 +108,21 @@ describe('restoreTabs', () => {
     ]);
   });
 
-  test.each([
-    { tab: savedTab('card', 'DIG', 'DIG-44', 's1') },
-    { tab: savedTab('planner', 'DIG', null, 's2') },
-    { tab: savedTab('vault', 'DIG', null, 's4') },
-  ])('keeps a $tab.kind tab whose project is gone', async ({ tab }) => {
-    // given
-    const { sessions, manager } = fakeSessions(['BEAR']);
-    const state = saved([tab, savedTab('card', 'BEAR', 'BEAR-12', 's3')]);
-    // when
-    const result = await restoreTabs(state, manager, () => Promise.resolve([]));
-    // then
-    expect(result).toEqual({ restored: 1 });
-    expect(sessions.openCard.mock.calls).toEqual([['BEAR', 'BEAR-12', 's3', 'old-s3']]);
-    expect(sessions.openPlanner).not.toHaveBeenCalled();
-    expect(sessions.keep.mock.calls).toEqual([[tab, 'project DIG is not in config']]);
-  });
+  test.each([{ tab: savedTab('card', 'DIG', 'DIG-44', 's1') }, { tab: savedTab('planner', 'DIG', null, 's2') }])(
+    'keeps a $tab.kind tab whose project is gone',
+    async ({ tab }) => {
+      // given
+      const { sessions, manager } = fakeSessions(['BEAR']);
+      const state = saved([tab, savedTab('card', 'BEAR', 'BEAR-12', 's3')]);
+      // when
+      const result = await restoreTabs(state, manager, () => Promise.resolve([]));
+      // then
+      expect(result).toEqual({ restored: 1 });
+      expect(sessions.openCard.mock.calls).toEqual([['BEAR', 'BEAR-12', 's3', 'old-s3']]);
+      expect(sessions.openPlanner).not.toHaveBeenCalled();
+      expect(sessions.keep.mock.calls).toEqual([[tab, 'project DIG is not in config']]);
+    },
+  );
 
   test('reopens a vault tab with its saved session id', async () => {
     // given
@@ -132,6 +132,20 @@ describe('restoreTabs', () => {
     // then
     expect(result).toEqual({ restored: 1 });
     expect(sessions.openVault.mock.calls).toEqual([['DIG', 's4', 'old-s4']]);
+  });
+
+  test.each([
+    { name: 'the first configured project', projects: ['HALO', 'BEAR'], reopened: [['HALO', 's4', 'old-s4']] },
+    { name: 'nothing when no project is configured', projects: [], reopened: [] },
+  ])('reopens a vault tab whose project left config under $name', async ({ projects, reopened }) => {
+    // given
+    const { sessions, manager } = fakeSessions(projects);
+    const tab = savedTab('vault', 'DIG', null, 's4');
+    // when
+    await restoreTabs(saved([tab]), manager, () => Promise.resolve([]));
+    // then
+    expect(sessions.openVault.mock.calls).toEqual(reopened);
+    expect(sessions.keep.mock.calls).toEqual(reopened.length > 0 ? [] : [[tab, 'project DIG is not in config']]);
   });
 
   test('keeps a vault tab when the vault is not configured', async () => {

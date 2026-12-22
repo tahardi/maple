@@ -19,7 +19,18 @@ describe('saveDirection', () => {
 
   test.each([
     { name: 'the config cannot be read', raw: null, failed: null, message: 'saving direction: bad yaml' },
-    { name: 'the save fails', raw: { projects: [] }, failed: 'denied', message: 'saving direction: denied' },
+    {
+      name: 'the save fails',
+      raw: { projects: [{ jiraKey: 'MPL' }] },
+      failed: 'denied',
+      message: 'saving direction: denied',
+    },
+    {
+      name: 'the config takes its projects from a base',
+      raw: { base: '~/base.json' },
+      failed: null,
+      message: 'saving direction: config.json does not list MPL',
+    },
   ])('throws when $name', async ({ raw, failed, message }) => {
     // given
     fakeMaple({

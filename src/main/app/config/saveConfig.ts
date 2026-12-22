@@ -1,6 +1,7 @@
 import { copyFile, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { RawConfig } from '@shared/types/config/rawConfig';
+import { appLogger } from '@main/app/log/log';
 import { errorText } from '@shared/errors/errorText';
 import { isRecord } from '@main/util/isRecord';
 import { isMissing } from '@main/util/isMissing';
@@ -24,6 +25,16 @@ export async function saveConfig(
   authorize: Authorize,
   dir: string = configDir(),
 ): Promise<string | null> {
+  const error = await checkAndWrite(next, authorize, dir);
+  if (error === null) {
+    appLogger.info('config', 'saved', {});
+  } else {
+    appLogger.warn('config', 'save failed', { error });
+  }
+  return error;
+}
+
+async function checkAndWrite(next: Record<string, unknown>, authorize: Authorize, dir: string): Promise<string | null> {
   const path = join(dir, 'config.json');
   let merged: unknown;
   try {
@@ -37,9 +48,18 @@ export async function saveConfig(
   }
   const current = await readRawConfig(dir);
   const old = current.raw === null ? null : parseConfig(await withBase(current.raw).catch(() => null), path).data;
-  const changed = SENSITIVE_KEYS.filter((key) => JSON.stringify(old?.[key]) !== JSON.stringify(checked.data?.[key]));
-  if (changed.length > 0 && !(await authorize(changed))) {
-    return 'authorizing settings change: not authorized';
+  const changed: string[] = SENSITIVE_KEYS.filter(
+    (key) => JSON.stringify(old?.[key]) !== JSON.stringify(checked.data?.[key]),
+  );
+  if (current.raw?.base !== next.base) {
+    changed.push('base');
+  }
+  try {
+    if (changed.length > 0 && !(await authorize(changed))) {
+      return 'authorizing settings change: not authorized';
+    }
+  } catch (err) {
+    return errorText(err);
   }
   try {
     await copyFile(path, `${path}.bak`).catch((err: unknown) => {

@@ -22,7 +22,7 @@ function setup(
     status.emit('status', { tabId, dot } as TabStatus, prev);
     await new Promise((resolve) => setImmediate(resolve));
   };
-  return { status, send, close, restart, unmerged, info, warn, stop };
+  return { status, send, restart, close, unmerged, info, warn, stop };
 }
 
 describe('restartWhenMerged', () => {
@@ -39,12 +39,12 @@ describe('restartWhenMerged', () => {
   test('closes the merge session before restarting once beta has caught up', async () => {
     // given
     const order: string[] = [];
-    const close = vi.fn(() => {
-      order.push('close');
-      return Promise.resolve();
-    });
     const restart = vi.fn(() => {
       order.push('restart');
+      return Promise.resolve();
+    });
+    const close = vi.fn(() => {
+      order.push('close');
       return Promise.resolve();
     });
     const { send } = setup(() => Promise.resolve(true), restart, close);
@@ -57,7 +57,7 @@ describe('restartWhenMerged', () => {
   test('still restarts and logs when closing the merge session fails', async () => {
     // given
     const close = vi.fn(() => Promise.reject(new Error('closing tab merge: gone')));
-    const { send, restart, warn, unmerged } = setup(() => Promise.resolve(true), undefined, close);
+    const { send, restart, unmerged, warn } = setup(() => Promise.resolve(true), undefined, close);
     // when
     await send('merge', 'waiting', 'working');
     // then

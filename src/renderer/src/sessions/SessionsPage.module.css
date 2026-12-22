@@ -40,8 +40,9 @@
   background: var(--surface-hover);
 }
 
-.session > button[aria-current='true'] {
-  background: color-mix(in srgb, var(--accent-strong) 22%, transparent);
+.session > button[aria-current='true'],
+.session > button[aria-current='true']:hover:enabled {
+  background: var(--selected);
 }
 
 .session[data-dot] > button {
@@ -109,10 +110,6 @@
   padding: var(--space-1);
   font-size: var(--font-xs);
   color: var(--text-muted);
-}
-
-.close button:hover:enabled {
-  background: var(--bg);
 }
 
 .heading {

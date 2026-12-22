@@ -17,6 +17,7 @@ describe('folderPaths', () => {
       want: ['personal', 'personal/Ideas', 'personal/Ideas/New'],
     },
   ])('lists $name once each, sorted', ({ folders, notes, want }) => {
+    // given
     // when
     const got = folderPaths(folders, notes);
     // then

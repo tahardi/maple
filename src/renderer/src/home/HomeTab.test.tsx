@@ -1,21 +1,18 @@
-import type { ReactNode } from 'react';
+import type { MapleConfig } from '@shared/types/config/mapleConfig';
+import type { Card } from '@shared/types/jira/card';
 import type { TriageMark } from '@shared/types/jira/triageMark';
 import type { QueueState } from '@shared/types/queue/queueState';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { useMaple } from '../store';
-import { fakeMaple } from '../testing/fakeMaple';
+import { FAKE_CONFIG, fakeMaple } from '../testing/fakeMaple';
 import { card, SPRINT } from '../testing/sprintFixture';
 import { HomeTab } from './HomeTab';
 
 vi.mock('../claude/ClaudePane', () => ({
-  ClaudePane: ({ bar }: { bar?: ReactNode }) => (
-    <div>
-      {bar}
-      <div data-testid="claude-pane" />
-    </div>
-  ),
+  ClaudePane: ({ bar }: { bar?: ReactNode }) => <div data-testid="claude-pane">{bar}</div>,
 }));
 
 const tab = (id: string, cardKey: string): TabState => ({
@@ -66,21 +63,31 @@ const BLOCKED_BACKLOG = [
   },
 ];
 
+async function showBoard() {
+  await userEvent.click(within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name: 'Board' }));
+}
+
+async function showBacklog() {
+  await userEvent.click(within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name: 'Backlog' }));
+  return screen.findByRole('region', { name: 'Backlog' });
+}
+
+const failedRead = () => Promise.resolve({ data: null, error: 'timed out', fetchedAt: null });
+
+async function sendPlan(text: string) {
+  const plan = await screen.findByRole('button', { name: 'Plan' });
+  await waitFor(() => {
+    expect(plan).toBeEnabled();
+  });
+  await userEvent.click(plan);
+  await userEvent.type(screen.getByRole('textbox', { name: 'Direction' }), text);
+  await userEvent.click(screen.getByRole('button', { name: 'Send plan' }));
+}
+
 async function showEveryStatus() {
   for (const status of ['In Progress', 'In Review', 'Done']) {
     await userEvent.click(screen.getByRole('checkbox', { name: status }));
   }
-}
-
-async function showBacklog() {
-  await userEvent.click(
-    within(await screen.findByRole('group', { name: 'View' })).getByRole('button', { name: 'Backlog' }),
-  );
-  return screen.findByRole('region', { name: 'Backlog' });
-}
-
-async function showBoard() {
-  await userEvent.click(within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name: 'Board' }));
 }
 
 async function openBacklogCard(key: string) {
@@ -99,6 +106,60 @@ function acceptSetup(
   fakeMaple({ tabs: { startCard }, jira: { sprint, backlog, moveToSprint, ...jira }, session: { onBatch } });
   render(<HomeTab projectKey="DIG" />);
   return { sprint, backlog, moveToSprint, startCard, emit };
+}
+
+function triageSetup(overrides: Parameters<typeof fakeMaple>[0] = {}) {
+  let emit: (mark: TriageMark) => void = () => undefined;
+  const onTriage = (_projectKey: string, cb: (mark: TriageMark) => void) => {
+    emit = cb;
+    return vi.fn();
+  };
+  const sprint = vi.fn(() => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }));
+  const backlog = vi.fn(() => Promise.resolve({ data: BACKLOG, error: null, fetchedAt: null }));
+  const sendPrompt = vi.fn<Window['maple']['session']['sendPrompt']>();
+  fakeMaple({ ...overrides, jira: { sprint, backlog, ...overrides.jira }, session: { onTriage, sendPrompt } });
+  render(<HomeTab projectKey="DIG" />);
+  return {
+    sprint,
+    backlog,
+    sendPrompt,
+    mark: (mark: TriageMark) => {
+      const plan = /MAPLE-DROP: <key> \[(\w+)\]/.exec(sendPrompt.mock.lastCall?.[1] ?? '')?.[1];
+      act(() => {
+        emit({ ...mark, plan });
+      });
+    },
+  };
+}
+
+async function createCard(summary: string) {
+  await userEvent.click(screen.getByRole('button', { name: 'New card' }));
+  await userEvent.keyboard(summary);
+  const create = screen.getByRole('button', { name: 'Create card' });
+  await waitFor(() => {
+    expect(create).toBeEnabled();
+  });
+  await userEvent.click(create);
+}
+
+async function refineSetup(before: Card[], jira: Partial<Window['maple']['jira']> = {}) {
+  let cards = before;
+  const backlog = () => Promise.resolve({ data: [{ epic: null, cards }], error: null, fetchedAt: null });
+  const moveToSprint = vi.fn(() => Promise.resolve());
+  const { mark } = triageSetup({ jira: { backlog, moveToSprint, ...jira } });
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Plan' })).toBeEnabled();
+  });
+  return {
+    mark,
+    moveToSprint,
+    reload: (after: Card[]) => {
+      cards = after;
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+    },
+  };
 }
 
 function batchEvents() {
@@ -179,95 +240,6 @@ describe('HomeTab', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  test('Board and Backlog swap the whole view', async () => {
-    // given
-    const groups = [{ epic: { key: 'DIG-2', summary: 'Search', color: 'purple' }, cards: [card('DIG-50', 'To Do')] }];
-    fakeMaple({
-      jira: {
-        sprint: () => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }),
-        backlog: () => Promise.resolve({ data: groups, error: null, fetchedAt: null }),
-      },
-    });
-    render(<HomeTab projectKey="DIG" />);
-    await screen.findByRole('region', { name: 'To Do' });
-    expect(screen.queryByText('Backlog (1)')).not.toBeInTheDocument();
-    // when
-    await showBacklog();
-    // then
-    expect(screen.queryByRole('region', { name: 'To Do' })).not.toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Epics' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: SPRINT.name })).toBeInTheDocument();
-    // when
-    await userEvent.click(within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name: 'Board' }));
-    // then
-    expect(screen.getByRole('region', { name: 'To Do' })).toBeInTheDocument();
-  });
-
-  test('uses the saved planner width', async () => {
-    // given
-    fakeMaple();
-    localStorage.setItem('maple.split.homePlanner', '55');
-    // when
-    render(<HomeTab projectKey="DIG" />);
-    // then
-    expect(await screen.findByTestId('planner')).toHaveStyle({ width: '55%' });
-  });
-
-  test('shows a resize handle between the board and the planner', async () => {
-    // given
-    fakeMaple();
-    // when
-    render(<HomeTab projectKey="DIG" />);
-    // then
-    const planner = await screen.findByTestId('planner');
-    expect(planner.previousElementSibling).toBe(screen.getByRole('separator', { name: 'Resize planner' }));
-  });
-
-  test('Refine is on when open cards in the sprint or backlog need refinement', async () => {
-    // given
-    const labels = ['needs-refinement'];
-    const sprint = {
-      ...SPRINT,
-      cards: [
-        card('DIG-41', 'To Do', { labels }),
-        card('DIG-42', 'Done', { labels }),
-        card('DIG-43', 'In Review', { labels }),
-      ],
-    };
-    const groups = [{ epic: null, cards: [card('DIG-50', 'To Do', { labels }), card('DIG-51', 'To Do')] }];
-    fakeMaple({
-      jira: {
-        sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }),
-        backlog: () => Promise.resolve({ data: groups, error: null, fetchedAt: null }),
-      },
-    });
-    // when
-    render(<HomeTab projectKey="DIG" />);
-    // then
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Refine' })).toBeEnabled();
-    });
-  });
-
-  test('a backlog error shows nothing extra', async () => {
-    // given
-    const backlog = vi.fn(() => Promise.resolve({ data: null, error: 'fetching backlog: timed out', fetchedAt: null }));
-    fakeMaple({
-      jira: {
-        sprint: () => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }),
-        backlog,
-      },
-    });
-    // when
-    render(<HomeTab projectKey="DIG" />);
-    // then
-    await waitFor(() => {
-      expect(backlog).toHaveBeenCalled();
-    });
-    expect(screen.queryByText(/^Backlog \(/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-  });
-
   test('the Backlog view shows Loading backlog… until the backlog arrives', async () => {
     // given
     let resolve: (value: Awaited<ReturnType<Window['maple']['jira']['backlog']>>) => void = () => undefined;
@@ -308,10 +280,92 @@ describe('HomeTab', () => {
     // when
     await userEvent.click(within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name: 'Backlog' }));
     // then
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('fetching backlog: timed out');
-    expect(alert).toHaveAttribute('data-tone', 'danger');
+    const notice = await screen.findByText('fetching backlog: timed out');
+    expect(notice).toHaveAttribute('data-tone', 'danger');
     expect(screen.queryByText('Loading backlog…')).not.toBeInTheDocument();
+  });
+
+  test('Board and Backlog swap the whole view', async () => {
+    // given
+    acceptSetup();
+    await screen.findByRole('region', { name: 'To Do' });
+    expect(screen.queryByRole('region', { name: 'Backlog' })).not.toBeInTheDocument();
+    // when
+    await showBacklog();
+    // then
+    const views = within(screen.getByRole('group', { name: 'View' }));
+    expect(views.getByRole('button', { pressed: true })).toHaveTextContent('Backlog');
+    expect(screen.queryByRole('region', { name: 'To Do' })).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Epics' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: SPRINT.name })).toBeInTheDocument();
+    // when
+    await showBoard();
+    // then
+    expect(views.getByRole('button', { pressed: true })).toHaveTextContent('Board');
+    expect(screen.getByRole('region', { name: 'To Do' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Epics' })).not.toBeInTheDocument();
+  });
+
+  test('uses the saved planner width', async () => {
+    // given
+    fakeMaple();
+    localStorage.setItem('maple.split.homePlanner', '55');
+    // when
+    render(<HomeTab projectKey="DIG" />);
+    // then
+    expect(await screen.findByTestId('planner')).toHaveStyle({ width: '55%' });
+  });
+
+  test('shows a resize handle between the board and the planner', async () => {
+    // given
+    fakeMaple();
+    // when
+    render(<HomeTab projectKey="DIG" />);
+    // then
+    const planner = await screen.findByTestId('planner');
+    expect(planner.previousElementSibling).toBe(screen.getByRole('separator', { name: 'Resize planner' }));
+  });
+
+  test.each([
+    { name: 'on', where: 'the sprint', status: 'In Review' as const, inSprint: true, enabled: true },
+    { name: 'on', where: 'the backlog', status: 'To Do' as const, inSprint: false, enabled: true },
+    { name: 'off', where: 'the sprint but Done', status: 'Done' as const, inSprint: true, enabled: false },
+  ])('Refine is $name when the needs-refinement card is in $where', async ({ status, inSprint, enabled }) => {
+    // given
+    const marked = card('DIG-60', status, { labels: ['needs-refinement'] });
+    const sprint = { ...SPRINT, cards: [card('DIG-41', 'To Do'), ...(inSprint ? [marked] : [])] };
+    const groups = [{ epic: null, cards: [card('DIG-51', 'To Do'), ...(inSprint ? [] : [marked])] }];
+    const backlog = vi.fn(() => Promise.resolve({ data: groups, error: null, fetchedAt: null }));
+    fakeMaple({
+      jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }), backlog },
+    });
+    // when
+    render(<HomeTab projectKey="DIG" />);
+    await screen.findByTestId('claude-pane');
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    // then
+    await waitFor(() => {
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Refine' }).disabled).toBe(!enabled);
+    });
+  });
+
+  test('a backlog error shows nothing extra', async () => {
+    // given
+    const backlog = vi.fn(() => Promise.resolve({ data: null, error: 'fetching backlog: timed out', fetchedAt: null }));
+    fakeMaple({
+      jira: {
+        sprint: () => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }),
+        backlog,
+      },
+    });
+    // when
+    render(<HomeTab projectKey="DIG" />);
+    // then
+    await waitFor(() => {
+      expect(backlog).toHaveBeenCalled();
+    });
+    expect(screen.queryByText(/^Backlog \(/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   test('shows No active sprint', async () => {
@@ -841,9 +895,7 @@ describe('HomeTab', () => {
     emit(['DIG-46']);
     expect(await screen.findByRole('button', { name: /^DIG-46/ })).toHaveAttribute('data-highlighted', 'true');
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
-    await userEvent.keyboard('Next');
-    await userEvent.click(screen.getByRole('button', { name: 'Send plan' }));
+    await sendPlan('Vault first');
     // then
     expect(screen.getByRole('button', { name: /^DIG-46/ })).not.toHaveAttribute('data-highlighted');
     expect(screen.queryByRole('button', { name: /^Start \d+ selected$/ })).not.toBeInTheDocument();
@@ -1161,7 +1213,9 @@ describe('HomeTab', () => {
     await showBacklog();
     emit(['DIG-41', 'DIG-50', 'DIG-99']);
     await userEvent.click(await screen.findByRole('button', { name: 'Add 1 to sprint…' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('DIG-50 Summary of DIG-50');
+    expect(screen.getByRole('dialog', { name: 'Add cards to the sprint?' })).toHaveTextContent(
+      'DIG-50 Summary of DIG-50',
+    );
     expect(moveToSprint).not.toHaveBeenCalled();
     const sprintLoads = sprint.mock.calls.length;
     const backlogLoads = backlog.mock.calls.length;
@@ -1177,9 +1231,14 @@ describe('HomeTab', () => {
   });
 
   test.each([
-    { label: 'Add 1 to sprint…', busyLabel: 'Adding…', confirm: 'Add to sprint' },
-    { label: 'Add 1 and start…', busyLabel: 'Starting…', confirm: 'Add and start' },
-  ])('$label reads $busyLabel after confirming until it settles', async ({ label, busyLabel, confirm }) => {
+    { label: 'Add 1 to sprint…', title: 'Add cards to the sprint?', busyLabel: 'Adding…', confirm: 'Add to sprint' },
+    {
+      label: 'Add 1 and start…',
+      title: 'Add cards to the sprint and start them?',
+      busyLabel: 'Starting…',
+      confirm: 'Add and start',
+    },
+  ])('$label reads $busyLabel after confirming until it settles', async ({ label, title, busyLabel, confirm }) => {
     // given
     let finish: () => void = () => undefined;
     const moveToSprint = vi.fn(
@@ -1194,6 +1253,7 @@ describe('HomeTab', () => {
     await showBacklog();
     emit(['DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: label }));
+    expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
     // when
     await userEvent.click(screen.getByRole('button', { name: confirm }));
     // then
@@ -1281,34 +1341,80 @@ describe('HomeTab', () => {
     emit(['DIG-50']);
     expect(await screen.findByRole('button', { name: 'Add 1 to sprint…' })).toBeInTheDocument();
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
-    await userEvent.keyboard('Next');
-    await userEvent.click(screen.getByRole('button', { name: 'Send plan' }));
+    await sendPlan('Vault first');
     // then
     expect(screen.queryByRole('button', { name: /^Add \d+ (to sprint|and start)…$/ })).not.toBeInTheDocument();
     expect(screen.getByText('DIG-50').closest('li')).not.toHaveAttribute('data-highlighted');
+  });
+
+  test('Send plan saves a changed direction and clears the old marks', async () => {
+    // given
+    const save = vi.fn(() => Promise.resolve(null));
+    const raw = { projects: [{ jiraKey: 'DIG' }] };
+    const { mark } = triageSetup({ config: { raw: () => Promise.resolve({ raw, error: null }), save } });
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    await sendPlan('Vault first');
+    mark({ kind: 'drop', key: 'DIG-41' });
+    expect(screen.getByRole('button', { name: 'Delete 1 dropped…' })).toBeInTheDocument();
+    // when
+    await sendPlan(' and search');
+    // then
+    expect(save).toHaveBeenNthCalledWith(1, { projects: [{ jiraKey: 'DIG', direction: 'Vault first' }] });
+    expect(screen.queryByRole('button', { name: /dropped…$/ })).not.toBeInTheDocument();
+  });
+
+  test('Send plan with the saved direction saves nothing', async () => {
+    // given
+    const save = vi.fn(() => Promise.resolve(null));
+    const { projects, ...rest } = FAKE_CONFIG.data ?? { projects: [] };
+    const saved = projects.map((p) => ({ ...p, direction: 'Vault first' }));
+    useMaple.setState({ config: { ...FAKE_CONFIG, data: { ...rest, projects: saved } as MapleConfig } });
+    triageSetup({ config: { save } });
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Plan' })).toBeEnabled();
+    });
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    expect(screen.getByRole('textbox', { name: 'Direction' })).toHaveValue('Vault first');
+    await userEvent.click(screen.getByRole('button', { name: 'Send plan' }));
+    // then
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  test('a direction that cannot be saved shows the error under the planner', async () => {
+    // given
+    triageSetup({ config: { raw: () => Promise.resolve({ raw: null, error: 'bad yaml' }) } });
+    await screen.findByTestId('claude-pane');
+    // when
+    await sendPlan('Vault first');
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('saving direction: bad yaml');
+  });
+
+  test('Escape in the direction box keeps the card details open', async () => {
+    // given
+    triageSetup();
+    await userEvent.click(await screen.findByRole('button', { name: /^DIG-41/ }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Plan' })).toBeEnabled();
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Plan' }));
+    // when
+    await userEvent.keyboard('{Escape}');
+    // then
+    expect(screen.queryByRole('textbox', { name: 'Direction' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close details' })).toBeInTheDocument();
   });
 
   test('New card files the card, moves it into the sprint, and asks the planner to refine it', async () => {
     // given
     const newCard = vi.fn(() => Promise.resolve({ key: 'DIG-80', url: 'https://jira.example/browse/DIG-80' }));
     const moveToSprint = vi.fn(() => Promise.resolve());
-    const sendPrompt = vi.fn();
-    fakeMaple({
-      jira: {
-        sprint: () => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }),
-        newCard,
-        moveToSprint,
-      },
-      session: { sendPrompt },
-    });
-    render(<HomeTab projectKey="DIG" />);
-    await screen.findByTestId('claude-pane');
-    await screen.findByRole('region', { name: 'To Do' });
+    const { sendPrompt } = triageSetup({ jira: { newCard, moveToSprint } });
+    await screen.findByRole('button', { name: /^DIG-41/ });
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'New card' }));
-    await userEvent.keyboard('Search the vault');
-    await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
+    await createCard('Search the vault');
     // then
     await waitFor(() => {
       expect(sendPrompt).toHaveBeenCalledWith(expect.any(String), '/refine DIG DIG-80');
@@ -1317,78 +1423,296 @@ describe('HomeTab', () => {
     expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-80']);
   });
 
-  test('Close test cards moves open test cards to Done after confirming', async () => {
+  test('without an active sprint a new card stays in the backlog and is still refined', async () => {
+    // given
+    const sprint = () => Promise.resolve({ data: null, error: null, fetchedAt: null });
+    const newCard = vi.fn(() => Promise.resolve({ key: 'DIG-80', url: 'https://jira.example/browse/DIG-80' }));
+    const moveToSprint = vi.fn(() => Promise.resolve());
+    const { sendPrompt } = triageSetup({ jira: { sprint, newCard, moveToSprint } });
+    await screen.findByText('No active sprint');
+    // when
+    await createCard('Search the vault');
+    // then
+    await waitFor(() => {
+      expect(sendPrompt).toHaveBeenCalledWith(expect.any(String), '/refine DIG DIG-80');
+    });
+    expect(newCard).toHaveBeenCalledTimes(1);
+    expect(moveToSprint).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Card summary' })).not.toBeInTheDocument();
+  });
+
+  test('a card that cannot be filed shows the error and keeps the form', async () => {
+    // given
+    const newCard = vi.fn(() => Promise.reject(new Error('creating card: Jira returned 400')));
+    const { sendPrompt } = triageSetup({ jira: { newCard } });
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    // when
+    await createCard('Search the vault');
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('creating card: Jira returned 400');
+    expect(screen.getByRole('textbox', { name: 'Card summary' })).toHaveValue('Search the vault');
+    expect(sendPrompt).not.toHaveBeenCalled();
+  });
+
+  test('a filed card that misses the sprint is still refined and cannot be filed twice', async () => {
+    // given
+    const newCard = vi.fn(() => Promise.resolve({ key: 'DIG-80', url: 'https://jira.example/browse/DIG-80' }));
+    const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: Jira returned 400')));
+    const { sendPrompt } = triageSetup({ jira: { newCard, moveToSprint } });
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    // when
+    await createCard('Search the vault');
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'adding new card DIG-80: moving cards to sprint: Jira returned 400',
+    );
+    expect(screen.queryByRole('textbox', { name: 'Card summary' })).not.toBeInTheDocument();
+    expect(sendPrompt).toHaveBeenCalledWith(expect.any(String), '/refine DIG DIG-80');
+  });
+
+  test('Move test cards to Done closes open test cards after confirming', async () => {
     // given
     const labels = ['test-card'];
-    const sprint = { ...SPRINT, cards: [card('DIG-41', 'To Do', { labels }), card('DIG-42', 'Done', { labels })] };
+    const cards = [card('DIG-41', 'To Do', { labels }), card('DIG-42', 'Done', { labels }), card('DIG-43', 'To Do')];
+    const sprint = () => Promise.resolve({ data: { ...SPRINT, cards }, error: null, fetchedAt: null });
     const closeCards = vi.fn(() => Promise.resolve());
-    fakeMaple({
-      jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }), closeCards },
-    });
-    render(<HomeTab projectKey="DIG" />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Move 1 test cards to Done…' }));
+    triageSetup({ jira: { sprint, closeCards } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Move 1 test card to Done…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Move test cards to Done?' });
+    expect(dialog).toHaveTextContent('DIG-41 Summary of DIG-41');
+    expect(closeCards).not.toHaveBeenCalled();
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Move 1 to Done' }));
     // then
-    expect(closeCards).toHaveBeenCalledWith(['DIG-41']);
+    expect(closeCards.mock.calls).toEqual([[['DIG-41']]]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('more than 50 test cards are moved to Done 50 at a time', async () => {
+    // given
+    const closeCards = vi.fn<Window['maple']['jira']['closeCards']>(() => Promise.resolve());
+    const cards = Array.from({ length: 51 }, (_, i) =>
+      card(`DIG-${String(100 + i)}`, 'To Do', { labels: ['test-card'] }),
+    );
+    const backlog = () => Promise.resolve({ data: [{ epic: null, cards }], error: null, fetchedAt: null });
+    triageSetup({ jira: { backlog, closeCards } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Move 51 test cards to Done…' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Move 51 to Done' }));
+    // then
+    await waitFor(() => {
+      expect(closeCards.mock.calls.map(([keys]) => keys.length)).toEqual([50, 1]);
+    });
+  });
+
+  test('a failed move to Done shows the error and still reloads the board', async () => {
+    // given
+    const cards = [card('DIG-41', 'To Do', { labels: ['test-card'] })];
+    const sprint = vi.fn(() => Promise.resolve({ data: { ...SPRINT, cards }, error: null, fetchedAt: null }));
+    const closeCards = vi.fn(() => Promise.reject(new Error('moving DIG-41 to Done: no transition to Done')));
+    triageSetup({ jira: { sprint, closeCards } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Move 1 test card to Done…' }));
+    sprint.mockClear();
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Move 1 to Done' }));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('moving DIG-41 to Done: no transition to Done');
+    expect(sprint).toHaveBeenCalled();
   });
 
   test('cards refined out of the backlog can be added to the sprint in one go', async () => {
     // given
-    const labels = ['needs-refinement'];
-    const loads = [
-      [{ epic: null, cards: [card('DIG-50', 'To Do', { labels }), card('DIG-51', 'To Do')] }],
-      [{ epic: null, cards: [card('DIG-50', 'To Do'), card('DIG-51', 'To Do')] }],
-    ];
-    const backlog = vi.fn(() =>
-      Promise.resolve({ data: (loads.length > 1 ? loads.shift() : loads[0]) ?? null, error: null, fetchedAt: null }),
-    );
-    const moveToSprint = vi.fn(() => Promise.resolve());
-    fakeMaple({
-      jira: { sprint: () => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }), backlog, moveToSprint },
-    });
-    render(<HomeTab projectKey="DIG" />);
-    await showBacklog();
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Refine' })).toBeEnabled();
-    });
+    const before = [card('DIG-50', 'To Do', { labels: ['needs-refinement'] }), card('DIG-51', 'To Do')];
+    const { reload, moveToSprint } = await refineSetup(before);
     await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
     expect(screen.queryByRole('button', { name: /refined to sprint/ })).not.toBeInTheDocument();
-    act(() => {
-      window.dispatchEvent(new Event('focus'));
-    });
+    reload([card('DIG-50', 'To Do'), card('DIG-51', 'To Do')]);
     // when
     await userEvent.click(await screen.findByRole('button', { name: 'Add 1 refined to sprint' }));
     // then
-    expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50']);
+    expect(moveToSprint.mock.calls).toEqual([[SPRINT.id, ['DIG-50']]]);
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /refined to sprint|Adding/ })).not.toBeInTheDocument();
+    });
+  });
+
+  test('a failed Add refined shows the error and can be tried again', async () => {
+    // given
+    const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: Jira returned 400')));
+    const labels = ['needs-refinement'];
+    const { reload } = await refineSetup([card('DIG-50', 'To Do', { labels })], { moveToSprint });
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    reload([card('DIG-50', 'To Do')]);
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 refined to sprint' }));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('moving cards to sprint: Jira returned 400');
+    expect(screen.getByRole('button', { name: 'Add 1 refined to sprint' })).toBeEnabled();
+  });
+
+  test('refined cards offer no Add without an active sprint', async () => {
+    // given
+    const sprint = () => Promise.resolve({ data: null, error: null, fetchedAt: null });
+    const labels = ['needs-refinement'];
+    const { reload } = await refineSetup([card('DIG-50', 'To Do', { labels })], { sprint });
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    // when
+    reload([card('DIG-50', 'To Do')]);
+    // then
+    expect(await screen.findByText('Nothing to refine')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /refined to sprint/ })).not.toBeInTheDocument();
+  });
+
+  test('a rework card that never needed refinement counts as refined once its description changes', async () => {
+    // given
+    const { mark, reload } = await refineSetup([card('DIG-50', 'To Do')]);
+    await sendPlan('Vault first');
+    mark({ kind: 'rework', key: 'DIG-50' });
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    expect(screen.queryByRole('button', { name: /refined to sprint/ })).not.toBeInTheDocument();
+    // when
+    reload([card('DIG-50', 'To Do', { descriptionMd: 'Rewritten' })]);
+    // then
+    expect(await screen.findByRole('button', { name: 'Add 1 refined to sprint' })).toBeInTheDocument();
+  });
+
+  test('a second refine keeps the cards the first one finished', async () => {
+    // given
+    const labels = ['needs-refinement'];
+    const { reload } = await refineSetup([card('DIG-50', 'To Do', { labels })]);
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    reload([card('DIG-50', 'To Do'), card('DIG-51', 'To Do', { labels })]);
+    await screen.findByRole('button', { name: 'Add 1 refined to sprint' });
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Refine' }));
+    reload([card('DIG-50', 'To Do'), card('DIG-51', 'To Do')]);
+    // then
+    expect(await screen.findByRole('button', { name: 'Add 2 refined to sprint' })).toBeInTheDocument();
   });
 
   test('dropped cards are deleted after confirming and the board reloads', async () => {
     // given
-    let mark: (m: TriageMark) => void = () => undefined;
-    const onTriage = vi.fn((_projectKey: string, cb: (m: TriageMark) => void) => {
-      mark = cb;
-      return vi.fn();
-    });
-    const sprint = vi.fn(() => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }));
-    const backlog = vi.fn(() => Promise.resolve({ data: BACKLOG, error: null, fetchedAt: null }));
     const deleteCards = vi.fn(() => Promise.resolve());
-    fakeMaple({ jira: { sprint, backlog, deleteCards }, session: { onTriage } });
-    render(<HomeTab projectKey="DIG" />);
-    await showBacklog();
-    act(() => {
-      mark({ kind: 'drop', key: 'DIG-50' });
-    });
-    await userEvent.click(screen.getByRole('button', { name: 'Delete 1 dropped…' }));
-    const loads = backlog.mock.calls.length;
+    const { backlog, mark } = triageSetup({ jira: { deleteCards } });
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    await sendPlan('Vault first');
+    mark({ kind: 'drop', key: 'DIG-50' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete 1 dropped…' }));
+    expect(deleteCards).not.toHaveBeenCalled();
+    backlog.mockClear();
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Delete 1 card' }));
     // then
     expect(deleteCards).toHaveBeenCalledWith(['DIG-50']);
     await waitFor(() => {
-      expect(backlog.mock.calls.length).toBeGreaterThan(loads);
+      expect(backlog).toHaveBeenCalled();
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('a card dropped while the delete check is open is not added to it', async () => {
+    // given
+    const { mark } = triageSetup();
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    await sendPlan('Vault first');
+    mark({ kind: 'drop', key: 'DIG-50' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete 1 dropped…' }));
+    // when
+    mark({ kind: 'drop', key: 'DIG-41' });
+    // then
+    expect(within(screen.getByRole('dialog')).getAllByRole('checkbox')).toHaveLength(1);
+  });
+
+  test('more than 50 dropped cards are deleted 50 at a time', async () => {
+    // given
+    const deleteCards = vi.fn<Window['maple']['jira']['deleteCards']>(() => Promise.resolve());
+    const cards = Array.from({ length: 51 }, (_, i) => card(`DIG-${String(100 + i)}`, 'To Do'));
+    const { mark } = triageSetup({
+      jira: {
+        deleteCards,
+        backlog: () => Promise.resolve({ data: [{ epic: null, cards }], error: null, fetchedAt: null }),
+      },
+    });
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    await sendPlan('Vault first');
+    cards.forEach(({ key }) => {
+      mark({ kind: 'drop', key });
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete 51 dropped…' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Delete 51 cards' }));
+    // then
+    await waitFor(() => {
+      expect(deleteCards.mock.calls.map(([keys]) => keys.length)).toEqual([50, 1]);
+    });
+  });
+
+  test('a failed delete shows the error and still reloads the board', async () => {
+    // given
+    const deleteCards = vi.fn(() => Promise.reject(new Error('deleting DIG-50: Jira returned 403')));
+    const { sprint, mark } = triageSetup({ jira: { deleteCards } });
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    await sendPlan('Vault first');
+    mark({ kind: 'drop', key: 'DIG-50' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete 1 dropped…' }));
+    sprint.mockClear();
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Delete 1 card' }));
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('deleting DIG-50: Jira returned 403');
+    expect(sprint).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('Send plan sends the open sprint and backlog cards without the Done ones', async () => {
+    // given
+    const { sendPrompt } = triageSetup();
+    await screen.findByRole('button', { name: /^DIG-41/ });
+    // when
+    await sendPlan('Vault first');
+    // then
+    const sent = sendPrompt.mock.lastCall?.[1].match(/^DIG-\d+(?= \|)/gm);
+    expect(sent).toEqual(['DIG-41', 'DIG-44', 'DIG-45', 'DIG-50', 'DIG-51']);
+  });
+
+  test.each([
+    {
+      name: 'the sprint loads',
+      area: 'sprint',
+      answer: () => new Promise<never>(() => undefined),
+      want: 'Cards are loading',
+    },
+    {
+      name: 'the backlog loads',
+      area: 'backlog',
+      answer: () => new Promise<never>(() => undefined),
+      want: 'Cards are loading',
+    },
+    { name: 'the sprint has failed', area: 'sprint', answer: failedRead, want: 'Jira is unreachable' },
+    { name: 'the backlog has failed', area: 'backlog', answer: failedRead, want: 'Jira is unreachable' },
+  ])('Plan is off while $name', async ({ area, answer, want }) => {
+    // given
+    const overrides = { jira: { [area]: answer } };
+    // when
+    triageSetup(overrides);
+    // then
+    expect(await screen.findByText(want)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Plan' })).toBeDisabled();
+  });
+
+  test.each([
+    { name: 'a failed refresh still holds the older cards', data: SPRINT, error: 'timed out' },
+    { name: 'the project has no active sprint', data: null, error: null },
+  ])('Plan stays on when $name', async ({ data, error }) => {
+    // given
+    const sprint = () => Promise.resolve({ data, error, fetchedAt: null });
+    // when
+    triageSetup({ jira: { sprint } });
+    // then
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Plan' })).toBeEnabled();
+    });
   });
 
   test('accepted cards leave the Accept buttons once the backlog reloads without them', async () => {
@@ -1512,6 +1836,39 @@ describe('HomeTab', () => {
     expect(moveToSprint).not.toHaveBeenCalled();
   });
 
+  test('Add moves only the ticked backlog cards on screen', async () => {
+    // given
+    const { moveToSprint } = acceptSetup();
+    await showBacklog();
+    await showEveryStatus();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-50' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-51' }));
+    expect(screen.getByRole('button', { name: 'Add 2 to sprint' })).toBeInTheDocument();
+    // when
+    await userEvent.click(screen.getByRole('checkbox', { name: 'In Progress' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 to sprint' }));
+    // then
+    expect(moveToSprint).toHaveBeenCalledTimes(1);
+    expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50']);
+  });
+
+  test('the board offers no Add for backlog ticks, and Backlog keeps them and its filters', async () => {
+    // given
+    acceptSetup();
+    await showBacklog();
+    await showEveryStatus();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select DIG-51' }));
+    // when
+    await showBoard();
+    // then
+    expect(screen.queryByRole('button', { name: /^Add \d+ to sprint$/ })).not.toBeInTheDocument();
+    // when
+    await showBacklog();
+    // then
+    expect(screen.getByRole('checkbox', { name: 'Select DIG-51' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Add 1 to sprint' })).toBeInTheDocument();
+  });
+
   test('a failed Add keeps the backlog ticks and shows the error under the planner', async () => {
     // given
     const moveToSprint = vi.fn(() => Promise.reject(new Error('moving cards to sprint: boom')));
@@ -1548,7 +1905,7 @@ describe('HomeTab', () => {
 
   test.each([
     {
-      name: 'Add to sprint…',
+      name: 'Add to sprint',
       open: async (emit: (keys: string[]) => void) => {
         emit([]);
         await openBacklogCard('DIG-50');
@@ -1595,9 +1952,9 @@ describe('HomeTab', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     // then
     expect(screen.getByRole('checkbox', { name: 'Select DIG-50' })).not.toBeChecked();
+    expect(screen.queryByRole('button', { name: /^Add \d+ to sprint$/ })).not.toBeInTheDocument();
     await showBoard();
     expect(screen.getByRole('checkbox', { name: 'Select DIG-41' })).not.toBeChecked();
-    expect(screen.queryByRole('button', { name: /^Add \d+ to sprint$/ })).not.toBeInTheDocument();
   });
 
   test('backlog rows have no checkboxes with no active sprint', async () => {
@@ -1607,7 +1964,7 @@ describe('HomeTab', () => {
     // when
     await showBacklog();
     // then
-    expect(within(screen.getByRole('region', { name: 'Backlog' })).queryAllByRole('checkbox')).toEqual([]);
+    expect(screen.queryAllByRole('checkbox', { name: /^Select/ })).toEqual([]);
   });
 
   test('clicking a backlog card opens the panel with its description', async () => {
@@ -1622,7 +1979,7 @@ describe('HomeTab', () => {
     expect(within(panel).getByRole('button', { name: 'Add to sprint…' })).toBeEnabled();
   });
 
-  test('Add to sprint reads Moving… after confirming until the move settles', async () => {
+  test('Add to sprint reads Adding… after confirming until the move settles', async () => {
     // given
     let finish: () => void = () => undefined;
     const moveToSprint = vi.fn(
@@ -1654,7 +2011,7 @@ describe('HomeTab', () => {
     const { moveToSprint, sprint } = acceptSetup({ backlog });
     await openBacklogCard('DIG-50');
     await userEvent.click(screen.getByRole('button', { name: 'Add to sprint…' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('DIG-50 Summary of DIG-50');
+    expect(screen.getByRole('dialog', { name: 'Add to sprint?' })).toHaveTextContent('DIG-50 Summary of DIG-50');
     expect(screen.getByRole('dialog')).toHaveTextContent(SPRINT.name);
     expect(moveToSprint).not.toHaveBeenCalled();
     const sprintLoads = sprint.mock.calls.length;
@@ -1809,7 +2166,7 @@ describe('HomeTab', () => {
       },
     });
     render(<HomeTab projectKey="DIG" />);
-    await screen.findByText('Summary of DIG-41');
+    await screen.findByRole('button', { name: /^DIG-41/ });
     const pill = await within(screen.getByRole('banner')).findByRole('button', { name: /^3 queued/ });
     // when
     await userEvent.click(pill);

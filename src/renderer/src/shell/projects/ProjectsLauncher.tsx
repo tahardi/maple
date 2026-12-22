@@ -7,7 +7,9 @@ export function ProjectsLauncher() {
   useEffect(
     () =>
       window.maple.config.onProjectsRequested(() => {
-        setOpen(true);
+        if (document.querySelector('dialog[open]') === null) {
+          setOpen(true);
+        }
       }),
     [],
   );

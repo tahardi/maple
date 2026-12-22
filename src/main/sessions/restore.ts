@@ -17,6 +17,14 @@ function reopen(tab: TabState, sessions: SessionManager): TabState {
   return sessions.openCard(tab.projectKey, tab.cardKey, tab.sessionId, tab.id);
 }
 
+function movedVault(tab: TabState, sessions: SessionManager): TabState {
+  const projectKey = sessions.firstProject();
+  if (tab.kind !== 'vault' || sessions.hasProject(tab.projectKey) || projectKey === null) {
+    return tab;
+  }
+  return { ...tab, projectKey };
+}
+
 export async function restoreTabs(
   saved: SavedState,
   sessions: SessionManager,
@@ -26,7 +34,8 @@ export async function restoreTabs(
   let restored = 0;
   const release = sessions.holdSaves();
   try {
-    for (const tab of saved.tabs) {
+    for (const savedTab of saved.tabs) {
+      const tab = movedVault(savedTab, sessions);
       const name = tab.cardKey ?? `${tab.projectKey} ${tab.kind}`;
       if (!sessions.hasProject(tab.projectKey)) {
         const reason = `project ${tab.projectKey} is not in config`;

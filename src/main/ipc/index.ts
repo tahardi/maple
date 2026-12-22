@@ -42,6 +42,7 @@ export type IpcDeps = {
   terminals: Terminals;
   status: StatusEngine;
   setActiveTab: (tabId: string | null) => void;
+  notificationsChoice: () => boolean | null;
   setNotifications: (on: boolean) => Promise<void>;
   setZoom: (change: ZoomChange) => Promise<void>;
   warnings: () => string[];
@@ -58,6 +59,7 @@ export type IpcDeps = {
   jiraCreds: Promise<JiraCreds>;
   watchVault: (dirs: readonly string[]) => void;
   openNoteWindow: (path: string) => void;
+  vaultsChanged: () => void;
   reviewsDir: string;
   runner: Runner;
   home: string;

@@ -1,9 +1,9 @@
 import type { ChannelKind } from './mapleApi';
 import type { Fetched } from '../types/app/fetched';
 import type { Unsubscribe } from '../types/app/unsubscribe';
+import type { AnchorholdSaved } from '../types/config/anchorholdSaved';
 import type { MapleConfig } from '../types/config/mapleConfig';
 import type { RawConfig } from '../types/config/rawConfig';
-import type { AnchorholdSaved } from '../types/config/anchorholdSaved';
 
 export type ConfigApi = {
   get(): Promise<Fetched<MapleConfig>>;
@@ -14,9 +14,9 @@ export type ConfigApi = {
   saveAnchorhold(raw: Record<string, unknown>): Promise<AnchorholdSaved>;
   pathChoices(text: string): Promise<string[]>;
   pickPath(kind: 'file' | 'folder', start: string): Promise<string | null>;
+  onChanged(cb: (config: Fetched<MapleConfig>) => void): Unsubscribe;
   onSettingsRequested(cb: () => void): Unsubscribe;
   onProjectsRequested(cb: () => void): Unsubscribe;
-  onChanged(cb: (config: Fetched<MapleConfig>) => void): Unsubscribe;
 };
 
 export const CONFIG_CHANNELS = {
@@ -28,7 +28,7 @@ export const CONFIG_CHANNELS = {
   saveAnchorhold: 'invoke',
   pathChoices: 'invoke',
   pickPath: 'invoke',
+  onChanged: 'event',
   onSettingsRequested: 'event',
   onProjectsRequested: 'event',
-  onChanged: 'event',
 } as const satisfies { [M in keyof ConfigApi]: ChannelKind };

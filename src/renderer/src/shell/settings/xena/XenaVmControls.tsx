@@ -1,52 +1,80 @@
 import { useEffect, useState } from 'react';
+import { errorText } from '@shared/errors/errorText';
+import type { XenaAction } from '@shared/types/xena/xenaAction';
+import type { XenaChecked } from '@shared/types/xena/xenaChecked';
+import type { XenaRelease } from '@shared/types/xena/xenaRelease';
+import { useMaple } from '../../../store';
 import { Notice } from '../../blocks/Notice';
 import { XenaActionButton } from '../../xena/XenaActionButton';
 import { RestartSessionsButton } from '../../xena/RestartSessionsButton';
-import type { XenaStatus } from '@shared/types/app/xenaStatus';
-import type { XenaActionResult } from '@shared/types/xena/xenaActionResult';
-import type { XenaChecked } from '@shared/types/xena/xenaChecked';
-import type { XenaRelease } from '@shared/types/xena/xenaRelease';
 import styles from '../SettingsDialog.module.css';
 
-function checkText(c: XenaChecked | null): string {
-  if (c === null) {
+function checkText(checked: XenaChecked | null): string {
+  if (checked === null) {
     return 'Checking the VM…';
   }
-  if (c.check === null) {
-    return c.error ?? '';
+  if (checked.check === null) {
+    return checked.error ?? '';
   }
-  return c.check.upToDate ? 'The VM matches what this computer’s Xena would build.' : c.check.summary;
+  return checked.check.upToDate ? "The VM matches what this computer's Xena would build." : checked.check.summary;
+}
+
+function releaseText(release: XenaRelease | null): string {
+  if (release === null) {
+    return '…';
+  }
+  const newest = release.latest === '' ? release.error : `newest release ${release.latest}`;
+  return `${release.installed === '' ? 'unknown' : release.installed}${newest === null ? '' : ` (${newest})`}`;
+}
+
+const DONE: Record<XenaAction, string> = { update: 'VM updated.', start: 'VM started.', stop: 'VM stopped.' };
+
+const CONFIRM_STOP = {
+  title: 'Stop the Xena VM?',
+  body: 'Every Claude session and terminal running in the VM stops with it.',
+  label: 'Stop the VM',
+};
+
+function clearResult() {
+  useMaple.setState({ xenaResult: null });
 }
 
 export function XenaVmControls() {
-  const [status, setStatus] = useState<XenaStatus | null>(null);
+  const result = useMaple((s) => s.xenaResult);
+  const vm = useMaple((s) => s.xenaStatus?.vmVersions);
+  const idle = useMaple((s) => s.xenaRunning === null);
   const [checked, setChecked] = useState<XenaChecked | null>(null);
   const [release, setRelease] = useState<XenaRelease | null>(null);
-  const [result, setResult] = useState<XenaActionResult | null>(null);
-
-  const refresh = () => {
-    void window.maple.app.xenaStatus().then(setStatus);
-    void window.maple.xena.check().then(setChecked);
-  };
 
   useEffect(() => {
-    refresh();
-    void window.maple.xena.release().then(setRelease);
-  }, []);
+    if (!idle) {
+      return;
+    }
+    let live = true;
+    void window.maple.xena
+      .check()
+      .catch((err: unknown) => ({ check: null, error: errorText(err) }))
+      .then((next) => {
+        if (live) {
+          setChecked(next);
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, [idle]);
 
-  const done = (r: XenaActionResult) => {
-    setResult(r);
-    refresh();
-  };
-  const vm = status?.vmVersions;
+  useEffect(() => {
+    void window.maple.xena
+      .release()
+      .catch((err: unknown) => ({ installed: '', latest: '', updateAvailable: false, error: errorText(err) }))
+      .then(setRelease);
+  }, []);
 
   return (
     <>
       <ul className={styles.facts}>
-        <li>
-          Xena on this computer: {release === null ? '…' : release.installed}
-          {release !== null && release.latest !== '' && ` (newest release ${release.latest})`}
-        </li>
+        <li>Xena on this computer: {releaseText(release)}</li>
         <li>
           In the VM:{' '}
           {vm === undefined
@@ -61,23 +89,26 @@ export function XenaVmControls() {
           label="Update VM"
           variant="primary"
           busyLabel="Updating; approve the password prompt…"
-          onDone={done}
         />
-        <XenaActionButton action="start" label="Start" busyLabel="Starting; touch your YubiKey…" onDone={done} />
-        <XenaActionButton action="stop" label="Stop" busyLabel="Stopping…" onDone={done} />
-        <XenaActionButton
-          action="up"
-          label="Send Maple settings to the VM"
-          busyLabel="Sending; approve the password prompt…"
-          onDone={done}
-        />
+        <XenaActionButton action="start" label="Start" busyLabel="Starting; touch your YubiKey…" />
+        <XenaActionButton action="stop" label="Stop…" busyLabel="Stopping…" confirm={CONFIRM_STOP} />
         <RestartSessionsButton />
       </div>
-      {result?.error != null && <Notice tone="danger">{result.error}</Notice>}
+      {result !== null && result.error !== null && (
+        <Notice tone="danger" onDismiss={clearResult}>
+          {result.error}
+        </Notice>
+      )}
+      {result !== null && result.error === null && (
+        <Notice tone="info" onDismiss={clearResult}>
+          {DONE[result.action]}
+        </Notice>
+      )}
       {result !== null && result.output.length > 0 && <pre className={styles.output}>{result.output.join('\n')}</pre>}
       <p className={styles.note}>
-        A rebuild replaces the VM and its disk, so run <code>make vm-rebuild</code> yourself in the Xena checkout. The
-        VM’s size, network and allowlists change only through a reviewed Xena pull request.
+        Update VM also sends Maple&apos;s settings to the VM. A rebuild replaces the VM and its disk, so run{' '}
+        <code>make vm-rebuild</code> yourself in the Xena checkout. The VM&apos;s size, network and allowlists change
+        only through a reviewed Xena pull request.
       </p>
     </>
   );

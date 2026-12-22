@@ -1,3 +1,4 @@
+import type { Fetched } from '@shared/types/app/fetched';
 import type { Card } from '@shared/types/jira/card';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { useCallback, useRef, useState } from 'react';
@@ -12,15 +13,16 @@ import { PlannerPane } from './PlannerPane';
 import { readyToStart } from '@renderer/home/startQueue/readyToStart';
 import { StartQueue } from '@renderer/home/startQueue/StartQueue';
 import { useBacklog } from '@renderer/home/backlog/useBacklog';
+import { useBacklogFilter } from '@renderer/home/backlog/useBacklogFilter';
 import { AssigneeFilter } from '@renderer/home/assignee/AssigneeFilter';
 import { useAssigneeFilter } from '@renderer/home/assignee/useAssigneeFilter';
 import { useMe } from '@renderer/home/assignee/useMe';
-import { useSprint } from './useSprint';
-import { useHomeView, type HomeView } from './useHomeView';
 import { DeleteCardsDialog } from '@renderer/home/direction/DeleteCardsDialog';
 import { saveDirection } from '@renderer/home/direction/saveDirection';
 import { useTriage } from '@renderer/home/direction/useTriage';
 import type { NewCardDraft } from '@renderer/home/newCard/NewCardForm';
+import { useHomeView, type HomeView } from './useHomeView';
+import { useSprint } from './useSprint';
 import { useStartQueue } from '@renderer/home/startQueue/useStartQueue';
 import { errorText } from '@shared/errors/errorText';
 import { othersCard } from '@shared/jira/othersCard';
@@ -29,6 +31,13 @@ import { splitSize } from '@renderer/shell/split/splitSize';
 import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
 
 type Props = { projectKey: string };
+
+const JIRA_LIMIT = 50;
+
+const VIEWS: readonly { view: HomeView; label: string }[] = [
+  { view: 'board', label: 'Board' },
+  { view: 'backlog', label: 'Backlog' },
+];
 
 function staleMessage(fetchedAt: string | null): string {
   if (fetchedAt === null) {
@@ -45,6 +54,27 @@ function addBody(card: Card, sprintName: string): string {
   return `Move ${card.key} ${card.summary} into ${sprintName}?${blocked}`;
 }
 
+function planBlocked(...reads: readonly (Fetched<unknown> | null)[]): string | null {
+  if (reads.includes(null)) {
+    return 'Cards are loading';
+  }
+  return reads.some((read) => read?.data === null && read.error !== null) ? 'Jira is unreachable' : null;
+}
+
+async function inGroups(keys: readonly string[], send: (group: readonly string[]) => Promise<void>): Promise<void> {
+  for (let i = 0; i < keys.length; i += JIRA_LIMIT) {
+    await send(keys.slice(i, i + JIRA_LIMIT));
+  }
+}
+
+function needsRefinement(card: Card): boolean {
+  return card.labels.includes('needs-refinement');
+}
+
+function wasRefined(before: Card, now: Card): boolean {
+  return !needsRefinement(now) && (needsRefinement(before) || before.descriptionMd !== now.descriptionMd);
+}
+
 export function HomeTab({ projectKey }: Props) {
   const { sprint, refresh: refreshSprint } = useSprint(projectKey);
   const { backlog, refresh: refreshBacklog } = useBacklog(projectKey);
@@ -55,7 +85,7 @@ export function HomeTab({ projectKey }: Props) {
   const activate = useMaple((s) => s.activate);
   const direction = useMaple((s) => s.config?.data?.projects.find((p) => p.jiraKey === projectKey)?.direction ?? '');
   const home = useRef<HTMLDivElement>(null);
-  const homeView = useHomeView(projectKey);
+  const { view, show } = useHomeView(projectKey);
   const planner = useColumnDrag(home, {
     storageKey: 'maple.split.homePlanner',
     initial: 40,
@@ -73,26 +103,29 @@ export function HomeTab({ projectKey }: Props) {
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(new Set());
   const [batch, setBatch] = useState<'start' | 'accept' | 'acceptAndStart' | 'add' | 'addRefined' | null>(null);
-  const [deleting, setDeleting] = useState<'review' | 'busy' | null>(null);
-  const [closingTests, setClosingTests] = useState<'review' | 'busy' | null>(null);
-  const [refined, setRefined] = useState<readonly string[]>([]);
+  const [dropping, setDropping] = useState<readonly Card[] | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [closingTests, setClosingTests] = useState<readonly Card[] | null>(null);
+  const [movingTests, setMovingTests] = useState(false);
+  const [refining, setRefining] = useState<readonly Card[]>([]);
   const backlogCards = backlog?.data?.flatMap((g) => g.cards) ?? [];
   const openCards = [...(sprint?.data?.cards ?? []), ...backlogCards].filter((c) => c.status !== 'Done');
   const testCards = openCards.filter((c) => c.labels.includes('test-card'));
+  const toRefine = openCards.filter(needsRefinement);
   const refinedReady = backlogCards
-    .filter((c) => refined.includes(c.key) && c.status !== 'Done' && !c.labels.includes('needs-refinement'))
+    .filter((c) => refining.some((before) => before.key === c.key && wasRefined(before, c)))
     .map((c) => c.key);
   const triage = useTriage(
     projectKey,
     openCards.map((c) => c.key),
   );
-  const adding = backlogCards.map((c) => c.key).filter((key) => backlogPicked.includes(key));
+  const backlogFilter = useBacklogFilter(projectKey, [...(sprint?.data?.cards ?? []), ...backlogCards]);
+  const adding = backlogCards
+    .filter((c) => view === 'backlog' && backlogFilter.isShown(c) && backlogPicked.includes(c.key))
+    .map((c) => c.key);
   const backlogToDo = backlogCards.filter((c) => c.status === 'To Do');
   const accepting = backlogToDo.filter((c) => suggested.includes(c.key));
   const toAccept = accepting.map((c) => c.key);
-  const refineCount = [...(sprint?.data?.cards ?? []), ...backlogCards].filter(
-    (c) => c.status !== 'Done' && c.labels.includes('needs-refinement'),
-  ).length;
   const toDo = assignee.shown.filter((c) => c.status === 'To Do');
   const queuedKeys = queue.cards.map((c) => c.cardKey);
   const titles = new Map([...(sprint?.data?.cards ?? []), ...backlogCards].map((c) => [c.key, c.summary]));
@@ -238,44 +271,57 @@ export function HomeTab({ projectKey }: Props) {
       refreshBacklog();
     }
   };
+  const plan = (next: string) => {
+    setFailure(null);
+    const id = triage.reset();
+    if (next !== direction) {
+      saveDirection(projectKey, next).catch((err: unknown) => {
+        setFailure(errorText(err));
+      });
+    }
+    return id;
+  };
   const deleteCards = async (keys: readonly string[]) => {
     setFailure(null);
-    setDeleting('busy');
+    setDeleting(true);
     try {
-      await window.maple.jira.deleteCards(keys);
+      await inGroups(keys, (group) => window.maple.jira.deleteCards(group));
     } catch (err: unknown) {
       setFailure(errorText(err));
     } finally {
-      setDeleting(null);
-      refreshSprint();
-      refreshBacklog();
-    }
-  };
-  const closeTests = async () => {
-    setFailure(null);
-    setClosingTests('busy');
-    try {
-      await window.maple.jira.closeCards(testCards.map((c) => c.key));
-    } catch (err: unknown) {
-      setFailure(errorText(err));
-    } finally {
-      setClosingTests(null);
+      setDeleting(false);
+      setDropping(null);
       refreshSprint();
       refreshBacklog();
     }
   };
   const newCard = async (draft: NewCardDraft): Promise<string | null> => {
     setFailure(null);
+    let filed: string | null = null;
     try {
       const { key } = await window.maple.jira.newCard(projectKey, draft);
+      filed = key;
       if (activeSprint) {
         await window.maple.jira.moveToSprint(activeSprint.id, [key]);
       }
-      return key;
+    } catch (err: unknown) {
+      setFailure(filed === null ? errorText(err) : `adding new card ${filed}: ${errorText(err)}`);
+    } finally {
+      refreshSprint();
+      refreshBacklog();
+    }
+    return filed;
+  };
+  const closeTests = async (keys: readonly string[]) => {
+    setFailure(null);
+    setMovingTests(true);
+    try {
+      await inGroups(keys, (group) => window.maple.jira.closeCards(group));
     } catch (err: unknown) {
       setFailure(errorText(err));
-      return null;
     } finally {
+      setMovingTests(false);
+      setClosingTests(null);
       refreshSprint();
       refreshBacklog();
     }
@@ -284,8 +330,8 @@ export function HomeTab({ projectKey }: Props) {
     setFailure(null);
     setBatch('addRefined');
     try {
-      await window.maple.jira.moveToSprint(sprintId, refinedReady);
-      setRefined((now) => now.filter((key) => !refinedReady.includes(key)));
+      await inGroups(refinedReady, (group) => window.maple.jira.moveToSprint(sprintId, group));
+      setRefining((now) => now.filter((c) => !refinedReady.includes(c.key)));
     } catch (err: unknown) {
       setFailure(errorText(err));
     } finally {
@@ -304,15 +350,15 @@ export function HomeTab({ projectKey }: Props) {
     <div ref={home} className={styles.home} data-testid="home">
       <div className={styles.main} data-testid="board-area" onPointerDown={closeDetail}>
         <div role="group" aria-label="View" className={styles.views}>
-          {(['board', 'backlog'] as const satisfies readonly HomeView[]).map((view) => (
+          {VIEWS.map((v) => (
             <button
-              key={view}
-              aria-pressed={homeView.view === view}
+              key={v.view}
+              aria-pressed={view === v.view}
               onClick={() => {
-                homeView.show(view);
+                show(v.view);
               }}
             >
-              {view === 'board' ? 'Board' : 'Backlog'}
+              {v.label}
             </button>
           ))}
         </div>
@@ -322,19 +368,17 @@ export function HomeTab({ projectKey }: Props) {
           </p>
         )}
         {sprint && sprint.error !== null && <Notice tone="warning">{staleMessage(sprint.fetchedAt)}</Notice>}
-        {homeView.view === 'backlog' && backlog === null && (
+        {view === 'backlog' && backlog === null && (
           <p role="status" className={styles.empty}>
             Loading backlog…
           </p>
         )}
-        {homeView.view === 'backlog' && backlog && backlog.error !== null && (
-          <Notice tone="danger">{backlog.error}</Notice>
-        )}
-        {homeView.view === 'backlog' && backlog?.data && (
+        {view === 'backlog' && backlog && backlog.error !== null && <Notice tone="danger">{backlog.error}</Notice>}
+        {view === 'backlog' && backlog?.data && (
           <Backlog
-            projectKey={projectKey}
-            sprint={sprint?.data ?? null}
+            sprint={activeSprint}
             groups={backlog.data}
+            filter={backlogFilter}
             highlighted={toAccept}
             queued={queuedKeys}
             picked={adding}
@@ -342,10 +386,10 @@ export function HomeTab({ projectKey }: Props) {
             onToggle={activeSprint ? toggleBacklog : undefined}
           />
         )}
-        {homeView.view === 'board' && sprint?.data ? (
+        {view === 'board' && activeSprint && (
           <Board
             projectKey={projectKey}
-            sprint={{ ...sprint.data, cards: [...assignee.shown] }}
+            sprint={{ ...activeSprint, cards: [...assignee.shown] }}
             me={me}
             selected={new Set(selected)}
             onSelect={select}
@@ -359,8 +403,9 @@ export function HomeTab({ projectKey }: Props) {
             status={<StartQueue queue={queue} titles={titles} />}
             filter={<AssigneeFilter pick={assignee.pick} options={assignee.options} onPick={assignee.setPick} />}
           />
-        ) : (
-          homeView.view === 'board' && sprint?.error === null && <p className={styles.empty}>No active sprint</p>
+        )}
+        {view === 'board' && sprint?.data === null && sprint.error === null && (
+          <p className={styles.empty}>No active sprint</p>
         )}
         {card && (
           <CardDetail
@@ -395,26 +440,17 @@ export function HomeTab({ projectKey }: Props) {
         width={planner.size}
         cards={openCards}
         direction={direction}
-        onPlan={(next) => {
-          triage.reset();
-          if (next !== direction) {
-            saveDirection(projectKey, next).catch((err: unknown) => {
-              setFailure(errorText(err));
-            });
-          }
-        }}
+        planBlocked={planBlocked(sprint, backlog)}
+        onPlan={plan}
         rework={triage.rework}
         drop={triage.drop}
         onDelete={() => {
-          setDeleting('review');
+          setDropping(openCards.filter((c) => triage.drop.includes(c.key)));
         }}
         onNewCard={newCard}
         onRefine={() => {
-          setRefined(
-            triage.rework.length > 0
-              ? triage.rework
-              : openCards.filter((c) => c.labels.includes('needs-refinement')).map((c) => c.key),
-          );
+          const asked = triage.rework.length > 0 ? openCards.filter((c) => triage.rework.includes(c.key)) : toRefine;
+          setRefining((now) => [...now.filter((c) => !asked.some((a) => a.key === c.key)), ...asked]);
         }}
         refinedCount={activeSprint ? refinedReady.length : 0}
         onAddRefined={() => {
@@ -424,12 +460,12 @@ export function HomeTab({ projectKey }: Props) {
         }}
         testCount={testCards.length}
         onCloseTests={() => {
-          setClosingTests('review');
+          setClosingTests(testCards);
         }}
         onBatch={onBatch}
         selected={selected}
         readyCount={ready.length}
-        refineCount={refineCount}
+        refineCount={toRefine.length}
         onSelectReady={() => {
           setPicked(ready.every((key) => selected.includes(key)) ? [] : [...new Set([...selected, ...ready])]);
         }}
@@ -463,7 +499,7 @@ export function HomeTab({ projectKey }: Props) {
       {confirming && (
         <ConfirmDialog
           title={confirming === 'accept' ? 'Add cards to the sprint?' : 'Add cards to the sprint and start them?'}
-          body={`Move into ${sprint?.data?.name ?? 'the sprint'}: ${accepting.map((c) => `${c.key} ${c.summary}`).join('; ')}`}
+          body={`Add to ${sprint?.data?.name ?? 'the sprint'}: ${accepting.map((c) => `${c.key} ${c.summary}`).join('; ')}`}
           confirmLabel={confirming === 'accept' ? 'Add to sprint' : 'Add and start'}
           onConfirm={() => {
             setBatch(confirming);
@@ -476,30 +512,31 @@ export function HomeTab({ projectKey }: Props) {
           }}
         />
       )}
-      {closingTests !== null && (
-        <ConfirmDialog
-          title="Move test cards to Done?"
-          body={`Move to Done: ${testCards.map((c) => `${c.key} ${c.summary}`).join('; ')}`}
-          confirmLabel={`Move ${String(testCards.length)} to Done`}
-          busy={closingTests === 'busy'}
-          busyLabel="Moving…"
-          onConfirm={() => {
-            void closeTests();
-          }}
-          onCancel={() => {
-            setClosingTests(null);
-          }}
-        />
-      )}
-      {deleting !== null && (
+      {dropping && (
         <DeleteCardsDialog
-          cards={openCards.filter((c) => triage.drop.includes(c.key))}
-          busy={deleting === 'busy'}
+          cards={dropping}
+          me={me}
+          busy={deleting}
           onConfirm={(keys) => {
             void deleteCards(keys);
           }}
           onCancel={() => {
-            setDeleting(null);
+            setDropping(null);
+          }}
+        />
+      )}
+      {closingTests && (
+        <ConfirmDialog
+          title="Move test cards to Done?"
+          body={closingTests.map((c) => `${c.key} ${c.summary}`).join('; ')}
+          confirmLabel={`Move ${String(closingTests.length)} to Done`}
+          busy={movingTests}
+          busyLabel="Moving…"
+          onConfirm={() => {
+            void closeTests(closingTests.map((c) => c.key));
+          }}
+          onCancel={() => {
+            setClosingTests(null);
           }}
         />
       )}

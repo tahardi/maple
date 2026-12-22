@@ -1,10 +1,12 @@
 import { errorText } from '@shared/errors/errorText';
 import type { TabState } from '@shared/types/tabs/tabState';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
 import { ClaudePane } from '@renderer/claude/ClaudePane';
 import { buildTree } from '@renderer/card/viewer/tree/buildTree';
 import { closeFiles } from '@renderer/card/viewer/tabs/closeFiles';
 import { FileTree } from '@renderer/card/viewer/tree/FileTree';
+import { QuickOpen } from '@renderer/card/viewer/quickOpen/QuickOpen';
+import { useQuickOpenKeys, type QuickOpenMode } from '@renderer/card/viewer/quickOpen/useQuickOpenKeys';
 import { FileViewer } from '@renderer/card/viewer/FileViewer';
 import { useVault } from '@renderer/card/vault/useVault';
 import { vaultBadges } from '@renderer/card/vault/vaultBadges';
@@ -19,15 +21,14 @@ import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
 import { NameBox } from './NameBox';
 import { NoteMenu } from './NoteMenu';
 import { PopOutButton } from './PopOutButton';
-import { RecentNotes } from './recent/RecentNotes';
-import { useRecentNotes } from './recent/useRecentNotes';
-import { QuickOpen } from '@renderer/card/viewer/quickOpen/QuickOpen';
-import { useQuickOpenKeys, type QuickOpenMode } from '@renderer/card/viewer/quickOpen/useQuickOpenKeys';
 import { folderPaths } from './path/folderPaths';
 import { inFolder } from './path/inFolder';
 import { movedPath } from './path/movedPath';
 import { parentOf } from './path/parentOf';
 import type { VaultMove } from './path/vaultMove';
+import { RecentNotes } from './recent/RecentNotes';
+import { useRecentNotes } from './recent/useRecentNotes';
+import { useVaultSearch } from './search/useVaultSearch';
 import { VaultSearch } from './search/VaultSearch';
 import { TargetFolder } from './target/TargetFolder';
 import styles from './VaultTab.module.css';
@@ -41,6 +42,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const moves = useMaple((s) => s.vaultMoves);
   const [applied, setApplied] = useState(moves.length);
   const [folder, setFolder] = useState('');
+  const [folderPicked, setFolderPicked] = useState(false);
   const [naming, setNaming] = useState<'note' | 'folder' | null>(null);
   const [busy, setBusy] = useState(false);
   const [trashing, setTrashing] = useState<string | null>(null);
@@ -50,10 +52,16 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragged, setDragged] = useState<{ path: string; dir: boolean } | null>(null);
-  const [quickOpen, setQuickOpen] = useState<QuickOpenMode | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
   const active = useMaple((s) => s.activeTabId === tab.id);
   const recent = useRecentNotes();
-  useQuickOpenKeys(active ? setQuickOpen : null);
+  const search = useVaultSearch();
+  const openFinder = useCallback((mode: QuickOpenMode) => {
+    if (mode === 'files') {
+      setQuickOpen(true);
+    }
+  }, []);
+  useQuickOpenKeys(active ? openFinder : null);
   const body = useRef<HTMLDivElement>(null);
   const left = useColumnDrag(body, {
     storageKey: 'maple.split.vaultTree',
@@ -89,8 +97,14 @@ export function VaultTab({ tab }: { tab: TabState }) {
     setActiveFile(next.activeFile);
   };
 
+  const clickFolder = (path: string) => {
+    if (!folderPicked) {
+      setFolder(path);
+    }
+  };
+
   const selectNote = (path: string) => {
-    setFolder(parentOf(path));
+    clickFolder(parentOf(path));
     openNote(path);
   };
 
@@ -155,6 +169,13 @@ export function VaultTab({ tab }: { tab: TabState }) {
     }
     setNaming(null);
     setRenaming(path);
+    search.clear();
+  };
+
+  const startNaming = (kind: 'note' | 'folder') => {
+    setRenaming(null);
+    setNaming(kind);
+    search.clear();
   };
 
   const follow = ({ from, to }: VaultMove) => {
@@ -330,7 +351,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
             {error ?? vault.error}
           </Notice>
         )}
-        <VaultSearch selected={activeNote} onOpen={selectNote} onPopOut={popOut}>
+        <VaultSearch search={search} selected={activeNote} onOpen={selectNote} onPopOut={popOut}>
           <RecentNotes
             paths={recent.recent.filter((path) => vault.notes.some((note) => note.path === path))}
             selected={activeNote}
@@ -349,7 +370,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
             )}
             selected={activeNote}
             onSelect={selectNote}
-            onSelectFolder={setFolder}
+            onSelectFolder={clickFolder}
             folderBadges={badges}
             onFileMenu={(path, x, y) => {
               setMenu({ path, x, y });
@@ -390,24 +411,20 @@ export function VaultTab({ tab }: { tab: TabState }) {
             )}
           />
         </VaultSearch>
-        <div className={styles.footer}>
-          <div className={styles.heading}>
-            <div className={styles.actions}>
-              <Button
-                label="+ Note"
-                onClick={() => {
-                  setRenaming(null);
-                  setNaming('note');
-                }}
-              />
-              <Button
-                label="+ Folder"
-                onClick={() => {
-                  setRenaming(null);
-                  setNaming('folder');
-                }}
-              />
-            </div>
+        <div className={styles.footer} data-testid="vault-footer">
+          <div className={styles.actions}>
+            <Button
+              label="+ Note"
+              onClick={() => {
+                startNaming('note');
+              }}
+            />
+            <Button
+              label="+ Folder"
+              onClick={() => {
+                startNaming('folder');
+              }}
+            />
           </div>
           <TargetFolder
             tabId={tab.id}
@@ -417,7 +434,10 @@ export function VaultTab({ tab }: { tab: TabState }) {
               [...vault.vaults.map((v) => v.name), ...madeFolders],
               vault.notes.map((note) => note.path),
             )}
-            onPick={setFolder}
+            onPick={(path) => {
+              setFolder(path);
+              setFolderPicked(true);
+            }}
           />
         </div>
         {menu !== null && (
@@ -457,25 +477,25 @@ export function VaultTab({ tab }: { tab: TabState }) {
           confirmLabel="Move to trash"
           danger
           onConfirm={() => {
-            trash(trashing);
             setTrashing(null);
+            trash(trashing);
           }}
           onCancel={() => {
             setTrashing(null);
           }}
         />
       )}
-      {quickOpen !== null && (
+      {quickOpen && (
         <QuickOpen
           tabId={tab.id}
           files={vault.notes.map((note) => note.path)}
           mode="files"
           onOpen={(path) => {
-            setQuickOpen(null);
+            setQuickOpen(false);
             selectNote(path);
           }}
           onClose={() => {
-            setQuickOpen(null);
+            setQuickOpen(false);
           }}
         />
       )}

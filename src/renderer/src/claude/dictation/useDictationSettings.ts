@@ -6,9 +6,9 @@ export function useDictationSettings(): DictationSettings | null {
   useEffect(() => {
     let live = true;
     window.maple.dictation.settings().then(
-      (next) => {
+      (loaded) => {
         if (live) {
-          setSettings(next);
+          setSettings((pushed) => pushed ?? loaded);
         }
       },
       () => undefined,

@@ -1,6 +1,7 @@
 import type { ReviewComment } from '@shared/types/github/reviewComment';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useStoredFlag } from '@renderer/shell/stored/useStoredFlag';
 import { ClaudePane } from '../claude/ClaudePane';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
 import { useMaple } from '../store';
@@ -12,6 +13,7 @@ import { FileTree } from '@renderer/card/viewer/tree/FileTree';
 import { FileViewer } from '@renderer/card/viewer/FileViewer';
 import { Notice } from '../shell/blocks/Notice';
 import { Button } from '../shell/blocks/Button';
+import { errorText } from '@shared/errors/errorText';
 import { CiBadge } from './CiBadge';
 import { WorktreeMenu } from '@renderer/card/viewer/tree/WorktreeMenu';
 import { folderName } from '@renderer/card/viewer/tree/folderName';
@@ -26,7 +28,6 @@ import { approveBlocker } from './approve/approveBlocker';
 import { ApproveButton } from './approve/ApproveButton';
 import { SubmitReviewButtons } from './submitReview/SubmitReviewButtons';
 import { useWorktreeState } from './useWorktreeState';
-import { useStoredFlag } from '@renderer/shell/stored/useStoredFlag';
 import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
 import { SplitHandle } from '@renderer/shell/split/SplitHandle';
 import { splitSize } from '@renderer/shell/split/splitSize';
@@ -98,15 +99,16 @@ export function CardTab({ tab }: { tab: TabState }) {
   });
   const { activeFile, open: openFile, pin: pinFile } = openFiles;
   const [quickOpen, setQuickOpen] = useState<QuickOpenMode | null>(null);
-  const [terminalShown, setTerminalShown] = useStoredFlag(`maple.cardTerminal.${tab.cardKey ?? ''}`, false);
+  const cardKey = tab.cardKey ?? '';
+  const [terminalShown, setTerminalShown] = useStoredFlag(`maple.cardTerminal.${cardKey}`, false);
   const [terminalOpened, setTerminalOpened] = useState(terminalShown);
   const terminal = terminalShown ? 'shown' : terminalOpened ? 'hidden' : 'closed';
-  const [closing, setClosing] = useState(false);
   const [tryRuns, setTryRuns] = useState(0);
   const [confirmingTry, setConfirmingTry] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [closeError, setCloseError] = useState<string | null>(null);
   const [viewOverride, setViewOverride] = useState<TreeView | null>(null);
   const [vaultChangedOnly, setVaultChangedOnly] = useStoredFlag('maple.vaultChangedOnly', true);
-  const cardKey = tab.cardKey ?? '';
   const changedOnly = changedOverride ?? Boolean(pr?.data);
   const pinned = review?.data ?? null;
   const changed = pinned?.files ?? changes?.files ?? [];
@@ -166,13 +168,13 @@ export function CardTab({ tab }: { tab: TabState }) {
 
   const runTry = () => {
     setConfirmingTry(false);
-    setTerminalOpened(true);
     setTerminalShown(true);
+    setTerminalOpened(true);
     setTryRuns((n) => n + 1);
   };
   const toggleTerminal = () => {
-    setTerminalOpened(true);
     setTerminalShown((shown) => !shown);
+    setTerminalOpened(true);
   };
 
   useEffect(() => {
@@ -182,8 +184,8 @@ export function CardTab({ tab }: { tab: TabState }) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === '`') {
         e.preventDefault();
-        setTerminalOpened(true);
         setTerminalShown((shown) => !shown);
+        setTerminalOpened(true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -345,13 +347,21 @@ export function CardTab({ tab }: { tab: TabState }) {
                 busyLabel="Closing…"
                 onClick={() => {
                   setClosing(true);
-                  void closeTab(tab.id, false).finally(() => {
-                    setClosing(false);
-                  });
+                  setCloseError(null);
+                  closeTab(tab.id, false).then(
+                    () => {
+                      setClosing(false);
+                    },
+                    (err: unknown) => {
+                      setClosing(false);
+                      setCloseError(errorText(err));
+                    },
+                  );
                 }}
               />
             </Notice>
           )}
+          {closeError !== null && <Notice tone="danger">{closeError}</Notice>}
           <ClaudePane
             tabId={tab.id}
             actions={actions}

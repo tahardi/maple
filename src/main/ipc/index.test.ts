@@ -68,6 +68,7 @@ describe('registerIpc', () => {
     setActiveTab: vi.fn(),
     warnings: () => [],
     xenaStatus: () => null,
+    notificationsChoice: () => null,
     setNotifications: vi.fn(),
     setZoom: vi.fn(),
     configLoaded: () => Promise.resolve(),
@@ -96,6 +97,7 @@ describe('registerIpc', () => {
     jiraCreds: new Promise<never>(() => undefined),
     watchVault: () => undefined,
     openNoteWindow: () => undefined,
+    vaultsChanged: () => undefined,
     reviewsDir: '/tmp/maple/reviews',
     runner: fakeRunner(),
     home: '/home/dev',
@@ -197,6 +199,9 @@ describe('registerIpc', () => {
     { channel: 'pr:diffLines', args: [1] },
     { channel: 'reviews:drafts', args: [1] },
     { channel: 'app:setNotifications', args: ['yes'] },
+    { channel: 'xena:run', args: ['rebuild'] },
+    { channel: 'xena:saveSettings', args: ['vm', {}] },
+    { channel: 'xena:saveSettings', args: ['audit', []] },
   ])('$channel rejects invalid arguments $args', async ({ channel, args }) => {
     // given
     registerIpc(deps);

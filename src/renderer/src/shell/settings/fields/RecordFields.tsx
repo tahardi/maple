@@ -15,8 +15,8 @@ export function RecordFields({ record, fields, onChange }: RecordFieldsProps) {
           field={field}
           value={record[field.key]}
           onChange={(value) => {
-            const rest = Object.fromEntries(Object.entries(record).filter(([k]) => k !== field.key));
-            onChange(value === undefined ? rest : { ...rest, [field.key]: value });
+            const next = { ...record, [field.key]: value };
+            onChange(Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined)));
           }}
         />
       ))}

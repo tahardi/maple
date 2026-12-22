@@ -12,7 +12,7 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
         key: 'worktreesDir',
         label: 'Worktrees folder',
         kind: 'folder',
-        placeholder: '~/Documents/code/wts',
+        required: true,
         restart: true,
       },
     ],
@@ -29,6 +29,7 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
         label: 'Pause starts above this load per core',
         kind: 'number',
         placeholder: '0.8',
+        step: 0.1,
       },
       {
         key: 'minFreeMegabytes',
@@ -42,42 +43,68 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
         kind: 'number',
         placeholder: '10',
       },
+      {
+        key: 'limitRetryMinutes',
+        label: 'Minutes between retries after a usage limit',
+        kind: 'number',
+        placeholder: '15',
+      },
+      {
+        key: 'limitGiveUpHours',
+        label: 'Hours to keep retrying after a usage limit',
+        kind: 'number',
+        placeholder: '3',
+      },
     ],
   },
   {
     title: 'Storage',
     about: 'How much history Maple keeps in its config folder.',
     fields: [
-      { key: 'eventKeepDays', label: 'Days of events to keep', kind: 'number', placeholder: '365' },
-      { key: 'eventMaxMegabytes', label: 'Largest events folder (MB)', kind: 'number', placeholder: '200' },
+      { key: 'eventKeepDays', label: 'Days of events to keep', kind: 'number', placeholder: '365', restart: true },
+      {
+        key: 'eventMaxMegabytes',
+        label: 'Largest events folder (MB)',
+        kind: 'number',
+        placeholder: '200',
+        restart: true,
+      },
       { key: 'stateBackups', label: 'State backups to keep', kind: 'number', placeholder: '3', restart: true },
     ],
   },
 ];
 
+export const MAPLE_SECTIONS = { buttons: 'Card buttons', dictation: 'Dictation', vm: 'VM connection' } as const;
+
 export const ACTION_FIELDS: readonly FieldSpec[] = [
-  { key: 'label', label: 'Button label', kind: 'text', placeholder: 'Address review' },
-  { key: 'prompt', label: 'Prompt', kind: 'text', placeholder: '/card {key}', multiline: true },
+  { key: 'label', required: true, label: 'Button label', kind: 'text', placeholder: 'Address review' },
+  { key: 'prompt', required: true, label: 'Prompt', kind: 'text', placeholder: '/card {key}', multiline: true },
 ];
 
 export const TRANSCRIBER_FIELDS: readonly FieldSpec[] = [
-  { key: 'name', label: 'Name', kind: 'text', placeholder: 'Whisper tiny' },
-  { key: 'command', label: 'whisper-cli program', kind: 'file', placeholder: '/usr/local/bin/whisper-cli' },
-  { key: 'model', label: 'Model file', kind: 'file', placeholder: '~/models/ggml-tiny.en.bin' },
+  { key: 'name', required: true, label: 'Name', kind: 'text', placeholder: 'Whisper tiny' },
+  {
+    key: 'command',
+    required: true,
+    label: 'whisper-cli program',
+    kind: 'file',
+    placeholder: '/usr/local/bin/whisper-cli',
+  },
+  { key: 'model', required: true, label: 'Model file', kind: 'file', placeholder: '~/models/ggml-tiny.en.bin' },
   { key: 'ffmpeg', label: 'ffmpeg program', kind: 'file', placeholder: 'ffmpeg' },
   { key: 'timeoutSeconds', label: 'Timeout (seconds)', kind: 'number', placeholder: '120' },
 ];
 
 export const REMOTE_FIELDS: readonly FieldSpec[] = [
-  { key: 'host', label: 'VM address', kind: 'text', placeholder: '192.168.150.10' },
-  { key: 'user', label: 'VM user', kind: 'text', placeholder: 'dev' },
-  { key: 'keyPath', label: 'SSH key', kind: 'file', placeholder: '~/.ssh/id_ed25519_sk' },
-  { key: 'knownHostsPath', label: 'Pinned host key file', kind: 'file', placeholder: '~/.config/xena/known_hosts' },
+  { key: 'host', required: true, label: 'VM address', kind: 'text', placeholder: '192.168.150.10' },
+  { key: 'user', required: true, label: 'VM user', kind: 'text', placeholder: 'dev' },
+  { key: 'keyPath', required: true, label: 'SSH key', kind: 'file', placeholder: '~/.ssh/id_ed25519_sk' },
+  {
+    key: 'knownHostsPath',
+    required: true,
+    label: 'Pinned host key file',
+    kind: 'file',
+    placeholder: '~/.config/xena/known_hosts',
+  },
   { key: 'vaultSocket', label: 'Vault gateway socket', kind: 'file', placeholder: '~/.local/state/xena/vault.sock' },
 ];
-
-export const MAPLE_SECTIONS = {
-  buttons: 'Card buttons',
-  dictation: 'Dictation',
-  vm: 'VM connection',
-} as const;

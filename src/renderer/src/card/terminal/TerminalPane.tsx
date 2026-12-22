@@ -155,8 +155,8 @@ export function TerminalPane({
           confirmLabel="Close terminal"
           danger
           onConfirm={() => {
-            close(closing);
             setClosing(null);
+            close(closing);
           }}
           onCancel={() => {
             setClosing(null);

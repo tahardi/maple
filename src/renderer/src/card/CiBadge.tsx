@@ -74,7 +74,7 @@ export function CiBadge({ pr, reviewError }: Props) {
       {open && (
         <div role="dialog" aria-label="CI checks" className={styles.popover}>
           <h4>{`Checks on ${pr.headSha.slice(0, 7)}`}</h4>
-          {pr.checks.total === 0 && <div className={styles.muted}>No checks ran on this commit.</div>}
+          {pr.checks.total === 0 && <div className={styles.muted}>No checks ran on this commit</div>}
           {pr.checks.runs.length > 0 && (
             <ul className={styles.list}>
               {sortedRuns(pr.checks.runs).map((run) => (

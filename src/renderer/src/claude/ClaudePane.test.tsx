@@ -4,6 +4,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useMaple } from '../store';
 import { fakeMaple } from '../testing/fakeMaple';
 import { ClaudePane } from './ClaudePane';
@@ -118,6 +119,26 @@ function flush() {
   return act(() => Promise.resolve());
 }
 
+const DICTATION_READY = { transcribers: ['Whisper'], transcriber: 'Whisper', autoSend: true };
+
+async function paneWithMicrophone(
+  getUserMedia: () => Promise<unknown>,
+  stop = vi.fn(),
+  dictateInto: ((text: string) => void) | null = null,
+) {
+  fakeMaple({ dictation: { settings: vi.fn(() => Promise.resolve(DICTATION_READY)) } });
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+  vi.stubGlobal(
+    'MediaRecorder',
+    vi.fn(function MediaRecorder() {
+      return { start: vi.fn(), stop, mimeType: 'audio/webm' };
+    }),
+  );
+  const view = render(<ClaudePane tabId="t1" actions={[]} bar={<textarea />} dictateInto={dictateInto} />);
+  await flush();
+  return view;
+}
+
 describe('ClaudePane', () => {
   beforeEach(() => {
     xterm.written.length = 0;
@@ -128,10 +149,15 @@ describe('ClaudePane', () => {
     vi.clearAllMocks();
     vi.mocked(xterm.terminal.loadAddon).mockReset();
     useMaple.setState(useMaple.getInitialState(), true);
+    resize = () => undefined;
     vi.stubGlobal(
       'ResizeObserver',
       vi.fn(function ResizeObserver(cb: () => void) {
-        resize = cb;
+        const others = resize;
+        resize = () => {
+          others();
+          cb();
+        };
         return { observe: vi.fn(), disconnect };
       }),
     );
@@ -139,6 +165,17 @@ describe('ClaudePane', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  test('shows the given bar in the top bar', () => {
+    // given
+    fakeMaple();
+    const actions = [{ label: 'Sync', onClick: vi.fn() }];
+    // when
+    render(<ClaudePane tabId="t1" actions={actions} bar={<button>Plan</button>} />);
+    // then
+    const top = screen.getByRole('button', { name: 'Sync' }).parentElement;
+    expect(top).toContainElement(screen.getByRole('button', { name: 'Plan' }));
   });
 
   test('each new focus request puts the cursor in the terminal, and none does not', async () => {
@@ -340,7 +377,7 @@ describe('ClaudePane', () => {
     unmount();
     // then
     expect(xterm.stopTyping).toHaveBeenCalledOnce();
-    expect(disconnect).toHaveBeenCalledOnce();
+    expect(disconnect).toHaveBeenCalledTimes(2);
   });
 
   test('switching tabs replaces the terminal and subscribes to the new tab', async () => {
@@ -726,11 +763,14 @@ describe('ClaudePane', () => {
   });
 
   test.each([
-    { name: 'a transcriber is set up', transcriber: 'Whisper', disabled: false },
-    { name: 'no transcriber is set up', transcriber: null, disabled: true },
-  ])('shows the Dictate button when $name', async ({ transcriber, disabled }) => {
+    { name: 'a transcriber is set up', settings: DICTATION_READY, disabled: false },
+    {
+      name: 'no transcriber is set up',
+      settings: { transcribers: [], transcriber: null, autoSend: true },
+      disabled: true,
+    },
+  ])('shows the Dictate button when $name', async ({ settings, disabled }) => {
     // given
-    const settings = { transcribers: transcriber === null ? [] : [transcriber], transcriber, autoSend: true };
     fakeMaple({ dictation: { settings: vi.fn(() => Promise.resolve(settings)) } });
     // when
     render(<ClaudePane tabId="t1" actions={[]} />);
@@ -741,39 +781,104 @@ describe('ClaudePane', () => {
 
   test('outlines the pane while listening', async () => {
     // given
-    const settings = { transcribers: ['Whisper'], transcriber: 'Whisper', autoSend: true };
-    fakeMaple({ dictation: { settings: vi.fn(() => Promise.resolve(settings)) } });
-    const stream = { getTracks: () => [] };
-    Object.defineProperty(navigator, 'mediaDevices', {
-      configurable: true,
-      value: { getUserMedia: vi.fn(() => Promise.resolve(stream)) },
-    });
-    vi.stubGlobal(
-      'MediaRecorder',
-      vi.fn(function MediaRecorder() {
-        return { start: vi.fn(), stop: vi.fn(), mimeType: 'audio/webm' };
-      }),
-    );
-    const { container } = render(<ClaudePane tabId="t1" actions={[]} />);
-    await flush();
+    const { container } = await paneWithMicrophone(() => Promise.resolve({ getTracks: () => [] }));
     // when
     fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
     await flush();
     // then
-    expect(container.firstElementChild?.getAttribute('data-dictation')).toBe('listening');
+    expect(container.firstElementChild).toHaveAttribute('data-dictation', 'listening');
     expect(screen.getByText('Listening. Double-tap Ctrl to send, Esc to cancel')).toBeInTheDocument();
+  });
+
+  test('a double Ctrl tap starts listening and Esc cancels', async () => {
+    // given
+    const { container } = await paneWithMicrophone(() => Promise.resolve({ getTracks: () => [] }));
+    const phase = () => container.firstElementChild?.getAttribute('data-dictation');
+    // when
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.keyDown(document.body, { key: 'Control' });
+      fireEvent.keyUp(document.body, { key: 'Control' });
+    }
+    await flush();
+    const tapped = phase();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    // then
+    expect(tapped).toBe('listening');
+    expect(phase()).toBe('idle');
+  });
+
+  test('hiding the pane while listening throws the recording away', async () => {
+    // given
+    const stop = vi.fn();
+    const { container } = await paneWithMicrophone(() => Promise.resolve({ getTracks: () => [] }), stop);
+    fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+    await flush();
+    vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValueOnce(false);
+    // when
+    act(() => {
+      resize();
+    });
+    // then
+    expect(container.firstElementChild).toHaveAttribute('data-dictation', 'idle');
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  test('dictation is off once the session has ended', async () => {
+    // given
+    const getUserMedia = vi.fn(() => Promise.resolve({ getTracks: () => [] }));
+    useMaple.setState({
+      statuses: { t1: { tabId: 't1', dot: 'idle', sessionAlive: false, exitCode: 1, resumeFailed: false, sync: null } },
+    });
+    await paneWithMicrophone(getUserMedia);
+    // when
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.keyDown(document.body, { key: 'Control' });
+      fireEvent.keyUp(document.body, { key: 'Control' });
+    }
+    // then
+    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Dictate' })).toBeDisabled();
+    expect(screen.getByText('Resume the session to dictate')).toBeInTheDocument();
+  });
+
+  test.each([{ label: 'Dictate' }, { label: 'Stop dictation' }, { label: 'Cancel' }])(
+    'clicking $label focuses the terminal',
+    async ({ label }) => {
+      // given
+      await paneWithMicrophone(() => Promise.resolve({ getTracks: () => [] }));
+      if (label !== 'Dictate') {
+        fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+        await flush();
+      }
+      xterm.terminal.focus.mockClear();
+      // when
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      await flush();
+      // then
+      expect(xterm.terminal.focus).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('a text box taking the words keeps the keyboard, even once the session has ended', async () => {
+    // given
+    useMaple.setState({
+      statuses: { t1: { tabId: 't1', dot: 'idle', sessionAlive: false, exitCode: 1, resumeFailed: false, sync: null } },
+    });
+    await paneWithMicrophone(() => Promise.resolve({ getTracks: () => [] }), vi.fn(), vi.fn());
+    const box = screen.getByRole('textbox');
+    await userEvent.click(box);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+    // then
+    expect(await screen.findByText('Listening. Double-tap Ctrl to finish, Esc to cancel')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel dictation' })).toBeInTheDocument();
+    expect(box).toHaveFocus();
+    expect(xterm.terminal.focus).not.toHaveBeenCalled();
   });
 
   test('shows a dictation failure as a notice', async () => {
     // given
-    const settings = { transcribers: ['Whisper'], transcriber: 'Whisper', autoSend: true };
-    fakeMaple({ dictation: { settings: vi.fn(() => Promise.resolve(settings)) } });
-    Object.defineProperty(navigator, 'mediaDevices', {
-      configurable: true,
-      value: { getUserMedia: vi.fn(() => Promise.reject(new Error('Permission denied'))) },
-    });
-    render(<ClaudePane tabId="t1" actions={[]} />);
-    await flush();
+    await paneWithMicrophone(() => Promise.reject(new Error('Permission denied')));
     // when
     fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
     await flush();

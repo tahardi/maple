@@ -22,6 +22,7 @@ export type LogScope =
   | 'reviews'
   | 'events'
   | 'remote'
+  | 'xena'
   | 'app';
 
 type Level = 'info' | 'warn' | 'error';

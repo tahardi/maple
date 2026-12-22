@@ -1,59 +1,71 @@
+import type { Authorize } from '@main/app/config/saveConfig';
+import { appLogger } from '@main/app/log/log';
+import { execInput, type ExecInput, type ExecResult } from '@main/util/execInput';
+import { isRecord } from '@main/util/isRecord';
+import { errorText } from '@shared/errors/errorText';
 import type { AnchorholdSaved } from '@shared/types/config/anchorholdSaved';
 import type { RawConfig } from '@shared/types/config/rawConfig';
-import type { Authorize } from '@main/app/config/saveConfig';
-import { anchorholdExec, type AnchorholdExec, type AnchorholdResult } from './anchorholdExec';
+import { anchorholdFailure } from '../anchorholdFailure';
 import { anchorholdRisks } from './anchorholdRisks';
 
 const TIMEOUT_MS = 20_000;
-const NOT_FOUND = 127;
 
-function failure(result: AnchorholdResult): string {
-  if (result.code === NOT_FOUND) {
-    return "anchorhold is not installed or not on Maple's PATH";
-  }
-  const last = result.stderr
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '')
-    .at(-1);
-  return last ?? `exit code ${String(result.code)}`;
+function failure(command: 'config show' | 'config set', result: ExecResult): string {
+  return anchorholdFailure(command, result, (last) => last ?? `exit code ${String(result.code)}`);
 }
 
-function parseObject(text: string): Record<string, unknown> | null {
+function parseRecord(text: string): Record<string, unknown> | null {
   try {
     const value: unknown = JSON.parse(text);
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : null;
+    return isRecord(value) ? value : null;
   } catch {
     return null;
   }
 }
 
-export async function readAnchorholdSettings(exec: AnchorholdExec = anchorholdExec): Promise<RawConfig> {
+export async function readAnchorholdSettings(exec: ExecInput = execInput('anchorhold')): Promise<RawConfig> {
   const result = await exec(['config', 'show', '--json'], null, TIMEOUT_MS);
   if (result.code !== 0) {
-    return { raw: null, error: `reading Anchorhold settings: ${failure(result)}` };
+    return { raw: null, error: `reading Anchorhold settings: ${failure('config show', result)}` };
   }
-  const raw = parseObject(result.stdout);
-  return raw === null
-    ? { raw: null, error: 'reading Anchorhold settings: anchorhold printed unreadable output' }
-    : { raw, error: null };
+  const raw = parseRecord(result.stdout);
+  return { raw, error: raw === null ? 'reading Anchorhold settings: anchorhold printed unreadable output' : null };
 }
 
 export async function saveAnchorholdSettings(
   next: Record<string, unknown>,
   authorize: Authorize,
-  exec: AnchorholdExec = anchorholdExec,
+  exec: ExecInput = execInput('anchorhold'),
+): Promise<AnchorholdSaved> {
+  const saved = await checkAndSave(next, authorize, exec);
+  if (saved.error === null) {
+    appLogger.info('config', 'anchorhold saved', { reindex: saved.reindex });
+  } else {
+    appLogger.warn('config', 'anchorhold save failed', { error: saved.error });
+  }
+  return saved;
+}
+
+async function checkAndSave(
+  next: Record<string, unknown>,
+  authorize: Authorize,
+  exec: ExecInput,
 ): Promise<AnchorholdSaved> {
   const current = await readAnchorholdSettings(exec);
-  const risks = anchorholdRisks(current.raw ?? {}, next);
-  if (risks.length > 0 && !(await authorize(risks))) {
-    return { error: 'authorizing settings change: not authorized', reindex: false };
+  if (current.raw === null) {
+    return { error: current.error, reindex: false };
+  }
+  const risks = anchorholdRisks(current.raw, next);
+  try {
+    if (risks.length > 0 && !(await authorize(risks))) {
+      return { error: 'authorizing settings change: not authorized', reindex: false };
+    }
+  } catch (err) {
+    return { error: errorText(err), reindex: false };
   }
   const result = await exec(['config', 'set'], JSON.stringify(next), TIMEOUT_MS);
   if (result.code !== 0) {
-    return { error: `saving Anchorhold settings: ${failure(result)}`, reindex: false };
+    return { error: `saving Anchorhold settings: ${failure('config set', result)}`, reindex: false };
   }
-  return { error: null, reindex: parseObject(result.stdout)?.reindex === true };
+  return { error: null, reindex: parseRecord(result.stdout)?.reindex === true };
 }

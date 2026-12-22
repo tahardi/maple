@@ -1,19 +1,17 @@
 .bar {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   padding: var(--space-1) var(--space-3);
   background: var(--vibe-bg);
   color: var(--vibe-text);
   font-size: var(--font-sm);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
 }
 
 .merge {
-  background: transparent;
-  color: inherit;
-  border-color: currentcolor;
-  font-size: var(--font-sm);
-  padding: 0 var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }

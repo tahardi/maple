@@ -1,15 +1,25 @@
 import { useState } from 'react';
 import { Button } from '@renderer/shell/blocks/Button';
+import { errorText } from '@shared/errors/errorText';
 
 type Action = 'up' | 'down' | 'remove';
 
-export function QueueControls({ cardKey, index, count }: { cardKey: string; index: number; count: number }) {
+type Props = { cardKey: string; index: number; count: number; onError: (error: string | null) => void };
+
+export function QueueControls({ cardKey, index, count, onError }: Props) {
   const [busy, setBusy] = useState<Action | null>(null);
   const run = (action: Action, call: () => Promise<void>) => {
     setBusy(action);
-    void call().finally(() => {
-      setBusy(null);
-    });
+    onError(null);
+    call().then(
+      () => {
+        setBusy(null);
+      },
+      (err: unknown) => {
+        setBusy(null);
+        onError(errorText(err));
+      },
+    );
   };
   return (
     <>

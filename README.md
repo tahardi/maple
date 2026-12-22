@@ -25,6 +25,7 @@ make test-all  # run test-unit, test-live, and test-e2e
 make clean  # delete node_modules and build and test output
 make run     # start the app in development mode (needs a display, so not in the sandbox)
 make try  # start a separate Maple with its own tabs and sessions, safe to close next to your main one; see "Trying a branch"
+make try-clean  # stop anything `make try` left running in this worktree and delete its config copy
 make beta  # fetch, build, and open the beta branch the way Maple (H) runs; quit Maple (H) first; see "Beta"
 make test-live  # check Maple's assumptions against the real claude, Jira, and GitHub
 make install-apparmor  # install the AppArmor profile Maple needs, with sudo
@@ -39,7 +40,9 @@ Only one Maple runs per config dir: opening a second one, from the launcher or `
 
 ## Trying a branch
 
-To test a card's branch, run `make try` in its worktree. It copies this machine's Maple config into `.maple-try/` in the worktree and keeps that copy's tabs, sessions, and settings there, so closing it never touches your main Maple's sessions. Like `make run`, it needs a display, so it does not run in the Claude sandbox.
+To test a card's branch, run `make try` in its worktree. It copies this machine's Maple config into `.maple-try/` in the worktree and keeps that copy's tabs, sessions, and settings there, so closing it never touches your main Maple's sessions. When it closes, `make try` stops the sessions it started; its tabs resume them the next time you run it. Like `make run`, it needs a display, so it does not run in the Claude sandbox.
+
+When you are done with the branch, close the window and run `make try-clean`. It stops anything `make try` left running in this worktree and deletes `.maple-try/`.
 
 It uses your real Jira projects, so give every made-up test card the `test-card` label and a `[TEST]` summary prefix.
 
@@ -74,7 +77,17 @@ The clipboard does not cross the viewer. You cannot try approving or merging in 
 
 ### On the desktop
 
-`make try` copies the VM config from `~/.config/maple-vm/config.json`, so the branch build runs on the desktop and its sessions run in the VM. Pass `try_config_src=<path>` to copy another config, such as `make try try_config_src=$HOME/.config/maple/config.json` for the desktop one. Branches belong in the VM: XENA-228 will retire this as a normal path and keep it only for emergencies.
+`make try` copies the desktop config from `~/.config/maple/config.json` and runs its sessions on this machine, outside the VM. Branches belong in the VM: XENA-228 will retire this as a normal path and keep it only for emergencies.
+
+To run the branch's sessions in the VM instead, pass the VM config, which needs its `base` key (see below):
+
+```bash
+make try \
+    try_config_src=$HOME/.config/maple-vm/config.json \
+    try_env=
+```
+
+Those sessions share the VM's tmux server, so neither `make try` nor `make try-clean` stops them: close their tabs before you close the window.
 
 `~/.config/maple-vm/config.json` holds only what differs for the VM and takes the rest from the desktop config, so both list the same projects:
 
@@ -132,12 +145,22 @@ CI runs unit and e2e on every PR. Live tests run only by hand. The Claude sandbo
 
 Maple reads `config.json` from `MAPLE_CONFIG_DIR` (default `~/.config/maple`). `~` expands to your home directory. Maple refuses a config from a newer Maple.
 
+File > Settings… (Ctrl+,) edits the general, card-starting, storage, card button, dictation, and VM connection settings in a dialog. Save checks the values, keeps the old file as `config.json.bak`, and reloads. Any save that changes `remote`, `transcribers`, or `base` first asks for your password and then for a YubiKey touch, so it needs Xena installed with its `touch-check` secret saved (`xena secrets put touch-check`).
+
+The same dialog edits Anchorhold's vaults, recall, and index and search settings. Maple reads and saves them through the `anchorhold` command, so Anchorhold checks the values and writes its own config file. Adding a vault, changing a vault's folder, sharing a vault, moving the index file, or turning recall on first asks for your password and then for a YubiKey touch, like the risky Maple settings above. After a save Maple refreshes the vault list, and when Anchorhold needs a re-index Maple runs it in the background.
+
+When Xena is installed, the dialog also shows the Xena versions here and in the VM, updates, starts, and stops the VM, and edits Xena's audit, backup, key reminder, and GitHub App settings. Maple reads and saves them through the `xena` command, so Xena checks the values and keeps the old file with `.bak` added. A read-only Xena VM setup section shows the installed VM values, when a change to each applies, and the websites the VM, the token service, and your "always" answers allow; these change only through a reviewed Xena pull request and `make install`. After a VM update, Restart idle sessions, in the Xena VM section and in the update notice, restarts every open session that is not working or waiting on you, so it picks up the new Claude Code and resumes its conversation. Updating the VM asks for your password, starting it asks for a YubiKey touch, changing the script that files key reminders asks for your password and then a YubiKey touch, and saving the GitHub App settings asks for YubiKey touches.
+
+File > Projects…, or Manage projects… at the end of the project menu, lists your projects and adds or removes one. Each change saves to `config.json` at once, with the same checks and backup as Settings. Removing a project only takes it out of `projects`; its repo, worktrees, and Jira space stay. Its queued cards leave the start queue, its tabs close, and their Claude sessions stop. In a config with a `base`, the first change saves the full list there, and later changes to the base's projects no longer show.
+
 ```json
 {
   "version": 1,
   "worktreesDir": "~/Documents/code/wts",
   "notifications": true,
   "backgroundWaitMinutes": 10,
+  "limitRetryMinutes": 15,
+  "limitGiveUpHours": 3,
   "eventKeepDays": 365,
   "eventMaxMegabytes": 200,
   "stateBackups": 3,
@@ -158,15 +181,19 @@ Maple reads `config.json` from `MAPLE_CONFIG_DIR` (default `~/.config/maple`). `
 }
 ```
 
+When a session stops on a usage limit, Maple types `continue` into it a minute after the reset time the limit message gives, waiting at least `limitRetryMinutes` (default 15) and at most 5 hours. When the message gives no reset time, Maple retries every `limitRetryMinutes` and gives up after `limitGiveUpHours` (default 3) of retries; the session keeps its orange dot until you prompt it.
+
 `eventKeepDays` and `eventMaxMegabytes` limit how much event history Maple keeps. On startup Maple deletes older days past these limits, and asks first if today's log would be deleted.
 
 `startAtOnce`, `startGapSeconds`, `maxWorking`, `maxLoadPerCore`, and `minFreeMegabytes` limit how many cards Maple runs. Every Start joins one start queue shared by all projects. Maple starts the next queued card only while fewer than `maxWorking` tabs are working, the 1-minute load average is under `maxLoadPerCore` times the number of CPU cores, and at least `minFreeMegabytes` of memory is free. When nothing is waiting and fewer than `startAtOnce` tabs are working, a Start begins right away. Past `startAtOnce`, and for every card that had to wait in the queue for any reason, Maple starts the next card no sooner than `startGapSeconds` seconds (default 90) after the last start, so each new session's load shows up before the next one. Maple still re-checks CPU and memory every 15 seconds. Queued tiles and backlog rows show their place, a pill in the sprint header lists the waiting cards, and the queue is saved in `state.json`.
 
 `repo` is the project's GitHub repository as `owner/name`. Maple runs each `gh` call for the project's PRs on the desktop, against `repo` or the `otherRepos` entry that has the card's PR. The review diff and the merge read from GitHub, and the worktree supplies only the branch name, so they never depend on the contents of a local checkout.
 
+`direction` is optional and holds where the project is heading, up to 4000 characters. Home's planner saves it when you click Plan, write a direction, and send it. The project must be listed in this config file itself, not only in its `base`.
+
 `otherRepos` is optional and lists more `owner/name` repos the project's cards may open PRs in. Maple looks for a worktree's PR only in the GitHub repo its `origin` remote points at, even when that repo is not listed. A worktree with no GitHub `origin` uses the repo its folder name matches, else the first repo in `[repo, ...otherRepos]` that has a PR for the card's branch.
 
-Maple has no vault setting of its own. It reads the vaults from `anchorhold status --json` on the desktop, even when Maple runs in the VM, at launch, on each config reload, and again after a failed read, so a vault added to Anchorhold shows after a config reload or a restart. The Vaults tab and each card tab's Vault view show every vault as a top-level folder, and new notes with no folder picked go in Anchorhold's default save vault. Vault sessions on the desktop start in that vault. When `anchorhold` is not installed or not on Maple's PATH, Maple still starts, the vault views say so, and a desktop vault session fails to start with that reason. Notes the card's Claude session wrote show as changed in the vault they went to, whether Claude saved them by editing the file or through Anchorhold's MCP server or plugin. Shared vaults carry a Shared label, and vaults Anchorhold sets to `recall = false`, whose notes Claude reads only when asked, carry a No recall label.
+Maple has no vault setting of its own. It reads the vaults from `anchorhold status --json` on the desktop, even when Maple runs in the VM, at launch, on each config reload, and again after a failed read, so a vault added to Anchorhold outside Maple's settings shows after a config reload or a restart. The Vaults tab and each card tab's Vault view show every vault as a top-level folder, and new notes with no folder picked go in Anchorhold's default save vault. Vault sessions on the desktop start in that vault. When `anchorhold` is not installed or not on Maple's PATH, Maple still starts, the vault views say so, and a desktop vault session fails to start with that reason. Notes the card's Claude session wrote show as changed in the vault they went to, whether Claude saved them by editing the file or through Anchorhold's MCP server or plugin. Shared vaults carry a Shared label, and vaults Anchorhold sets to `recall = false`, whose notes Claude reads only when asked, carry a No recall label.
 
 Maple saves open tabs in `state.json` in `MAPLE_CONFIG_DIR`. At each launch, if `state.json` changed since the last backup, Maple copies it to `state.json.1` and moves older copies up, keeping `stateBackups` copies (default 3) with the newest in `state.json.1`. A `state.json` Maple cannot read moves to `state.json.corrupt`, and the banner names the newest backup. To restore, quit Maple, copy a backup over `state.json`, and start Maple again.
 
@@ -184,7 +211,7 @@ Maple saves open tabs in `state.json` in `MAPLE_CONFIG_DIR`. At each launch, if 
 }
 ```
 
-With `remote` set, `worktreesDir` and every `plannerDir` are paths inside the VM: absolute, or `~/` paths that resolve to the VM home, `/home/<user>`. The `remote` paths stay on the desktop home. A config may name another config file in `base`; it then takes every top-level key it leaves out from that file, as "Trying a branch" describes for the VM config. `knownHostsPath` is the VM host key Xena pinned when it built the VM, at `~/.config/xena/known_hosts`; Maple accepts no other file and refuses any other key. `vaultSocket` is the desktop vault gateway socket that Maple forwards into the VM, and Maple accepts only `~/.local/state/xena/vault.sock`; leave it out to skip the forward. Changing `remote` needs a Maple restart.
+With `remote` set, `worktreesDir` and every `plannerDir` are paths inside the VM: absolute, or `~/` paths that resolve to the VM home, `/home/<user>`. The `remote` and `transcribers` paths stay on the desktop home, because Maple transcribes on the desktop. A config may name another config file in `base`; it then takes every top-level key it leaves out from that file, as "Trying a branch" describes for the VM config. `knownHostsPath` is the VM host key Xena pinned when it built the VM, at `~/.config/xena/known_hosts`; Maple accepts no other file and refuses any other key. `vaultSocket` is the desktop vault gateway socket that Maple forwards into the VM, and Maple accepts only `~/.local/state/xena/vault.sock`; leave it out to skip the forward. Changing `remote` needs a Maple restart.
 
 ### Dictation
 
@@ -198,8 +225,8 @@ the machine:
     {
       "name": "Whisper large",
       "kind": "whisper-cli",
-      "command": "~/Documents/code/dig-days/backend/.tools/whisper.cpp/build/bin/whisper-cli",
-      "model": "~/Documents/code/dig-days/backend/.tools/models/ggml-large-v3-turbo.bin",
+      "command": "~/whisper.cpp/build/bin/whisper-cli",
+      "model": "~/whisper.cpp/models/ggml-large-v3-turbo.bin",
       "ffmpeg": "ffmpeg",
       "timeoutSeconds": 120
     }
@@ -209,11 +236,17 @@ the machine:
 
 `ffmpeg` defaults to `ffmpeg` on the `PATH`, and `timeoutSeconds` to 120 for each step. Names must be unique.
 
-Click Dictate on a Claude pane, or double-tap Ctrl, to start listening; the pane's outline pulses red. Do it again to
-stop: the outline pulses blue while Maple transcribes, then types the text into that session's prompt. Esc or Cancel
-throws the recording away. The Edit > Dictation menu picks the transcriber, and its Send automatically checkbox (on by
-default) decides whether Maple also presses Enter. Maple saves both in `state.json`. Maple writes the recording to a
-private temp folder and deletes it once transcribing ends, whether or not it worked.
+To dictate, click Dictate on a Claude pane or double-tap Ctrl, then speak. The pane's outline pulses red while Maple
+listens. Click Stop dictation or double-tap Ctrl again to stop, and the outline pulses blue while Maple transcribes.
+Esc or Cancel throws the recording away, and so does switching to another tab while Maple listens. While Home's
+direction box or new card form is open, the words go into it instead of the session, even if the session has ended.
+Closing the box before the words arrive throws them away.
+
+Edit > Dictation picks the transcriber, and its Send automatically checkbox (on by default) decides whether Maple
+also presses Enter after typing the text into the session's prompt. Maple saves both in `state.json`. Maple writes each
+recording to a private temp folder and deletes it once transcribing ends, whether or not it worked. The event log
+records each dictated prompt like a typed one, with its tab and length but never the audio or the words. Words
+dictated into one of Home's boxes are not recorded.
 
 ## Status
 
@@ -238,7 +271,7 @@ Maple runs Claude sessions with permissions skipped and holds a Jira token, so i
 - Open in Obsidian passes only Markdown notes inside the vault, with symlinks resolved.
 - CI runs with a read-only token, and every action is pinned to a commit that Dependabot keeps current. `main` needs a PR and passing checks, but no approval.
 - Known gaps: under the local-runner switch, Claude's Write and Edit tools are outside the Bash sandbox, and the hooks events file has no rate limit (XENA-187).
-- With `remote` set, Maple runs `xena status --json` on the desktop every 30 seconds and shows a red notice when Xena reports a cut network, a service that is down, an open alert, a failed guardrail run, or audit drift.
+- With `remote` set, Maple runs `xena status --json` on the desktop every 30 seconds and shows a red notice when Xena reports a cut network, a service that is down, an open alert, a failed guardrail run, or audit drift. The same check says when the VM is out of date, and a bar then offers Update VM, or gives the command when the VM needs a rebuild. Every 15 minutes Maple runs `xena version --json` and says when a newer Xena release is out.
 
 ## Live Tests
 

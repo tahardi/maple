@@ -21,9 +21,16 @@ Maple is one Electron app that drives Claude sessions running in tmux on the Xen
 - **Hook events file.** Each Claude hook runs one `jq` command that turns the hook's stdin into one JSON line and appends it to the file `MAPLE_HOOKS_FILE` names. Maple follows that file through the runner.
 - **Outside tools.** `git` runs in the VM through the runner, and so do worktree file reads, metadata, path checks, and
   writes from the viewer. `gh` runs as a desktop child process. Both take argument arrays and timeouts. Jira is called
-  over REST by one client, `src/main/jira/JiraClient.ts`. `anchorhold status --json` runs as a desktop child process
-  with a timeout and lists the vaults (`src/main/vault/anchorhold/`). `src/shared/` holds types and pure helpers both
-  sides import.
+  over REST by one client, `src/main/jira/JiraClient.ts`. `anchorhold` runs as a desktop child process
+  with a timeout (`src/main/vault/anchorhold/`): `anchorhold status --json` lists the vaults, and
+  `anchorhold search --json` finds notes for the Vaults page's search. The Settings dialog reads and saves
+  Anchorhold's settings with `anchorhold config show --json` and `anchorhold config set`. `xena` also runs as a desktop
+  child process with a timeout (`src/main/xena/`): the Settings dialog reads and saves Xena's four settings files with
+  `xena config show --json` and `xena config set`, and updates, starts, stops, and checks the VM with `xena vm`. The
+  read-only Xena VM setup section reads Xena's installed VM files directly (`src/main/xena/xenaGuardrails.ts`):
+  `vm.yaml` and both allowlists in `/usr/local/share/xena/config`, and `/var/lib/xena-proxy/overlay.yaml`, and never
+  writes them.
+  `src/shared/` holds types and pure helpers both sides import.
 
 ```mermaid
 flowchart LR
@@ -241,10 +248,11 @@ user switches away while it is still `queued`.
   dotclaude beta's skills and CLAUDE.md on this desktop, rebuilds beta Maple, and relaunches it with `--reopen-beta`
   so the open Beta sessions reopen. A release build puts main's instructions back at launch when they differ.
   A beta build also counts the commits on `main` past `beta` in each repo, at launch and every 60 s. Counts above
-  zero show the Merge main bar; the Vibe mode status bar's Merge main into Vibemode button starts the same merge at any
-  time. It starts a `Vibe: Merge main <sha>` session, named after main's short sha, whose prompt ends with an `Ask:`
-  line. When that session stops working and `beta` is level with `main` in both repos
-  (`src/main/beta/restartWhenMerged.ts`), Maple restarts into beta.
+  zero show the Merge main bar. The Vibemode status bar's Merge main into Vibemode button starts the same merge even
+  when that bar is hidden, unless a merge is starting or running, or Maple is restarting. The merge starts a
+  `Vibe: Merge main <sha>` session, named after main's short sha, whose prompt ends with an `Ask:` line. When that
+  session stops working and `beta` is level with `main` in both repos (`src/main/beta/restartWhenMerged.ts`), Maple
+  restarts into beta.
   A release build runs the same watcher against `main` instead of `beta`. Counts above zero show the release update
   bar, whose Update and restart (`src/main/release/updateRelease.ts`) pulls `main` into each checkout that is behind,
   runs dotclaude's `install.sh desktop` and Maple's `make install`, and relaunches the release.
@@ -256,6 +264,8 @@ user switches away while it is still `queued`.
   The vault watch (`src/main/vault/vaultWatcher.ts`) serves the `vault` IPC area and sends `vault.onChanged`.
 - **Review drafts** (`src/main/review/drafts/pollReviewDrafts.ts`): every 5 s, one command over the runner lists the
   review drafts dir. A change sends `reviews:changed`, and the card tab re-reads its review drafts.
+- **Xena release check** (`src/renderer/src/shell/xena/XenaUpdateBar.tsx`): at launch and every 15 minutes, because
+  the lookup asks GitHub.
 - **Renderer refreshes**, each every 60 s: the sprint board (`src/renderer/src/home/useSprint.ts`), the backlog
   (`src/renderer/src/home/backlog/useBacklog.ts`), and the active card tab's card, PR, changes, and cost
   (`src/renderer/src/card/useCardData.ts`).
@@ -264,7 +274,11 @@ user switches away while it is still `queued`.
 
 `MAPLE_CONFIG_DIR`, default `~/.config/maple`, holds:
 
-- `config.json`: user config, read by `src/main/app/config/config.ts`. See the README's Config section.
+- `config.json`: user config, read by `src/main/app/config/config.ts`. See the README's Config section. The Settings
+  and Projects dialogs also write it (`src/main/app/config/saveConfig.ts`) and keep the previous file as
+  `config.json.bak`. A risky change (`remote`, `transcribers`, `base`, a risky Anchorhold setting, or Xena's reminder
+  script) needs the password and then a YubiKey touch, proved through `xena secrets verify touch-check`
+  (`src/main/app/config/authorizeChange.ts`).
 - `state.json`: a format `version`, open tabs, closed sessions, the start queue, the notifications toggle, zoom,
   the last chosen project, seen dots, and the chosen channel (`src/main/app/state/state.ts`).
 - `state.json.1` to `.N`: launch backups, newest first, `stateBackups` kept (`src/main/app/state/backupState.ts`).
@@ -293,7 +307,7 @@ naming the file, and does not save state that run.
 
 In the VM home: `.xena/maple-tmux.conf`, config for the `maple` tmux server, rewritten each launch.
 
-Outside it: the Jira credentials file at `MAPLE_JIRA_ENV` (default `~/.config/jira/env`), shared with other tools, and `.maple-try/` in the repo, the throwaway config dir `make try` uses, which holds a copy of that machine's Maple config. Run on the desktop, its sessions share the VM's tmux server; tab ids never collide. Run in the VM, they get their own tmux server in `.maple-try/`.
+Outside it: the Jira credentials file at `MAPLE_JIRA_ENV` (default `~/.config/jira/env`), shared with other tools, and `.maple-try/` in the repo, the throwaway config dir `make try` uses, which holds a copy of that machine's Maple config. Its sessions get their own tmux server in `.maple-try/`, which `make try` stops when its window closes and `make try-clean` removes. Given the VM config on the desktop, they share the VM's tmux server instead, and neither command stops them; tab ids never collide.
 
 ## Glossary
 
@@ -322,8 +336,9 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 - **Listed session**: a Beta or general session. Each open one has its own tab and tmux session; its page shows the
   list and the picked session's Claude pane. A listed tab is never a card tab, a kept tab, part of `state.json`, or in
   the start queue.
-- **Planner**: a project's Claude session in its `plannerDir`, shown in the Home tab's planner pane, for planning and
-  suggesting batches of cards to start. It is a tab of kind `planner`.
+- **Planner**: a project's Claude session in its `plannerDir`, shown in the Home tab's planner pane. It sorts the
+  open cards against the project's direction into start now, keep, rework, and drop. When it
+  stops, Maple reads its answer from the session's transcript, not the screen. It is a tab of kind `planner`.
 - **PR poller**: the one place PR data comes from; see Pollers.
 - **Project**: one entry in `config.json`, tied to a Jira project key, a `plannerDir`, and GitHub repos.
 - **`ready`** (Ready for review): the card is In Review with at least one open PR, and no open PR has failed checks.

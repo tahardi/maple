@@ -224,6 +224,19 @@ describe('FileViewer', () => {
     expect(screen.queryByRole('heading', { name: 'From the card' })).not.toBeInTheDocument();
   });
 
+  test('file tabs and their close buttons are ghost buttons', async () => {
+    // given
+    renderViewer(changed);
+    await screen.findByTestId('editor');
+    // when
+    const buttons = [
+      screen.getByRole('tab', { name: 'README.md' }),
+      screen.getByRole('button', { name: 'Close src/a.ts' }),
+    ];
+    // then
+    expect(buttons.map((b) => b.getAttribute('data-variant'))).toEqual(['ghost', 'ghost']);
+  });
+
   test('activates and closes file tabs', async () => {
     // given
     const { props } = renderViewer(changed);
@@ -279,7 +292,7 @@ describe('FileViewer', () => {
     expect(onCloseFiles).toHaveBeenCalledWith([CARD_DESCRIPTION]);
   });
 
-  test('disables Close Others when one file tab is open', async () => {
+  test('disables Close others when one file tab is open', async () => {
     // given
     const { props, rerender } = renderViewer(changed);
     rerender(<FileViewer {...props} openFiles={['src/a.ts']} />);
@@ -574,5 +587,19 @@ describe('FileViewer', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('reading review drafts: x');
     expect(monaco.zones.removeZone).toHaveBeenCalledWith('z1');
     expect(zone.domNode).not.toHaveTextContent('Check the length first.');
+  });
+
+  test('names the folder on tabs that share a file name, after the unsaved mark', () => {
+    // given
+    const { props, rerender } = renderViewer(same);
+    useMaple.getState().setDraft('t1', 'Ideas/Spike.md', { text: 'new', disk: 'old' });
+    // when
+    rerender(<FileViewer {...props} openFiles={['Projects/Spike.md', 'Ideas/Spike.md', 'src/a.ts']} />);
+    // then
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Spike.md · Projects',
+      '● Spike.md · Ideas',
+      'a.ts',
+    ]);
   });
 });

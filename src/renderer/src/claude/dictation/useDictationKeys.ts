@@ -13,28 +13,33 @@ export function useDictationKeys(host: RefObject<HTMLElement | null>, dictation:
 
   useEffect(() => {
     const shown = () => host.current?.checkVisibility() === true;
+    const toggle = () => {
+      const { dictation: now, enabled: on } = latest.current;
+      if (on || now.phase !== 'idle') {
+        now.toggle();
+      }
+    };
     const tap = doubleTap(DOUBLE_TAP_MS);
     const onKey = (e: KeyboardEvent) => {
       if (!shown()) {
         return;
       }
-      const { dictation: d, enabled: on } = latest.current;
-      const recording = d.phase === 'listening' || d.phase === 'starting';
-      if (e.type === 'keydown' && e.key === 'Escape' && recording) {
+      const { phase, cancel } = latest.current.dictation;
+      if (e.type === 'keydown' && e.key === 'Escape' && (phase === 'listening' || phase === 'starting')) {
         e.preventDefault();
         e.stopPropagation();
-        d.cancel();
+        cancel();
         return;
       }
-      if (tap(e) && on) {
-        d.toggle();
+      if (tap(e)) {
+        toggle();
       }
     };
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('keyup', onKey, true);
     const off = window.maple.dictation.onToggle(() => {
-      if (shown() && latest.current.enabled) {
-        latest.current.dictation.toggle();
+      if (shown()) {
+        toggle();
       }
     });
     return () => {

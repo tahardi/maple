@@ -1,6 +1,6 @@
 import type { CheckRun, ChecksSummary } from '@shared/types/github/checksSummary';
 import type { PrInfo } from '@shared/types/github/prInfo';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CiBadge } from './CiBadge';
 
@@ -121,8 +121,17 @@ describe('CiBadge', () => {
     // when
     await openPopover();
     // then
-    expect(screen.getByRole('dialog')).toHaveTextContent('No checks ran on this commit.');
+    expect(within(screen.getByRole('dialog')).getByText('No checks ran on this commit')).toBeVisible();
     expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  test('the CI badge button is a ghost button', () => {
+    // given
+    renderBadge();
+    // when
+    const badge = screen.getByTitle('Show CI checks');
+    // then
+    expect(badge).toHaveAttribute('data-variant', 'ghost');
   });
 
   test('marks the badge expanded only while the popover is open', async () => {

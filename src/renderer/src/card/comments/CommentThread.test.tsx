@@ -105,9 +105,9 @@ describe('CommentThread', () => {
       await userEvent.type(screen.getByRole('textbox', { name: 'Reply' }), text);
     }
     // then
-    const post = screen.getByRole('button', { name: 'Post' });
-    expect(post).toBeDisabled();
-    expect(post).toHaveAccessibleDescription('Write a comment first');
+    const button = screen.getByRole('button', { name: 'Post' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('Write a comment first');
     expect(screen.getByText('Write a comment first')).toBeVisible();
   });
 

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cardPrompt } from '@shared/prompts/cardPrompt';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
+import type { HookEvent } from '@shared/types/tabs/hookEvent';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { findWorktrees } from '@main/git/findWorktrees';
 import { fakeRunnerPty, type FakePty } from '@main/testing/fakeSpawn';
@@ -19,6 +20,8 @@ const config: MapleConfig = {
   worktreesDir: '/tmp/wts',
   notifications: true,
   backgroundWaitMinutes: 15,
+  limitRetryMinutes: 15,
+  limitGiveUpHours: 3,
   eventKeepDays: 365,
   eventMaxMegabytes: 200,
   stateBackups: 3,
@@ -43,13 +46,31 @@ const config: MapleConfig = {
   transcribers: [],
 };
 
-function setup(closedSessions: Record<string, string> = {}, cfg: MapleConfig = config) {
+const PLANNER_SESSION = '00000000-0000-4000-8000-000000000abc';
+
+function stop(tabId: string): HookEvent {
+  return { tabId, event: 'Stop', notificationType: null, sessionId: PLANNER_SESSION };
+}
+
+function answering(answer: string) {
+  const line = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: answer }] } });
+  return vi.fn((cmd: string[]) =>
+    Promise.resolve({
+      stdout: cmd[0] === 'tail' ? `${line}\n` : cmd.includes('-quit') ? '/p/x/main.jsonl\n' : '',
+      stderr: '',
+      code: 0,
+    }),
+  );
+}
+
+function setup(closedSessions: Record<string, string> = {}, cfg: MapleConfig = config, answer = '') {
   const ptys: FakePty[] = [];
   let n = 0;
   const save = vi.fn<(tabs: TabState[], closed: Record<string, string>) => Promise<void>>(() => Promise.resolve());
   const spawnFn = fakeRunnerPty(ptys);
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const endTmux = vi.fn<(name: string) => Promise<void>>().mockResolvedValue(undefined);
+  const exec = answering(answer);
   const manager = new SessionManager({
     config: () => cfg,
     save,
@@ -59,12 +80,12 @@ function setup(closedSessions: Record<string, string> = {}, cfg: MapleConfig = c
     endTmux,
     reconnect: () => Promise.resolve(true),
     logger,
-    runner: fakeRunner({ spawnPty: spawnFn }),
+    runner: fakeRunner({ spawnPty: spawnFn, exec }),
     home: '/home/dev',
     hooks: null,
     saveVaultDir: () => '/tmp/vault',
   });
-  return { manager, ptys, save, spawnFn, logger, endTmux };
+  return { manager, ptys, save, spawnFn, logger, endTmux, exec };
 }
 
 async function fresh(manager: SessionManager, tab: TabState): Promise<TabState> {
@@ -151,17 +172,6 @@ describe('SessionManager', () => {
     const got = ['DIG-44', 'DIG-7', 'DIG-8'].map((key) => manager.sessionOf(key));
     // then
     expect(got).toEqual([tab.sessionId, 'closed-session', null]);
-  });
-
-  test('openVault returns the vault tab another project opened', () => {
-    // given
-    const { manager, ptys } = setup();
-    const first = manager.openVault('DIG', null);
-    // when
-    const second = manager.openVault('HALO', null);
-    // then
-    expect(second).toBe(first);
-    expect(ptys).toHaveLength(1);
   });
 
   test.each([
@@ -347,6 +357,35 @@ describe('SessionManager', () => {
     expect(manager.get(tab.id)?.sessionId).toBe(tab.sessionId);
   });
 
+  test('restart starts a session with no saved conversation fresh under the same id', async () => {
+    // given
+    const { manager, ptys, exec } = setup();
+    const tab = await manager.openListed('DIG', 'tab-1', 'general', {
+      sessionId: PLANNER_SESSION,
+      name: 'Session: Slow',
+      resume: false,
+      prompt: null,
+    });
+    exec.mockResolvedValue({ stdout: '', stderr: '', code: 0 });
+    // when
+    await manager.restart(tab.id);
+    // then
+    expect(spawned(ptys[1])).toContain('--session-id');
+    expect(spawned(ptys[1])).not.toContain('--resume');
+    expect(spawned(ptys[1])).toContain(PLANNER_SESSION);
+  });
+
+  test('restart of an unknown tab rejects and ends nothing', async () => {
+    // given
+    const { manager, ptys, endTmux } = setup();
+    // when
+    const restarting = manager.restart('missing');
+    // then
+    await expect(restarting).rejects.toThrow();
+    expect(endTmux).not.toHaveBeenCalled();
+    expect(ptys).toHaveLength(0);
+  });
+
   test('resume respawns the tab with its session id', () => {
     // given
     const { manager, ptys } = setup();
@@ -462,18 +501,34 @@ describe('SessionManager', () => {
     expect(input).not.toHaveBeenCalled();
   });
 
-  test('planner output split across chunks emits batch once', () => {
+  test('a planner stop passes on the marks and batch of its answer', async () => {
+    // given
+    const { manager, exec } = setup({}, config, 'MAPLE-DROP: DIG-3 [ab12cd34]\nMAPLE-BATCH: DIG-1, DIG-2');
+    const tab = manager.openPlanner('DIG', null);
+    const batch = vi.fn();
+    const triage = vi.fn();
+    manager.on('batch', batch);
+    manager.on('triage', triage);
+    // when
+    manager.hook(stop(tab.id));
+    // then
+    await vi.waitFor(() => {
+      expect(batch).toHaveBeenCalledWith('DIG', ['DIG-1', 'DIG-2']);
+    });
+    expect(triage).toHaveBeenCalledWith('DIG', { kind: 'drop', key: 'DIG-3', plan: 'ab12cd34' });
+    expect(exec.mock.calls[0]?.[0]).toContain('/home/dev/.claude/projects');
+  });
+
+  test('planner output on the screen emits no batch', () => {
     // given
     const { manager, ptys } = setup();
     manager.openPlanner('DIG', null);
     const batch = vi.fn();
     manager.on('batch', batch);
     // when
-    ptys[0].emitData('\x1b[32mMAPLE-BATCH: DI');
-    ptys[0].emitData('G-1, DIG-2\x1b[0m\r\n');
+    ptys[0].emitData('MAPLE-BATCH: DIG-1\r\n');
     // then
-    expect(batch).toHaveBeenCalledTimes(1);
-    expect(batch).toHaveBeenCalledWith('DIG', ['DIG-1', 'DIG-2']);
+    expect(batch).not.toHaveBeenCalled();
   });
 
   test('backlog keeps the last 200,000 characters of output', () => {
@@ -764,6 +819,31 @@ describe('SessionManager', () => {
     expect(ptys[0].options.cwd).toBe('/home/dev');
   });
 
+  test('openVault returns the vault tab another project opened', () => {
+    // given
+    const { manager, spawnFn } = setup();
+    const first = manager.openVault('DIG', null);
+    // when
+    const second = manager.openVault('HALO', null);
+    // then
+    expect(second.id).toBe(first.id);
+    expect(spawnFn).toHaveBeenCalledTimes(1);
+  });
+
+  test('openVault restores saved vault tabs of several projects into the first one', () => {
+    // given
+    const { manager, ptys } = setup();
+    // when
+    const first = manager.openVault('DIG', 's1', 'v1');
+    const second = manager.openVault('HALO', 's2', 'v2');
+    // then
+    expect(first.id).toBe('v1');
+    expect(second.id).toBe('v1');
+    expect(second.sessionId).toBe('s1');
+    expect(ptys).toHaveLength(1);
+    expect(spawned(ptys[0])).toEqual(expect.arrayContaining(['--resume', 's1']));
+  });
+
   test('openCard that fails to launch leaves no tab behind', () => {
     // given
     const { manager } = setup();
@@ -850,6 +930,18 @@ describe('SessionManager', () => {
   });
 
   test.each([
+    { name: 'the first project', projects: config.projects, want: 'DIG' },
+    { name: 'null with no projects', projects: [], want: null },
+  ])('firstProject is $name', ({ projects, want }) => {
+    // given
+    const { manager } = setup({}, { ...config, projects });
+    // when
+    const first = manager.firstProject();
+    // then
+    expect(first).toBe(want);
+  });
+
+  test.each([
     {
       name: 'resume',
       restart: (m: SessionManager, id: string) => {
@@ -879,16 +971,14 @@ describe('SessionManager', () => {
   test.each([
     { kind: 'card', open: (m: SessionManager) => m.startCard('DIG', 'DIG-44') },
     { kind: 'vault', open: (m: SessionManager) => m.openVault('DIG', null) },
-  ])('$kind output never emits batch', ({ open }) => {
+  ])('a $kind stop never reads the answer', ({ open }) => {
     // given
-    const { manager, ptys } = setup();
-    open(manager);
-    const batch = vi.fn();
-    manager.on('batch', batch);
+    const { manager, exec } = setup({}, config, 'MAPLE-BATCH: DIG-1');
+    const tab = open(manager);
     // when
-    ptys[0].emitData('MAPLE-BATCH: DIG-1\r\n');
+    manager.hook(stop(tab.id));
     // then
-    expect(batch).not.toHaveBeenCalled();
+    expect(exec).not.toHaveBeenCalled();
   });
 
   test.each([

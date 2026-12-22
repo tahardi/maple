@@ -3,16 +3,15 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { aboutDetail } from '@main/app/buildInfo';
 import { setAppMenu, type MenuActions } from './menu';
 
-const { buildFromTemplate, setApplicationMenu, getApplicationMenu, openPath, showMessageBox } = vi.hoisted(() => ({
+const { buildFromTemplate, setApplicationMenu, openPath, showMessageBox } = vi.hoisted(() => ({
   buildFromTemplate: vi.fn((template: MenuItemConstructorOptions[]) => template),
   setApplicationMenu: vi.fn(),
-  getApplicationMenu: vi.fn(),
   openPath: vi.fn(() => Promise.resolve('')),
   showMessageBox: vi.fn(() => Promise.resolve({ response: 0, checkboxChecked: false })),
 }));
 
 vi.mock('electron', () => ({
-  Menu: { buildFromTemplate, setApplicationMenu, getApplicationMenu },
+  Menu: { buildFromTemplate, setApplicationMenu },
   shell: { openPath },
   dialog: { showMessageBox },
   app: { getVersion: () => '0.1.0' },
@@ -30,6 +29,13 @@ function menuItems(): MenuItemConstructorOptions[] {
   return template.flatMap((top) => [top, ...(Array.isArray(top.submenu) ? top.submenu : [])]);
 }
 
+function submenu(label: string): MenuItemConstructorOptions[] {
+  const top = buildFromTemplate.mock.calls[0]?.[0].find((entry) => entry.label === label);
+  return Array.isArray(top?.submenu) ? top.submenu : [];
+}
+
+const name = (entry: MenuItemConstructorOptions) => entry.label ?? entry.role;
+
 function actions(over: Partial<MenuActions> = {}): MenuActions {
   return {
     reloadConfig: () => Promise.resolve(),
@@ -41,10 +47,6 @@ function actions(over: Partial<MenuActions> = {}): MenuActions {
     dictation: [],
     ...over,
   };
-}
-
-function topLabels(): (string | undefined)[] {
-  return (buildFromTemplate.mock.calls[0]?.[0] ?? []).map((top) => top.label ?? top.role);
 }
 
 describe('setAppMenu', () => {
@@ -65,6 +67,58 @@ describe('setAppMenu', () => {
     expect(setApplicationMenu).toHaveBeenCalledTimes(1);
   });
 
+  test('orders the menus File, Edit, View, Window, Help', () => {
+    // when
+    setAppMenu(actions());
+    // then
+    const template = buildFromTemplate.mock.calls[0]?.[0] ?? [];
+    expect(template.map(name)).toEqual(['File', 'Edit', 'View', 'windowMenu', 'Help']);
+  });
+
+  test('File > Settings… opens settings with Ctrl+,', () => {
+    // given
+    const openSettings = vi.fn();
+    setAppMenu(actions({ openSettings }));
+    const file = submenu('File');
+    const item = file.find((entry) => entry.label === 'Settings…');
+    // when
+    item?.click?.({} as never, undefined, {});
+    // then
+    expect(file.map(name)).toEqual(['Settings…', 'Projects…', 'Reload config', undefined, 'quit']);
+    expect(item?.accelerator).toBe('CommandOrControl+,');
+    expect(openSettings).toHaveBeenCalledOnce();
+  });
+
+  test('File > Projects… opens the projects dialog', () => {
+    // given
+    const openProjects = vi.fn();
+    setAppMenu(actions({ openProjects }));
+    const item = submenu('File').find((entry) => entry.label === 'Projects…');
+    // when
+    item?.click?.({} as never, undefined, {});
+    // then
+    expect(openProjects).toHaveBeenCalledOnce();
+  });
+
+  test('Edit keeps the standard editing items and ends with Dictation', () => {
+    // when
+    setAppMenu(actions());
+    // then
+    expect(submenu('Edit').map(name)).toEqual([
+      'undo',
+      'redo',
+      undefined,
+      'cut',
+      'copy',
+      'paste',
+      'delete',
+      undefined,
+      'selectAll',
+      undefined,
+      'Dictation',
+    ]);
+  });
+
   test('leaves out Force Reload so Ctrl+Shift+R stays free', () => {
     // given
     setAppMenu(actions());
@@ -76,9 +130,9 @@ describe('setAppMenu', () => {
   });
 
   test.each([
-    { label: 'Actual Size', accelerator: 'CommandOrControl+0', change: 'reset' },
-    { label: 'Zoom In', accelerator: 'CommandOrControl+Plus', change: 'in' },
-    { label: 'Zoom Out', accelerator: 'CommandOrControl+-', change: 'out' },
+    { label: 'Actual size', accelerator: 'CommandOrControl+0', change: 'reset' },
+    { label: 'Zoom in', accelerator: 'CommandOrControl+Plus', change: 'in' },
+    { label: 'Zoom out', accelerator: 'CommandOrControl+-', change: 'out' },
   ])('View > $label zooms $change', ({ label, accelerator, change }) => {
     // given
     const setZoom = vi.fn(() => Promise.resolve());
@@ -149,39 +203,6 @@ describe('setAppMenu', () => {
       );
     });
   });
-
-  test('orders the menus File, Edit, View, Window, Help', () => {
-    // when
-    setAppMenu(actions());
-    // then
-    expect(topLabels()).toEqual(['File', 'Edit', 'View', 'windowMenu', 'Help']);
-  });
-
-  test('File > Settings… opens settings with Ctrl+,', () => {
-    // given
-    const openSettings = vi.fn();
-    setAppMenu(actions({ openSettings }));
-    const file = buildFromTemplate.mock.calls[0]?.[0].find((top) => top.label === 'File');
-    const labels = Array.isArray(file?.submenu) ? file.submenu.map((entry) => entry.label ?? entry.role) : [];
-    const item = menuItems().find((entry) => entry.label === 'Settings…');
-    // when
-    item?.click?.({} as never, undefined, {});
-    // then
-    expect(labels).toEqual(['Settings…', 'Projects…', 'Reload config', undefined, 'quit']);
-    expect(item?.accelerator).toBe('CommandOrControl+,');
-    expect(openSettings).toHaveBeenCalledOnce();
-  });
-
-  test('File > Projects… opens the projects dialog', () => {
-    // given
-    const openProjects = vi.fn();
-    setAppMenu(actions({ openProjects }));
-    const item = menuItems().find((entry) => entry.label === 'Projects…');
-    // when
-    item?.click?.({} as never, undefined, {});
-    // then
-    expect(openProjects).toHaveBeenCalledOnce();
-  });
 });
 
 describe('setAppMenu dictation', () => {
@@ -195,8 +216,6 @@ describe('setAppMenu dictation', () => {
     // when
     setAppMenu(actions({ dictation: items }));
     // then
-    const edit = buildFromTemplate.mock.calls[0]?.[0].find((top) => top.label === 'Edit');
-    const dictation = Array.isArray(edit?.submenu) ? edit.submenu.find((e) => e.label === 'Dictation') : undefined;
-    expect(dictation?.submenu).toEqual(items);
+    expect(submenu('Edit').find((entry) => entry.label === 'Dictation')?.submenu).toEqual(items);
   });
 });

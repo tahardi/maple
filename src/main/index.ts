@@ -15,6 +15,8 @@ import {
   DEFAULT_START_AT_ONCE,
   DEFAULT_START_GAP_SECONDS,
   DEFAULT_WAIT_MINUTES,
+  DEFAULT_LIMIT_RETRY_MINUTES,
+  DEFAULT_LIMIT_GIVE_UP_HOURS,
   loadConfig,
 } from '@main/app/config/config';
 import { followHookEvents } from '@main/sessions/hooks/hookEvents';
@@ -32,7 +34,7 @@ import { Dictation } from '@main/dictation/Dictation';
 import { whisperCli } from '@main/dictation/whisperCli';
 import { notificationsDefault, projectByKey } from '@main/app/config/configCache';
 import { closeNeedsConfirm } from '@main/sessions/closeNeedsConfirm';
-import { recordActions } from '@main/ipc/recordActions';
+import { recordAction, recordActions } from '@main/ipc/recordActions';
 import { JiraClient } from '@main/jira/JiraClient';
 import { otherAssignee } from '@main/jira/otherAssignee';
 import { prepareCardWorktree } from '@main/git/cardWorktree/prepareCardWorktree';
@@ -41,7 +43,7 @@ import { findCardPr } from '@main/review/findCardPr';
 import { startReview } from '@main/review/startReview';
 import { tapDoneSnapshots } from '@main/vault/tapDoneSnapshots';
 import { vaultWatcher } from '@main/vault/vaultWatcher';
-import { reloadVaults, saveVaultDir } from '@main/vault/anchorhold/vaultCatalog';
+import { currentVaults, reloadVaults, saveVaultDir } from '@main/vault/anchorhold/vaultCatalog';
 import { emit } from '@main/ipc/emit';
 import { jiraEnvPath, readCreds } from '@main/jira/readCreds';
 import { appLogger, setLogSecrets, startLogging } from '@main/app/log/log';
@@ -59,13 +61,14 @@ import { reopenBeta } from '@main/beta/reopenBeta';
 import { restartIntoBeta } from '@main/beta/restartIntoBeta';
 import { restoreMainInstructions } from '@main/beta/restoreMainInstructions';
 import { BETA_POLL_MS, watchBeta } from '@main/beta/watchBeta';
-import type { BetaMoves } from '@shared/types/app/betaMoves';
-import type { BetaBehind } from '@shared/types/app/betaBehind';
 import { restartWhenMerged } from '@main/beta/restartWhenMerged';
+import { MERGE_MAIN_ASK } from '@main/beta/mergeMainAsk';
+import { MERGE_MAIN } from '@shared/sessionList/mergeMain';
 import { MAPLE_REPO } from '@main/beta/betaRepos';
 import { betaTip } from '@main/beta/betaTip';
 import { updateRelease } from '@main/release/updateRelease';
-import { MERGE_MAIN_ASK } from '@main/beta/mergeMainAsk';
+import type { BetaMoves } from '@shared/types/app/betaMoves';
+import type { BetaBehind } from '@shared/types/app/betaBehind';
 import type { RunCommand } from '@main/app/channel/buildBeta';
 import { parentEnv } from '@main/util/parentEnv';
 import { logUncaught } from '@main/app/log/logUncaught';
@@ -79,9 +82,8 @@ import { notifyTab } from '@main/app/notify/notify';
 import { notifyIfNeeded, type NotifyDeps } from '@main/app/notify/notifyIfNeeded';
 import { restoreTabs } from '@main/sessions/restore';
 import { reloadOnCrash } from '@main/app/window/reloadOnCrash';
-import { noteWindow } from '@main/app/window/notes/noteWindow';
-import { currentVaults } from '@main/vault/anchorhold/vaultCatalog';
 import { lockDown, webPreferences } from '@main/app/window/security';
+import { noteWindow } from '@main/app/window/notes/noteWindow';
 import { showStartupFailure } from '@main/app/startupFailure';
 import { SessionManager } from '@main/sessions/SessionManager';
 import { Terminals } from '@main/sessions/Terminals';
@@ -376,7 +378,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const beta = new ListedSessions({
     kind: 'beta',
     file: 'beta.json',
-    label: 'Beta',
+    label: 'vibe',
     name: (text) => `Vibe: ${text}`,
     ready: betaReady({ runner, config: requireConfig, home }),
     keepMs: KEEP_CLOSED_MS,
@@ -515,7 +517,11 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     transcriptOffset: (id) => transcriptOffset(runner, id, projectsDir(home)),
     headSha: (worktree) => headSha(runner, worktree),
   });
-  const limitResume = new LimitResume({ sessions });
+  const limitResume = new LimitResume({
+    sessions,
+    retryMs: () => (config()?.limitRetryMinutes ?? DEFAULT_LIMIT_RETRY_MINUTES) * 60_000,
+    giveUpMs: () => (config()?.limitGiveUpHours ?? DEFAULT_LIMIT_GIVE_UP_HOURS) * 60 * 60_000,
+  });
   const stopHooks = followHookEvents(
     runner,
     eventsFile,
@@ -523,9 +529,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     (tabId) => status.lookingUp(tabId),
     (e) => {
       status.hook(e);
+      sessions.hook(e);
+      limitResume.hook(e);
       recorder.hook(e);
       prEvents.hook(e);
-      limitResume.hook(e);
     },
   );
   const autoSync = new AutoSync({
@@ -620,6 +627,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     () => mainWindow?.webContents ?? null,
     () => store.current().zoom,
     (level) => store.patch({ zoom: level }),
+    () => {
+      const win = notes.current();
+      return win === null ? [] : [win.webContents];
+    },
   );
   const restartBeta = betaDesktop
     ? async () => {
@@ -653,10 +664,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
           }
           appLogger.info('app', 'merging main into beta', { projectKey });
           const main = await betaTip(defaultRunner, MAPLE_REPO, 'main').then(
-            (sha) => `Merge main ${sha.slice(0, 7)}`,
+            (sha) => `${MERGE_MAIN} ${sha.slice(0, 7)}`,
             (err: unknown) => {
               appLogger.warn('app', 'failed', { operation: 'readMainTip', error: errorText(err) });
-              return 'Merge main';
+              return MERGE_MAIN;
             },
           );
           const tab = await beta.start(projectKey, main, MERGE_MAIN_ASK);
@@ -685,6 +696,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     choice: () => store.current().dictation,
     saveChoice: (choice) => store.patch({ dictation: choice }),
     sessions,
+    recordPrompt: (tabId, text) => {
+      recordAction('dictation:prompt', [tabId, text]);
+    },
     transcribe: (transcriber, audioPath) => whisperCli(transcriber, audioPath, defaultRunner),
     log: appLogger,
   });
@@ -697,16 +711,22 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     workAreas: () => screen.getAllDisplays().map((display) => display.workArea),
     quitting: () => quitting,
     save: (bounds) => {
-      void store.patch({ noteWindow: bounds === null ? null : { bounds } });
+      store.patch({ noteWindow: bounds === null ? null : { bounds } }).catch((err: unknown) => {
+        appLogger.warn('app', 'failed', { operation: 'saveNoteWindow', error: errorText(err) });
+      });
     },
     addNote: (win, path) => {
       emit(win, 'vault', 'onPopIn', path);
     },
+    zoom: (change) => {
+      void zoom.set(change);
+    },
   });
-  const watchVault = vaultWatcher(() => {
+  const vaultsChanged = () => {
     emit(mainWindow, 'vault', 'onChanged');
     emit(notes.current(), 'vault', 'onChanged');
-  }, appLogger);
+  };
+  const watchVault = vaultWatcher(vaultsChanged, appLogger);
   const watchAllVaults = () => {
     currentVaults().then(
       ({ vaults }) => {
@@ -748,6 +768,10 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     jiraCreds: creds,
     watchVault,
     openNoteWindow,
+    vaultsChanged: () => {
+      vaultsChanged();
+      watchAllVaults();
+    },
     reviewsDir,
     setActiveTab: (tabId) => {
       if (activeTabId !== null && activeTabId !== tabId) {
@@ -756,9 +780,8 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       activeTabId = tabId;
       autoSync.activate(tabId);
     },
-    setNotifications: async (on) => {
-      await store.patch({ notifications: on });
-    },
+    notificationsChoice: () => store.current().notifications,
+    setNotifications: (on) => store.patch({ notifications: on }),
     warnings: () => warnings,
     xenaStatus: () => latestXena,
     configLoaded: async (next) => {

@@ -162,6 +162,7 @@ export class JiraClient {
     for (const key of keys) {
       try {
         await this.send(`/rest/api/3/issue/${key}`, { method: 'DELETE' });
+        this.logger.info('jira', 'deleted', { key });
       } catch (err) {
         throw new Error(`deleting ${key}: ${errorText(err)}`, { cause: err });
       }
@@ -170,13 +171,15 @@ export class JiraClient {
 
   async moveToDone(keys: readonly string[]): Promise<void> {
     for (const key of keys) {
+      const path = `/rest/api/3/issue/${key}/transitions`;
       try {
-        const { transitions } = transitionsSchema.parse(await this.get(`/rest/api/3/issue/${key}/transitions`));
+        const { transitions } = transitionsSchema.parse(await this.get(path));
         const done = transitions.find((t) => t.to.name === 'Done');
-        if (done === undefined) {
+        if (!done) {
           throw new Error('no transition to Done');
         }
-        await this.post(`/rest/api/3/issue/${key}/transitions`, { transition: { id: done.id } });
+        await this.post(path, { transition: { id: done.id } });
+        this.logger.info('jira', 'moved to Done', { key });
       } catch (err) {
         throw new Error(`moving ${key} to Done: ${errorText(err)}`, { cause: err });
       }

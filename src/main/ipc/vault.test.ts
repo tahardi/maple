@@ -90,6 +90,7 @@ function register() {
       setActiveTab: () => undefined,
       warnings: () => [],
       xenaStatus: () => null,
+      notificationsChoice: () => null,
       setNotifications: () => Promise.resolve(),
       setZoom: () => Promise.resolve(),
       configLoaded: () => Promise.resolve(),
@@ -118,6 +119,7 @@ function register() {
       jiraCreds: new Promise<never>(() => undefined),
       watchVault,
       openNoteWindow,
+      vaultsChanged: () => undefined,
       reviewsDir: '/tmp/maple/reviews',
       runner,
       home: '/home/dev',
@@ -223,6 +225,7 @@ describe('registerVault', () => {
     // given
     const hits = [{ path: 'personal/a.md', title: 'A', heading: '', snippet: 'a' }];
     anchorholdSearch.mockResolvedValue(hits);
+    const invoke = register();
     // when
     const got = await invoke('vault:search', '  spike ');
     // then
@@ -230,11 +233,41 @@ describe('registerVault', () => {
     expect(anchorholdSearch).toHaveBeenCalledWith('spike');
   });
 
-  test('vault:search rejects a blank query', () => {
+  test('vault:search logs a failed search', async () => {
+    // given
+    anchorholdSearch.mockRejectedValue(new Error('searching vaults: no index'));
+    const invoke = register();
     // when
-    const got = () => invoke('vault:search', '   ');
+    const got = invoke('vault:search', 'spike');
     // then
-    expect(got).toThrow('handling vault:search: arguments are invalid');
+    await expect(got).rejects.toThrow('searching vaults: no index');
+    expect(logger.warn).toHaveBeenCalledWith('vault', 'failed', {
+      operation: 'vault:search',
+      args: ['spike'],
+      error: 'searching vaults: no index',
+    });
+  });
+
+  test('vault:search takes a query of 200 characters', async () => {
+    // given
+    anchorholdSearch.mockResolvedValue([]);
+    const invoke = register();
+    // when
+    await invoke('vault:search', 'a'.repeat(200));
+    // then
+    expect(anchorholdSearch).toHaveBeenCalledWith('a'.repeat(200));
+  });
+
+  test.each([
+    { name: 'a blank query', query: '   ' },
+    { name: 'a query longer than 200 characters', query: 'a'.repeat(201) },
+  ])('vault:search rejects $name', ({ query }) => {
+    // given
+    const invoke = register();
+    // when
+    const search = () => invoke('vault:search', query);
+    // then
+    expect(search).toThrow('handling vault:search: arguments are invalid');
   });
 
   test('vault:written lists the notes the tab session wrote', async () => {
@@ -467,15 +500,6 @@ describe('registerVault', () => {
     expect(duplicateNote).toHaveBeenCalledWith('/v/infra', 'Inbox.md');
   });
 
-  test('vault:popOut opens the note in its own window', async () => {
-    // given
-    openNoteWindow.mockClear();
-    // when
-    await invoke('vault:popOut', 'personal/Scratch.md');
-    // then
-    expect(openNoteWindow).toHaveBeenCalledWith('personal/Scratch.md');
-  });
-
   test('vault:openInObsidian opens the note in Obsidian', async () => {
     // given
     const { obsidianUri } = await vi.importActual<typeof import('@main/vault/vault')>('@main/vault/vault');
@@ -488,5 +512,12 @@ describe('registerVault', () => {
     // then
     expect(openInObsidian).toHaveBeenCalledWith('/v/personal', 'Projects/Maple/Spike.md', expect.any(Function));
     expect(openExternal).toHaveBeenCalledWith('obsidian://open?path=%2Fv%2Fpersonal%2FProjects%2FMaple%2FSpike.md');
+  });
+
+  test('vault:popOut adds the note to the notes window', async () => {
+    // when
+    await invoke('vault:popOut', 'personal/Scratch.md');
+    // then
+    expect(openNoteWindow).toHaveBeenCalledWith('personal/Scratch.md');
   });
 });

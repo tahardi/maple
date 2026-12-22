@@ -1,30 +1,32 @@
 import { fireEvent, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { fakeMaple } from '../../testing/fakeMaple';
+import { fakeMaple } from '@renderer/testing/fakeMaple';
 import type { Dictation, DictationPhase } from './useDictation';
 import { useDictationKeys } from './useDictationKeys';
 
-const shown = { value: true };
+type Setup = { phase?: DictationPhase; hidden?: boolean; enabled?: boolean };
 
-function setup(phase: DictationPhase, enabled = true) {
+function setup({ phase = 'idle', hidden = false, enabled = true }: Setup = {}) {
   let menuToggle: () => void = () => undefined;
-  window.maple = fakeMaple({
+  const unsubscribe = vi.fn();
+  fakeMaple({
     dictation: {
       onToggle: vi.fn((cb: () => void) => {
         menuToggle = cb;
-        return () => undefined;
+        return unsubscribe;
       }),
     },
   });
   const dictation: Dictation = { phase, notice: null, toggle: vi.fn(), cancel: vi.fn(), dismiss: vi.fn() };
-  const el = document.createElement('div');
-  el.checkVisibility = () => shown.value;
-  const host = { current: el };
-  renderHook(() => {
+  const pane = document.createElement('div');
+  pane.checkVisibility = () => !hidden;
+  const host = { current: pane };
+  const { unmount } = renderHook(() => {
     useDictationKeys(host, dictation, enabled);
   });
   return {
     dictation,
+    unmount,
+    unsubscribe,
     menuToggle: () => {
       menuToggle();
     },
@@ -37,13 +39,9 @@ function tapCtrl(): void {
 }
 
 describe('useDictationKeys', () => {
-  beforeEach(() => {
-    shown.value = true;
-  });
-
   test('a double Ctrl tap toggles dictation', () => {
     // given
-    const { dictation } = setup('idle');
+    const { dictation } = setup();
     // when
     tapCtrl();
     tapCtrl();
@@ -56,8 +54,7 @@ describe('useDictationKeys', () => {
     { name: 'no transcriber is set up', hidden: false, enabled: false },
   ])('a double Ctrl tap does nothing when $name', ({ hidden, enabled }) => {
     // given
-    shown.value = !hidden;
-    const { dictation } = setup('idle', enabled);
+    const { dictation } = setup({ hidden, enabled });
     // when
     tapCtrl();
     tapCtrl();
@@ -66,22 +63,45 @@ describe('useDictationKeys', () => {
   });
 
   test.each([
-    { phase: 'listening' as const, cancels: 1 },
-    { phase: 'starting' as const, cancels: 1 },
-    { phase: 'idle' as const, cancels: 0 },
-    { phase: 'transcribing' as const, cancels: 0 },
-  ])('Esc while $phase cancels $cancels times', ({ phase, cancels }) => {
+    { phase: 'listening' as const, hidden: false, cancels: 1 },
+    { phase: 'starting' as const, hidden: false, cancels: 1 },
+    { phase: 'idle' as const, hidden: false, cancels: 0 },
+    { phase: 'transcribing' as const, hidden: false, cancels: 0 },
+    { phase: 'listening' as const, hidden: true, cancels: 0 },
+  ])('Esc while $phase cancels $cancels times when hidden is $hidden', ({ phase, hidden, cancels }) => {
     // given
-    const { dictation } = setup(phase);
+    const { dictation } = setup({ phase, hidden });
     // when
     fireEvent.keyDown(window, { key: 'Escape' });
     // then
     expect(dictation.cancel).toHaveBeenCalledTimes(cancels);
   });
 
+  test('a double Ctrl tap still stops a recording when dictation is turned off', () => {
+    // given
+    const { dictation } = setup({ phase: 'listening', enabled: false });
+    // when
+    tapCtrl();
+    tapCtrl();
+    // then
+    expect(dictation.toggle).toHaveBeenCalledTimes(1);
+  });
+
+  test('unmounting stops reacting to keys and the menu', () => {
+    // given
+    const { dictation, unmount, unsubscribe } = setup();
+    unmount();
+    // when
+    tapCtrl();
+    tapCtrl();
+    // then
+    expect(dictation.toggle).not.toHaveBeenCalled();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
   test('Esc that cancels never reaches the terminal', () => {
     // given
-    setup('listening');
+    setup({ phase: 'listening' });
     const terminal = vi.fn();
     document.body.addEventListener('keydown', terminal);
     // when
@@ -96,8 +116,7 @@ describe('useDictationKeys', () => {
     { name: 'hidden', hidden: true, toggles: 0 },
   ])('the menu toggle reaches a $name pane $toggles times', ({ hidden, toggles }) => {
     // given
-    shown.value = !hidden;
-    const { dictation, menuToggle } = setup('idle');
+    const { dictation, menuToggle } = setup({ hidden });
     // when
     menuToggle();
     // then

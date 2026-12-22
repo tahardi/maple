@@ -1,20 +1,21 @@
-import { directionPrompt } from '@shared/prompts/directionPrompt';
 import { refinePrompt } from '@shared/prompts/refinePrompt';
+import { DIRECTION_LIMIT } from '@shared/prompts/directionLimit';
+import { directionPrompt } from '@shared/prompts/directionPrompt';
 import type { Card } from '@shared/types/jira/card';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ClaudePane } from '../claude/ClaudePane';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
+import { NEW_CARD_LIMITS } from '@shared/jira/newCardLimits';
 import { NewCardForm, type NewCardDraft } from '@renderer/home/newCard/NewCardForm';
 import styles from './PlannerPane.module.css';
-
-const WAIT = 'Wait for the current action';
 
 type Props = {
   projectKey: string;
   cards: readonly Card[];
   direction: string;
-  onPlan: (direction: string) => void;
+  planBlocked: string | null;
+  onPlan: (direction: string) => string;
   rework: readonly string[];
   drop: readonly string[];
   onDelete: () => void;
@@ -41,10 +42,18 @@ type Props = {
   width: number;
 };
 
+const WAIT = 'Wait for the current action';
+const NO_CARD: NewCardDraft = { summary: '', note: '' };
+
+function addWords(now: string, words: string, limit: number): string {
+  return (now.trim() === '' ? words : `${now.trimEnd()} ${words}`).slice(0, limit);
+}
+
 export function PlannerPane({
   projectKey,
   cards,
   direction,
+  planBlocked,
   onPlan,
   rework,
   drop,
@@ -73,9 +82,11 @@ export function PlannerPane({
 }: Props) {
   const [tabId, setTabId] = useState<string | null>(null);
   const [answered, setAnswered] = useState(false);
-  const [draft, setDraft] = useState(direction);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
+  const [saved, setSaved] = useState(direction);
   const [box, setBox] = useState<'plan' | 'card' | null>(null);
-  const [card, setCard] = useState<NewCardDraft>({ summary: '', note: '' });
+  const [newCard, setNewCard] = useState(NO_CARD);
   const [creating, setCreating] = useState(false);
   const seenBatches = useRef(new Set<string>());
 
@@ -105,6 +116,13 @@ export function PlannerPane({
     [projectKey, onBatch],
   );
 
+  if (saved !== direction) {
+    setSaved(direction);
+    setSent(null);
+  }
+  const goal = sent ?? direction;
+  const text = draft ?? goal;
+
   const plan = () => {
     if (tabId === null) {
       return;
@@ -112,35 +130,11 @@ export function PlannerPane({
     setAnswered(false);
     seenBatches.current.clear();
     onBatch([]);
-    onPlan(draft);
+    const id = onPlan(text);
+    setSent(text);
+    setDraft(null);
     setBox(null);
-    window.maple.session.sendPrompt(tabId, directionPrompt(projectKey, draft, cards));
-  };
-
-  const addSpoken = useCallback(
-    (text: string) => {
-      const add = (now: string) => (now.trim() === '' ? text : `${now.trimEnd()} ${text}`);
-      if (box === 'card') {
-        setCard((now) => ({ ...now, note: add(now.note) }));
-      } else {
-        setDraft(add);
-      }
-    },
-    [box],
-  );
-
-  const create = async () => {
-    setCreating(true);
-    try {
-      const key = await onNewCard(card);
-      if (key !== null && tabId !== null) {
-        setBox(null);
-        setCard({ summary: '', note: '' });
-        window.maple.session.sendPrompt(tabId, refinePrompt(projectKey, [key], draft));
-      }
-    } finally {
-      setCreating(false);
-    }
+    window.maple.session.sendPrompt(tabId, directionPrompt(projectKey, text, cards, id));
   };
 
   const refine = () => {
@@ -148,15 +142,39 @@ export function PlannerPane({
       return;
     }
     onRefine();
-    window.maple.session.sendPrompt(tabId, refinePrompt(projectKey, rework, draft));
+    window.maple.session.sendPrompt(tabId, refinePrompt(projectKey, rework, goal));
   };
-  const close = () => {
-    setBox(null);
+
+  const create = async () => {
+    if (tabId === null) {
+      return;
+    }
+    setCreating(true);
+    const key = await onNewCard(newCard);
+    setCreating(false);
+    if (key !== null) {
+      setBox(null);
+      setNewCard(NO_CARD);
+      window.maple.session.sendPrompt(tabId, refinePrompt(projectKey, [key], goal));
+    }
+  };
+
+  const addSpoken = (words: string) => {
+    if (box === 'card') {
+      setNewCard((now) => ({ ...now, note: addWords(now.note, words, NEW_CARD_LIMITS.note) }));
+    } else {
+      setDraft((now) => addWords(now ?? goal, words, DIRECTION_LIMIT));
+    }
   };
 
   const running = busy !== null;
   const nothingToStart = answered && selected.length === 0 && toAccept.length === 0;
-  const hasDraft = draft.trim() !== '';
+
+  const close = () => {
+    setBox(null);
+  };
+  const hasText = text.trim() !== '';
+  const hasSummary = newCard.summary.trim() !== '';
   const nothingToRefine = refineCount === 0 && rework.length === 0;
   const opening = tabId === null ? 'Planner is opening' : null;
 
@@ -170,8 +188,8 @@ export function PlannerPane({
               onClick={() => {
                 setBox('plan');
               }}
-              disabled={tabId === null}
-              reason={opening}
+              disabled={tabId === null || planBlocked !== null}
+              reason={opening ?? planBlocked}
             />
             <Button
               label="New card"
@@ -192,7 +210,12 @@ export function PlannerPane({
         {drop.length > 0 && (
           <Button label={`Delete ${String(drop.length)} dropped…`} variant="danger" onClick={onDelete} />
         )}
-        {testCount > 0 && <button onClick={onCloseTests}>{`Move ${String(testCount)} test cards to Done…`}</button>}
+        {testCount > 0 && (
+          <Button
+            label={`Move ${String(testCount)} ${testCount === 1 ? 'test card' : 'test cards'} to Done…`}
+            onClick={onCloseTests}
+          />
+        )}
       </div>
       <div role="group" aria-label="Batch" className={styles.group}>
         <Button
@@ -207,6 +230,7 @@ export function PlannerPane({
             variant="primary"
             onClick={onStart}
             disabled={running}
+            reason={running && busy !== 'start' ? WAIT : null}
             busy={busy === 'start'}
             busyLabel="Starting…"
           />
@@ -216,15 +240,17 @@ export function PlannerPane({
             label={`Add ${String(refinedCount)} refined to sprint`}
             onClick={onAddRefined}
             disabled={running}
+            reason={running && busy !== 'addRefined' ? WAIT : null}
             busy={busy === 'addRefined'}
             busyLabel="Adding…"
           />
         )}
-        {adding.length > 0 && (
+        {adding.length > 0 && toAccept.length === 0 && (
           <Button
             label={`Add ${String(adding.length)} to sprint`}
             onClick={onAdd}
             disabled={running}
+            reason={running && busy !== 'add' ? WAIT : null}
             busy={busy === 'add'}
             busyLabel="Adding…"
           />
@@ -238,6 +264,7 @@ export function PlannerPane({
               label={`Add ${String(toAccept.length)} to sprint…`}
               onClick={onAccept}
               disabled={running}
+              reason={running && busy !== 'accept' ? WAIT : null}
               busy={busy === 'accept'}
               busyLabel="Adding…"
             />
@@ -246,61 +273,69 @@ export function PlannerPane({
               variant="primary"
               onClick={onAcceptAndStart}
               disabled={running}
+              reason={running && busy !== 'acceptAndStart' ? WAIT : null}
               busy={busy === 'acceptAndStart'}
               busyLabel="Starting…"
             />
           </>
         )}
       </div>
-      {box === 'card' && <NewCardForm draft={card} onChange={setCard} onCancel={close} />}
+      {box === 'plan' && (
+        <>
+          <div className={styles.direction}>
+            <textarea
+              aria-label="Direction"
+              placeholder="Where is this project heading next?"
+              rows={3}
+              value={text}
+              maxLength={DIRECTION_LIMIT}
+              autoFocus
+              onChange={(e) => {
+                setDraft(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  close();
+                }
+              }}
+            />
+          </div>
+          <div className={styles.formButtons}>
+            <button onClick={close}>Cancel</button>
+            <Button
+              label={hasText ? 'Send plan' : 'Plan'}
+              variant="primary"
+              onClick={plan}
+              disabled={!hasText || planBlocked !== null}
+              reason={hasText ? planBlocked : 'Write or dictate where the project is heading'}
+            />
+          </div>
+        </>
+      )}
       {box === 'card' && (
-        <div className={styles.formButtons}>
-          <button onClick={close} disabled={creating}>
-            Cancel
-          </button>
-          <Button
-            label="Create card"
-            variant="primary"
-            onClick={() => {
-              void create();
-            }}
-            disabled={tabId === null || card.summary.trim() === ''}
-            reason={card.summary.trim() === '' ? 'Give the card a summary' : null}
-            busy={creating}
-            busyLabel="Creating…"
-          />
-        </div>
-      )}
-      {box === 'plan' && (
-        <div className={styles.direction}>
-          <textarea
-            aria-label="Direction"
-            placeholder="Where is this project heading next? Type or dictate."
-            rows={3}
-            value={draft}
-            autoFocus
-            onChange={(e) => {
-              setDraft(e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                close();
-              }
-            }}
-          />
-        </div>
-      )}
-      {box === 'plan' && (
-        <div className={styles.formButtons}>
-          <button onClick={close}>Cancel</button>
-          <Button
-            label={hasDraft ? 'Send plan' : 'Plan'}
-            variant="primary"
-            onClick={plan}
-            disabled={tabId === null || !hasDraft}
-            reason={hasDraft ? null : 'Write or dictate where the project is heading'}
-          />
-        </div>
+        <>
+          <NewCardForm draft={newCard} busy={creating} onChange={setNewCard} onCancel={close} />
+          <div className={styles.formButtons}>
+            <Button
+              label="Cancel"
+              onClick={close}
+              disabled={creating}
+              reason={creating ? 'Wait for this to finish' : null}
+            />
+            <Button
+              label="Create card"
+              variant="primary"
+              onClick={() => {
+                void create();
+              }}
+              disabled={!hasSummary || planBlocked !== null}
+              reason={hasSummary ? planBlocked : 'Give the card a summary'}
+              busy={creating}
+              busyLabel="Creating…"
+            />
+          </div>
+        </>
       )}
       {(nothingToStart || failure !== null) && (
         <div className={styles.status}>

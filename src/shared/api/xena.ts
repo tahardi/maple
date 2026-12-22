@@ -13,7 +13,7 @@ export type XenaApi = {
   saveSettings(file: XenaFile, settings: Record<string, unknown>): Promise<string | null>;
   check(): Promise<XenaChecked>;
   release(): Promise<XenaRelease>;
-  run(action: XenaAction): Promise<XenaActionResult>;
+  run(action: XenaAction): Promise<XenaActionResult | null>;
   guardrails(): Promise<XenaGuardrails>;
   restartSessions(): Promise<RestartedSessions>;
 };
