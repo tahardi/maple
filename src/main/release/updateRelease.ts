@@ -1,9 +1,9 @@
 import { posix } from 'node:path';
-import type { RunCommand } from '@main/app/channel/buildBeta';
+import type { RunCommand } from '@main/app/channel/buildVibe';
 import { releaseTarget, type LaunchTarget } from '@main/app/channel/channelTargets';
 import type { Runner } from '@main/app/preflight';
-import { betaPaths } from '@main/beta/betaPaths';
-import type { BetaMoves } from '@shared/types/app/betaMoves';
+import { vibePaths } from '@main/vibe/vibePaths';
+import type { VibeMoves } from '@shared/types/app/vibeMoves';
 
 const GIT_TIMEOUT_MS = 60_000;
 const INSTALL_TIMEOUT_MS = 300_000;
@@ -14,7 +14,7 @@ export type UpdateReleaseDeps = {
   read: Runner;
   home: string;
   worktreesDir: string;
-  behind: BetaMoves;
+  behind: VibeMoves;
   relaunch: (target: LaunchTarget) => void;
 };
 
@@ -55,7 +55,7 @@ async function step(
 }
 
 export async function updateRelease(deps: UpdateReleaseDeps): Promise<void> {
-  const { cwd: maple } = betaPaths(deps.worktreesDir, deps.home);
+  const { cwd: maple } = vibePaths(deps.worktreesDir, deps.home);
   const dotclaude = posix.join(posix.dirname(maple), 'dotclaude');
   if (deps.behind.dotclaude > 0) {
     await pullMain(deps, 'dotclaude', dotclaude);

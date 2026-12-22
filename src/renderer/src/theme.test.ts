@@ -372,8 +372,8 @@ describe('theme', () => {
     // then
     expect(paths).toEqual([
       './App.module.css',
-      './shell/channel/BetaStatusBar.module.css',
       './shell/channel/ChannelMenu.module.css',
+      './shell/channel/VibeStatusBar.module.css',
     ]);
   });
 

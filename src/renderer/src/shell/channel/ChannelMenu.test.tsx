@@ -5,7 +5,7 @@ import { useMaple } from '@renderer/store';
 import { fakeMaple, RELEASE_CHANNEL } from '@renderer/testing/fakeMaple';
 import { ChannelMenu } from './ChannelMenu';
 
-const BETA: ChannelInfo = { ...RELEASE_CHANNEL, channel: 'beta' };
+const VIBE: ChannelInfo = { ...RELEASE_CHANNEL, channel: 'vibe' };
 const WARNING = "Vibemode runs unreviewed code on this desktop with your full access. Xena's walls don't cover it.";
 
 function setup(info: ChannelInfo, switchChannel = vi.fn(() => Promise.resolve())) {
@@ -27,14 +27,14 @@ describe('ChannelMenu', () => {
     expect(trigger()).toHaveTextContent('Release 0.1.0');
   });
 
-  test('labels the button Vibe · abc1234 on a beta build', () => {
+  test('labels the button Vibe · abc1234 on a vibe build', () => {
     // when
-    setup(BETA);
+    setup(VIBE);
     // then
     expect(trigger()).toHaveTextContent('Vibe · abc1234');
   });
 
-  test('shows the beta warning as text in the open menu', async () => {
+  test('shows the vibe warning as text in the open menu', async () => {
     // given
     setup(RELEASE_CHANNEL);
     // when
@@ -43,7 +43,7 @@ describe('ChannelMenu', () => {
     expect(screen.getByRole('menu')).toHaveTextContent(WARNING);
   });
 
-  test('describes Vibemode without saying beta', async () => {
+  test('describes Vibemode', async () => {
     // given
     setup(RELEASE_CHANNEL);
     // when
@@ -51,10 +51,9 @@ describe('ChannelMenu', () => {
     // then
     const row = screen.getByRole('menuitemradio', { name: /Vibemode/ });
     expect(row).toHaveTextContent('Unreviewed changes from vibe sessions');
-    expect(row).not.toHaveTextContent(/beta/i);
   });
 
-  test('in the VM the beta warning says the code runs inside the VM, not with full access', async () => {
+  test('in the VM the vibe warning says the code runs inside the VM, not with full access', async () => {
     // given
     setup({ ...RELEASE_CHANNEL, host: false });
     // when
@@ -82,7 +81,7 @@ describe('ChannelMenu', () => {
 
   test('shows why the other channel is unavailable as visible text', async () => {
     // given
-    setup({ ...BETA, switchable: false, reason: 'No release installed. Run make install.' });
+    setup({ ...VIBE, switchable: false, reason: 'No release installed. Run make install.' });
     // when
     await userEvent.click(trigger());
     // then
@@ -92,7 +91,7 @@ describe('ChannelMenu', () => {
     expect(screen.getByText('No release installed. Run make install.')).toBeVisible();
   });
 
-  test('asks to confirm before switching to beta', async () => {
+  test('asks to confirm before switching to vibe', async () => {
     // given
     const { switchChannel } = setup(RELEASE_CHANNEL);
     await userEvent.click(trigger());
@@ -110,7 +109,7 @@ describe('ChannelMenu', () => {
 
   test('asks to confirm before switching to release', async () => {
     // given
-    const { switchChannel } = setup(BETA);
+    const { switchChannel } = setup(VIBE);
     await userEvent.click(trigger());
     // when
     await userEvent.click(screen.getByRole('menuitemradio', { name: /Release/ }));
@@ -121,8 +120,8 @@ describe('ChannelMenu', () => {
   });
 
   test.each([
-    { from: RELEASE_CHANNEL, pick: /Vibemode/, confirm: 'Build and switch to Vibemode', want: 'beta' },
-    { from: BETA, pick: /Release/, confirm: 'Switch to release', want: 'release' },
+    { from: RELEASE_CHANNEL, pick: /Vibemode/, confirm: 'Build and switch to Vibemode', want: 'vibe' },
+    { from: VIBE, pick: /Release/, confirm: 'Switch to release', want: 'release' },
   ])('confirming switches to $want', async ({ from, pick, confirm, want }) => {
     // given
     const { switchChannel } = setup(from);
@@ -160,9 +159,9 @@ describe('ChannelMenu', () => {
 
   test('reloads the channel info when the menu opens', async () => {
     // given
-    const unavailable = { ...BETA, switchable: false, reason: 'No release installed. Run make install.' };
+    const unavailable = { ...VIBE, switchable: false, reason: 'No release installed. Run make install.' };
     const { channel } = setup(unavailable);
-    channel.mockResolvedValue(BETA);
+    channel.mockResolvedValue(VIBE);
     // when
     await userEvent.click(trigger());
     // then
@@ -185,10 +184,10 @@ describe('ChannelMenu', () => {
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Build and switch to Vibemode' }));
     const building = screen.getByRole('button', { name: 'Building Vibemode…' });
-    fail(new Error('building beta: make: *** [build] Error 2'));
+    fail(new Error('building vibe: make: *** [build] Error 2'));
     // then
     expect(building).toBeDisabled();
-    expect(await screen.findByRole('alert')).toHaveTextContent('building beta: make: *** [build] Error 2');
+    expect(await screen.findByRole('alert')).toHaveTextContent('building vibe: make: *** [build] Error 2');
     expect(trigger()).toHaveTextContent('Release 0.1.0');
   });
 });

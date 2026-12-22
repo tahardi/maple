@@ -26,7 +26,7 @@ make clean  # delete node_modules and build and test output
 make run     # start the app in development mode (needs a display, so not in the sandbox)
 make try  # start a separate Maple with its own tabs and sessions, safe to close next to your main one; see "Trying a branch"
 make try-clean  # stop anything `make try` left running in this worktree and delete its config copy
-make beta  # fetch, build, and open the beta branch the way Maple (H) runs; quit Maple (H) first; see "Beta"
+make vibe  # fetch, build, and open the vibe branch the way Maple (H) runs; quit Maple (H) first; see "Vibe"
 make test-live  # check Maple's assumptions against the real claude, Jira, and GitHub
 make install-apparmor  # install the AppArmor profile Maple needs, with sudo
 make install  # build Maple, copy it to ~/.local/share/maple/app, and add the Maple (VM) and Maple (H) launchers
@@ -102,36 +102,36 @@ Each top-level key in the VM config replaces the same key in the base whole, so 
 
 The SSH master socket lives in `$XDG_RUNTIME_DIR`, so its path stays inside the 108-byte Unix socket limit and the try build shares the connection a running VM Maple already holds, with no extra YubiKey touch, once that VM Maple is installed from a build with this socket path. An older installed VM Maple keeps its socket in its config dir, so the try build asks for one more touch and takes over the VM's vault socket; when the try build's connection closes, the installed Maple's sessions lose the vault until it restarts, so quit the installed VM Maple before `make try` until it is updated.
 
-## Beta
+## Vibe
 
-`make beta` fetches `origin/beta` into `~/Documents/code/wts/maple-beta`, builds it, and opens it the way the Maple (H) launcher does: with the config in `~/.config/maple` and its sessions on this machine, so it shows your usual tabs and sessions. Quit Maple (H) first: beta and the installed Maple share that config dir, and only one Maple runs per config dir.
+`make vibe` fetches `origin/vibe` into `~/Documents/code/wts/maple-vibe`, builds it, and opens it the way the Maple (H) launcher does: with the config in `~/.config/maple` and its sessions on this machine, so it shows your usual tabs and sessions. Quit Maple (H) first: vibe and the installed Maple share that config dir, and only one Maple runs per config dir.
 
-The installed Maple is untouched. Beta runs the beta worktree's own Electron on its build, with no packaging step, and About shows the beta commit. Dependencies reinstall only when `package-lock.json` changed, so later runs start sooner.
+The installed Maple is untouched. Vibe runs the vibe worktree's own Electron on its build, with no packaging step, and About shows the vibe commit. Dependencies reinstall only when `package-lock.json` changed, so later runs start sooner.
 
-Beta runs unreviewed code on the desktop, outside the VM. Beta's commits come from Claude sessions that never went through a card or review, and `make beta` runs beta's own Makefile, npm scripts, and Maple with your desktop's files, Jira and GitHub credentials, and SSH agent. That stays true until beta moves into the VM. Nobody commits in `~/Documents/code/wts/maple-beta`: each run resets it to `origin/beta` and drops any edits there.
+Vibe runs unreviewed code on the desktop, outside the VM. Vibe's commits come from Claude sessions that never went through a card or review, and `make vibe` runs vibe's own Makefile, npm scripts, and Maple with your desktop's files, Jira and GitHub credentials, and SSH agent. That stays true until vibe moves into the VM. Nobody commits in `~/Documents/code/wts/maple-vibe`: each run resets it to `origin/vibe` and drops any edits there.
 
-Maple calls `make beta-build` itself to fetch and build beta before it restarts into it.
+Maple calls `make vibe-build` itself to fetch and build vibe before it restarts into it.
 
 Override the defaults on the command line:
 
 ```bash
-make beta \
-    beta_branch=<branch> \
-    beta_dir=<path> \
-    beta_config_dir=<path>
+make vibe \
+    vibe_branch=<branch> \
+    vibe_dir=<path> \
+    vibe_config_dir=<path>
 ```
 
-To open beta the way Maple (VM) does, pass `beta_config_dir=$HOME/.config/maple-vm beta_env=`.
+To open vibe the way Maple (VM) does, pass `vibe_config_dir=$HOME/.config/maple-vm vibe_env=`.
 
-### Release and beta
+### Release and vibe
 
-The menu at the right end of the tab bar shows which Maple is running: `Release <version>`, or a yellow `Beta · <commit>`. Pick the other one to switch. Picking Beta builds beta with `make beta-build`, then Maple closes and reopens as beta with the same tabs; if the build fails, the release keeps running and shows the error. Picking Release reopens the installed release without building anything. Sessions keep running in tmux and come back after the switch. Beta marks the window with a yellow stripe across the top and a yellow bar at the bottom that says beta runs unreviewed code.
+The menu at the right end of the tab bar shows which Maple is running: `Release <version>`, or a yellow `Vibe · <commit>`. Pick the other one to switch. Picking Vibe builds vibe with `make vibe-build`, then Maple closes and reopens as vibe with the same tabs; if the build fails, the release keeps running and shows the error. Picking Release reopens the installed release without building anything. Sessions keep running in tmux and come back after the switch. Vibe marks the window with a yellow stripe across the top and a yellow bar at the bottom that says vibe runs unreviewed code.
 
-Maple remembers the choice in `state.json`. When the release starts and the saved choice is beta, it reopens straight into the last beta build without rebuilding. If beta won't start, right-click the Maple (H) launcher and choose Open Release: it starts the release with `--release`, which skips that redirect and saves Release as the choice, so the launcher opens the release until you pick Beta again.
+Maple remembers the choice in `state.json`. When the release starts and the saved choice is vibe, it reopens straight into the last vibe build without rebuilding. If vibe won't start, right-click the Maple (H) launcher and choose Open Release: it starts the release with `--release`, which skips that redirect and saves Release as the choice, so the launcher opens the release until you pick Vibe again.
 
-Beta builds in `maple-beta` under the config's `worktreesDir`, and Maple passes that folder to `make beta-build` as `beta_dir`. In 1.0, Beta is only offered in Maple (H); Maple (VM) shows it greyed out with the reason.
+Vibe builds in `maple-vibe` under the config's `worktreesDir`, and Maple passes that folder to `make vibe-build` as `vibe_dir`. In 1.0, Vibe is only offered in Maple (H); Maple (VM) shows it greyed out with the reason.
 
-Beta and the release share `state.json`, a known risk for now. If beta adds a state field, the release drops it the next time it saves. If beta raises the state format version, the release opens with no tabs until you switch back to beta.
+Vibe and the release share `state.json`, a known risk for now. If vibe adds a state field, the release drops it the next time it saves. If vibe raises the state format version, the release opens with no tabs until you switch back to vibe.
 
 ## Tests
 

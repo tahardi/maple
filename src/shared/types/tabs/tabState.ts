@@ -1,4 +1,4 @@
-export type TabKind = 'planner' | 'card' | 'vault' | 'beta' | 'general';
+export type TabKind = 'planner' | 'card' | 'vault' | 'vibe' | 'general';
 
 export type TabState = {
   id: string;

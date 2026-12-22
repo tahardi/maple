@@ -26,7 +26,7 @@ function listedTab(tabId: string, kind: ListKind, next: Next): TabState {
 }
 
 function session(id: string, tabId: string | null, startedAt: number, closedAt: number | null = null): ListedSession {
-  return { sessionId: id, name: `Beta: ${id}`, startedAt, tabId, closedAt };
+  return { sessionId: id, name: `Vibe: ${id}`, startedAt, tabId, closedAt };
 }
 
 function setup(dir: string, initial: SessionListFile = EMPTY_LIST, keepMs: number | null = null) {
@@ -36,14 +36,14 @@ function setup(dir: string, initial: SessionListFile = EMPTY_LIST, keepMs: numbe
     Promise.resolve(listedTab(tabId, kind, next)),
   );
   const ready = vi.fn((s: { sessionId: string; name: string }, ask: string | null) =>
-    Promise.resolve(`/beta ${s.name}${ask ?? ''}`),
+    Promise.resolve(`/vibe ${s.name}${ask ?? ''}`),
   );
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const list = new ListedSessions({
-    kind: 'beta',
-    file: 'beta.json',
+    kind: 'vibe',
+    file: 'vibe.json',
     label: 'vibe',
-    name: (text) => `Beta: ${text}`,
+    name: (text) => `Vibe: ${text}`,
     ready,
     keepMs,
     sessions: { openListed },
@@ -77,15 +77,15 @@ describe('ListedSessions', () => {
     // when
     const tab = await list.start('DIG', 'fix the tab bar', 'Ask');
     // then
-    expect(ready).toHaveBeenCalledWith({ sessionId: 'uuid-2', name: 'Beta: fix the tab bar' }, 'Ask');
-    expect(openListed).toHaveBeenCalledWith('DIG', 'uuid-1', 'beta', {
+    expect(ready).toHaveBeenCalledWith({ sessionId: 'uuid-2', name: 'Vibe: fix the tab bar' }, 'Ask');
+    expect(openListed).toHaveBeenCalledWith('DIG', 'uuid-1', 'vibe', {
       sessionId: 'uuid-2',
-      name: 'Beta: fix the tab bar',
+      name: 'Vibe: fix the tab bar',
       resume: false,
-      prompt: '/beta Beta: fix the tab barAsk',
+      prompt: '/vibe Vibe: fix the tab barAsk',
     });
     expect(tab.id).toBe('uuid-1');
-    const saved = await loadSessionList('beta.json', dir);
+    const saved = await loadSessionList('vibe.json', dir);
     expect(saved.current).toBe('uuid-2');
     expect(saved.sessions.map((s) => [s.sessionId, s.tabId])).toEqual([
       ['uuid-2', 'uuid-1'],
@@ -110,8 +110,8 @@ describe('ListedSessions', () => {
     // when
     await Promise.all([list.start('DIG', 'first'), list.start('DIG', 'second')]);
     // then
-    const saved = await loadSessionList('beta.json', dir);
-    expect(saved.sessions.map((s) => s.name).toSorted()).toEqual(['Beta: first', 'Beta: second']);
+    const saved = await loadSessionList('vibe.json', dir);
+    expect(saved.sessions.map((s) => s.name).toSorted()).toEqual(['Vibe: first', 'Vibe: second']);
     expect(list.list().sessions).toHaveLength(2);
   });
 
@@ -122,14 +122,14 @@ describe('ListedSessions', () => {
     // when
     await list.resume('DIG', 'a');
     // then
-    expect(ready).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'a', name: 'Beta: a' }), null);
-    expect(openListed).toHaveBeenCalledWith('DIG', 'tab-a', 'beta', {
+    expect(ready).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'a', name: 'Vibe: a' }), null);
+    expect(openListed).toHaveBeenCalledWith('DIG', 'tab-a', 'vibe', {
       sessionId: 'a',
-      name: 'Beta: a',
+      name: 'Vibe: a',
       resume: true,
       prompt: null,
     });
-    expect((await loadSessionList('beta.json', dir)).current).toBe('a');
+    expect((await loadSessionList('vibe.json', dir)).current).toBe('a');
   });
 
   test('resume of a closed session opens it in a new tab', async () => {
@@ -196,7 +196,7 @@ describe('ListedSessions', () => {
     await list.closed('card-tab');
     await list.closed('tab-a');
     // then
-    expect((await loadSessionList('beta.json', dir)).sessions[0]).toEqual(session('a', null, 1, 10 * DAY));
+    expect((await loadSessionList('vibe.json', dir)).sessions[0]).toEqual(session('a', null, 1, 10 * DAY));
   });
 
   test('closed while its start is still saving still marks the session closed', async () => {
@@ -214,12 +214,12 @@ describe('ListedSessions', () => {
       expect(openListed).toHaveBeenCalled();
     });
     // when
-    launched(listedTab('uuid-1', 'beta', { sessionId: 'uuid-2', name: 'Beta: x', resume: false, prompt: null }));
+    launched(listedTab('uuid-1', 'vibe', { sessionId: 'uuid-2', name: 'Vibe: x', resume: false, prompt: null }));
     await Promise.resolve();
     await Promise.resolve();
     await Promise.all([start, list.closed('uuid-1')]);
     // then
-    const saved = await loadSessionList('beta.json', dir);
+    const saved = await loadSessionList('vibe.json', dir);
     expect(saved.sessions.map((s) => [s.sessionId, s.tabId, s.closedAt])).toEqual([['uuid-2', null, 10 * DAY]]);
   });
 
@@ -231,7 +231,7 @@ describe('ListedSessions', () => {
     await list.closed('tab');
     // then
     expect(list.list().sessions.map((s) => s.sessionId)).toEqual(['new', 'a']);
-    expect((await loadSessionList('beta.json', dir)).sessions.map((s) => s.sessionId)).toEqual(['new', 'a']);
+    expect((await loadSessionList('vibe.json', dir)).sessions.map((s) => s.sessionId)).toEqual(['new', 'a']);
   });
 
   test('start that fails to launch leaves the file unchanged', async () => {
@@ -243,7 +243,7 @@ describe('ListedSessions', () => {
     const start = list.start('DIG', 'x');
     // then
     await expect(start).rejects.toThrow('starting session: spawn failed');
-    expect(await loadSessionList('beta.json', dir)).toEqual(EMPTY_LIST);
+    expect(await loadSessionList('vibe.json', dir)).toEqual(EMPTY_LIST);
     expect(list.list()).toEqual({ current: 'old', sessions: [old] });
   });
 
@@ -256,7 +256,7 @@ describe('ListedSessions', () => {
     const resume = list.resume('DIG', 'a');
     // then
     await expect(resume).rejects.toThrow('starting session: spawn failed');
-    expect(await loadSessionList('beta.json', dir)).toEqual(EMPTY_LIST);
+    expect(await loadSessionList('vibe.json', dir)).toEqual(EMPTY_LIST);
     expect(list.list()).toEqual({ current: null, sessions: [closed] });
   });
 });

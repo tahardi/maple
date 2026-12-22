@@ -6,10 +6,10 @@ function tab(id: string, kind: TabState['kind']): TabState {
 }
 
 describe('shownPage', () => {
-  const tabs = [tab('b', 'beta'), tab('g', 'general'), tab('c', 'card')];
+  const tabs = [tab('b', 'vibe'), tab('g', 'general'), tab('c', 'card')];
 
   test.each([
-    { activeTabId: 'b', page: null, want: 'beta' },
+    { activeTabId: 'b', page: null, want: 'vibe' },
     { activeTabId: 'g', page: null, want: 'general' },
     { activeTabId: 'c', page: null, want: null },
     { activeTabId: null, page: 'general', want: 'general' },

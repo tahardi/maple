@@ -15,7 +15,7 @@ import { handle } from './handle';
 import { on } from './on';
 import { SESSION_ID } from '@main/sessions/transcripts/transcripts';
 
-const listKindArg = z.enum(['beta', 'general']);
+const listKindArg = z.enum(['vibe', 'general']);
 
 const sessionTextArg = z
   .string()

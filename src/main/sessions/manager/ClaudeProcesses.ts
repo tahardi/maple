@@ -7,7 +7,7 @@ import { SSH_LOST_CODE } from '@shared/sessions/sshLostCode';
 import { appLogger, logFailure, type Logger } from '@main/app/log/log';
 import { setActiveSession } from '@main/vault/activeSession';
 import { vmHooksFile, vmReviewsDir } from '@main/remote/vmPaths';
-import { betaPaths } from '@main/beta/betaPaths';
+import { vibePaths } from '@main/vibe/vibePaths';
 import { tmuxArgs } from '../tmux';
 import { writeHooksFile } from '../hooks/hooksFile';
 import type { SessionDeps } from '../SessionManager';
@@ -181,8 +181,8 @@ export class ClaudeProcesses extends EventEmitter<Events> {
   }
 
   private cwd(tab: TabState, project: ProjectConfig): string {
-    if (tab.kind === 'beta') {
-      return betaPaths(this.deps.config().worktreesDir, this.deps.home).cwd;
+    if (tab.kind === 'vibe') {
+      return vibePaths(this.deps.config().worktreesDir, this.deps.home).cwd;
     }
     if (tab.kind === 'general') {
       return this.deps.home;

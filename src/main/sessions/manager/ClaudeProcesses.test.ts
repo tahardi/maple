@@ -333,28 +333,28 @@ describe('ClaudeProcesses', () => {
     expect(ptys[0].options.cwd).toBe('/home/dev');
   });
 
-  test('launch on a beta tab starts in the maple repo next to the worktrees dir', () => {
+  test('launch on a vibe tab starts in the maple repo next to the worktrees dir', () => {
     // given
     const { processes, ptys } = setup({ ...config, worktreesDir: '/home/dev/Documents/code/wts' });
     // when
-    processes.launch(tab('beta'), { resume: false, prompt: null });
+    processes.launch(tab('vibe'), { resume: false, prompt: null });
     // then
     expect(ptys[0].options.cwd).toBe('/home/dev/Documents/code/maple');
   });
 
-  test('launch of a new beta session passes its name', () => {
+  test('launch of a new vibe session passes its name', () => {
     // given
     const { processes, ptys } = setup();
     // when
-    processes.launch({ ...tab('beta'), name: 'Beta: x' }, { resume: false, prompt: '/beta a b Beta: x' });
+    processes.launch({ ...tab('vibe'), name: 'Vibe: x' }, { resume: false, prompt: '/vibe a b Vibe: x' });
     // then
     expect(ptys[0].args.slice(-6)).toEqual([
       '--dangerously-skip-permissions',
       '--name',
-      'Beta: x',
+      'Vibe: x',
       '--session-id',
       's1',
-      '/beta a b Beta: x',
+      '/vibe a b Vibe: x',
     ]);
   });
 
@@ -362,7 +362,7 @@ describe('ClaudeProcesses', () => {
     // given
     const { processes, ptys } = setup();
     // when
-    processes.launch({ ...tab('beta'), name: 'Beta: x' }, { resume: true, prompt: null });
+    processes.launch({ ...tab('vibe'), name: 'Vibe: x' }, { resume: true, prompt: null });
     // then
     expect(ptys[0].args).not.toContain('--name');
     expect(ptys[0].args.slice(-2)).toEqual(['--resume', 's1']);

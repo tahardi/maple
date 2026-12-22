@@ -78,13 +78,13 @@ function shownPrIsOpen(get: MapleApi['pr']['get'] | undefined): Pick<MapleApi['p
   };
 }
 
-function fakeBetaTab(projectKey: string, name: string): TabState {
+function fakeVibeTab(projectKey: string, name: string): TabState {
   return {
-    id: 'beta-tab',
+    id: 'vibe-tab',
     projectKey,
-    kind: 'beta',
+    kind: 'vibe',
     cardKey: null,
-    sessionId: 's-beta',
+    sessionId: 's-vibe',
     name,
     worktreePath: null,
     worktreePaths: [],
@@ -153,10 +153,10 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       ),
       openList: vi.fn<(kind: ListKind, projectKey: string) => Promise<TabState | null>>(() => Promise.resolve(null)),
       startListed: vi.fn((_kind: ListKind, projectKey: string, text: string) =>
-        Promise.resolve(fakeBetaTab(projectKey, `Vibe: ${text}`)),
+        Promise.resolve(fakeVibeTab(projectKey, `Vibe: ${text}`)),
       ),
       resumeListed: vi.fn((_kind: ListKind, projectKey: string, sessionId: string) =>
-        Promise.resolve({ ...fakeBetaTab(projectKey, 'Vibe: resumed'), sessionId }),
+        Promise.resolve({ ...fakeVibeTab(projectKey, 'Vibe: resumed'), sessionId }),
       ),
       sessionList: vi.fn<(kind: ListKind) => Promise<SessionList>>(() =>
         Promise.resolve({ current: null, sessions: [] }),
@@ -273,15 +273,15 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       onShortcutsRequested: vi.fn(unsubscribe),
       channel: vi.fn(() => Promise.resolve(RELEASE_CHANNEL)),
       switchChannel: vi.fn(() => Promise.resolve()),
-      betaMoves: vi.fn(() => Promise.resolve(null)),
-      onBetaMoves: vi.fn(unsubscribe),
-      restartIntoBeta: vi.fn(() => Promise.resolve()),
-      betaBehind: vi.fn(() => Promise.resolve(null)),
-      onBetaBehind: vi.fn(unsubscribe),
+      vibeMoves: vi.fn(() => Promise.resolve(null)),
+      onVibeMoves: vi.fn(unsubscribe),
+      restartIntoVibe: vi.fn(() => Promise.resolve()),
+      vibeBehind: vi.fn(() => Promise.resolve(null)),
+      onVibeBehind: vi.fn(unsubscribe),
       mergeMain: vi.fn(() => Promise.resolve()),
-      betaPhase: vi.fn(() => Promise.resolve('idle' as const)),
-      onBetaPhase: vi.fn(unsubscribe),
-      onBetaRestartFailed: vi.fn(unsubscribe),
+      vibePhase: vi.fn(() => Promise.resolve('idle' as const)),
+      onVibePhase: vi.fn(unsubscribe),
+      onVibeRestartFailed: vi.fn(unsubscribe),
       releaseBehind: vi.fn(() => Promise.resolve(null)),
       onReleaseBehind: vi.fn(unsubscribe),
       updateRelease: vi.fn(() => Promise.resolve()),

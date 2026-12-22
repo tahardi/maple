@@ -1,16 +1,16 @@
-import type { BetaMoves } from '@shared/types/app/betaMoves';
+import type { VibeMoves } from '@shared/types/app/vibeMoves';
 import { useEffect, useState } from 'react';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import { errorText } from '@shared/errors/errorText';
-import { commitCounts } from '@renderer/shell/beta/commitCounts';
+import { commitCounts } from '@renderer/shell/vibe/commitCounts';
 
-function sentence(b: BetaMoves): string {
+function sentence(b: VibeMoves): string {
   return `Maple is ${commitCounts(b)} behind main.`;
 }
 
 export function ReleaseBehindBar() {
-  const [behind, setBehind] = useState<BetaMoves | null>(null);
+  const [behind, setBehind] = useState<VibeMoves | null>(null);
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<unknown>(null);

@@ -35,18 +35,18 @@ describe('createCardWorktree', () => {
 
   test('creates the worktree from the given start point', async () => {
     // given
-    const path = join(root, 'wts', 'maple-beta');
-    gitIn(repo, 'checkout', '-b', 'beta');
-    gitIn(repo, 'commit', '--allow-empty', '-m', 'beta only');
-    gitIn(repo, 'push', 'origin', 'beta');
+    const path = join(root, 'wts', 'maple-vibe');
+    gitIn(repo, 'checkout', '-b', 'vibe');
+    gitIn(repo, 'commit', '--allow-empty', '-m', 'vibe only');
+    gitIn(repo, 'push', 'origin', 'vibe');
     gitIn(repo, 'checkout', 'main');
-    gitIn(repo, 'branch', '-D', 'beta');
+    gitIn(repo, 'branch', '-D', 'vibe');
     // when
-    const created = await createCardWorktree(runner, { repo, path, branch: 'beta' }, 'origin/beta');
+    const created = await createCardWorktree(runner, { repo, path, branch: 'vibe' }, 'origin/vibe');
     // then
     expect(created).toBe(true);
-    expect(gitOut(path, 'branch', '--show-current')).toBe('beta');
-    expect(gitOut(path, 'rev-parse', 'HEAD')).toBe(gitOut(repo, 'rev-parse', 'origin/beta'));
+    expect(gitOut(path, 'branch', '--show-current')).toBe('vibe');
+    expect(gitOut(path, 'rev-parse', 'HEAD')).toBe(gitOut(repo, 'rev-parse', 'origin/vibe'));
   });
 
   test('checks out the branch when it already exists', async () => {

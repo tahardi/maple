@@ -3,11 +3,11 @@ import { rememberChannel } from './rememberChannel';
 
 describe('rememberChannel', () => {
   test.each([
-    { running: 'beta', saved: 'release', argv: [], want: ['beta'] },
-    { running: 'beta', saved: 'beta', argv: [], want: [] },
+    { running: 'vibe', saved: 'release', argv: [], want: ['vibe'] },
+    { running: 'vibe', saved: 'vibe', argv: [], want: [] },
     { running: 'release', saved: 'release', argv: [], want: [] },
-    { running: 'release', saved: 'beta', argv: [], want: [] },
-    { running: 'release', saved: 'beta', argv: ['--release'], want: ['release'] },
+    { running: 'release', saved: 'vibe', argv: [], want: [] },
+    { running: 'release', saved: 'vibe', argv: ['--release'], want: ['release'] },
     { running: 'release', saved: 'release', argv: ['--release'], want: [] },
   ] as const)(
     'saves $want for a $running build with saved $saved and argv $argv',

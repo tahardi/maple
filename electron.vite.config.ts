@@ -34,7 +34,7 @@ function gitSha(): string {
 const stampBuild: Plugin = {
   name: 'stamp-build',
   generateBundle() {
-    const channel = process.env.MAPLE_CHANNEL === 'beta' ? 'beta' : 'release';
+    const channel = process.env.MAPLE_CHANNEL === 'vibe' ? 'vibe' : 'release';
     const source = JSON.stringify({ sha: gitSha(), date: new Date().toISOString(), channel });
     this.emitFile({ type: 'asset', fileName: 'build.json', source });
   },
