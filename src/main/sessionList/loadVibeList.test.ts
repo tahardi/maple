@@ -1,7 +1,8 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { appLogger } from '@main/app/log/log';
 import { loadVibeList } from './loadVibeList';
 import { EMPTY_LIST, saveSessionList, type SessionListFile } from './sessionListFile';
 
@@ -56,6 +57,37 @@ describe('loadVibeList', () => {
     const list = await loadVibeList(dir);
     // then
     expect(list).toEqual(listOf('Vibe: new'));
+  });
+
+  test('keeps an empty vibe.json over beta.json', async () => {
+    // given
+    await saveSessionList('vibe.json', { version: 1, current: null, sessions: [] }, dir);
+    await saveSessionList('beta.json', listOf('Beta: old'), dir);
+    // when
+    const list = await loadVibeList(dir);
+    // then
+    expect(list.sessions).toEqual([]);
+  });
+
+  test('throws on an unreadable vibe.json without reading beta.json', async () => {
+    // given
+    await writeFile(join(dir, 'vibe.json'), '{not json');
+    await saveSessionList('beta.json', listOf('Beta: old'), dir);
+    // when
+    const loading = loadVibeList(dir);
+    // then
+    await expect(loading).rejects.toThrow(/^reading sessions: /);
+  });
+
+  test('logs when it reads the sessions from beta.json', async () => {
+    // given
+    const info = vi.spyOn(appLogger, 'info').mockImplementation(() => undefined);
+    await saveSessionList('beta.json', listOf('Beta: a', 'Beta: b'), dir);
+    // when
+    await loadVibeList(dir);
+    // then
+    expect(info).toHaveBeenCalledWith('session', 'reading the vibe list from beta.json', { sessions: 2 });
+    info.mockRestore();
   });
 
   test('returns no sessions when neither file exists', async () => {

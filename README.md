@@ -125,9 +125,9 @@ To open vibe the way Maple (VM) does, pass `vibe_config_dir=$HOME/.config/maple-
 
 ### Release and vibe
 
-The menu at the right end of the tab bar shows which Maple is running: `Release <version>`, or a yellow `Vibe · <commit>`. Pick the other one to switch. Picking Vibe builds vibe with `make vibe-build`, then Maple closes and reopens as vibe with the same tabs; if the build fails, the release keeps running and shows the error. Picking Release reopens the installed release without building anything. Sessions keep running in tmux and come back after the switch. Vibe marks the window with a yellow stripe across the top and a yellow bar at the bottom that says vibe runs unreviewed code.
+The menu at the right end of the tab bar shows which Maple is running: `Release <version>`, or a yellow `Vibe · <commit>`. Pick the other one to switch. Picking Vibemode builds vibe with `make vibe-build`, then Maple closes and reopens as vibe with the same tabs; if the build fails, the release keeps running and shows the error. Picking Release reopens the installed release without building anything. Sessions keep running in tmux and come back after the switch. Vibe marks the window with a yellow stripe across the top and a yellow bar at the bottom that says vibe runs unreviewed code.
 
-Maple remembers the choice in `state.json`. When the release starts and the saved choice is vibe, it reopens straight into the last vibe build without rebuilding. If vibe won't start, right-click the Maple (H) launcher and choose Open Release: it starts the release with `--release`, which skips that redirect and saves Release as the choice, so the launcher opens the release until you pick Vibe again.
+Maple remembers the choice in `state.json`. When the release starts and the saved choice is vibe, it reopens straight into the last vibe build without rebuilding. If vibe won't start, right-click the Maple (H) launcher and choose Open Release: it starts the release with `--release`, which skips that redirect and saves Release as the choice, so the launcher opens the release until you pick Vibemode again.
 
 Vibe builds in `maple-vibe` under the config's `worktreesDir`, and Maple passes that folder to `make vibe-build` as `vibe_dir`. In 1.0, Vibe is only offered in Maple (H); Maple (VM) shows it greyed out with the reason.
 
