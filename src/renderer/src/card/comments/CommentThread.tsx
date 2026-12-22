@@ -81,6 +81,7 @@ export function CommentThread({ tabId, thread, onPosted }: Props) {
             <Button
               label="Post"
               disabled={busy || text.trim() === ''}
+              reason={text.trim() === '' ? 'Write a comment first' : null}
               busy={pending === 'reply'}
               busyLabel="Posting…"
               onClick={post}

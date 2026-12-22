@@ -11,6 +11,7 @@ import styles from './CardTab.module.css';
 import { FileTree } from '@renderer/card/viewer/tree/FileTree';
 import { FileViewer } from '@renderer/card/viewer/FileViewer';
 import { Notice } from '../shell/blocks/Notice';
+import { Button } from '../shell/blocks/Button';
 import { CiBadge } from './CiBadge';
 import { WorktreeMenu } from '@renderer/card/viewer/tree/WorktreeMenu';
 import { folderName } from '@renderer/card/viewer/tree/folderName';
@@ -99,6 +100,7 @@ export function CardTab({ tab }: { tab: TabState }) {
   const [terminal, setTerminal] = useState<'closed' | 'shown' | 'hidden'>('closed');
   const [tryRuns, setTryRuns] = useState(0);
   const [confirmingTry, setConfirmingTry] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [viewOverride, setViewOverride] = useState<TreeView | null>(null);
   const [vaultChangedOnly, setVaultChangedOnly] = useState(true);
   const cardKey = tab.cardKey ?? '';
@@ -331,7 +333,17 @@ export function CardTab({ tab }: { tab: TabState }) {
           {card?.status === 'Done' && !worktreeExists && (
             <Notice tone="success">
               <span>{wontDo ? 'Closed' : 'Merged'}</span>
-              <button onClick={() => void closeTab(tab.id, false)}>Close tab</button>
+              <Button
+                label="Close tab"
+                busy={closing}
+                busyLabel="Closing…"
+                onClick={() => {
+                  setClosing(true);
+                  void closeTab(tab.id, false).finally(() => {
+                    setClosing(false);
+                  });
+                }}
+              />
             </Notice>
           )}
           <ClaudePane

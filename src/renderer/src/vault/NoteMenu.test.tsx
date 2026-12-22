@@ -24,7 +24,7 @@ describe('NoteMenu', () => {
     // given
     const props = renderMenu();
     // when
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Move to trash' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Move to trash…' }));
     // then
     expect(props.onTrash).toHaveBeenCalledTimes(1);
   });
@@ -70,7 +70,7 @@ describe('NoteMenu', () => {
 
   test.each([
     { item: 'Rename', key: 'F2' },
-    { item: 'Move to trash', key: 'Del' },
+    { item: 'Move to trash…', key: 'Del' },
   ])('$item shows its $key key', ({ item, key }) => {
     // given
     renderMenu();

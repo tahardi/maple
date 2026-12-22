@@ -69,7 +69,7 @@ export function NoteMenu({
       <hr className={styles.divider} />
       <button role="menuitem" className={styles.danger} disabled={unsaved} aria-keyshortcuts="Delete" onClick={onTrash}>
         <span className={styles.label}>
-          Move to trash
+          Move to trash…
           <kbd aria-hidden>Del</kbd>
         </span>
         {reason}

@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { ClaudePane } from '@renderer/claude/ClaudePane';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
+import { ConfirmDialog } from '@renderer/shell/ConfirmDialog';
 import tabStyles from '@renderer/shell/tabs/TabBar.module.css';
 import { useMaple } from '@renderer/store';
 import { LIST_PAGES } from './listPages';
@@ -29,6 +30,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
   const [closing, setClosing] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{ tabId: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [showMerges, setShowMerges] = useState(false);
@@ -142,13 +144,13 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         {tab !== undefined && (
           <span className={styles.close}>
             <Button
-              label="Close"
+              label="Close…"
               ariaLabel={`Close ${name}`}
               variant="ghost"
               busy={closing === tab.id}
               busyLabel="Closing…"
               onClick={() => {
-                close(tab.id);
+                setAsking({ tabId: tab.id, name });
               }}
             />
           </span>
@@ -169,7 +171,8 @@ export function SessionsPage({ kind, active, tabs }: Props) {
             }}
           />
         </div>
-        {page.warning !== null && <p className={styles.warning}>{page.warning}</p>}
+        {page.warning !== null && <Notice tone="warning">{page.warning}</Notice>}
+        {page.about !== null && <p className={styles.note}>{page.about}</p>}
         {naming && (
           <SessionNameForm
             prefix={page.prefix}
@@ -235,12 +238,27 @@ export function SessionsPage({ kind, active, tabs }: Props) {
                 }}
               />
             </div>
-            <p className={styles.warning}>
+            <p className={styles.note}>
               Groups Vibemode work not yet on main by feature and files cards for the ones you pick.
             </p>
           </div>
         )}
       </nav>
+      {asking !== null && (
+        <ConfirmDialog
+          title={`Close ${asking.name}?`}
+          body="The session ends. You can resume it later from the closed list."
+          confirmLabel="Close session"
+          danger
+          onConfirm={() => {
+            setAsking(null);
+            close(asking.tabId);
+          }}
+          onCancel={() => {
+            setAsking(null);
+          }}
+        />
+      )}
       <div className={styles.claude}>
         {active === null && <p className={styles.empty}>{page.empty}</p>}
         {tabs.map((tab) => (

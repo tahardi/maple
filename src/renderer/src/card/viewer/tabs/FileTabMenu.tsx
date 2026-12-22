@@ -37,6 +37,7 @@ export function FileTabMenu({ x, y, only, onClose, onCloseOthers, onCloseAll, on
       </button>
       <button role="menuitem" disabled={only} onClick={onCloseOthers}>
         Close others
+        {only && <span className={styles.reason}>No other tabs</span>}
       </button>
       <button role="menuitem" onClick={onCloseAll}>
         Close all

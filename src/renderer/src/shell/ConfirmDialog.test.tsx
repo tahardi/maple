@@ -81,4 +81,34 @@ describe('ConfirmDialog', () => {
     // then
     expect(screen.getByRole('dialog', { name: 'Close tab?' })).toHaveTextContent('The session is still working.');
   });
+
+  test('while busy the confirm button shows the busy label and cannot be clicked', () => {
+    // given
+    const onConfirm = vi.fn();
+    // when
+    render(
+      <ConfirmDialog
+        title="t"
+        body="b"
+        confirmLabel="Close"
+        busy
+        busyLabel="Closing…"
+        onConfirm={onConfirm}
+        onCancel={vi.fn()}
+      />,
+    );
+    // then
+    const button = screen.getByRole('button', { name: 'Closing…' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+  });
+
+  test('Cancel is autofocused', () => {
+    // given
+    renderDialog();
+    // when
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    // then
+    expect(cancel).toHaveAttribute('data-autofocus');
+  });
 });

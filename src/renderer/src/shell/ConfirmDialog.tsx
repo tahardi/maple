@@ -34,14 +34,13 @@ export function ConfirmDialog({
             Cancel
           </button>
         )}
-        <button
-          type="button"
+        <Button
+          label={confirmLabel}
+          variant={danger === true ? 'danger' : 'primary'}
+          busy={busy}
+          busyLabel={busyLabel}
           onClick={onConfirm}
-          disabled={busy === true}
-          data-variant={danger === true ? 'danger' : 'primary'}
-        >
-          {busy === true ? (busyLabel ?? confirmLabel) : confirmLabel}
-        </button>
+        />
       </div>
     </Dialog>
   );

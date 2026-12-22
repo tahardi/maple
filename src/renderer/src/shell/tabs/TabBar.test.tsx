@@ -527,6 +527,28 @@ describe('TabBar', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  test('a closing tab shows busy on its close button and the error when it fails', async () => {
+    // given
+    let fail: (err: Error) => void = () => undefined;
+    const closeTab = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
+    useMaple.setState({ closeTab });
+    render(<TabBar />);
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Close BEAR-2' }));
+    // then
+    const close = screen.getByRole('button', { name: 'Close BEAR-2' });
+    expect(close).toBeDisabled();
+    expect(close).toHaveAttribute('aria-busy', 'true');
+    fail(new Error('closing tab: boom'));
+    expect(await screen.findByText('closing tab: boom')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Close BEAR-2' })).toBeEnabled();
+  });
+
   test('closing a tab does not activate it', async () => {
     // given
     const activate = vi.fn();

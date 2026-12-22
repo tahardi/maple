@@ -135,4 +135,20 @@ describe('TerminalView', () => {
     expect(open).toHaveBeenLastCalledWith('tab-1', 'tab-1:2');
     expect(screen.queryByText('Shell exited (code 1)')).not.toBeInTheDocument();
   });
+
+  test('Restart shows Restarting while the shell opens', async () => {
+    // given
+    const { exit, open } = exitable();
+    render(<TerminalView tabId="tab-1" terminalId="tab-1:2" />);
+    act(() => {
+      exit(1);
+    });
+    open.mockReturnValue(new Promise(() => undefined));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Restart' }));
+    // then
+    const restarting = screen.getByRole('button', { name: 'Restarting…' });
+    expect(restarting).toBeDisabled();
+    expect(restarting).toHaveAttribute('aria-busy', 'true');
+  });
 });

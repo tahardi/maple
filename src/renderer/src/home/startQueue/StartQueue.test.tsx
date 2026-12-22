@@ -89,6 +89,20 @@ describe('StartQueue', () => {
     expect(unqueue).toHaveBeenCalledWith('DIG-45');
   });
 
+  test('Remove shows busy while unqueue runs', async () => {
+    // given
+    fakeMaple({ tabs: { unqueue: vi.fn(() => new Promise<void>(() => undefined)), moveQueued: vi.fn() } });
+    render(<StartQueue queue={queueOf('DIG-45')} titles={new Map()} />);
+    await userEvent.click(screen.getByRole('button', { name: /^1 queued/ }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Remove DIG-45 from the queue' }));
+    // then
+    const remove = screen.getByRole('button', { name: 'Remove DIG-45 from the queue' });
+    expect(remove).toHaveAttribute('aria-busy', 'true');
+    expect(remove).toHaveAttribute('data-variant', 'ghost');
+    expect(remove).toBeDisabled();
+  });
+
   test.each([
     { name: 'the last card onto the first', from: 2, to: 0, want: ['DIG-47', 0] },
     { name: 'the first card onto the last', from: 0, to: 2, want: ['DIG-45', 2] },

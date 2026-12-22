@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Notice } from '@renderer/shell/blocks/Notice';
+import { ConfirmDialog } from '@renderer/shell/ConfirmDialog';
 import styles from './TerminalPane.module.css';
 import { TerminalView } from './TerminalView';
 import { errorText } from '@shared/errors/errorText';
@@ -20,6 +21,7 @@ export function TerminalPane({
   const [next, setNext] = useState(2);
   const [names, setNames] = useState<Readonly<Record<string, string>>>({});
   const [editing, setEditing] = useState<string | null>(null);
+  const [closing, setClosing] = useState<string | null>(null);
   const [tryError, setTryError] = useState<string | null>(null);
   const [tryPaths, setTryPaths] = useState<Readonly<Record<string, string | null>>>({});
   const cancelled = useRef(false);
@@ -129,7 +131,7 @@ export function TerminalPane({
               <button
                 aria-label={`Close terminal ${label(id)}`}
                 onClick={() => {
-                  close(id);
+                  setClosing(id);
                 }}
               >
                 ×
@@ -146,6 +148,21 @@ export function TerminalPane({
           </Notice>
         )}
       </div>
+      {closing !== null && (
+        <ConfirmDialog
+          title="Close terminal?"
+          body={`Terminal ${label(closing)} stops, and anything running in it and its output are lost.`}
+          confirmLabel="Close terminal"
+          danger
+          onConfirm={() => {
+            setClosing(null);
+            close(closing);
+          }}
+          onCancel={() => {
+            setClosing(null);
+          }}
+        />
+      )}
       <div className={styles.views}>
         {ids.map((id) => (
           <TerminalView key={id} tabId={tabId} terminalId={id} hidden={id !== active} />

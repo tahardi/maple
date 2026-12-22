@@ -42,6 +42,7 @@ type Props = {
   width: number;
 };
 
+const WAIT = 'Wait for the current action';
 const NO_CARD: NewCardDraft = { summary: '', note: '' };
 
 function addWords(now: string, words: string, limit: number): string {
@@ -217,15 +218,19 @@ export function PlannerPane({
         )}
       </div>
       <div role="group" aria-label="Batch" className={styles.group}>
-        <button onClick={onSelectReady} disabled={readyCount === 0 || running}>
-          {`Select ready (${String(readyCount)})`}
-        </button>
+        <Button
+          label={`Select ready (${String(readyCount)})`}
+          onClick={onSelectReady}
+          disabled={readyCount === 0 || running}
+          reason={readyCount === 0 ? 'No cards are ready' : running ? WAIT : null}
+        />
         {selected.length > 0 && (
           <Button
             label={`Start ${String(selected.length)} selected`}
             variant="primary"
             onClick={onStart}
             disabled={running}
+            reason={running && busy !== 'start' ? WAIT : null}
             busy={busy === 'start'}
             busyLabel="Starting…"
           />
@@ -235,7 +240,7 @@ export function PlannerPane({
             label={`Add ${String(refinedCount)} refined to sprint`}
             onClick={onAddRefined}
             disabled={running}
-            reason={running && busy !== 'addRefined' ? 'Wait for the current action' : null}
+            reason={running && busy !== 'addRefined' ? WAIT : null}
             busy={busy === 'addRefined'}
             busyLabel="Adding…"
           />
@@ -245,14 +250,13 @@ export function PlannerPane({
             label={`Add ${String(adding.length)} to sprint`}
             onClick={onAdd}
             disabled={running}
+            reason={running && busy !== 'add' ? WAIT : null}
             busy={busy === 'add'}
             busyLabel="Adding…"
           />
         )}
         {(selected.length > 0 || adding.length > 0) && (
-          <button onClick={onClear} disabled={running}>
-            Clear
-          </button>
+          <Button label="Clear" onClick={onClear} disabled={running} reason={running ? WAIT : null} />
         )}
         {toAccept.length > 0 && (
           <>
@@ -260,6 +264,7 @@ export function PlannerPane({
               label={`Add ${String(toAccept.length)} to sprint…`}
               onClick={onAccept}
               disabled={running}
+              reason={running && busy !== 'accept' ? WAIT : null}
               busy={busy === 'accept'}
               busyLabel="Adding…"
             />
@@ -268,6 +273,7 @@ export function PlannerPane({
               variant="primary"
               onClick={onAcceptAndStart}
               disabled={running}
+              reason={running && busy !== 'acceptAndStart' ? WAIT : null}
               busy={busy === 'acceptAndStart'}
               busyLabel="Starting…"
             />

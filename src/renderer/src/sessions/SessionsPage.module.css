@@ -82,7 +82,7 @@
   margin-top: auto;
 }
 
-.warning {
+.note {
   margin: 0;
   font-size: var(--font-xs);
   color: var(--text-muted);

@@ -85,6 +85,15 @@ describe('LineComment', () => {
     expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue('why?');
   });
 
+  test('puts Cancel before Post', () => {
+    // given
+    fakeMaple();
+    // when
+    render(<LineComment tabId="t1" path="src/a.ts" startLine={null} line={3} headSha={sha} onDone={vi.fn()} />);
+    // then
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Post']);
+  });
+
   test('Cancel closes without posting', async () => {
     // given
     const comment = vi.fn(() => Promise.resolve());
@@ -111,7 +120,10 @@ describe('LineComment', () => {
       await userEvent.type(screen.getByRole('textbox'), text);
     }
     // then
-    expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled();
+    const button = screen.getByRole('button', { name: 'Post' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('Write a comment first');
+    expect(screen.getByText('Write a comment first')).toBeVisible();
   });
 
   test('disables Post while a post is in flight', async () => {

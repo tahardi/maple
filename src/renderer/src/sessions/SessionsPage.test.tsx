@@ -69,6 +69,7 @@ describe('SessionsPage', () => {
     expect(within(nav).getByRole('heading', { name: 'Closed vibes' })).toBeVisible();
     const warning = within(nav).getByText('Changes land in Vibemode right away. Nothing here is reviewed.');
     expect(warning).toBeVisible();
+    expect(warning.closest('[role="status"]')).toHaveAttribute('data-tone', 'warning');
     expect(warning.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -131,13 +132,40 @@ describe('SessionsPage', () => {
     });
   });
 
-  test('Close closes only that session', async () => {
+  test('Close asks first and names the session', async () => {
     // given
     const { closeTab } = setup();
     // when
     await userEvent.click(await screen.findByRole('button', { name: 'Close third' }));
     // then
+    const dialog = screen.getByRole('dialog', { name: 'Close third?' });
+    expect(dialog).toHaveTextContent('The session ends. You can resume it later from the closed list.');
+    expect(within(dialog).getByRole('button', { name: 'Close session' })).toHaveAttribute('data-variant', 'danger');
+    expect(screen.getByRole('button', { name: 'Close third' })).toHaveTextContent('Close…');
+    expect(closeTab).not.toHaveBeenCalled();
+  });
+
+  test('cancelling Close keeps the session', async () => {
+    // given
+    const { closeTab } = setup();
+    await userEvent.click(await screen.findByRole('button', { name: 'Close third' }));
+    // when
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    // then
+    expect(closeTab).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close third' })).toBeEnabled();
+  });
+
+  test('Close closes only that session', async () => {
+    // given
+    const { closeTab } = setup();
+    await userEvent.click(await screen.findByRole('button', { name: 'Close third' }));
+    // when
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close session' }));
+    // then
     expect(closeTab).toHaveBeenCalledWith('tab-3', false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Close first' })).not.toBeInTheDocument();
   });
 
@@ -151,8 +179,9 @@ describe('SessionsPage', () => {
           fail = reject;
         }),
     );
-    // when
     await userEvent.click(await screen.findByRole('button', { name: 'Close third' }));
+    // when
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close session' }));
     const closing = screen.getByRole('button', { name: 'Close third' });
     fail(new Error('closing tab: tmux is gone'));
     // then
@@ -251,7 +280,10 @@ describe('SessionsPage', () => {
     expect(within(nav).getByRole('heading', { name: 'Closed sessions' })).toBeVisible();
     expect(within(nav).getByText('Session:')).toBeVisible();
     expect(within(nav).queryByText(/beta/i)).not.toBeInTheDocument();
-    expect(within(nav).getByText('Claude sessions in your home folder, not tied to a card or repo.')).toBeVisible();
+    const about = within(nav).getByText('Claude sessions in your home folder, not tied to a card or repo.');
+    expect(about).toBeVisible();
+    expect(about.closest('[data-tone]')).toBeNull();
+    expect(within(nav).queryByRole('status')).not.toBeInTheDocument();
   });
 
   test('Promote at the foot of the list runs /promote in the vibe being viewed', async () => {
