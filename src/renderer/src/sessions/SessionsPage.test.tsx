@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { SessionsPage } from './SessionsPage';
+import css from './SessionsPage.module.css?raw';
 
 vi.mock('@renderer/claude/ClaudePane', () => ({
   ClaudePane: ({ tabId, focusRequest }: { tabId: string; focusRequest?: number }) => (
@@ -422,5 +423,15 @@ describe('SessionsPage', () => {
     // then
     expect(screen.getByRole('button', { name: /^third/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^(first|second)/ })).not.toBeInTheDocument();
+  });
+
+  test('only the Vibemode page colors its start button', () => {
+    // given
+    const yellow = [...css.matchAll(/([^{}]+)\{[^}]*var\(--warning-bg\)[^}]*\}/g)].map((m) => (m[1] ?? '').trim());
+    // when
+    const unscoped = yellow.filter((selector) => !selector.includes("[data-kind='beta']"));
+    // then
+    expect(yellow.length).toBeGreaterThan(0);
+    expect(unscoped).toEqual([]);
   });
 });

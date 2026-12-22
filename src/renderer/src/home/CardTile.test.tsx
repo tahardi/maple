@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { fakeMaple } from '../testing/fakeMaple';
 import { card } from '../testing/sprintFixture';
 import { CardTile } from './CardTile';
+import css from './CardTile.module.css?raw';
 import { useMaple } from '../store';
 
 describe('CardTile', () => {
@@ -375,5 +376,14 @@ describe('CardTile', () => {
     );
     // then
     expect(screen.getByText('Unassigned')).toBeInTheDocument();
+  });
+
+  test('the details row centers its items so the epic text sits in the middle', () => {
+    // given
+    const rule = /\.meta \{[^}]*\}/.exec(css)?.[0] ?? '';
+    // when
+    const centered = /align-items:\s*center/.test(rule);
+    // then
+    expect(centered).toBe(true);
   });
 });

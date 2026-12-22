@@ -70,15 +70,14 @@
   align-items: stretch;
 }
 
-.start > button:not([data-variant]) {
+.start > button {
   text-align: center;
+}
+
+.tab[data-kind='beta'] .start > button:not([data-variant]) {
   background: var(--warning-bg);
   color: var(--warning-text);
   border-color: var(--warning);
-}
-
-.start > button[data-variant] {
-  text-align: center;
 }
 
 .promote {
