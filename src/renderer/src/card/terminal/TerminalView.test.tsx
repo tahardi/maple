@@ -49,6 +49,16 @@ describe('TerminalView', () => {
     expect(open).toHaveBeenCalledWith('tab-1', 'tab-1:2');
   });
 
+  test('a terminal that fails to open shows why', async () => {
+    // given
+    const open = vi.fn(() => Promise.reject(new Error('opening terminal: no worktree')));
+    fakeMaple({ terminal: { open } });
+    // when
+    render(<TerminalView tabId="tab-1" terminalId="tab-1:2" />);
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('opening terminal: no worktree');
+  });
+
   test('typed data goes to terminal.write', () => {
     // given
     const write = vi.fn();
@@ -133,6 +143,80 @@ describe('TerminalView', () => {
     // then
     expect(open).toHaveBeenCalledTimes(2);
     expect(open).toHaveBeenLastCalledWith('tab-1', 'tab-1:2');
+    expect(screen.queryByText('Shell exited (code 1)')).not.toBeInTheDocument();
+  });
+
+  test('Restart shows Restarting while the shell opens', async () => {
+    // given
+    const { exit, open } = exitable();
+    render(<TerminalView tabId="tab-1" terminalId="tab-1:2" />);
+    act(() => {
+      exit(1);
+    });
+    open.mockReturnValue(new Promise(() => undefined));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Restart' }));
+    // then
+    const restarting = screen.getByRole('button', { name: 'Restarting…' });
+    expect(restarting).toBeDisabled();
+    expect(restarting).toHaveAttribute('aria-busy', 'true');
+  });
+
+  test('a failed Restart keeps the exit and shows why', async () => {
+    // given
+    const { exit, open } = exitable();
+    render(<TerminalView tabId="tab-1" terminalId="tab-1:2" />);
+    act(() => {
+      exit(1);
+    });
+    open.mockRejectedValue(new Error('opening terminal: no worktree'));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Restart' }));
+    // then
+    expect(await screen.findByText('opening terminal: no worktree')).toBeVisible();
+    expect(screen.getByText('Shell exited (code 1)')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Restart' })).toBeEnabled();
+  });
+
+  test('a shell that exits while Restart waits keeps showing its exit', async () => {
+    // given
+    const { exit, open } = exitable();
+    render(<TerminalView tabId="tab-1" terminalId="tab-1:2" />);
+    act(() => {
+      exit(1);
+    });
+    let opened: () => void = () => undefined;
+    open.mockReturnValue(
+      new Promise<void>((resolve) => {
+        opened = resolve;
+      }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Restart' }));
+    // when
+    await act(async () => {
+      exit(2);
+      opened();
+      await Promise.resolve();
+    });
+    // then
+    expect(screen.getByText('Shell exited (code 2)')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Restart' })).toBeEnabled();
+  });
+
+  test('a Restart that works after a failure clears the error', async () => {
+    // given
+    const { exit, open } = exitable();
+    render(<TerminalView tabId="tab-1" terminalId="tab-1:2" />);
+    act(() => {
+      exit(1);
+    });
+    open.mockRejectedValueOnce(new Error('opening terminal: no worktree'));
+    await userEvent.click(screen.getByRole('button', { name: 'Restart' }));
+    await screen.findByText('opening terminal: no worktree');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Restart' }));
+    // then
+    expect(screen.queryByText('opening terminal: no worktree')).not.toBeInTheDocument();
     expect(screen.queryByText('Shell exited (code 1)')).not.toBeInTheDocument();
   });
 });

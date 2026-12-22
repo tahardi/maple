@@ -89,6 +89,49 @@ describe('StartQueue', () => {
     expect(unqueue).toHaveBeenCalledWith('DIG-45');
   });
 
+  test('Remove works again after unqueue fails', async () => {
+    // given
+    const unqueue = vi.fn(() => Promise.reject(new Error('removing card: boom')));
+    fakeMaple({ tabs: { unqueue, moveQueued: vi.fn() } });
+    render(<StartQueue queue={queueOf('DIG-45')} titles={new Map()} />);
+    await userEvent.click(screen.getByRole('button', { name: /^1 queued/ }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Remove DIG-45 from the queue' }));
+    // then
+    const remove = screen.getByRole('button', { name: 'Remove DIG-45 from the queue' });
+    expect(remove).toBeEnabled();
+    expect(remove).toHaveTextContent('×');
+    expect(screen.getByRole('alert')).toHaveTextContent('removing card: boom');
+  });
+
+  test('a busy Remove leaves the other rows free', async () => {
+    // given
+    const unqueue = vi.fn(() => new Promise<void>(() => undefined));
+    fakeMaple({ tabs: { unqueue, moveQueued: vi.fn() } });
+    render(<StartQueue queue={queueOf('DIG-45', 'DIG-46')} titles={new Map()} />);
+    await userEvent.click(screen.getByRole('button', { name: /^2 queued/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove DIG-45 from the queue' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Remove DIG-46 from the queue' }));
+    // then
+    expect(unqueue.mock.calls).toEqual([['DIG-45'], ['DIG-46']]);
+    expect(screen.getByRole('button', { name: 'Remove DIG-46 from the queue' })).toHaveAttribute('aria-busy', 'true');
+  });
+
+  test('Remove shows busy while unqueue runs', async () => {
+    // given
+    fakeMaple({ tabs: { unqueue: vi.fn(() => new Promise<void>(() => undefined)), moveQueued: vi.fn() } });
+    render(<StartQueue queue={queueOf('DIG-45')} titles={new Map()} />);
+    await userEvent.click(screen.getByRole('button', { name: /^1 queued/ }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Remove DIG-45 from the queue' }));
+    // then
+    const remove = screen.getByRole('button', { name: 'Remove DIG-45 from the queue' });
+    expect(remove).toHaveAttribute('aria-busy', 'true');
+    expect(remove).toHaveAttribute('data-variant', 'ghost');
+    expect(remove).toBeDisabled();
+  });
+
   test.each([
     { name: 'the last card onto the first', from: 2, to: 0, want: ['DIG-47', 0] },
     { name: 'the first card onto the last', from: 0, to: 2, want: ['DIG-45', 2] },
@@ -104,6 +147,33 @@ describe('StartQueue', () => {
     fireEvent.drop(items[to] ?? document.body);
     // then
     expect(moveQueued.mock.calls).toEqual([want]);
+  });
+
+  test('a failed drag move shows the error', async () => {
+    // given
+    fakeMaple({ tabs: { unqueue: vi.fn(), moveQueued: vi.fn(() => Promise.reject(new Error('moving card: boom'))) } });
+    render(<StartQueue queue={queueOf('DIG-45', 'DIG-46')} titles={new Map()} />);
+    await userEvent.click(screen.getByRole('button', { name: /^2 queued/ }));
+    const items = within(screen.getByRole('list', { name: 'Start queue' })).getAllByRole('listitem');
+    // when
+    fireEvent.dragStart(items[1] ?? document.body);
+    fireEvent.drop(items[0] ?? document.body);
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('moving card: boom');
+  });
+
+  test('a Remove that works after a failure clears the error', async () => {
+    // given
+    const unqueue = vi.fn().mockRejectedValueOnce(new Error('removing card: boom')).mockResolvedValueOnce(undefined);
+    fakeMaple({ tabs: { unqueue, moveQueued: vi.fn() } });
+    render(<StartQueue queue={queueOf('DIG-45')} titles={new Map()} />);
+    await userEvent.click(screen.getByRole('button', { name: /^1 queued/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove DIG-45 from the queue' }));
+    await screen.findByRole('alert');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Remove DIG-45 from the queue' }));
+    // then
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   test('dropping a card on itself moves nothing', async () => {

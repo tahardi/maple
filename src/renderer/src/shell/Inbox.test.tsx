@@ -3,7 +3,7 @@ import type { Sprint } from '@shared/types/jira/sprint';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
 import type { TabStatus } from '@shared/types/tabs/tabStatus';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMaple } from '../store';
 import { FAKE_CONFIG, fakeMaple } from '../testing/fakeMaple';
@@ -167,16 +167,45 @@ describe('Inbox', () => {
     expect(button).toHaveTextContent('Inbox 2');
   });
 
-  test('Clear all empties the list and keeps the panel open', async () => {
+  test('Clear all… asks with a confirm that is not danger', async () => {
     // given
     render(<Inbox />);
     const button = screen.getByRole('button', { name: /^Inbox/ });
     await userEvent.click(button);
     // when
-    await userEvent.click(await screen.findByRole('button', { name: 'Clear all' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear all…' }));
     // then
+    const dialog = screen.getByRole('dialog', { name: 'Clear all?' });
+    expect(dialog).toHaveTextContent('Every item leaves the inbox until its tab changes again.');
+    expect(within(dialog).getByRole('button', { name: 'Clear all' })).toHaveAttribute('data-variant', 'primary');
+    expect(button).toHaveTextContent('Inbox 2');
+  });
+
+  test('Clear all asks first, then empties the list and keeps the panel open', async () => {
+    // given
+    render(<Inbox />);
+    const button = screen.getByRole('button', { name: /^Inbox/ });
+    await userEvent.click(button);
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear all…' }));
+    // when
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear all' }));
+    // then
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(button).toHaveTextContent('Inbox 0');
     expect(screen.getByText('Nothing needs you')).toBeInTheDocument();
+  });
+
+  test('cancelling Clear all keeps the list', async () => {
+    // given
+    render(<Inbox />);
+    const button = screen.getByRole('button', { name: /^Inbox/ });
+    await userEvent.click(button);
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear all…' }));
+    // when
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    // then
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(button).toHaveTextContent('Inbox 2');
   });
 
   test('Clear all is not shown when nothing needs Taylor', async () => {
@@ -187,7 +216,7 @@ describe('Inbox', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Inbox/ }));
     // then
     expect(await screen.findByText('Nothing needs you')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Clear all/ })).not.toBeInTheDocument();
   });
 
   test('a cleared tab returns after it works and stops again', async () => {
@@ -195,7 +224,8 @@ describe('Inbox', () => {
     render(<Inbox />);
     const button = screen.getByRole('button', { name: /^Inbox/ });
     await userEvent.click(button);
-    await userEvent.click(await screen.findByRole('button', { name: 'Clear all' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear all…' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear all' }));
     // when
     act(() => {
       useMaple.getState().setStatus(status('t2', 'working'));

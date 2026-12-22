@@ -647,6 +647,18 @@ describe('PlannerPane', () => {
     await screen.findByTestId('claude-pane');
     // then
     expect(screen.getByRole('button', { name: 'Select ready (0)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Select ready (0)' })).toHaveAccessibleDescription('No cards are ready');
+  });
+
+  test('while an action runs, Select ready and Clear say to wait', async () => {
+    // given
+    setup({ selected: ['DIG-41'], readyCount: 1, busy: 'start' });
+    // when
+    await screen.findByTestId('claude-pane');
+    // then
+    expect(screen.getByRole('button', { name: 'Select ready (1)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
+    expect(screen.getAllByText('Wait for the current action')).toHaveLength(2);
   });
 
   test('a selection shows Start N selected and Clear', async () => {
@@ -721,6 +733,7 @@ describe('PlannerPane', () => {
     // then
     for (const name of disabled) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
+      expect(screen.getByRole('button', { name })).toHaveAccessibleDescription('Wait for the current action');
     }
   });
 

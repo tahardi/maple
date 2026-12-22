@@ -36,8 +36,15 @@ export function LineComment({ tabId, path, startLine, line, headSha, onDone }: P
       <CommentEditor label="Comment" value={text} onChange={setText} />
       {error !== null && <Notice tone="danger">{error}</Notice>}
       <div className={styles.actions}>
-        <Button label="Post" disabled={text.trim() === ''} busy={posting} busyLabel="Posting…" onClick={post} />
         <button onClick={onDone}>Cancel</button>
+        <Button
+          label="Post"
+          disabled={text.trim() === ''}
+          reason={text.trim() === '' ? 'Write a comment first' : null}
+          busy={posting}
+          busyLabel="Posting…"
+          onClick={post}
+        />
       </div>
     </div>
   );

@@ -44,7 +44,10 @@ describe('ReportDialog', () => {
       await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), title);
     }
     // then
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    const button = screen.getByRole('button', { name: 'Submit' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('Give it a title');
+    expect(screen.getByText('Give it a title')).toBeVisible();
   });
 
   test('Submit is the primary button', () => {

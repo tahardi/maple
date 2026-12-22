@@ -14,6 +14,7 @@ import { VAULT_PREFIX } from '@renderer/card/vault/VaultSwitch';
 import { useMaple } from '@renderer/store';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
+import { ConfirmDialog } from '@renderer/shell/ConfirmDialog';
 import { SplitHandle } from '@renderer/shell/split/SplitHandle';
 import { splitSize } from '@renderer/shell/split/splitSize';
 import { useColumnDrag } from '@renderer/shell/split/useColumnDrag';
@@ -44,6 +45,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
   const [folderPicked, setFolderPicked] = useState(false);
   const [naming, setNaming] = useState<'note' | 'folder' | null>(null);
   const [busy, setBusy] = useState(false);
+  const [trashing, setTrashing] = useState<string | null>(null);
   const [madeFolders, setMadeFolders] = useState<readonly string[]>([]);
   const [editFile, setEditFile] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ path: string; x: number; y: number } | null>(null);
@@ -302,7 +304,7 @@ export function VaultTab({ tab }: { tab: TabState }) {
       if (unsaved(activeNote)) {
         setError('trashing note: save or discard your edits first');
       } else {
-        trash(activeNote);
+        setTrashing(activeNote);
       }
     }
   };
@@ -459,7 +461,8 @@ export function VaultTab({ tab }: { tab: TabState }) {
               popOut(menu.path);
             }}
             onTrash={() => {
-              trash(menu.path);
+              setMenu(null);
+              setTrashing(menu.path);
             }}
             onDismiss={() => {
               setMenu(null);
@@ -467,6 +470,21 @@ export function VaultTab({ tab }: { tab: TabState }) {
           />
         )}
       </div>
+      {trashing !== null && (
+        <ConfirmDialog
+          title={`Move ${trashing.slice(trashing.lastIndexOf('/') + 1)} to trash?`}
+          body="The note goes to the system trash."
+          confirmLabel="Move to trash"
+          danger
+          onConfirm={() => {
+            setTrashing(null);
+            trash(trashing);
+          }}
+          onCancel={() => {
+            setTrashing(null);
+          }}
+        />
+      )}
       {quickOpen && (
         <QuickOpen
           tabId={tab.id}

@@ -34,14 +34,15 @@ describe('FileTabMenu', () => {
     expect(props[handler]).toHaveBeenCalledTimes(1);
   });
 
-  test('disables Close others when the tab is the only one open', async () => {
+  test('disables Close others with its reason when the tab is the only one open', async () => {
     // given
     const props = renderMenu(true);
-    const item = screen.getByRole('menuitem', { name: 'Close others' });
+    const item = screen.getByRole('menuitem', { name: /^Close others/ });
     // when
     await userEvent.click(item);
     // then
     expect(item).toBeDisabled();
+    expect(item).toHaveTextContent('No other tabs');
     expect(props.onCloseOthers).not.toHaveBeenCalled();
   });
 

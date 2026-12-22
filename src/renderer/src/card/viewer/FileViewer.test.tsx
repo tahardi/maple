@@ -300,7 +300,7 @@ describe('FileViewer', () => {
     // when
     fireEvent.contextMenu(screen.getByRole('tab', { name: 'a.ts' }));
     // then
-    expect(screen.getByRole('menuitem', { name: 'Close others' })).toBeDisabled();
+    expect(screen.getByRole('menuitem', { name: /^Close others/ })).toBeDisabled();
   });
 
   test.each([

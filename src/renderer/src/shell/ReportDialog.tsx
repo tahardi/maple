@@ -99,6 +99,7 @@ export function ReportDialog({ onClose }: ReportDialogProps) {
               type="submit"
               variant="primary"
               disabled={title.trim() === ''}
+              reason={title.trim() === '' ? 'Give it a title' : null}
               busy={sending}
               busyLabel="Submitting…"
             />

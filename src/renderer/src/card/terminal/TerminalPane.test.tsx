@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { TerminalPane } from './TerminalPane';
@@ -18,6 +18,11 @@ function strip() {
     name: b.textContent,
     pressed: b.getAttribute('aria-pressed'),
   }));
+}
+
+async function closeTerminal(name: string) {
+  await userEvent.click(screen.getByRole('button', { name }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close terminal' }));
 }
 
 describe('TerminalPane', () => {
@@ -74,11 +79,41 @@ describe('TerminalPane', () => {
     render(<TerminalPane tabId="tab-1" worktreePath="/wts/a" tryRuns={0} />);
     await userEvent.click(screen.getByRole('button', { name: 'New terminal' }));
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Close terminal 2' }));
+    await closeTerminal('Close terminal 2');
     // then
     expect(close).toHaveBeenCalledWith('tab-1:2');
     expect(views()).toEqual([{ id: 'tab-1', hidden: false }]);
     expect(strip()).toEqual([{ name: '1', pressed: 'true' }]);
+  });
+
+  test('× asks with a danger confirm that names the terminal', async () => {
+    // given
+    const close = vi.fn(() => Promise.resolve());
+    fakeMaple({ terminal: { close } });
+    render(<TerminalPane tabId="tab-1" worktreePath="/wts/a" tryRuns={0} />);
+    await userEvent.click(screen.getByRole('button', { name: 'New terminal' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Close terminal 2' }));
+    // then
+    const dialog = screen.getByRole('dialog', { name: 'Close terminal?' });
+    expect(dialog).toHaveTextContent('Terminal 2 stops, and anything running in it and its output are lost.');
+    expect(within(dialog).getByRole('button', { name: 'Close terminal' })).toHaveAttribute('data-variant', 'danger');
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  test('× asks before closing and Cancel keeps the terminal', async () => {
+    // given
+    const close = vi.fn(() => Promise.resolve());
+    fakeMaple({ terminal: { close } });
+    render(<TerminalPane tabId="tab-1" worktreePath="/wts/a" tryRuns={0} />);
+    await userEvent.click(screen.getByRole('button', { name: 'New terminal' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close terminal 2' }));
+    // when
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    // then
+    expect(close).not.toHaveBeenCalled();
+    expect(views().map((v) => v.id)).toEqual(['tab-1', 'tab-1:2']);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   test.each([
@@ -99,7 +134,7 @@ describe('TerminalPane', () => {
     }
     const label = close === 'tab-1' ? '1' : close.slice('tab-1:'.length);
     // when
-    await userEvent.click(screen.getByRole('button', { name: `Close terminal ${label}` }));
+    await closeTerminal(`Close terminal ${label}`);
     // then
     expect(closeFn).toHaveBeenCalledWith(close);
     expect(views().map((v) => v.id)).toEqual(want);
@@ -116,7 +151,7 @@ describe('TerminalPane', () => {
     render(<TerminalPane tabId="tab-1" worktreePath="/wts/a" tryRuns={0} />);
     const add = screen.getByRole('button', { name: 'New terminal' });
     await userEvent.click(add);
-    await userEvent.click(screen.getByRole('button', { name: 'Close terminal 2' }));
+    await closeTerminal('Close terminal 2');
     // when
     await userEvent.click(add);
     // then
@@ -169,7 +204,7 @@ describe('TerminalPane', () => {
         .filter((v) => !v.hidden)
         .map((v) => v.id),
     ).toEqual(['tab-1:2']);
-    await userEvent.click(screen.getByRole('button', { name: 'Close terminal server' }));
+    await closeTerminal('Close terminal server');
     expect(close).toHaveBeenCalledWith('tab-1:2');
   });
 
@@ -313,7 +348,7 @@ describe('TerminalPane', () => {
     const open = vi.fn(() => Promise.resolve());
     fakeMaple({ terminal: { open } });
     const { rerender } = render(<TerminalPane tabId="tab-1" worktreePath="/wts/a" tryRuns={1} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Close terminal make try' }));
+    await closeTerminal('Close terminal make try');
     // when
     rerender(<TerminalPane tabId="tab-1" worktreePath="/wts/a" tryRuns={1} />);
     // then
@@ -326,7 +361,7 @@ describe('TerminalPane', () => {
     const write = vi.fn();
     fakeMaple({ terminal: { write } });
     const { rerender } = render(<TerminalPane tabId="tab-1" worktreePath="/wts/a" tryRuns={1} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Close terminal make try' }));
+    await closeTerminal('Close terminal make try');
     // when
     rerender(<TerminalPane tabId="tab-1" worktreePath="/wts/a" tryRuns={2} />);
     // then
