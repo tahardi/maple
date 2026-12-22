@@ -104,7 +104,9 @@ describe('useBacklogFilter', () => {
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
       throw new Error('denied');
     });
+    // when
     const { result } = renderHook(() => useBacklogFilter('HALO', CARDS));
+    // then
     expect(result.current.epic).toBeNull();
     expect([...result.current.statuses]).toEqual(['To Do']);
     // when

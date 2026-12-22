@@ -29,6 +29,16 @@ describe('useStoredFlag', () => {
     expect(result.current[0]).toBe(want);
   });
 
+  test('saves nothing until the flag changes', () => {
+    // given
+    const { result } = renderHook(() => useStoredFlag(KEY, true));
+    // when
+    const flag = result.current[0];
+    // then
+    expect(flag).toBe(true);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
   test('saves each change', () => {
     // given
     const { result } = renderHook(() => useStoredFlag(KEY, true));
@@ -49,7 +59,9 @@ describe('useStoredFlag', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('denied');
     });
+    // when
     const { result } = renderHook(() => useStoredFlag(KEY, true));
+    // then
     expect(result.current[0]).toBe(true);
     // when
     act(() => {

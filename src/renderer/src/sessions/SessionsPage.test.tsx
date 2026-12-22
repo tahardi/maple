@@ -405,14 +405,15 @@ describe('SessionsPage', () => {
   test('says it is loading until the first list arrives', async () => {
     // given
     let resolve: (value: Awaited<ReturnType<MapleApi['tabs']['sessionList']>>) => void = () => undefined;
-    setup({
-      sessionList: vi.fn(
-        () =>
-          new Promise<Awaited<ReturnType<MapleApi['tabs']['sessionList']>>>((r) => {
-            resolve = r;
-          }),
-      ),
-    });
+    const sessionList = vi.fn(
+      () =>
+        new Promise<Awaited<ReturnType<MapleApi['tabs']['sessionList']>>>((r) => {
+          resolve = r;
+        }),
+    );
+    // when
+    setup({ sessionList });
+    // then
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     expect(within(nav).getByText('Loading sessions…')).toBeVisible();
     // when

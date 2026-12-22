@@ -254,6 +254,7 @@ describe('HomeTab', () => {
     });
     render(<HomeTab projectKey="DIG" />);
     await screen.findByRole('region', { name: 'To Do' });
+    // when
     await userEvent.click(within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name: 'Backlog' }));
     // then
     expect(screen.getByRole('status')).toHaveTextContent('Loading backlog…');

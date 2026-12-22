@@ -1896,6 +1896,18 @@ describe('CardTab', () => {
     expect(screen.getByRole('button', { name: 'Terminal' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('a remembered terminal opens only for its own card', async () => {
+    // given
+    fakeMaple();
+    const { unmount } = render(<CardTab tab={tab} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Terminal' }));
+    unmount();
+    // when
+    render(<CardTab tab={{ ...tab, id: 't9', cardKey: 'DIG-99' }} />);
+    // then
+    expect(screen.queryByTestId('terminal-pane')).not.toBeInTheDocument();
+  });
+
   test('a terminal hidden before quitting starts closed', async () => {
     // given
     fakeMaple();
