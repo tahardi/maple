@@ -7,7 +7,7 @@ function setup(index: number, count: number) {
   const unqueue = vi.fn(() => Promise.resolve());
   const moveQueued = vi.fn(() => Promise.resolve());
   fakeMaple({ tabs: { unqueue, moveQueued } });
-  render(<QueueControls cardKey="DIG-46" index={index} count={count} />);
+  render(<QueueControls cardKey="DIG-46" index={index} count={count} onError={vi.fn()} />);
   return { unqueue, moveQueued };
 }
 
@@ -54,7 +54,8 @@ describe('QueueControls', () => {
     // given
     const settle = () => (outcome === 'succeeds' ? Promise.resolve() : Promise.reject(new Error('moving card: boom')));
     fakeMaple({ tabs: { unqueue: vi.fn(settle), moveQueued: vi.fn(settle) } });
-    render(<QueueControls cardKey="DIG-46" index={1} count={3} />);
+    const onError = vi.fn();
+    render(<QueueControls cardKey="DIG-46" index={1} count={3} onError={onError} />);
     // when
     await userEvent.click(screen.getByRole('button', { name }));
     // then
@@ -64,11 +65,7 @@ describe('QueueControls', () => {
     for (const button of screen.getAllByRole('button')) {
       expect(button).toBeEnabled();
     }
-    if (outcome === 'fails') {
-      expect(screen.getByRole('alert')).toHaveTextContent('moving card: boom');
-    } else {
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    }
+    expect(onError.mock.calls).toEqual(outcome === 'fails' ? [[null], ['moving card: boom']] : [[null]]);
   });
 
   test.each([
@@ -79,7 +76,8 @@ describe('QueueControls', () => {
     // given
     const pending = () => new Promise<void>(() => undefined);
     fakeMaple({ tabs: { unqueue: vi.fn(pending), moveQueued: vi.fn(pending) } });
-    render(<QueueControls cardKey="DIG-46" index={1} count={3} />);
+    const onError = vi.fn();
+    render(<QueueControls cardKey="DIG-46" index={1} count={3} onError={onError} />);
     // when
     await userEvent.click(screen.getByRole('button', { name }));
     // then
@@ -90,5 +88,18 @@ describe('QueueControls', () => {
     for (const other of others) {
       expect(screen.getByRole('button', { name: other })).toBeDisabled();
     }
+  });
+
+  test('a retry that works clears the earlier error', async () => {
+    // given
+    const moveQueued = vi.fn().mockRejectedValueOnce(new Error('moving card: boom')).mockResolvedValueOnce(undefined);
+    fakeMaple({ tabs: { unqueue: vi.fn(), moveQueued } });
+    const onError = vi.fn();
+    render(<QueueControls cardKey="DIG-46" index={1} count={3} onError={onError} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Move DIG-46 up' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Move DIG-46 up' }));
+    // then
+    expect(onError).toHaveBeenLastCalledWith(null);
   });
 });

@@ -49,6 +49,16 @@ describe('TerminalView', () => {
     expect(open).toHaveBeenCalledWith('tab-1', 'tab-1:2');
   });
 
+  test('a terminal that fails to open shows why', async () => {
+    // given
+    const open = vi.fn(() => Promise.reject(new Error('opening terminal: no worktree')));
+    fakeMaple({ terminal: { open } });
+    // when
+    render(<TerminalView tabId="tab-1" terminalId="tab-1:2" />);
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('opening terminal: no worktree');
+  });
+
   test('typed data goes to terminal.write', () => {
     // given
     const write = vi.fn();
@@ -191,5 +201,22 @@ describe('TerminalView', () => {
     // then
     expect(screen.getByText('Shell exited (code 2)')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Restart' })).toBeEnabled();
+  });
+
+  test('a Restart that works after a failure clears the error', async () => {
+    // given
+    const { exit, open } = exitable();
+    render(<TerminalView tabId="tab-1" terminalId="tab-1:2" />);
+    act(() => {
+      exit(1);
+    });
+    open.mockRejectedValueOnce(new Error('opening terminal: no worktree'));
+    await userEvent.click(screen.getByRole('button', { name: 'Restart' }));
+    await screen.findByText('opening terminal: no worktree');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Restart' }));
+    // then
+    expect(screen.queryByText('opening terminal: no worktree')).not.toBeInTheDocument();
+    expect(screen.queryByText('Shell exited (code 1)')).not.toBeInTheDocument();
   });
 });

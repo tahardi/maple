@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { fakeMaple } from '../testing/fakeMaple';
 import { card } from '../testing/sprintFixture';
 import { CardTile } from './CardTile';
+import styles from './CardTile.module.css';
 import css from './CardTile.module.css?raw';
 import { useMaple } from '../store';
 
@@ -319,6 +320,28 @@ describe('CardTile', () => {
     expect(screen.getByRole('button', { name: 'Move DIG-44 up' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Move DIG-44 down' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Remove DIG-44 from the queue' })).toBeInTheDocument();
+  });
+
+  test('a failed queue move shows its error outside the hover-only controls', async () => {
+    // given
+    fakeMaple({ tabs: { moveQueued: vi.fn(() => Promise.reject(new Error('moving card: boom'))) } });
+    render(
+      <CardTile
+        card={card('DIG-44', 'To Do')}
+        selected={false}
+        onSelect={vi.fn()}
+        onToggle={null}
+        onStart={null}
+        starting={false}
+        queued={['DIG-40', 'DIG-44']}
+      />,
+    );
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Move DIG-44 up' }));
+    // then
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('moving card: boom');
+    expect(alert.closest(`.${styles.queueControls}`)).toBeNull();
   });
 
   test('a queued card hides the checkbox and Start it is given', () => {

@@ -67,7 +67,10 @@ export function StartQueue({ queue, titles }: { queue: QueueState; titles: Reado
               onDrop={(e) => {
                 e.preventDefault();
                 if (dragged !== null && dragged !== cardKey) {
-                  void window.maple.tabs.moveQueued(dragged, i);
+                  setError(null);
+                  window.maple.tabs.moveQueued(dragged, i).catch((err: unknown) => {
+                    setError(errorText(err));
+                  });
                 }
                 setDragged(null);
               }}

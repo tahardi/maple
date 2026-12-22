@@ -12,12 +12,14 @@ export function TerminalView({ tabId, terminalId, hidden }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [exitCode, setExitCode] = useState<number | null>(null);
   const [restarting, setRestarting] = useState(false);
-  const [restartError, setRestartError] = useState<string | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
   const exits = useRef(0);
 
   useEffect(() => {
     const { terminal } = window.maple;
-    void terminal.open(tabId, terminalId);
+    terminal.open(tabId, terminalId).catch((err: unknown) => {
+      setOpenError(errorText(err));
+    });
     return terminal.onExit(terminalId, (code) => {
       exits.current += 1;
       setExitCode(code);
@@ -42,7 +44,7 @@ export function TerminalView({ tabId, terminalId, hidden }: Props) {
   const restart = () => {
     const seen = exits.current;
     setRestarting(true);
-    setRestartError(null);
+    setOpenError(null);
     window.maple.terminal.open(tabId, terminalId).then(
       () => {
         setRestarting(false);
@@ -52,18 +54,19 @@ export function TerminalView({ tabId, terminalId, hidden }: Props) {
       },
       (err: unknown) => {
         setRestarting(false);
-        setRestartError(errorText(err));
+        setOpenError(errorText(err));
       },
     );
   };
 
   return (
     <div className={styles.view} hidden={hidden}>
+      {exitCode === null && openError !== null && <Notice tone="danger">{openError}</Notice>}
       <div ref={host} className={styles.terminal} />
       {exitCode !== null && (
         <div className={styles.overlay}>
           <p>{exitCode === SSH_LOST_CODE ? 'Lost the VM link' : `Shell exited (code ${String(exitCode)})`}</p>
-          {restartError !== null && <Notice tone="danger">{restartError}</Notice>}
+          {openError !== null && <Notice tone="danger">{openError}</Notice>}
           <Button label="Restart" busy={restarting} busyLabel="Restarting…" onClick={restart} />
         </div>
       )}

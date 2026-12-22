@@ -149,6 +149,33 @@ describe('StartQueue', () => {
     expect(moveQueued.mock.calls).toEqual([want]);
   });
 
+  test('a failed drag move shows the error', async () => {
+    // given
+    fakeMaple({ tabs: { unqueue: vi.fn(), moveQueued: vi.fn(() => Promise.reject(new Error('moving card: boom'))) } });
+    render(<StartQueue queue={queueOf('DIG-45', 'DIG-46')} titles={new Map()} />);
+    await userEvent.click(screen.getByRole('button', { name: /^2 queued/ }));
+    const items = within(screen.getByRole('list', { name: 'Start queue' })).getAllByRole('listitem');
+    // when
+    fireEvent.dragStart(items[1] ?? document.body);
+    fireEvent.drop(items[0] ?? document.body);
+    // then
+    expect(await screen.findByRole('alert')).toHaveTextContent('moving card: boom');
+  });
+
+  test('a Remove that works after a failure clears the error', async () => {
+    // given
+    const unqueue = vi.fn().mockRejectedValueOnce(new Error('removing card: boom')).mockResolvedValueOnce(undefined);
+    fakeMaple({ tabs: { unqueue, moveQueued: vi.fn() } });
+    render(<StartQueue queue={queueOf('DIG-45')} titles={new Map()} />);
+    await userEvent.click(screen.getByRole('button', { name: /^1 queued/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove DIG-45 from the queue' }));
+    await screen.findByRole('alert');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Remove DIG-45 from the queue' }));
+    // then
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   test('dropping a card on itself moves nothing', async () => {
     // given
     const { moveQueued } = setup(queueOf('DIG-45', 'DIG-46'));
