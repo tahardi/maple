@@ -240,7 +240,7 @@ export function PlannerPane({
             busyLabel="Adding…"
           />
         )}
-        {adding.length > 0 && (
+        {adding.length > 0 && toAccept.length === 0 && (
           <Button
             label={`Add ${String(adding.length)} to sprint`}
             onClick={onAdd}

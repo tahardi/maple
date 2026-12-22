@@ -675,6 +675,18 @@ describe('PlannerPane', () => {
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
+  test('while the planner suggests cards, the one add button adds only its suggestions', async () => {
+    // given
+    const { onAdd, onAccept } = setup({ adding: ['DIG-50', 'DIG-51'], toAccept: ['DIG-60'] });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 to sprint…' }));
+    // then
+    expect(screen.queryByRole('button', { name: 'Add 2 to sprint' })).not.toBeInTheDocument();
+    expect(onAccept).toHaveBeenCalledTimes(1);
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
   test('Add to sprint reads Adding… while it runs', async () => {
     // given
     setup({ adding: ['DIG-50'], busy: 'add' });
