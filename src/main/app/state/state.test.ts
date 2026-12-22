@@ -290,13 +290,22 @@ describe('state', () => {
     expect(result.state.channel).toBe('release');
   });
 
-  test('keeps a saved beta channel', async () => {
+  test('reads a saved beta channel as vibe', async () => {
     // given
-    await saveState({ ...savedState, channel: 'beta' }, dir);
+    await writeFile(join(dir, 'state.json'), JSON.stringify({ ...savedState, channel: 'beta' }));
     // when
     const result = await loadState(dir);
     // then
-    expect(result.state.channel).toBe('beta');
+    expect(result.state.channel).toBe('vibe');
+  });
+
+  test('keeps a saved vibe channel', async () => {
+    // given
+    await saveState({ ...savedState, channel: 'vibe' }, dir);
+    // when
+    const result = await loadState(dir);
+    // then
+    expect(result.state.channel).toBe('vibe');
   });
 
   test('drops seen entries for tabs that are not saved', async () => {
@@ -451,7 +460,8 @@ describe('state', () => {
   });
 
   test.each([
-    { saved: 'beta', want: 'beta' },
+    { saved: 'beta', want: 'vibe' },
+    { saved: 'vibe', want: 'vibe' },
     { saved: undefined, want: 'release' },
     { saved: 'nightly', want: 'release' },
   ])('reads a newer state.json with channel $saved as $want', async ({ saved, want }) => {

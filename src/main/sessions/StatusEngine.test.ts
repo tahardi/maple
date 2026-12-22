@@ -1260,7 +1260,7 @@ describe('StatusEngine', () => {
 
   test.each([
     { kind: 'planner', dot: 'idle' },
-    { kind: 'beta', dot: 'waiting' },
+    { kind: 'vibe', dot: 'waiting' },
     { kind: 'general', dot: 'waiting' },
   ] as const)('a Stop hook for a $kind tab emits $dot without fetching', ({ kind, dot }) => {
     // given
@@ -1281,7 +1281,7 @@ describe('StatusEngine', () => {
     { name: 'ignores the saved dot on a fresh spawn', saved: 'waiting', resumed: false, want: [['idle', 'idle']] },
   ] as const)('a resumed vibe tab $name without notifying', ({ saved, resumed, want }) => {
     // given
-    const vibe: TabState = { ...cardTab, kind: 'beta', cardKey: null, worktreePath: null, worktreePaths: [] };
+    const vibe: TabState = { ...cardTab, kind: 'vibe', cardKey: null, worktreePath: null, worktreePaths: [] };
     const { sessions, engine } = setup({ tab: vibe, savedDots: { t1: saved } });
     const seen: [Dot, Dot][] = [];
     engine.on('status', (s, prev) => {
@@ -1294,9 +1294,9 @@ describe('StatusEngine', () => {
   });
 
   test.each([
-    { kind: 'beta', from: 'waiting', to: 'idle' },
+    { kind: 'vibe', from: 'waiting', to: 'idle' },
     { kind: 'general', from: 'waiting', to: 'idle' },
-    { kind: 'beta', from: 'working', to: 'working' },
+    { kind: 'vibe', from: 'working', to: 'working' },
     { kind: 'card', from: 'waiting', to: 'waiting' },
   ] as const)('leaving a $kind tab that is $from leaves it $to', ({ kind, from, to }) => {
     // given
@@ -1328,7 +1328,7 @@ describe('StatusEngine', () => {
 
   test('logs a restored saved dot', () => {
     // given
-    const vibe: TabState = { ...cardTab, kind: 'beta', cardKey: null, worktreePath: null, worktreePaths: [] };
+    const vibe: TabState = { ...cardTab, kind: 'vibe', cardKey: null, worktreePath: null, worktreePaths: [] };
     const { sessions, logger } = setup({ tab: vibe, savedDots: { t1: 'waiting' } });
     // when
     sessions.emit('spawn', 't1', false, true);
@@ -1343,7 +1343,7 @@ describe('StatusEngine', () => {
 
   test('dots keeps saved dots of tabs that have not started', () => {
     // given
-    const vibe: TabState = { ...cardTab, kind: 'beta', cardKey: null, worktreePath: null, worktreePaths: [] };
+    const vibe: TabState = { ...cardTab, kind: 'vibe', cardKey: null, worktreePath: null, worktreePaths: [] };
     const { sessions, engine } = setup({ tab: vibe, savedDots: { t1: 'idle', t2: 'waiting' } });
     // when
     sessions.emit('spawn', 't1', true);
@@ -1353,7 +1353,7 @@ describe('StatusEngine', () => {
 
   test('restores a saved dot only once', () => {
     // given
-    const vibe: TabState = { ...cardTab, kind: 'beta', cardKey: null, worktreePath: null, worktreePaths: [] };
+    const vibe: TabState = { ...cardTab, kind: 'vibe', cardKey: null, worktreePath: null, worktreePaths: [] };
     const { sessions, engine } = setup({ tab: vibe, savedDots: { t1: 'waiting' } });
     sessions.emit('spawn', 't1', false, true);
     sessions.emit('changed', []);

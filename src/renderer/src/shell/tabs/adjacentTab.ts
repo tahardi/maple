@@ -11,7 +11,7 @@ export function adjacentTab(
     null,
     ...tabs.filter((t) => t.kind === 'vault').map((t) => t.id),
     ...tabs.filter((t) => t.kind === 'general').map((t) => t.id),
-    ...tabs.filter((t) => t.kind === 'beta').map((t) => t.id),
+    ...tabs.filter((t) => t.kind === 'vibe').map((t) => t.id),
     ...ofProject.filter((t) => t.kind === 'card').map((t) => t.id),
   ];
   const index = Math.max(order.indexOf(activeTabId), 0);

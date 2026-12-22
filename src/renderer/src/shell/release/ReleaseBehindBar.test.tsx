@@ -1,12 +1,12 @@
-import type { BetaMoves } from '@shared/types/app/betaMoves';
+import type { VibeMoves } from '@shared/types/app/vibeMoves';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { ReleaseBehindBar } from './ReleaseBehindBar';
 
-function setup(behind: BetaMoves | null, updateRelease = vi.fn(() => Promise.resolve())) {
-  let push: (b: BetaMoves) => void = () => undefined;
-  const onReleaseBehind = vi.fn((cb: (b: BetaMoves) => void) => {
+function setup(behind: VibeMoves | null, updateRelease = vi.fn(() => Promise.resolve())) {
+  let push: (b: VibeMoves) => void = () => undefined;
+  const onReleaseBehind = vi.fn((cb: (b: VibeMoves) => void) => {
     push = cb;
     return () => undefined;
   });
@@ -14,7 +14,7 @@ function setup(behind: BetaMoves | null, updateRelease = vi.fn(() => Promise.res
   render(<ReleaseBehindBar />);
   return {
     updateRelease,
-    push: (b: BetaMoves) => {
+    push: (b: VibeMoves) => {
       act(() => {
         push(b);
       });
@@ -25,7 +25,7 @@ function setup(behind: BetaMoves | null, updateRelease = vi.fn(() => Promise.res
 const updateButton = () => screen.findByRole('button', { name: 'Update and restart' });
 
 describe('ReleaseBehindBar', () => {
-  test.each<BetaMoves | null>([null, { maple: 0, dotclaude: 0 }])(
+  test.each<VibeMoves | null>([null, { maple: 0, dotclaude: 0 }])(
     'shows nothing while Maple is up to date',
     async (b) => {
       // given

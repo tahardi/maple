@@ -46,9 +46,9 @@ describe('TabBar', () => {
     );
   });
 
-  test('shows Beta as a pinned tab in every project and never among the card tabs', () => {
+  test('shows Vibe as a pinned tab in every project and never among the card tabs', () => {
     // given
-    useMaple.setState({ tabs: [...useMaple.getState().tabs, tab('b1', 'DIG', 'beta', null)] });
+    useMaple.setState({ tabs: [...useMaple.getState().tabs, tab('b1', 'DIG', 'vibe', null)] });
     render(<TabBar />);
     // when
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
@@ -57,7 +57,7 @@ describe('TabBar', () => {
   });
 
   test.each([
-    { kind: 'beta', label: 'Vibes' },
+    { kind: 'vibe', label: 'Vibes' },
     { kind: 'general', label: 'Sessions' },
   ] as const)('$label with no open session shows its page', async ({ kind, label }) => {
     // given
@@ -90,7 +90,7 @@ describe('TabBar', () => {
     // given
     const base = { sessionAlive: true, exitCode: null, resumeFailed: false, sync: null };
     useMaple.setState({
-      tabs: [...useMaple.getState().tabs, tab('b1', 'BEAR', 'beta', null), tab('g1', 'BEAR', 'general', null)],
+      tabs: [...useMaple.getState().tabs, tab('b1', 'BEAR', 'vibe', null), tab('g1', 'BEAR', 'general', null)],
       statuses: {
         b1: { ...base, tabId: 'b1', dot: 'waiting' },
         g1: { ...base, tabId: 'g1', dot: 'waiting' },
@@ -103,7 +103,7 @@ describe('TabBar', () => {
     expect(within(pinned).queryByRole('img')).not.toBeInTheDocument();
   });
 
-  test('a failed Beta open shows the error', async () => {
+  test('a failed Vibe open shows the error', async () => {
     // given
     const activate = vi.fn();
     const openList = vi.fn(() => Promise.reject(new Error('resuming vibe session: x is not a vibe session')));
@@ -118,10 +118,10 @@ describe('TabBar', () => {
     expect(activate).not.toHaveBeenCalled();
   });
 
-  test('Beta with a session activates the beta tab', async () => {
+  test('Vibe with a session activates the vibe tab', async () => {
     // given
     const activate = vi.fn();
-    const openList = vi.fn(() => Promise.resolve(tab('b1', 'BEAR', 'beta', null)));
+    const openList = vi.fn(() => Promise.resolve(tab('b1', 'BEAR', 'vibe', null)));
     fakeMaple({ tabs: { openList } });
     useMaple.setState({ activate });
     render(<TabBar />);
@@ -134,11 +134,11 @@ describe('TabBar', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  test('clicking Vibe returns to the beta session shown last', async () => {
+  test('clicking Vibe returns to the vibe session shown last', async () => {
     // given
     const activate = vi.fn();
-    const beta = [tab('b1', 'BEAR', 'beta', null), tab('b2', 'BEAR', 'beta', null)];
-    useMaple.setState({ activate, pageTabs: { beta: 'b2' }, tabs: [...useMaple.getState().tabs, ...beta] });
+    const vibe = [tab('b1', 'BEAR', 'vibe', null), tab('b2', 'BEAR', 'vibe', null)];
+    useMaple.setState({ activate, pageTabs: { vibe: 'b2' }, tabs: [...useMaple.getState().tabs, ...vibe] });
     render(<TabBar />);
     // when
     await userEvent.click(screen.getByRole('tab', { name: 'Vibes' }));
@@ -146,12 +146,12 @@ describe('TabBar', () => {
     expect(activate).toHaveBeenCalledWith('b2');
   });
 
-  test('clicking Beta activates the open beta tab of another project without opening another', async () => {
+  test('clicking Vibe activates the open vibe tab of another project without opening another', async () => {
     // given
     const activate = vi.fn();
     const openList = vi.fn();
     fakeMaple({ tabs: { openList } });
-    useMaple.setState({ activate, tabs: [...useMaple.getState().tabs, tab('b1', 'DIG', 'beta', null)] });
+    useMaple.setState({ activate, tabs: [...useMaple.getState().tabs, tab('b1', 'DIG', 'vibe', null)] });
     render(<TabBar />);
     // when
     await userEvent.click(screen.getByRole('tab', { name: 'Vibes' }));
@@ -293,7 +293,7 @@ describe('TabBar', () => {
 
   test('the Close tab confirm names the listed session that will end', () => {
     // given
-    const vibe = { ...tab('b1', 'BEAR', 'beta', null), name: 'Vibe: one' };
+    const vibe = { ...tab('b1', 'BEAR', 'vibe', null), name: 'Vibe: one' };
     useMaple.setState({ tabs: [...useMaple.getState().tabs, vibe], confirmClose: 'b1' });
     // when
     render(<TabBar />);
@@ -310,7 +310,7 @@ describe('TabBar', () => {
           fail = reject;
         }),
     );
-    const vibe = { ...tab('b1', 'BEAR', 'beta', null), name: 'Vibe: one' };
+    const vibe = { ...tab('b1', 'BEAR', 'vibe', null), name: 'Vibe: one' };
     useMaple.setState({ tabs: [...useMaple.getState().tabs, vibe], confirmClose: 'b1', closeTab });
     render(<TabBar />);
     // when

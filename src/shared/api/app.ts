@@ -5,9 +5,9 @@ import type { KeptTab } from '../types/tabs/keptTab';
 import type { XenaStatus } from '../types/app/xenaStatus';
 import type { Channel } from '../types/app/channel';
 import type { ChannelInfo } from '../types/app/channelInfo';
-import type { BetaMoves } from '../types/app/betaMoves';
-import type { BetaBehind } from '../types/app/betaBehind';
-import type { BetaPhase } from '../types/app/betaPhase';
+import type { VibeMoves } from '../types/app/vibeMoves';
+import type { VibeBehind } from '../types/app/vibeBehind';
+import type { VibePhase } from '../types/app/vibePhase';
 
 export type AppApi = {
   setNotifications(on: boolean): Promise<void>;
@@ -26,17 +26,17 @@ export type AppApi = {
   onShortcutsRequested(cb: () => void): Unsubscribe;
   channel(): Promise<ChannelInfo>;
   switchChannel(to: Channel): Promise<void>;
-  betaMoves(): Promise<BetaMoves | null>;
-  onBetaMoves(cb: (m: BetaMoves) => void): Unsubscribe;
-  restartIntoBeta(): Promise<void>;
-  betaBehind(): Promise<BetaBehind | null>;
-  onBetaBehind(cb: (b: BetaBehind) => void): Unsubscribe;
+  vibeMoves(): Promise<VibeMoves | null>;
+  onVibeMoves(cb: (m: VibeMoves) => void): Unsubscribe;
+  restartIntoVibe(): Promise<void>;
+  vibeBehind(): Promise<VibeBehind | null>;
+  onVibeBehind(cb: (b: VibeBehind) => void): Unsubscribe;
   mergeMain(): Promise<void>;
-  betaPhase(): Promise<BetaPhase>;
-  onBetaPhase(cb: (p: BetaPhase) => void): Unsubscribe;
-  onBetaRestartFailed(cb: (error: string) => void): Unsubscribe;
-  releaseBehind(): Promise<BetaMoves | null>;
-  onReleaseBehind(cb: (b: BetaMoves) => void): Unsubscribe;
+  vibePhase(): Promise<VibePhase>;
+  onVibePhase(cb: (p: VibePhase) => void): Unsubscribe;
+  onVibeRestartFailed(cb: (error: string) => void): Unsubscribe;
+  releaseBehind(): Promise<VibeMoves | null>;
+  onReleaseBehind(cb: (b: VibeMoves) => void): Unsubscribe;
   updateRelease(): Promise<void>;
 };
 
@@ -57,15 +57,15 @@ export const APP_CHANNELS = {
   onShortcutsRequested: 'event',
   channel: 'invoke',
   switchChannel: 'invoke',
-  betaMoves: 'invoke',
-  onBetaMoves: 'event',
-  restartIntoBeta: 'invoke',
-  betaBehind: 'invoke',
-  onBetaBehind: 'event',
+  vibeMoves: 'invoke',
+  onVibeMoves: 'event',
+  restartIntoVibe: 'invoke',
+  vibeBehind: 'invoke',
+  onVibeBehind: 'event',
   mergeMain: 'invoke',
-  betaPhase: 'invoke',
-  onBetaPhase: 'event',
-  onBetaRestartFailed: 'event',
+  vibePhase: 'invoke',
+  onVibePhase: 'event',
+  onVibeRestartFailed: 'event',
   releaseBehind: 'invoke',
   onReleaseBehind: 'event',
   updateRelease: 'invoke',

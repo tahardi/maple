@@ -50,26 +50,26 @@ import { appLogger, setLogSecrets, startLogging } from '@main/app/log/log';
 import { readBuildInfo, type BuildInfo } from '@main/app/buildInfo';
 import { startupTarget } from '@main/app/channel/startupTarget';
 import { channelInfo, switchChannel } from '@main/app/channel/switchChannel';
-import { buildBeta } from '@main/app/channel/buildBeta';
+import { buildVibe } from '@main/app/channel/buildVibe';
 import { relaunchInto } from '@main/app/channel/relaunchInto';
 import { rememberChannel } from '@main/app/channel/rememberChannel';
-import { betaBehindMain } from '@main/app/channel/betaBehindMain';
-import { betaWorktree } from '@main/app/channel/channelTargets';
-import { hostInstructions } from '@main/beta/hostInstructions';
+import { vibeBehindMain } from '@main/app/channel/vibeBehindMain';
+import { vibeWorktree } from '@main/app/channel/channelTargets';
+import { hostInstructions } from '@main/vibe/hostInstructions';
 import { createCardWorktree } from '@main/git/cardWorktree/createCardWorktree';
-import { reopenBeta } from '@main/beta/reopenBeta';
-import { restartIntoBeta } from '@main/beta/restartIntoBeta';
-import { restoreMainInstructions } from '@main/beta/restoreMainInstructions';
-import { BETA_POLL_MS, watchBeta } from '@main/beta/watchBeta';
-import { restartWhenMerged } from '@main/beta/restartWhenMerged';
-import { MERGE_MAIN_ASK } from '@main/beta/mergeMainAsk';
+import { reopenVibe } from '@main/vibe/reopenVibe';
+import { restartIntoVibe } from '@main/vibe/restartIntoVibe';
+import { restoreMainInstructions } from '@main/vibe/restoreMainInstructions';
+import { VIBE_POLL_MS, watchVibe } from '@main/vibe/watchVibe';
+import { restartWhenMerged } from '@main/vibe/restartWhenMerged';
+import { MERGE_MAIN_ASK } from '@main/vibe/mergeMainAsk';
 import { MERGE_MAIN } from '@shared/sessionList/mergeMain';
-import { MAPLE_REPO } from '@main/beta/betaRepos';
-import { betaTip } from '@main/beta/betaTip';
+import { MAPLE_REPO } from '@main/vibe/vibeRepos';
+import { vibeTip } from '@main/vibe/vibeTip';
 import { updateRelease } from '@main/release/updateRelease';
-import type { BetaMoves } from '@shared/types/app/betaMoves';
-import type { BetaBehind } from '@shared/types/app/betaBehind';
-import type { RunCommand } from '@main/app/channel/buildBeta';
+import type { VibeMoves } from '@shared/types/app/vibeMoves';
+import type { VibeBehind } from '@shared/types/app/vibeBehind';
+import type { RunCommand } from '@main/app/channel/buildVibe';
 import { parentEnv } from '@main/util/parentEnv';
 import { logUncaught } from '@main/app/log/logUncaught';
 import { askDeleteToday } from '@main/events/askDeleteToday';
@@ -89,10 +89,10 @@ import { SessionManager } from '@main/sessions/SessionManager';
 import { Terminals } from '@main/sessions/Terminals';
 import { STATE_BACKUPS } from '@main/app/state/backupState';
 import { loadState, saveState } from '@main/app/state/state';
-import { betaReady } from '@main/beta/betaReady';
+import { vibeReady } from '@main/vibe/vibeReady';
 import { ListedSessions } from '@main/sessionList/ListedSessions';
 import { EMPTY_LIST, loadSessionList, type SessionListFile } from '@main/sessionList/sessionListFile';
-import { renameBetaSessions } from '@main/sessionList/renameBetaSessions';
+import { loadVibeList } from '@main/sessionList/loadVibeList';
 import { createStateStore } from '@main/app/state/stateStore';
 import { createConfigGate } from '@main/app/config/configGate';
 import { StartQueue } from '@main/sessions/StartQueue';
@@ -200,11 +200,11 @@ async function boot(): Promise<Boot> {
 async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const { state, warning, readOnly } = saved;
   const warnings: string[] = warning === null ? [] : [warning];
-  let behindMain: BetaBehind | null = null;
-  if (build.channel === 'beta') {
-    const { behind, errors } = await betaBehindMain(defaultRunner);
+  let behindMain: VibeBehind | null = null;
+  if (build.channel === 'vibe') {
+    const { behind, errors } = await vibeBehindMain(defaultRunner);
     behindMain = behind;
-    appLogger.info('app', 'checking beta against main', { behind, errors });
+    appLogger.info('app', 'checking vibe against main', { behind, errors });
     warnings.push(...errors);
   }
   const remote = loaded.data?.remote ?? null;
@@ -370,21 +370,20 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     hooks,
     saveVaultDir,
   });
-  const loadList = (name: string) =>
-    loadSessionList(name).catch((err: unknown): SessionListFile => {
-      warnings.push(errorText(err));
-      return EMPTY_LIST;
-    });
-  const beta = new ListedSessions({
-    kind: 'beta',
-    file: 'beta.json',
+  const warnEmpty = (err: unknown): SessionListFile => {
+    warnings.push(errorText(err));
+    return EMPTY_LIST;
+  };
+  const vibe = new ListedSessions({
+    kind: 'vibe',
+    file: 'vibe.json',
     label: 'vibe',
     name: (text) => `Vibe: ${text}`,
-    ready: betaReady({ runner, config: requireConfig, home }),
+    ready: vibeReady({ runner, config: requireConfig, home }),
     keepMs: KEEP_CLOSED_MS,
     sessions,
     dir: configDir(),
-    initial: renameBetaSessions(await loadList('beta.json')),
+    initial: await loadVibeList().catch(warnEmpty),
     uuid: randomUUID,
     now: Date.now,
   });
@@ -397,7 +396,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     keepMs: KEEP_CLOSED_MS,
     sessions,
     dir: configDir(),
-    initial: await loadList('sessions.json'),
+    initial: await loadSessionList('sessions.json').catch(warnEmpty),
     uuid: randomUUID,
     now: Date.now,
   });
@@ -438,12 +437,12 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     return current.worktreesDir;
   };
   const instructions = hostInstructions(defaultRunner, worktreesDir, homedir(), (plan) =>
-    createCardWorktree(runner, plan, 'origin/beta'),
+    createCardWorktree(runner, plan, 'origin/vibe'),
   );
-  let latestMoves: BetaMoves | null = null;
-  const betaDesktop = build.channel === 'beta' && desktop;
-  const stopBeta = betaDesktop
-    ? watchBeta(
+  let latestMoves: VibeMoves | null = null;
+  const vibeDesktop = build.channel === 'vibe' && desktop;
+  const stopVibe = vibeDesktop
+    ? watchVibe(
         {
           run: defaultRunner,
           mapleSha: build.sha,
@@ -451,15 +450,15 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         },
         (m) => {
           latestMoves = m;
-          emit(mainWindow, 'app', 'onBetaMoves', m);
+          emit(mainWindow, 'app', 'onVibeMoves', m);
         },
       )
     : () => undefined;
   let stopMergeWatch: () => void = () => undefined;
-  let latestReleaseBehind: BetaMoves | null = null;
+  let latestReleaseBehind: VibeMoves | null = null;
   const stopRelease =
     build.channel === 'release'
-      ? watchBeta(
+      ? watchVibe(
           {
             run: defaultRunner,
             mapleSha: build.sha,
@@ -473,17 +472,17 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         )
       : () => undefined;
   const behindTimer =
-    build.channel === 'beta'
+    build.channel === 'vibe'
       ? setInterval(() => {
-          void betaBehindMain(defaultRunner).then(({ behind, errors }) => {
+          void vibeBehindMain(defaultRunner).then(({ behind, errors }) => {
             if (errors.length > 0) {
-              appLogger.warn('app', 'failed', { operation: 'betaBehindMain', error: errors.join('; ') });
+              appLogger.warn('app', 'failed', { operation: 'vibeBehindMain', error: errors.join('; ') });
               return;
             }
             behindMain = behind;
-            emit(mainWindow, 'app', 'onBetaBehind', behind);
+            emit(mainWindow, 'app', 'onVibeBehind', behind);
           });
-        }, BETA_POLL_MS)
+        }, VIBE_POLL_MS)
       : null;
   const startQueue = new StartQueue({
     sessions,
@@ -559,7 +558,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     stopLoad();
     stopKeepAlive();
     stopXena();
-    stopBeta();
+    stopVibe();
     stopRelease();
     stopMergeWatch();
     if (behindTimer !== null) {
@@ -589,8 +588,8 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       warnings.push(errorText(err));
     });
   }
-  await reopenBeta(process.argv, store.current().lastProject, (key) => beta.open(key)).catch((err: unknown) => {
-    appLogger.warn('app', 'failed', { operation: 'reopenBeta', error: errorText(err) });
+  await reopenVibe(process.argv, store.current().lastProject, (key) => vibe.open(key)).catch((err: unknown) => {
+    appLogger.warn('app', 'failed', { operation: 'reopenVibe', error: errorText(err) });
     warnings.push(errorText(err));
   });
   const lastProject = store.current().lastProject;
@@ -632,16 +631,16 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       return win === null ? [] : [win.webContents];
     },
   );
-  const restartBeta = betaDesktop
+  const restartVibe = vibeDesktop
     ? async () => {
-        appLogger.info('app', 'restarting into beta', { sha: build.sha });
+        appLogger.info('app', 'restarting into vibe', { sha: build.sha });
         try {
-          await restartIntoBeta({
+          await restartIntoVibe({
             run: defaultRunner,
             target: instructions,
             worktreesDir: worktreesDir(),
             home: homedir(),
-            build: () => buildBeta(betaWorktree(worktreesDir(), homedir()), runCommand),
+            build: () => buildVibe(vibeWorktree(worktreesDir(), homedir()), runCommand),
             relaunch: (target) => {
               relaunchInto(target, (t) => {
                 app.relaunch(t);
@@ -649,34 +648,34 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
             },
           });
         } catch (err) {
-          appLogger.warn('app', 'failed', { operation: 'restartIntoBeta', error: errorText(err) });
+          appLogger.warn('app', 'failed', { operation: 'restartIntoVibe', error: errorText(err) });
           throw err;
         }
       }
     : null;
   const mergeMain =
-    restartBeta === null
+    restartVibe === null
       ? null
       : async (restart: () => Promise<void>, unmerged: () => void): Promise<void> => {
           const projectKey = store.current().lastProject;
           if (projectKey === null) {
-            throw new Error('merging main into beta: no project is open');
+            throw new Error('merging main into vibe: no project is open');
           }
-          appLogger.info('app', 'merging main into beta', { projectKey });
-          const main = await betaTip(defaultRunner, MAPLE_REPO, 'main').then(
+          appLogger.info('app', 'merging main into vibe', { projectKey });
+          const main = await vibeTip(defaultRunner, MAPLE_REPO, 'main').then(
             (sha) => `${MERGE_MAIN} ${sha.slice(0, 7)}`,
             (err: unknown) => {
               appLogger.warn('app', 'failed', { operation: 'readMainTip', error: errorText(err) });
               return MERGE_MAIN;
             },
           );
-          const tab = await beta.start(projectKey, main, MERGE_MAIN_ASK);
+          const tab = await vibe.start(projectKey, main, MERGE_MAIN_ASK);
           stopMergeWatch();
           stopMergeWatch = restartWhenMerged({
             status,
             tabId: tab.id,
             merged: async () => {
-              const { behind, errors } = await betaBehindMain(defaultRunner);
+              const { behind, errors } = await vibeBehindMain(defaultRunner);
               if (errors.length > 0) {
                 throw new Error(errors.join('; '));
               }
@@ -685,7 +684,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
             close: async () => {
               await sessions.close(tab.id);
               terminals.closeTab(tab.id);
-              await beta.closed(tab.id);
+              await vibe.closed(tab.id);
             },
             restart,
             unmerged,
@@ -795,7 +794,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     setZoom: zoom.set,
     runner,
     home,
-    lists: { beta, general },
+    lists: { vibe, general },
     channel: () =>
       channelInfo({
         build,
@@ -814,7 +813,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
           worktreesDir: config()?.worktreesDir ?? null,
           desktop,
           exists: (path) => Promise.resolve(existsSync(path)),
-          build: (dir) => buildBeta(dir, runCommand),
+          build: (dir) => buildVibe(dir, runCommand),
           save: (channel) => store.patch({ channel }),
           relaunch: (target) => {
             relaunchInto(target, (t) => {
@@ -827,9 +826,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         throw err;
       }
     },
-    betaMoves: () => latestMoves,
-    restartIntoBeta: restartBeta,
-    betaBehind: () => behindMain,
+    vibeMoves: () => latestMoves,
+    restartIntoVibe: restartVibe,
+    vibeBehind: () => behindMain,
     mergeMain,
     releaseBehind: () => latestReleaseBehind,
     updateRelease:
@@ -886,7 +885,7 @@ if (claimInstance(app)) {
         existsSync,
       );
       if (target) {
-        appLogger.info('app', 'opening the saved beta channel', { execPath: target.execPath });
+        appLogger.info('app', 'opening the saved vibe channel', { execPath: target.execPath });
         relaunchInto(target, (t) => {
           app.relaunch(t);
         });

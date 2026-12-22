@@ -4,7 +4,7 @@
   margin-left: auto;
 }
 
-.channel[data-channel='beta'] > button {
+.channel[data-channel='vibe'] > button {
   background: var(--vibe-bg);
   color: var(--vibe-text);
   border: 1px solid var(--vibe);

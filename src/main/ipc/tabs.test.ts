@@ -100,17 +100,17 @@ const runner = fakeRunner();
 
 const SESSION = '0b8f8f7e-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
 
-const betaList: SessionList = {
+const vibeList: SessionList = {
   current: SESSION,
-  sessions: [{ sessionId: SESSION, name: 'Beta: x', startedAt: 1, tabId: 't9', closedAt: null }],
+  sessions: [{ sessionId: SESSION, name: 'Vibe: x', startedAt: 1, tabId: 't9', closedAt: null }],
 };
 
-function fakeBeta() {
+function fakeVibe() {
   return {
     open: vi.fn(() => Promise.resolve(null)),
     start: vi.fn(() => Promise.resolve(tab)),
     resume: vi.fn(() => Promise.resolve(tab)),
-    list: vi.fn(() => betaList),
+    list: vi.fn(() => vibeList),
     closed: vi.fn(() => Promise.resolve()),
   };
 }
@@ -118,8 +118,8 @@ function fakeBeta() {
 function setup() {
   const sessions = fakeSessions();
   const startQueue = fakeQueue();
-  const beta = fakeBeta();
-  const general = fakeBeta();
+  const vibe = fakeVibe();
+  const general = fakeVibe();
   const engine = Object.assign(new EventEmitter(), { statuses: vi.fn(() => [status]) });
   const terminals = { closeTab: vi.fn() };
   const startReview = vi.fn<(projectKey: string, cardKey: string) => Promise<TabState>>(() => Promise.resolve(tab));
@@ -160,12 +160,12 @@ function setup() {
       startReview,
       warnings: () => [],
       xenaStatus: () => null,
-      lists: { beta, general } as unknown as IpcDeps['lists'],
+      lists: { vibe, general } as unknown as IpcDeps['lists'],
       channel: () => Promise.reject(new Error('reading channel: not faked')),
       switchChannel: () => Promise.resolve(),
-      betaMoves: () => null,
-      restartIntoBeta: null,
-      betaBehind: () => null,
+      vibeMoves: () => null,
+      restartIntoVibe: null,
+      vibeBehind: () => null,
       mergeMain: null,
       releaseBehind: () => null,
       updateRelease: null,
@@ -174,7 +174,7 @@ function setup() {
     logger,
     sessionCost,
   );
-  return { sessions, terminals, engine, setActiveTab, sendToWindow, startQueue, startReview, beta, general };
+  return { sessions, terminals, engine, setActiveTab, sendToWindow, startQueue, startReview, vibe, general };
 }
 
 function invoke(channel: string, ...args: unknown[]): unknown {
@@ -620,29 +620,29 @@ describe('registerTabs', () => {
 
   test('tabs:close tells every session list the tab closed', async () => {
     // given
-    const { beta, general } = setup();
+    const { vibe, general } = setup();
     // when
     await invoke('tabs:close', 't1', true);
     // then
-    expect(beta.closed).toHaveBeenCalledWith('t1');
+    expect(vibe.closed).toHaveBeenCalledWith('t1');
     expect(general.closed).toHaveBeenCalledWith('t1');
   });
 
   test('tabs:close that still needs a confirm marks no session closed', async () => {
     // given
-    const { beta, general, engine } = setup();
+    const { vibe, general, engine } = setup();
     engine.statuses.mockReturnValue([{ ...status, dot: 'working' }]);
     // when
     await invoke('tabs:close', 't1', false);
     // then
-    expect(beta.closed).not.toHaveBeenCalled();
+    expect(vibe.closed).not.toHaveBeenCalled();
     expect(general.closed).not.toHaveBeenCalled();
   });
 
   test('tabs:close logs a list that fails to record the close and still tells the others', async () => {
     // given
-    const { beta, general } = setup();
-    beta.closed.mockRejectedValueOnce(new Error('writing sessions: disk full'));
+    const { vibe, general } = setup();
+    vibe.closed.mockRejectedValueOnce(new Error('writing sessions: disk full'));
     // when
     const got = await invoke('tabs:close', 't1', true);
     // then
@@ -655,7 +655,7 @@ describe('registerTabs', () => {
     });
   });
 
-  test.each(['beta', 'general'] as const)('tabs:startListed starts a named %s session', async (kind) => {
+  test.each(['vibe', 'general'] as const)('tabs:startListed starts a named %s session', async (kind) => {
     // given
     const lists = setup();
     // when
@@ -667,12 +667,12 @@ describe('registerTabs', () => {
 
   test.each(['', '   ', 'a'.repeat(61), 'a\nb'])('tabs:startListed rejects the name %j', (text) => {
     // given
-    const { beta } = setup();
+    const { vibe } = setup();
     // when
-    const run = () => invoke('tabs:startListed', 'beta', 'DIG', text);
+    const run = () => invoke('tabs:startListed', 'vibe', 'DIG', text);
     // then
     expect(run).toThrow('handling tabs:startListed: arguments are invalid');
-    expect(beta.start).not.toHaveBeenCalled();
+    expect(vibe.start).not.toHaveBeenCalled();
   });
 
   test('tabs:startListed rejects an unknown list', () => {
@@ -696,21 +696,21 @@ describe('registerTabs', () => {
 
   test('tabs:resumeListed rejects a session id that is not a uuid', () => {
     // given
-    const { beta } = setup();
+    const { vibe } = setup();
     // when
-    const run = () => invoke('tabs:resumeListed', 'beta', 'DIG', '../x');
+    const run = () => invoke('tabs:resumeListed', 'vibe', 'DIG', '../x');
     // then
     expect(run).toThrow('handling tabs:resumeListed: arguments are invalid');
-    expect(beta.resume).not.toHaveBeenCalled();
+    expect(vibe.resume).not.toHaveBeenCalled();
   });
 
   test('tabs:openList opens the open sessions of that list', async () => {
     // given
-    const { beta } = setup();
+    const { vibe } = setup();
     // when
-    const got = await invoke('tabs:openList', 'beta', 'DIG');
+    const got = await invoke('tabs:openList', 'vibe', 'DIG');
     // then
-    expect(beta.open).toHaveBeenCalledWith('DIG');
+    expect(vibe.open).toHaveBeenCalledWith('DIG');
     expect(got).toBeNull();
   });
 
@@ -718,8 +718,8 @@ describe('registerTabs', () => {
     // given
     setup();
     // when
-    const got = await invoke('tabs:sessionList', 'beta');
+    const got = await invoke('tabs:sessionList', 'vibe');
     // then
-    expect(got).toEqual(betaList);
+    expect(got).toEqual(vibeList);
   });
 });

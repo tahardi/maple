@@ -28,8 +28,8 @@ const status = (tabId: string, dot: TabStatus['dot']): TabStatus => ({
   sync: null,
 });
 
-const BETA: ChannelInfo = {
-  channel: 'beta',
+const VIBE: ChannelInfo = {
+  channel: 'vibe',
   version: '0.1.0',
   sha: 'abc1234',
   built: '2026-12-19T10:00:00.000Z',
@@ -286,11 +286,11 @@ describe('useMaple', () => {
     const { setActive } = setup([tab('bear-1', 'BEAR'), general]);
     await useMaple.getState().init();
     // when
-    useMaple.getState().openPage('beta');
+    useMaple.getState().openPage('vibe');
     const opened = { ...useMaple.getState() };
     useMaple.getState().activate('gen-1');
     // then
-    expect(opened.page).toBe('beta');
+    expect(opened.page).toBe('vibe');
     expect(opened.activeTabId).toBeNull();
     expect(setActive).toHaveBeenCalledWith(null);
     expect(useMaple.getState().page).toBeNull();
@@ -392,7 +392,7 @@ describe('useMaple', () => {
   });
 
   test.each<{ name: string; channel: () => Promise<ChannelInfo>; want: ChannelInfo | null }>([
-    { name: 'the channel info', channel: () => Promise.resolve(BETA), want: BETA },
+    { name: 'the channel info', channel: () => Promise.resolve(VIBE), want: VIBE },
     {
       name: 'null when reading it fails',
       channel: () => Promise.reject(new Error('reading channel: boom')),
@@ -411,25 +411,25 @@ describe('useMaple', () => {
     // given
     const channel = vi.fn(() => Promise.reject(new Error('invoking app:channel: gone')));
     setup(undefined, { channel });
-    useMaple.setState({ channel: BETA });
+    useMaple.setState({ channel: VIBE });
     // when
     useMaple.getState().refreshChannel();
     await vi.waitFor(() => {
       expect(channel).toHaveBeenCalledOnce();
     });
     // then
-    expect(useMaple.getState().channel).toEqual(BETA);
+    expect(useMaple.getState().channel).toEqual(VIBE);
   });
 
   test('refreshChannel replaces the channel info with the latest', async () => {
     // given
-    const channel = vi.fn(() => Promise.resolve(BETA));
+    const channel = vi.fn(() => Promise.resolve(VIBE));
     setup(undefined, { channel });
     // when
     useMaple.getState().refreshChannel();
     // then
     await vi.waitFor(() => {
-      expect(useMaple.getState().channel).toEqual(BETA);
+      expect(useMaple.getState().channel).toEqual(VIBE);
     });
   });
 

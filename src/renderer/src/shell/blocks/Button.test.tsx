@@ -54,9 +54,9 @@ describe('Button', () => {
 
   test('a current button is marked current', () => {
     // when
-    render(<Button label="Beta: x" onClick={vi.fn()} current />);
+    render(<Button label="Vibe: x" onClick={vi.fn()} current />);
     // then
-    expect(screen.getByRole('button', { name: 'Beta: x' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: 'Vibe: x' })).toHaveAttribute('aria-current', 'true');
   });
 
   test('shows the reason beside the button as its description', () => {

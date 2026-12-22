@@ -122,24 +122,25 @@ fetch run a command. When one fails, the rest are still created, and the session
 under `/card KEY` in its first message. A failure to read the card is only logged. The session then enters the worktree
 with Claude Code's worktree tool, which makes its git metadata writable.
 
-**Listed sessions.** The Vibes and Sessions pinned pages each list Claude sessions that belong to no card: Beta
-sessions (kind `beta`, in `beta.json`) and general sessions (kind `general`, in `sessions.json`).
+**Listed sessions.** The Vibes and Sessions pinned pages each list Claude sessions that belong to no card: Vibe
+sessions (kind `vibe`, in `vibe.json`) and general sessions (kind `general`, in `sessions.json`).
 `src/main/sessionList/ListedSessions.ts` keeps each list. Every open session in a list has its own tab id, tab, and
 `maple-<tabId>` tmux session, so sessions in one list run side by side, and picking one in the list only shows its
 pane. Close on a row ends that session's tmux session and records when it closed. Listed tabs are never in
 `state.json`; the list file keeps each session's tab id so a relaunch reattaches to the same tmux session. At launch
-Maple reopens every open general session, and `--reopen-beta` reopens every open Beta session. Both pages show sessions
-closed in the last seven days and forget older ones. At launch Maple renames saved `Beta:` sessions to `Vibe:`.
-New general sessions are named `Session: <text>` and start in the home directory with no prompt. Before every Beta
-start or resume, `src/main/beta/betaReady.ts` creates the session's own worktrees, `<worktreesDir>/maple-beta-<id>` and
-`<worktreesDir>/dotclaude-beta-<id>` where `<id>` is the first eight characters of the session id, on local branch
-`beta-<id>` from `origin/beta`, from the `maple` and `dotclaude` repos next to `worktreesDir`. Beta sessions run on the
-host desktop in 1.0, the same machine as `make beta`, whose build worktree `<worktreesDir>/maple-beta` is detached and
-reset to `origin/beta` on every build, so Beta sessions never work there. The session starts in the maple repo, as card
-sessions do. A new one gets `--name "Vibe: <text>"` and the prompt `/beta <maple worktree> <dotclaude worktree> <name>`,
-plus any worktree failures. The dotclaude `/beta` skill enters the worktrees, commits on the session branch, rebases
-onto `origin/beta`, and pushes to `beta`, so parallel Beta sessions meet only as ordinary git conflicts. Restart into
-beta installs dotclaude from the separate `<worktreesDir>/dotclaude-beta` worktree, which no session works in.
+Maple reopens every open general session, and `--reopen-vibe` reopens every open Vibe session. Both pages show sessions
+closed in the last seven days and forget older ones. When `vibe.json` is missing, Maple reads
+the list saved before the rename and names its sessions `Vibe:`.
+New general sessions are named `Session: <text>` and start in the home directory with no prompt. Before every Vibe
+start or resume, `src/main/vibe/vibeReady.ts` creates the session's own worktrees, `<worktreesDir>/maple-vibe-<id>` and
+`<worktreesDir>/dotclaude-vibe-<id>` where `<id>` is the first eight characters of the session id, on local branch
+`vibe-<id>` from `origin/vibe`, from the `maple` and `dotclaude` repos next to `worktreesDir`. Vibe sessions run on the
+host desktop in 1.0, the same machine as `make vibe`, whose build worktree `<worktreesDir>/maple-vibe` is detached and
+reset to `origin/vibe` on every build, so Vibe sessions never work there. The session starts in the maple repo, as card
+sessions do. A new one gets `--name "Vibe: <text>"` and the prompt `/vibe <maple worktree> <dotclaude worktree> <name>`,
+plus any worktree failures. The dotclaude `/vibe` skill enters the worktrees, commits on the session branch, rebases
+onto `origin/vibe`, and pushes to `vibe`, so parallel Vibe sessions meet only as ordinary git conflicts. Restart into
+vibe installs dotclaude from the separate `<worktreesDir>/dotclaude-vibe` worktree, which no session works in.
 
 **Closing.** Closing a tab kills its tmux session and remembers the card's session id in `closedSessions`. Opening the
 same card later resumes that session. Closing a review tab also removes its worktree and local branch in the background,
@@ -147,7 +148,7 @@ unless they hold work that is not on the PR.
 
 **Quitting** stops the pollers and the start queue, detaches from the tmux sessions by closing the local ssh ptys
 (the sessions keep running in the VM and reattach at the next launch), closes the shell terminals, and waits up to
-two seconds for the event recorder to finish writing. Restart into beta skips the "working cards" confirm, because
+two seconds for the event recorder to finish writing. Restart into vibe skips the "working cards" confirm, because
 sessions keep running in the desktop's tmux server and reattach after the relaunch.
 
 **Launch.** Maple loads `config.json` and `state.json`, then `src/main/sessions/restore.ts` reopens every saved tab with
@@ -242,18 +243,18 @@ user switches away while it is still `queued`.
   turns `merged`, it removes each worktree of a merged card whose PR merged or closed, then its local branch. It skips
   a worktree with uncommitted changes, commits not in the PR, or no branch checked out, logs why, and tries each
   worktree once per PR head.
-- **Beta watcher** (`src/main/beta/watchBeta.ts`): Every 60 s, one `gh api compare` call per repo counts the
-  commits on `beta` past the running Maple build and past the dotclaude commit whose instructions are installed
-  (`~/.claude/instructions-commit`, else `main`). Counts above zero show the Restart into beta bar, which installs
-  dotclaude beta's skills and CLAUDE.md on this desktop, rebuilds beta Maple, and relaunches it with `--reopen-beta`
-  so the open Beta sessions reopen. A release build puts main's instructions back at launch when they differ.
-  A beta build also counts the commits on `main` past `beta` in each repo, at launch and every 60 s. Counts above
+- **Vibe watcher** (`src/main/vibe/watchVibe.ts`): Every 60 s, one `gh api compare` call per repo counts the
+  commits on `vibe` past the running Maple build and past the dotclaude commit whose instructions are installed
+  (`~/.claude/instructions-commit`, else `main`). Counts above zero show the Restart into vibe bar, which installs
+  dotclaude vibe's skills and CLAUDE.md on this desktop, rebuilds vibe Maple, and relaunches it with `--reopen-vibe`
+  so the open Vibe sessions reopen. A release build puts main's instructions back at launch when they differ.
+  A vibe build also counts the commits on `main` past `vibe` in each repo, at launch and every 60 s. Counts above
   zero show the Merge main bar. The Vibemode status bar's Merge main into Vibemode button starts the same merge even
   when that bar is hidden, unless a merge is starting or running, or Maple is restarting. The merge starts a
   `Vibe: Merge main <sha>` session, named after main's short sha, whose prompt ends with an `Ask:` line. When that
-  session stops working and `beta` is level with `main` in both repos (`src/main/beta/restartWhenMerged.ts`), Maple
-  restarts into beta.
-  A release build runs the same watcher against `main` instead of `beta`. Counts above zero show the release update
+  session stops working and `vibe` is level with `main` in both repos (`src/main/vibe/restartWhenMerged.ts`), Maple
+  restarts into vibe.
+  A release build runs the same watcher against `main` instead of `vibe`. Counts above zero show the release update
   bar, whose Update and restart (`src/main/release/updateRelease.ts`) pulls `main` into each checkout that is behind,
   runs dotclaude's `install.sh desktop` and Maple's `make install`, and relaunches the release.
 - **Start queue recheck**: every 15 s, plus on every dot change and tab change, the start queue retries queued cards.
@@ -283,7 +284,7 @@ user switches away while it is still `queued`.
   the last chosen project, seen dots, and the chosen channel (`src/main/app/state/state.ts`).
 - `state.json.1` to `.N`: launch backups, newest first, `stateBackups` kept (`src/main/app/state/backupState.ts`).
 - `state.json.corrupt`: an unreadable `state.json`, moved aside at launch.
-- `beta.json` and `sessions.json`: the Beta and general session lists, each with the current session and every
+- `vibe.json` and `sessions.json`: the Vibe and general session lists, each with the current session and every
   session's id, name, start time, tab id while open, and close time (`src/main/sessionList/sessionListFile.ts`).
 - `hooksFile.json` and `hooks.jsonl`: the desktop hooks settings and the events file they append to, under the local-runner switch only, and never inside the VM (marker `/etc/xena/vm`), where Maple uses `~/.xena/hooks.jsonl` and `~/.local/state/maple/reviews`, passes no `--settings`, and never empties the events file, because the desktop Maple's sessions share it.
 - `logs/main.log`: the main process log with secrets scrubbed (`src/main/app/log/log.ts`).
@@ -315,15 +316,15 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 
 - **Auto-sync**: Maple's check that the active card tab's open PR conflicts with main, after which it asks Claude to
   merge main. See sync state.
-- **Beta session**: a listed session on the Vibes page that changes Maple and dotclaude on the `beta` branch with
-  no card or PR. Beta sessions are named `Vibe: …`.
+- **Vibe session**: a listed session on the Vibes page that changes Maple and dotclaude on the `vibe` branch with
+  no card or PR. Vibe sessions are named `Vibe: …`.
 - **Card**: a Jira issue, such as `MPL-277`. A card tab runs one Claude session for one card.
-- **Channel**: which Maple build runs, `release` or `beta`, stamped into `build.json` at build time from
+- **Channel**: which Maple build runs, `release` or `vibe`, stamped into `build.json` at build time from
   `MAPLE_CHANNEL`. The tab bar's channel menu switches between them by relaunching (`src/main/app/channel/`), and
-  `state.json` keeps the choice. A release whose saved choice is beta relaunches into the last beta build at launch,
-  unless started with `--release`, which saves release instead. Beta builds in `maple-beta` under `worktreesDir`, and
-  only Maple (H) offers it in 1.0. A beta build warns at startup when beta lacks main commits in maple or dotclaude,
-  and a Beta session merges main into beta.
+  `state.json` keeps the choice. A release whose saved choice is vibe relaunches into the last vibe build at launch,
+  unless started with `--release`, which saves release instead. Vibe builds in `maple-vibe` under `worktreesDir`, and
+  only Maple (H) offers it in 1.0. A vibe build warns at startup when vibe lacks main commits in maple or dotclaude,
+  and a Vibe session merges main into vibe.
 - **Event log**: one JSON line per event (session spawn and exit, hooks, dot changes, PR and review events, UI
   actions) in `events/`, kept as a record of what happened.
 - **General session**: a listed session on the Sessions page, tied to no card or project, for questions and ideas.
@@ -333,7 +334,7 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
 - **Hook events file**: `hooks.jsonl`, which hooks append to and Maple follows through the runner.
 - **`idle`** (Idle): no turn has run since spawn, Claude exited mid-turn, or a planner or vault turn ended.
 - **`merged`** (Merged): the card is Done.
-- **Listed session**: a Beta or general session. Each open one has its own tab and tmux session; its page shows the
+- **Listed session**: a Vibe or general session. Each open one has its own tab and tmux session; its page shows the
   list and the picked session's Claude pane. A listed tab is never a card tab, a kept tab, part of `state.json`, or in
   the start queue.
 - **Planner**: a project's Claude session in its `plannerDir`, shown in the Home tab's planner pane. It sorts the

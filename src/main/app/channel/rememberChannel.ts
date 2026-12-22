@@ -6,6 +6,6 @@ export function rememberChannel(
   argv: readonly string[],
   save: (channel: Channel) => Promise<void>,
 ): Promise<void> {
-  const chosen = running === 'beta' || argv.includes('--release') ? running : saved;
+  const chosen = running === 'vibe' || argv.includes('--release') ? running : saved;
   return chosen === saved ? Promise.resolve() : save(chosen);
 }

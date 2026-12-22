@@ -8,7 +8,7 @@ export type BuildInfo = { sha: string; date: string; channel: Channel };
 const buildInfoSchema = z.object({
   sha: z.string(),
   date: z.string(),
-  channel: z.enum(['release', 'beta']).catch('release'),
+  channel: z.enum(['release', 'vibe']).catch('release'),
 });
 
 export async function readBuildInfo(dir: string): Promise<BuildInfo> {

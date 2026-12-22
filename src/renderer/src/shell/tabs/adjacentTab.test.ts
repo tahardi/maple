@@ -44,27 +44,27 @@ describe('adjacentTab', () => {
     expect(next).toBe(to);
   });
 
-  test('cycles through the beta tab after the vault', () => {
+  test('cycles through the vibe tab after the vault', () => {
     // given
-    const tabs = [...TABS, tab('b1', 'DIG', 'beta')];
+    const tabs = [...TABS, tab('b1', 'DIG', 'vibe')];
     // when
     const fromVault = adjacentTab(tabs, 'BEAR', 'v1', 1);
-    const fromBeta = adjacentTab(tabs, 'BEAR', 'b1', 1);
+    const fromVibe = adjacentTab(tabs, 'BEAR', 'b1', 1);
     // then
     expect(fromVault).toBe('b1');
-    expect(fromBeta).toBe('t1');
+    expect(fromVibe).toBe('t1');
   });
 
-  test('cycles through general tabs before the beta tab', () => {
+  test('cycles through general tabs before the vibe tab', () => {
     // given
-    const tabs = [...TABS, tab('b1', 'DIG', 'beta'), tab('g1', 'DIG', 'general')];
+    const tabs = [...TABS, tab('b1', 'DIG', 'vibe'), tab('g1', 'DIG', 'general')];
     // when
     const fromVault = adjacentTab(tabs, 'BEAR', 'v1', 1);
     const fromGeneral = adjacentTab(tabs, 'BEAR', 'g1', 1);
-    const fromBeta = adjacentTab(tabs, 'BEAR', 'b1', 1);
+    const fromVibe = adjacentTab(tabs, 'BEAR', 'b1', 1);
     // then
     expect(fromVault).toBe('g1');
     expect(fromGeneral).toBe('b1');
-    expect(fromBeta).toBe('t1');
+    expect(fromVibe).toBe('t1');
   });
 });

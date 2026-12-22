@@ -15,7 +15,7 @@ const SESSIONS = "Sessions keep running in this machine's tmux server and come b
 
 const ITEMS: readonly { channel: Channel; name: string; detail: string }[] = [
   { channel: 'release', name: 'Release', detail: 'Reviewed and installed with make install' },
-  { channel: 'beta', name: 'Vibemode', detail: 'Unreviewed changes from vibe sessions' },
+  { channel: 'vibe', name: 'Vibemode', detail: 'Unreviewed changes from vibe sessions' },
 ];
 
 const CONFIRM = {
@@ -25,7 +25,7 @@ const CONFIRM = {
     confirmLabel: 'Switch to release',
     busyLabel: 'Switching to release…',
   },
-  beta: {
+  vibe: {
     title: 'Switch to Vibemode?',
     body: `Maple closes and reopens as Vibemode after building it. ${SESSIONS}`,
     confirmLabel: 'Build and switch to Vibemode',
@@ -52,7 +52,7 @@ export function ChannelMenu() {
     return null;
   }
   const risk = info.host ? HOST_RISK : VM_RISK;
-  const label = info.channel === 'beta' ? `Vibe · ${info.sha}` : `Release ${info.version}`;
+  const label = info.channel === 'vibe' ? `Vibe · ${info.sha}` : `Release ${info.version}`;
   const switchTo = (to: Channel) => {
     setConfirming(null);
     setSwitching(to);
@@ -128,7 +128,7 @@ export function ChannelMenu() {
       {confirming !== null && (
         <ConfirmDialog
           title={CONFIRM[confirming].title}
-          body={confirming === 'beta' ? `${CONFIRM.beta.body} ${risk}` : CONFIRM[confirming].body}
+          body={confirming === 'vibe' ? `${CONFIRM.vibe.body} ${risk}` : CONFIRM[confirming].body}
           confirmLabel={CONFIRM[confirming].confirmLabel}
           onConfirm={() => {
             switchTo(confirming);

@@ -28,7 +28,7 @@ describe('readBuildInfo', () => {
   });
 
   test.each([
-    { file: 'a beta stamp', channel: '"beta"', want: 'beta' },
+    { file: 'a vibe stamp', channel: '"vibe"', want: 'vibe' },
     { file: 'no channel', channel: null, want: 'release' },
     { file: 'an unknown channel', channel: '"nightly"', want: 'release' },
   ])('reads the channel as $want from $file', async ({ channel, want }) => {
@@ -71,8 +71,8 @@ describe('readBuildInfo', () => {
 describe('aboutDetail', () => {
   test('names the version, commit, and build date', () => {
     // when
-    const got = aboutDetail('0.1.0', { sha: 'abc1234', date: '2026-11-11T10:00:00.000Z', channel: 'beta' });
+    const got = aboutDetail('0.1.0', { sha: 'abc1234', date: '2026-11-11T10:00:00.000Z', channel: 'vibe' });
     // then
-    expect(got).toBe('Version 0.1.0\nCommit abc1234\nBuilt 2026-11-11T10:00:00.000Z\nChannel beta');
+    expect(got).toBe('Version 0.1.0\nCommit abc1234\nBuilt 2026-11-11T10:00:00.000Z\nChannel vibe');
   });
 });

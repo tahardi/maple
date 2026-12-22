@@ -137,9 +137,9 @@ describe('notifyTab', () => {
       body: 'Vaults',
     },
     {
-      name: 'a beta tab',
-      tab: { ...cardTab, kind: 'beta', cardKey: null, name: 'Beta: fix tabs' },
-      title: 'Beta: fix tabs needs you',
+      name: 'a vibe tab',
+      tab: { ...cardTab, kind: 'vibe', cardKey: null, name: 'Vibe: fix tabs' },
+      title: 'Vibe: fix tabs needs you',
       body: 'Vibes',
     },
     {

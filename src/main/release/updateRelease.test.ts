@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import type { RunCommand } from '@main/app/channel/buildBeta';
+import type { RunCommand } from '@main/app/channel/buildVibe';
 import type { Runner } from '@main/app/preflight';
 import { releaseTarget } from '@main/app/channel/channelTargets';
 import { updateRelease, type UpdateReleaseDeps } from './updateRelease';

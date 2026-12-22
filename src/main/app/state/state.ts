@@ -44,7 +44,10 @@ function dropLearningTabs(tabs: unknown): unknown {
   );
 }
 
-const channelSchema = z.enum(['release', 'beta']).catch('release');
+const channelSchema = z
+  .enum(['release', 'vibe', 'beta'])
+  .transform((c) => (c === 'beta' ? 'vibe' : c))
+  .catch('release');
 
 const DEFAULT_DICTATION: DictationChoice = { transcriber: null, autoSend: true };
 

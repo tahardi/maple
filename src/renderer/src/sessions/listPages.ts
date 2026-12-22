@@ -13,7 +13,7 @@ type ListPage = {
 };
 
 export const LIST_PAGES: Record<ListKind, ListPage> = {
-  beta: {
+  vibe: {
     nav: 'Vibemode sessions',
     prefix: 'Vibe:',
     warning: 'Changes land in Vibemode right away. Nothing here is reviewed.',

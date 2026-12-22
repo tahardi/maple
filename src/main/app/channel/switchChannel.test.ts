@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import type { Channel } from '@shared/types/app/channel';
 import { channelInfo, switchChannel } from './switchChannel';
-import { betaTarget, releaseTarget } from './channelTargets';
+import { vibeTarget, releaseTarget } from './channelTargets';
 
 function deps(current: Channel, build: () => Promise<void> = () => Promise.resolve()) {
   const order: string[] = [];
@@ -29,16 +29,16 @@ function deps(current: Channel, build: () => Promise<void> = () => Promise.resol
 describe('switchChannel', () => {
   test('rejects switching to the channel already running', async () => {
     // given
-    const d = deps('beta');
+    const d = deps('vibe');
     // when
-    const got = switchChannel('beta', d);
+    const got = switchChannel('vibe', d);
     // then
-    await expect(got).rejects.toThrow('switching channel: already running beta');
+    await expect(got).rejects.toThrow('switching channel: already running vibe');
   });
 
   test('rejects switching to release when none is installed', async () => {
     // given
-    const d = deps('beta');
+    const d = deps('vibe');
     d.exists.mockResolvedValue(false);
     // when
     const got = switchChannel('release', d);
@@ -51,44 +51,44 @@ describe('switchChannel', () => {
   });
 
   test.each([
-    { case: 'outside Maple (H)', desktop: false, worktreesDir: '~/wts', want: 'beta runs only in Maple (H) in 1.0' },
+    { case: 'outside Maple (H)', desktop: false, worktreesDir: '~/wts', want: 'vibe runs only in Maple (H) in 1.0' },
     { case: 'before the config loads', desktop: true, worktreesDir: null, want: 'the config is not loaded' },
-  ])('rejects switching to beta $case', async ({ desktop, worktreesDir, want }) => {
+  ])('rejects switching to vibe $case', async ({ desktop, worktreesDir, want }) => {
     // given
     const d = { ...deps('release'), desktop, worktreesDir };
     // when
-    const got = switchChannel('beta', d);
+    const got = switchChannel('vibe', d);
     // then
-    await expect(got).rejects.toThrow(`switching to beta: ${want}`);
+    await expect(got).rejects.toThrow(`switching to vibe: ${want}`);
     expect(d.build).not.toHaveBeenCalled();
     expect(d.save).not.toHaveBeenCalled();
     expect(d.relaunch).not.toHaveBeenCalled();
   });
 
-  test('builds beta, saves the choice, then relaunches into beta', async () => {
+  test('builds vibe, saves the choice, then relaunches into vibe', async () => {
     // given
     const d = deps('release');
     // when
-    await switchChannel('beta', d);
+    await switchChannel('vibe', d);
     // then
-    expect(d.order).toEqual(['build /h/Documents/code/wts/maple-beta', 'save beta', 'relaunch']);
-    expect(d.relaunch).toHaveBeenCalledWith(betaTarget('~/Documents/code/wts', '/h'));
+    expect(d.order).toEqual(['build /h/Documents/code/wts/maple-vibe', 'save vibe', 'relaunch']);
+    expect(d.relaunch).toHaveBeenCalledWith(vibeTarget('~/Documents/code/wts', '/h'));
   });
 
-  test('leaves the choice and relaunch alone when the beta build fails', async () => {
+  test('leaves the choice and relaunch alone when the vibe build fails', async () => {
     // given
-    const d = deps('release', () => Promise.reject(new Error('building beta: boom')));
+    const d = deps('release', () => Promise.reject(new Error('building vibe: boom')));
     // when
-    const got = switchChannel('beta', d);
+    const got = switchChannel('vibe', d);
     // then
-    await expect(got).rejects.toThrow('building beta: boom');
+    await expect(got).rejects.toThrow('building vibe: boom');
     expect(d.save).not.toHaveBeenCalled();
     expect(d.relaunch).not.toHaveBeenCalled();
   });
 
   test('saves release and relaunches into the installed release without building', async () => {
     // given
-    const d = deps('beta');
+    const d = deps('vibe');
     // when
     await switchChannel('release', d);
     // then
@@ -99,11 +99,11 @@ describe('switchChannel', () => {
 });
 
 describe('channelInfo', () => {
-  const WORKTREE = '/h/Documents/code/wts/maple-beta';
+  const WORKTREE = '/h/Documents/code/wts/maple-vibe';
   const RELEASE = '/h/.local/share/maple/app/maple';
   test.each([
     {
-      case: 'a release build sees the beta worktree',
+      case: 'a release build sees the vibe worktree',
       channel: 'release' as const,
       desktop: true,
       worktreesDir: '~/Documents/code/wts',
@@ -113,13 +113,13 @@ describe('channelInfo', () => {
       path: WORKTREE,
     },
     {
-      case: 'a release build has no beta worktree',
+      case: 'a release build has no vibe worktree',
       channel: 'release' as const,
       desktop: true,
       worktreesDir: '~/Documents/code/wts',
       exists: false,
       available: 'unavailable',
-      reason: `No Vibemode worktree at ${WORKTREE}; run make beta beta_dir=${WORKTREE} once`,
+      reason: `No Vibemode worktree at ${WORKTREE}; run make vibe vibe_dir=${WORKTREE} once`,
       path: WORKTREE,
     },
     {
@@ -143,8 +143,8 @@ describe('channelInfo', () => {
       path: null,
     },
     {
-      case: 'a beta build sees the installed release',
-      channel: 'beta' as const,
+      case: 'a vibe build sees the installed release',
+      channel: 'vibe' as const,
       desktop: true,
       worktreesDir: '~/Documents/code/wts',
       exists: true,
@@ -153,8 +153,8 @@ describe('channelInfo', () => {
       path: RELEASE,
     },
     {
-      case: 'a beta build has no release installed',
-      channel: 'beta' as const,
+      case: 'a vibe build has no release installed',
+      channel: 'vibe' as const,
       desktop: true,
       worktreesDir: '~/Documents/code/wts',
       exists: false,
