@@ -28,6 +28,7 @@ describe('loadVibeList', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -87,14 +88,15 @@ describe('loadVibeList', () => {
     await loadVibeList(dir);
     // then
     expect(info).toHaveBeenCalledWith('session', 'reading the vibe list from beta.json', { sessions: 2 });
-    info.mockRestore();
   });
 
-  test('returns no sessions when neither file exists', async () => {
+  test('returns no sessions and logs nothing when neither file exists', async () => {
     // given
+    const info = vi.spyOn(appLogger, 'info').mockImplementation(() => undefined);
     // when
     const list = await loadVibeList(dir);
     // then
     expect(list).toEqual(EMPTY_LIST);
+    expect(info).not.toHaveBeenCalled();
   });
 });
