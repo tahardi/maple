@@ -427,7 +427,7 @@ describe('SessionsPage', () => {
 
   test('only the Vibemode page colors its start button', () => {
     // given
-    const yellow = [...css.matchAll(/([^{}]+)\{[^}]*var\(--warning-bg\)[^}]*\}/g)].map((m) => (m[1] ?? '').trim());
+    const yellow = [...css.matchAll(/([^{}]+)\{[^}]*var\(--warning-bg\)[^}]*\}/g)].map((m) => m[1].trim());
     // when
     const unscoped = yellow.filter((selector) => !selector.includes("[data-kind='beta']"));
     // then
