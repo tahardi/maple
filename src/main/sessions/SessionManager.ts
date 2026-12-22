@@ -17,7 +17,7 @@ import { TabSaver } from './manager/TabSaver';
 import { WorktreeTracker } from './manager/WorktreeTracker';
 import { lastAnswer } from './planner/lastAnswer';
 import { PlannerAnswers } from './planner/PlannerAnswers';
-import { projectsDir } from './transcripts/transcripts';
+import { projectsDir, transcriptFiles } from './transcripts/transcripts';
 import { withSelectedWorktree, withWorktrees } from './manager/worktreeSelection';
 
 export type SessionDeps = {
@@ -174,8 +174,9 @@ export class SessionManager extends EventEmitter<Events> {
 
   async restart(tabId: string): Promise<void> {
     const tab = this.tabs.require(tabId);
+    const saved = await transcriptFiles(this.deps.runner, tab.sessionId, projectsDir(this.deps.home)).catch(() => []);
     await this.processes.kill(tabId);
-    this.processes.launch(tab, { resume: true, prompt: null });
+    this.processes.launch(tab, { resume: saved !== null, prompt: null });
     this.changed();
   }
 

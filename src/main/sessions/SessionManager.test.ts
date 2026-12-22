@@ -357,6 +357,24 @@ describe('SessionManager', () => {
     expect(manager.get(tab.id)?.sessionId).toBe(tab.sessionId);
   });
 
+  test('restart starts a session with no saved conversation fresh under the same id', async () => {
+    // given
+    const { manager, ptys, exec } = setup();
+    const tab = await manager.openListed('DIG', 'tab-1', 'general', {
+      sessionId: PLANNER_SESSION,
+      name: 'Session: Slow',
+      resume: false,
+      prompt: null,
+    });
+    exec.mockResolvedValue({ stdout: '', stderr: '', code: 0 });
+    // when
+    await manager.restart(tab.id);
+    // then
+    expect(spawned(ptys[1])).toContain('--session-id');
+    expect(spawned(ptys[1])).not.toContain('--resume');
+    expect(spawned(ptys[1])).toContain(PLANNER_SESSION);
+  });
+
   test('restart of an unknown tab rejects and ends nothing', async () => {
     // given
     const { manager, ptys, endTmux } = setup();
