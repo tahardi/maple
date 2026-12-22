@@ -289,7 +289,7 @@ describe('VaultTab', () => {
     expect(screen.getByRole('tab', { name: 'Spike.md' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  test('Close Others on a note tab keeps only that note open and active', async () => {
+  test('Close others on a note tab keeps only that note open and active', async () => {
     // given
     fakeVault();
     render(<VaultTab tab={vaultTab} />);
@@ -300,13 +300,13 @@ describe('VaultTab', () => {
     await userEvent.click(screen.getByText('Inbox.md'));
     // when
     fireEvent.contextMenu(screen.getByRole('tab', { name: 'Spike.md' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Close Others' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Close others' }));
     // then
     expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual(['Spike.md']);
     expect(screen.getByRole('tab', { name: 'Spike.md' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  test('Close All on a note tab empties the viewer', async () => {
+  test('Close all on a note tab empties the viewer', async () => {
     // given
     fakeVault();
     render(<VaultTab tab={vaultTab} />);
@@ -314,7 +314,7 @@ describe('VaultTab', () => {
     await userEvent.click(await screen.findByText('Inbox.md'));
     // when
     fireEvent.contextMenu(screen.getByRole('tab', { name: 'Inbox.md' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Close All' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Close all' }));
     // then
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });

@@ -492,9 +492,9 @@ export function HomeTab({ projectKey }: Props) {
       />
       {confirming && (
         <ConfirmDialog
-          title={confirming === 'accept' ? 'Accept cards' : 'Accept and start cards'}
-          body={`Move into ${sprint?.data?.name ?? 'the sprint'}: ${accepting.map((c) => `${c.key} ${c.summary}`).join('; ')}`}
-          confirmLabel={confirming === 'accept' ? 'Move to sprint' : 'Move and start'}
+          title={confirming === 'accept' ? 'Add cards to the sprint?' : 'Add cards to the sprint and start them?'}
+          body={`Add to ${sprint?.data?.name ?? 'the sprint'}: ${accepting.map((c) => `${c.key} ${c.summary}`).join('; ')}`}
+          confirmLabel={confirming === 'accept' ? 'Add to sprint' : 'Add and start'}
           onConfirm={() => {
             setBatch(confirming);
             void accept(confirming === 'acceptAndStart').finally(() => {
@@ -536,9 +536,9 @@ export function HomeTab({ projectKey }: Props) {
       )}
       {confirmCard && activeSprint && (
         <ConfirmDialog
-          title="Add to sprint"
+          title="Add to sprint?"
           body={addBody(confirmCard, activeSprint.name)}
-          confirmLabel="Move to sprint"
+          confirmLabel="Add to sprint"
           onConfirm={() => {
             const key = confirmCard.key;
             markBusy([key], true);

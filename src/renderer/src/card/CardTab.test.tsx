@@ -714,20 +714,20 @@ describe('CardTab', () => {
       want: ['README.md', 'a.ts'],
     },
     {
-      name: 'Close All clears the preview',
+      name: 'Close all clears the preview',
       setup: () => {
         fakeRepo(false);
       },
       steps: async () => {
         await userEvent.click(await screen.findByText('README.md'));
         fireEvent.contextMenu(screen.getByRole('tab', { name: 'README.md' }));
-        await userEvent.click(screen.getByRole('menuitem', { name: 'Close All' }));
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Close all' }));
         await userEvent.click(screen.getByText('a.ts'));
       },
       want: ['a.ts'],
     },
     {
-      name: 'Close Others on the preview tab keeps it replaceable',
+      name: 'Close others on the preview tab keeps it replaceable',
       setup: () => {
         fakeMaple({ repo: { listFiles: () => Promise.resolve(['README.md', 'a.ts', 'b.ts']) } });
       },
@@ -735,7 +735,7 @@ describe('CardTab', () => {
         await userEvent.dblClick(await screen.findByText('README.md'));
         await userEvent.click(screen.getByText('a.ts'));
         fireEvent.contextMenu(screen.getByRole('tab', { name: 'a.ts' }));
-        await userEvent.click(screen.getByRole('menuitem', { name: 'Close Others' }));
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Close others' }));
         await userEvent.click(screen.getByText('b.ts'));
       },
       want: ['b.ts'],
@@ -1185,7 +1185,7 @@ describe('CardTab', () => {
     expect(screen.getByText('README.md').closest('li')?.className).not.toMatch(/selected/);
   });
 
-  test('Close Others on a file tab keeps only that file open and active', async () => {
+  test('Close others on a file tab keeps only that file open and active', async () => {
     // given
     fakeMaple({ repo: { listFiles: () => Promise.resolve(['README.md', 'a.ts', 'b.ts']) } });
     render(<CardTab tab={tab} />);
@@ -1194,13 +1194,13 @@ describe('CardTab', () => {
     await userEvent.dblClick(screen.getByText('b.ts'));
     // when
     fireEvent.contextMenu(screen.getByRole('tab', { name: 'a.ts' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Close Others' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Close others' }));
     // then
     expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual(['a.ts']);
     expect(screen.getByRole('tab', { name: 'a.ts', selected: true })).toBeInTheDocument();
   });
 
-  test('Close Others on the active file tab keeps it active', async () => {
+  test('Close others on the active file tab keeps it active', async () => {
     // given
     fakeMaple({ repo: { listFiles: () => Promise.resolve(['README.md', 'a.ts', 'b.ts']) } });
     render(<CardTab tab={tab} />);
@@ -1208,7 +1208,7 @@ describe('CardTab', () => {
     await userEvent.dblClick(screen.getByText('a.ts'));
     // when
     fireEvent.contextMenu(screen.getByRole('tab', { name: 'a.ts' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Close Others' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Close others' }));
     // then
     expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual(['a.ts']);
     expect(screen.getByRole('tab', { name: 'a.ts', selected: true })).toBeInTheDocument();
@@ -1228,7 +1228,7 @@ describe('CardTab', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  test('Close All on a file tab clears the selection', async () => {
+  test('Close all on a file tab clears the selection', async () => {
     // given
     fakeMaple({ repo: { listFiles: () => Promise.resolve(['README.md', 'a.ts', 'b.ts']) } });
     render(<CardTab tab={tab} />);
@@ -1236,7 +1236,7 @@ describe('CardTab', () => {
     await userEvent.dblClick(screen.getByText('a.ts'));
     // when
     fireEvent.contextMenu(screen.getByRole('tab', { name: 'a.ts' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Close All' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Close all' }));
     // then
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.getByText('a.ts').closest('li')?.className).not.toMatch(/selected/);
@@ -2240,9 +2240,9 @@ describe('CardTab', () => {
     // then
     const header = within(screen.getByRole('banner'));
     await waitFor(() => {
-      expect(header.getByRole('button', { name: 'Approve' })).toBeEnabled();
+      expect(header.getByRole('button', { name: 'Approve…' })).toBeEnabled();
     });
-    expect(header.getByRole('button', { name: 'Request changes' })).toBeEnabled();
+    expect(header.getByRole('button', { name: 'Request changes…' })).toBeEnabled();
   });
 
   test('a card tab shows no review buttons', async () => {
@@ -2252,7 +2252,7 @@ describe('CardTab', () => {
     render(<CardTab tab={tab} />);
     // then
     expect(await screen.findByRole('button', { name: 'maple PR #13' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Request changes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve…' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Request changes…' })).not.toBeInTheDocument();
   });
 });

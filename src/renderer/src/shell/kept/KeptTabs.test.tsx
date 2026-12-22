@@ -54,8 +54,9 @@ describe('KeptTabs', () => {
   test('Discard asks to confirm, then drops only its own tab', async () => {
     // given
     const { discardKept } = setup();
+    expect(screen.getByRole('button', { name: 'Discard HVD Planner' })).toHaveTextContent('Discard…');
     await userEvent.click(screen.getByRole('button', { name: 'Discard HVD Planner' }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Discard HVD Planner?' })).toBeInTheDocument();
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Discard tab' }));
     // then

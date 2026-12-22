@@ -257,14 +257,14 @@ export function PlannerPane({
         {toAccept.length > 0 && (
           <>
             <Button
-              label={`Accept ${String(toAccept.length)}`}
+              label={`Add ${String(toAccept.length)} to sprint…`}
               onClick={onAccept}
               disabled={running}
               busy={busy === 'accept'}
-              busyLabel="Moving…"
+              busyLabel="Adding…"
             />
             <Button
-              label={`Accept ${String(toAccept.length)} and start all`}
+              label={`Add ${String(toAccept.length)} and start…`}
               variant="primary"
               onClick={onAcceptAndStart}
               disabled={running}

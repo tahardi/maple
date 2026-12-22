@@ -277,7 +277,7 @@ describe('TabBar', () => {
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Close BEAR-2' }));
     // then
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Close tab?' });
     expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveAttribute('data-variant', 'danger');
   });
 

@@ -34,14 +34,14 @@ describe('SubmitReviewButtons', () => {
     // when
     render(<SubmitReviewButtons {...props} />);
     // then
-    expect(screen.getByRole('button', { name: 'Approve' })).toHaveAttribute('data-variant', 'primary');
-    expect(screen.getByRole('button', { name: 'Request changes' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Approve…' })).toHaveAttribute('data-variant', 'primary');
+    expect(screen.getByRole('button', { name: 'Request changes…' })).toBeEnabled();
   });
 
   test.each([
-    { button: 'Approve', title: 'Approve maple PR #13?', drafts: two, count: '2 comments' },
+    { button: 'Approve…', title: 'Approve maple PR #13?', drafts: two, count: '2 comments' },
     {
-      button: 'Request changes',
+      button: 'Request changes…',
       title: 'Request changes on maple PR #13?',
       drafts: fetched(reviewDrafts([draftComment()])),
       count: '1 comment',
@@ -61,16 +61,16 @@ describe('SubmitReviewButtons', () => {
   });
 
   test.each([
-    { button: 'Approve', event: 'APPROVE' },
-    { button: 'Request changes', event: 'REQUEST_CHANGES' },
-  ])('confirming $button posts the drafts it showed', async ({ button, event }) => {
+    { button: 'Approve…', confirmLabel: 'Approve', event: 'APPROVE' },
+    { button: 'Request changes…', confirmLabel: 'Request changes', event: 'REQUEST_CHANGES' },
+  ])('confirming $button posts the drafts it showed', async ({ button, confirmLabel, event }) => {
     // given
     const submitReview = vi.fn(() => Promise.resolve());
     fakeMaple({ pr: { submitReview } });
     render(<SubmitReviewButtons {...props} />);
     await click(button);
     // when
-    await confirm(button);
+    await confirm(confirmLabel);
     // then
     expect(submitReview).toHaveBeenCalledExactlyOnceWith('t1', event, two.data);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -80,12 +80,12 @@ describe('SubmitReviewButtons', () => {
     // given
     fakeMaple({ pr: { submitReview: vi.fn(() => new Promise<void>(() => undefined)) } });
     render(<SubmitReviewButtons {...props} />);
-    await click('Approve');
+    await click('Approve…');
     // when
     await confirm('Approve');
     // then
     expect(screen.getByRole('button', { name: 'Posting…' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Request changes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Request changes…' })).toBeDisabled();
     expect(screen.getByText('Posting a review')).toBeVisible();
   });
 
@@ -95,8 +95,8 @@ describe('SubmitReviewButtons', () => {
     // when
     render(<SubmitReviewButtons {...props} drafts={drafts} />);
     // then
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Request changes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Approve…' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Request changes…' })).toBeDisabled();
     expect(screen.getByText('Request changes needs a summary')).toBeVisible();
   });
 
@@ -106,7 +106,7 @@ describe('SubmitReviewButtons', () => {
   ])('closes the dialog for good when $name', async ({ next }) => {
     // given
     const { rerender } = render(<SubmitReviewButtons {...props} />);
-    await click('Approve');
+    await click('Approve…');
     // when
     rerender(<SubmitReviewButtons {...props} {...next} />);
     rerender(<SubmitReviewButtons {...props} />);
@@ -117,7 +117,7 @@ describe('SubmitReviewButtons', () => {
   test('keeps the dialog open when the same drafts are read again', async () => {
     // given
     const { rerender } = render(<SubmitReviewButtons {...props} />);
-    await click('Approve');
+    await click('Approve…');
     // when
     rerender(<SubmitReviewButtons {...props} drafts={structuredClone(two)} />);
     // then
@@ -136,11 +136,11 @@ describe('SubmitReviewButtons', () => {
       },
     });
     render(<SubmitReviewButtons {...props} />);
-    await click('Approve');
+    await click('Approve…');
     // when
     await confirm('Approve');
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent('submitting review: posting: offline');
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Approve…' })).toBeEnabled();
   });
 });

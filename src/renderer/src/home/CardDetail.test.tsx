@@ -219,10 +219,10 @@ describe('CardDetail', () => {
       />,
     );
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint…' }));
     // then
     const actions = screen.getAllByRole('button').filter((b) => b.textContent !== '×');
-    expect(actions.map((b) => b.textContent)).toEqual(['Add to sprint']);
+    expect(actions.map((b) => b.textContent)).toEqual(['Add to sprint…']);
     expect(onAddToSprint).toHaveBeenCalledOnce();
   });
 
@@ -243,7 +243,7 @@ describe('CardDetail', () => {
       />,
     );
     // then
-    const button = screen.getByRole('button', { name: 'Add to sprint' });
+    const button = screen.getByRole('button', { name: 'Add to sprint…' });
     expect(button).toBeDisabled();
     expect(screen.getByText('No active sprint')).toBeVisible();
     expect(button).toHaveAccessibleDescription('No active sprint');
@@ -252,7 +252,7 @@ describe('CardDetail', () => {
   test.each([
     { label: 'Start', busyLabel: 'Starting…', status: 'To Do' as const, addToSprint: false },
     { label: 'Open', busyLabel: 'Opening…', status: 'In Progress' as const, addToSprint: false },
-    { label: 'Add to sprint', busyLabel: 'Moving…', status: 'To Do' as const, addToSprint: true },
+    { label: 'Add to sprint…', busyLabel: 'Adding…', status: 'To Do' as const, addToSprint: true },
     {
       label: 'Review',
       busyLabel: 'Checking out…',
@@ -351,7 +351,7 @@ describe('CardDetail', () => {
       />,
     );
     // then
-    const button = screen.getByRole('button', { name: 'Add to sprint' });
+    const button = screen.getByRole('button', { name: 'Add to sprint…' });
     expect(button).toHaveAttribute('data-variant', 'primary');
     expect((button as HTMLButtonElement).disabled).toBe(disabled);
   });
