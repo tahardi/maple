@@ -58,7 +58,8 @@
   background: var(--surface-hover);
 }
 
-.nav button[aria-current='true'] {
+.nav button[aria-current='true'],
+.nav button[aria-current='true']:hover:enabled {
   background: var(--selected);
   color: var(--text-strong);
 }

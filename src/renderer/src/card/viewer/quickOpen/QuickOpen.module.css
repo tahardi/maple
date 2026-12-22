@@ -52,5 +52,5 @@
 }
 
 .active {
-  background: var(--surface-hover);
+  background: var(--selected);
 }

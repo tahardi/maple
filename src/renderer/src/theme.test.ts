@@ -418,6 +418,83 @@ describe('theme', () => {
     expect(!usesPill || pills.includes(path), `${path} uses --radius-full`).toBe(true);
   });
 
+  test('ghost and link buttons never fill on hover, and ghost text brightens', () => {
+    // given
+    const css = theme;
+
+    // when
+    const rule = (selector: string): string =>
+      new RegExp(`${selector.replace(/[[\]().*+?^$|]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+
+    // then
+    expect(
+      rule(":where(button[data-variant='ghost']:hover:enabled, button[data-variant='link']:hover:enabled)"),
+    ).toMatch(/background:\s*transparent/);
+    expect(rule(":where(button[data-variant='ghost']:hover:enabled)")).toMatch(/color:\s*var\(--text-strong\)/);
+  });
+
+  const rules = (css: string): { selectors: string[]; body: string }[] =>
+    [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({
+      selectors: m[1].split(',').map((s) => s.trim()),
+      body: m[2],
+    }));
+
+  test.each([
+    ['./shell/ProjectMenu.module.css', ".row[aria-checked='true']"],
+    ['./shell/channel/ChannelMenu.module.css', ".row[aria-checked='true']"],
+    ['./card/viewer/tree/WorktreeMenu.module.css', ".row[aria-checked='true']"],
+    ['./shell/settings/SettingsDialog.module.css', ".nav button[aria-current='true']"],
+    ['./sessions/SessionsPage.module.css', ".session > button[aria-current='true']"],
+    ['./card/viewer/tree/FileTree.module.css', '.selected'],
+    ['./vault/recent/RecentNotes.module.css', '.selected'],
+    ['./vault/search/VaultSearch.module.css', '.selected'],
+    ['./card/viewer/quickOpen/QuickOpen.module.css', '.active'],
+  ])('%s tints its selected row %s with --selected and keeps hover grey', (path, selected) => {
+    // given
+    const parsed = rules(styles[path] ?? '');
+
+    // when
+    const selectedRule = parsed.find((r) => r.selectors.includes(selected));
+    const hoverTints = parsed.filter(
+      (r) => r.selectors.some((s) => s.includes(':hover') && !s.includes(selected)) && r.body.includes('--selected'),
+    );
+
+    // then
+    expect(selectedRule?.body ?? '').toMatch(/background:\s*var\(--selected\)/);
+    expect(hoverTints).toEqual([]);
+  });
+
+  test.each([
+    ['./shell/channel/ChannelMenu.module.css', ".row[aria-checked='true']:hover:not(:disabled)"],
+    ['./shell/settings/SettingsDialog.module.css', ".nav button[aria-current='true']:hover:enabled"],
+  ])('%s keeps the selected tint while hovered', (path, hovered) => {
+    // given
+    const parsed = rules(styles[path] ?? '');
+
+    // when
+    const rule = parsed.find((r) => r.selectors.includes(hovered));
+
+    // then
+    expect(rule?.body ?? '').toMatch(/background:\s*var\(--selected\)/);
+  });
+
+  test.each([
+    ['./shell/settings/SettingsDialog.module.css', '.nav h4'],
+    ['./sessions/SessionsPage.module.css', '.heading'],
+    ['./card/viewer/tree/FileTree.module.css', ".tree[data-roomy] .row[data-depth='0']"],
+  ])('%s styles the section label %s like every other', (path, selector) => {
+    // given
+    const parsed = rules(styles[path] ?? '');
+
+    // when
+    const body = parsed.find((r) => r.selectors.includes(selector))?.body ?? '';
+
+    // then
+    expect(body).toMatch(/font-size:\s*var\(--font-sm\)/);
+    expect(body).toMatch(/font-weight:\s*600/);
+    expect(body).toMatch(/color:\s*var\(--text-muted\)/);
+  });
+
   test('the dialog uses the menu border', () => {
     // given
     const css = styles['./shell/blocks/Dialog.module.css'] ?? '';
@@ -494,6 +571,8 @@ describe('theme', () => {
       ":where(button[data-variant='link'])",
       ":where(button[data-variant='ghost'], button[data-variant='link'])",
       ":where(button[data-variant='ghost'])",
+      ":where(button[data-variant='ghost']:hover:enabled, button[data-variant='link']:hover:enabled)",
+      ":where(button[data-variant='ghost']:hover:enabled)",
     ];
 
     // then

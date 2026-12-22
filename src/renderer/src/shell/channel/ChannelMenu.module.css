@@ -46,7 +46,8 @@
   background: var(--surface-hover);
 }
 
-.row[aria-checked='true'] {
+.row[aria-checked='true'],
+.row[aria-checked='true']:hover:not(:disabled) {
   background: var(--selected);
 }
 

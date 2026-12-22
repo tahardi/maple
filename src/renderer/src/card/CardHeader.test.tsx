@@ -57,6 +57,15 @@ const base = {
 };
 
 describe('CardHeader', () => {
+  test('the card title is a ghost button', () => {
+    // given
+    const props = { ...base, card, pr: fetched(pr), branch: 'mpl-20-file-tree' };
+    // when
+    render(<CardHeader {...props} />);
+    // then
+    expect(screen.getByRole('button', { name: 'File Tree and PR Summary' })).toHaveAttribute('data-variant', 'ghost');
+  });
+
   test('the PR link is a link button', () => {
     // given
     const props = { ...base, card, pr: fetched(pr), branch: 'mpl-20-file-tree' };

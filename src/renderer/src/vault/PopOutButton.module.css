@@ -17,10 +17,6 @@
   opacity: 1;
 }
 
-.popOut:hover {
-  color: var(--text-strong);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .popOut {
     transition: none;
