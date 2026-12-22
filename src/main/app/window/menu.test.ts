@@ -130,9 +130,9 @@ describe('setAppMenu', () => {
   });
 
   test.each([
-    { label: 'Actual Size', accelerator: 'CommandOrControl+0', change: 'reset' },
-    { label: 'Zoom In', accelerator: 'CommandOrControl+Plus', change: 'in' },
-    { label: 'Zoom Out', accelerator: 'CommandOrControl+-', change: 'out' },
+    { label: 'Actual size', accelerator: 'CommandOrControl+0', change: 'reset' },
+    { label: 'Zoom in', accelerator: 'CommandOrControl+Plus', change: 'in' },
+    { label: 'Zoom out', accelerator: 'CommandOrControl+-', change: 'out' },
   ])('View > $label zooms $change', ({ label, accelerator, change }) => {
     // given
     const setZoom = vi.fn(() => Promise.resolve());

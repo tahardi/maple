@@ -331,7 +331,7 @@ describe('SettingsDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove Merge main' }));
     await userEvent.click(saveButton());
     // then
-    expect(screen.getByText('No buttons yet.')).toBeInTheDocument();
+    expect(screen.getByText('No buttons yet')).toBeInTheDocument();
     await waitFor(() => {
       expect(save).toHaveBeenCalledExactlyOnceWith({ ...raw, actions: [] });
     });
@@ -727,7 +727,7 @@ describe('SettingsDialog', () => {
     await goTo('Xena VM');
     expect(await screen.findByText('checking the Xena VM: vm is off')).toBeInTheDocument();
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Stop…' }));
     await userEvent.click(screen.getByRole('button', { name: 'Stop the VM' }));
     // then
     expect(run).toHaveBeenCalledExactlyOnceWith('stop');
@@ -751,7 +751,7 @@ describe('SettingsDialog', () => {
     // given
     const { run, onClose } = setup();
     await goTo('Xena VM');
-    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Stop…' }));
     const confirm = screen.getByRole('dialog', { name: 'Stop the Xena VM?' });
     // when
     await cancel(confirm);
@@ -797,10 +797,10 @@ describe('SettingsDialog', () => {
     run.mockResolvedValue(null);
     await goTo('Xena VM');
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Stop…' }));
     await userEvent.click(screen.getByRole('button', { name: 'Stop the VM' }));
     // then
-    expect(await screen.findByRole('button', { name: 'Stop' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Stop…' })).toBeEnabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByText('VM stopped.')).not.toBeInTheDocument();
     expect(useMaple.getState().xenaResult).toBeNull();
@@ -828,7 +828,7 @@ describe('SettingsDialog', () => {
     await goTo('Xena VM');
     // then
     expect(screen.getByRole('button', { name: 'Starting; touch your YubiKey…' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Stop…' })).toBeDisabled();
   });
 
   test('shows the result of a VM command that ended while Settings was closed', async () => {

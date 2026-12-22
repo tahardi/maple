@@ -15,18 +15,18 @@ const SESSIONS = "Sessions keep running in this machine's tmux server and come b
 
 const ITEMS: readonly { channel: Channel; name: string; detail: string }[] = [
   { channel: 'release', name: 'Release', detail: 'Reviewed and installed with make install' },
-  { channel: 'beta', name: 'Vibemode', detail: 'Unreviewed, built from the beta branch' },
+  { channel: 'beta', name: 'Vibemode', detail: 'Unreviewed changes from vibe sessions' },
 ];
 
 const CONFIRM = {
   release: {
-    title: 'Switch to release',
+    title: 'Switch to release?',
     body: `Maple closes and reopens as the installed release. ${SESSIONS}`,
     confirmLabel: 'Switch to release',
     busyLabel: 'Switching to release…',
   },
   beta: {
-    title: 'Switch to Vibemode',
+    title: 'Switch to Vibemode?',
     body: `Maple closes and reopens as Vibemode after building it. ${SESSIONS}`,
     confirmLabel: 'Build and switch to Vibemode',
     busyLabel: 'Building Vibemode…',

@@ -27,7 +27,7 @@ export function KeptTabs() {
             <li key={kept.tab.id}>
               {`${label}: ${kept.reason}`}
               <Button
-                label="Discard"
+                label="Discard…"
                 ariaLabel={`Discard ${label}`}
                 onClick={() => {
                   setConfirming(kept);

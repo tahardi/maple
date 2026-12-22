@@ -295,6 +295,17 @@ describe('theme', () => {
     expect(matches, `${path} contains ${matches.join(', ')}`).toEqual([]);
   });
 
+  test.each(modules)('%s never forces uppercase', (path, css) => {
+    // given
+    const source = css;
+
+    // when
+    const forced = /text-transform:\s*uppercase/.test(source);
+
+    // then
+    expect(forced, `${path} forces uppercase`).toBe(false);
+  });
+
   const paneOverlays = modules.filter(([, css]) =>
     /background:\s*var\(--overlay\)/.test(css.replace(/::backdrop\s*\{[^}]*\}/g, '')),
   );

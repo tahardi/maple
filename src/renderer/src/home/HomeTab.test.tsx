@@ -704,7 +704,7 @@ describe('HomeTab', () => {
     // given
     acceptSetup();
     await openBacklogCard('DIG-50');
-    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint…' }));
     // when
     await userEvent.keyboard('{Escape}');
     fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
@@ -731,7 +731,7 @@ describe('HomeTab', () => {
     await showEveryStatus();
     await userEvent.click(screen.getByRole('button', { name: /^DIG-44/ }));
     emit(['DIG-50']);
-    await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 to sprint…' }));
     // when
     await userEvent.keyboard('{Escape}');
     fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
@@ -1156,7 +1156,7 @@ describe('HomeTab', () => {
     emit(['DIG-41', 'DIG-50', 'DIG-51', 'DIG-99']);
     // then
     expect(await screen.findByRole('button', { name: 'Start 1 selected' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Accept 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add 1 to sprint…' })).toBeInTheDocument();
     expect(screen.getByText('DIG-50').closest('li')).toHaveAttribute('data-highlighted', 'true');
     expect(screen.getByText('DIG-51').closest('li')).not.toHaveAttribute('data-highlighted');
   });
@@ -1167,13 +1167,15 @@ describe('HomeTab', () => {
     await screen.findByTestId('claude-pane');
     await showBacklog();
     emit(['DIG-41', 'DIG-50', 'DIG-99']);
-    await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('DIG-50 Summary of DIG-50');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 to sprint…' }));
+    expect(screen.getByRole('dialog', { name: 'Add cards to the sprint?' })).toHaveTextContent(
+      'DIG-50 Summary of DIG-50',
+    );
     expect(moveToSprint).not.toHaveBeenCalled();
     const sprintLoads = sprint.mock.calls.length;
     const backlogLoads = backlog.mock.calls.length;
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Move to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
     // then
     expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50']);
     await waitFor(() => {
@@ -1184,9 +1186,14 @@ describe('HomeTab', () => {
   });
 
   test.each([
-    { label: 'Accept 1', busyLabel: 'Moving…', confirm: 'Move to sprint' },
-    { label: 'Accept 1 and start all', busyLabel: 'Starting…', confirm: 'Move and start' },
-  ])('$label reads $busyLabel after confirming until it settles', async ({ label, busyLabel, confirm }) => {
+    { label: 'Add 1 to sprint…', title: 'Add cards to the sprint?', busyLabel: 'Adding…', confirm: 'Add to sprint' },
+    {
+      label: 'Add 1 and start…',
+      title: 'Add cards to the sprint and start them?',
+      busyLabel: 'Starting…',
+      confirm: 'Add and start',
+    },
+  ])('$label reads $busyLabel after confirming until it settles', async ({ label, title, busyLabel, confirm }) => {
     // given
     let finish: () => void = () => undefined;
     const moveToSprint = vi.fn(
@@ -1201,6 +1208,7 @@ describe('HomeTab', () => {
     await showBacklog();
     emit(['DIG-50']);
     await userEvent.click(await screen.findByRole('button', { name: label }));
+    expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
     // when
     await userEvent.click(screen.getByRole('button', { name: confirm }));
     // then
@@ -1222,7 +1230,7 @@ describe('HomeTab', () => {
     await screen.findByTestId('claude-pane');
     await showBacklog();
     emit(['DIG-50']);
-    await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 to sprint…' }));
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     // then
@@ -1246,9 +1254,9 @@ describe('HomeTab', () => {
     await screen.findByTestId('claude-pane');
     await showBacklog();
     emit(['DIG-41', 'DIG-50']);
-    await userEvent.click(await screen.findByRole('button', { name: 'Accept 1 and start all' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 and start…' }));
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Move and start' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add and start' }));
     // then
     expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50']);
     expect(startCard).not.toHaveBeenCalled();
@@ -1272,9 +1280,9 @@ describe('HomeTab', () => {
     await screen.findByTestId('claude-pane');
     await showBacklog();
     emit(['DIG-41', 'DIG-50']);
-    await userEvent.click(await screen.findByRole('button', { name: 'Accept 1 and start all' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 and start…' }));
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Move and start' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add and start' }));
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent(/^moving cards to sprint: Jira returned 400$/);
     expect(startCard).not.toHaveBeenCalled();
@@ -1286,11 +1294,11 @@ describe('HomeTab', () => {
     await screen.findByTestId('claude-pane');
     await showBacklog();
     emit(['DIG-50']);
-    expect(await screen.findByRole('button', { name: 'Accept 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Add 1 to sprint…' })).toBeInTheDocument();
     // when
     await sendPlan('Vault first');
     // then
-    expect(screen.queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Add \d+ (to sprint|and start)…$/ })).not.toBeInTheDocument();
     expect(screen.getByText('DIG-50').closest('li')).not.toHaveAttribute('data-highlighted');
   });
 
@@ -1671,12 +1679,12 @@ describe('HomeTab', () => {
     await showBacklog();
     await showEveryStatus();
     emit(['DIG-50']);
-    await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 to sprint…' }));
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Move to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
     // then
     expect(await screen.findByText('Backlog (1)')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Add \d+ (to sprint|and start)…$/ })).not.toBeInTheDocument();
   });
 
   test('confirming with no active sprint shows the error and moves nothing', async () => {
@@ -1687,9 +1695,9 @@ describe('HomeTab', () => {
     await screen.findByText('No active sprint');
     await showBacklog();
     emit(['DIG-50']);
-    await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 to sprint…' }));
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Move to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent(/^moving cards to sprint: no active sprint$/);
     expect(moveToSprint).not.toHaveBeenCalled();
@@ -1702,8 +1710,8 @@ describe('HomeTab', () => {
     await screen.findByTestId('claude-pane');
     await showBacklog();
     emit(['DIG-41', 'DIG-50']);
-    await userEvent.click(await screen.findByRole('button', { name: 'Accept 1' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Move to sprint' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 to sprint…' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
     await screen.findByRole('alert');
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
@@ -1720,10 +1728,10 @@ describe('HomeTab', () => {
     await screen.findByTestId('claude-pane');
     await showBacklog();
     emit(['DIG-52', 'DIG-50']);
-    await userEvent.click(await screen.findByRole('button', { name: 'Accept 2' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 2 to sprint…' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('DIG-50 Summary of DIG-50; DIG-52 Summary of DIG-52');
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Move to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
     // then
     expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50', 'DIG-52']);
   });
@@ -1856,17 +1864,17 @@ describe('HomeTab', () => {
       open: async (emit: (keys: string[]) => void) => {
         emit([]);
         await openBacklogCard('DIG-50');
-        await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Add to sprint…' }));
       },
-      confirm: 'Move to sprint',
+      confirm: 'Add to sprint',
     },
     {
-      name: 'Accept 1 and start all',
+      name: 'Add 1 and start…',
       open: async (emit: (keys: string[]) => void) => {
         emit(['DIG-50']);
-        await userEvent.click(await screen.findByRole('button', { name: 'Accept 1 and start all' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Add 1 and start…' }));
       },
-      confirm: 'Move and start',
+      confirm: 'Add and start',
     },
   ])('a failed $name still reloads the sprint and backlog and starts nothing', async ({ open, confirm }) => {
     // given
@@ -1923,10 +1931,10 @@ describe('HomeTab', () => {
     const panel = screen.getByRole('complementary');
     expect(panel).toHaveTextContent('DIG-50 Summary of DIG-50');
     expect(within(panel).getByText('Goal:')).toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: 'Add to sprint' })).toBeEnabled();
+    expect(within(panel).getByRole('button', { name: 'Add to sprint…' })).toBeEnabled();
   });
 
-  test('Add to sprint reads Moving… after confirming until the move settles', async () => {
+  test('Add to sprint reads Adding… after confirming until the move settles', async () => {
     // given
     let finish: () => void = () => undefined;
     const moveToSprint = vi.fn(
@@ -1938,18 +1946,18 @@ describe('HomeTab', () => {
     const backlog = vi.fn(() => Promise.resolve({ data: BLOCKED_BACKLOG, error: null, fetchedAt: null }));
     acceptSetup({ backlog, moveToSprint });
     await openBacklogCard('DIG-50');
-    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint…' }));
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Move to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
     // then
-    expect(screen.getByRole('button', { name: 'Moving…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Adding…' })).toBeDisabled();
     // when
     await act(async () => {
       finish();
       await Promise.resolve();
     });
     // then
-    expect(screen.getByRole('button', { name: 'Add to sprint' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add to sprint…' })).toBeEnabled();
   });
 
   test('Add to sprint moves the card only after confirming', async () => {
@@ -1957,14 +1965,14 @@ describe('HomeTab', () => {
     const backlog = vi.fn(() => Promise.resolve({ data: BLOCKED_BACKLOG, error: null, fetchedAt: null }));
     const { moveToSprint, sprint } = acceptSetup({ backlog });
     await openBacklogCard('DIG-50');
-    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('DIG-50 Summary of DIG-50');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint…' }));
+    expect(screen.getByRole('dialog', { name: 'Add to sprint?' })).toHaveTextContent('DIG-50 Summary of DIG-50');
     expect(screen.getByRole('dialog')).toHaveTextContent(SPRINT.name);
     expect(moveToSprint).not.toHaveBeenCalled();
     const sprintLoads = sprint.mock.calls.length;
     const backlogLoads = backlog.mock.calls.length;
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Move to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
     // then
     expect(moveToSprint).toHaveBeenCalledWith(SPRINT.id, ['DIG-50']);
     await waitFor(() => {
@@ -1996,7 +2004,7 @@ describe('HomeTab', () => {
     acceptSetup({ backlog: () => Promise.resolve({ data: groups, error: null, fetchedAt: null }) });
     await openBacklogCard('DIG-50');
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint…' }));
     // then
     expect(screen.getByRole('dialog').querySelector('p')?.textContent).toBe(want);
   });
@@ -2012,12 +2020,12 @@ describe('HomeTab', () => {
       backlog: () => Promise.resolve({ data: BLOCKED_BACKLOG, error: null, fetchedAt: null }),
     });
     await openBacklogCard('DIG-50');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint…' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Move to sprint' }));
     await screen.findByRole('alert');
     // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint…' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Move to sprint' }));
     // then
     await waitFor(() => {
       expect(moveToSprint).toHaveBeenCalledTimes(2);
@@ -2034,13 +2042,13 @@ describe('HomeTab', () => {
       .mockResolvedValue({ data: moved, error: null, fetchedAt: null });
     acceptSetup({ sprint, backlog: () => Promise.resolve({ data: BLOCKED_BACKLOG, error: null, fetchedAt: null }) });
     await openBacklogCard('DIG-50');
-    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint…' }));
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Move to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
     // then
     const panel = screen.getByRole('complementary');
     expect(await within(panel).findByRole('button', { name: 'Start' })).toBeInTheDocument();
-    expect(within(panel).queryByRole('button', { name: 'Add to sprint' })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Add to sprint…' })).not.toBeInTheDocument();
   });
 
   test('Cancel on Add to sprint closes the dialog without touching Jira', async () => {
@@ -2049,7 +2057,7 @@ describe('HomeTab', () => {
       backlog: () => Promise.resolve({ data: BLOCKED_BACKLOG, error: null, fetchedAt: null }),
     });
     await openBacklogCard('DIG-50');
-    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint…' }));
     // when
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     // then
@@ -2069,9 +2077,9 @@ describe('HomeTab', () => {
       backlog: () => Promise.resolve({ data: BLOCKED_BACKLOG, error: null, fetchedAt: null }),
     });
     await openBacklogCard('DIG-50');
-    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint…' }));
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Move to sprint' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to sprint' }));
     // then
     const alert = await within(screen.getByTestId('planner')).findByRole('alert');
     expect(alert).toHaveTextContent(/^moving cards to sprint: Jira returned 400$/);
@@ -2088,7 +2096,7 @@ describe('HomeTab', () => {
     // when
     await openBacklogCard('DIG-50');
     // then
-    expect(screen.getByRole('button', { name: 'Add to sprint' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add to sprint…' })).toBeDisabled();
   });
 
   test('the queue pill sits in the sprint header and lists backlog and other-project cards', async () => {

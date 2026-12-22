@@ -36,10 +36,10 @@ export function FileTabMenu({ x, y, only, onClose, onCloseOthers, onCloseAll, on
         Close
       </button>
       <button role="menuitem" disabled={only} onClick={onCloseOthers}>
-        Close Others
+        Close others
       </button>
       <button role="menuitem" onClick={onCloseAll}>
-        Close All
+        Close all
       </button>
     </div>
   );

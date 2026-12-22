@@ -96,13 +96,13 @@ export function CardDetail(props: Props) {
       <div className={styles.actions}>
         {onAddToSprint !== undefined ? (
           <Button
-            label="Add to sprint"
+            label="Add to sprint…"
             variant="primary"
             onClick={onAddToSprint ?? undefined}
             disabled={onAddToSprint === null}
             reason={onAddToSprint === null ? 'No active sprint' : null}
             busy={busy}
-            busyLabel="Moving…"
+            busyLabel="Adding…"
           />
         ) : queuePlace !== undefined && tab === null ? (
           <Badge tone="info">{`Queued #${String(queuePlace)}`}</Badge>

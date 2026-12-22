@@ -20,7 +20,7 @@ export function ListEditor({ items, fields, noun, newItem, onChange }: ListEdito
 
   return (
     <>
-      {items.length === 0 && <p className={styles.note}>{`No ${noun}s yet.`}</p>}
+      {items.length === 0 && <p className={styles.note}>{`No ${noun}s yet`}</p>}
       {items.map((item, i) => {
         const title = itemTitle(item, fields, noun, i);
         return (

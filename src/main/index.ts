@@ -378,7 +378,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   const beta = new ListedSessions({
     kind: 'beta',
     file: 'beta.json',
-    label: 'Beta',
+    label: 'vibe',
     name: (text) => `Vibe: ${text}`,
     ready: betaReady({ runner, config: requireConfig, home }),
     keepMs: KEEP_CLOSED_MS,

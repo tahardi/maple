@@ -119,7 +119,7 @@ describe('channelInfo', () => {
       worktreesDir: '~/Documents/code/wts',
       exists: false,
       available: 'unavailable',
-      reason: `No beta worktree at ${WORKTREE}. Run make beta beta_dir=${WORKTREE} once.`,
+      reason: `No Vibemode worktree at ${WORKTREE}; run make beta beta_dir=${WORKTREE} once`,
       path: WORKTREE,
     },
     {
@@ -129,7 +129,7 @@ describe('channelInfo', () => {
       worktreesDir: '~/Documents/code/wts',
       exists: true,
       available: 'unavailable',
-      reason: 'Beta runs only in Maple (H) in 1.0.',
+      reason: 'Vibemode runs only in Maple (H) in 1.0',
       path: null,
     },
     {
@@ -139,7 +139,7 @@ describe('channelInfo', () => {
       worktreesDir: null,
       exists: true,
       available: 'unavailable',
-      reason: 'Beta needs a loaded config to find its worktree.',
+      reason: 'Vibemode needs a loaded config to find its worktree',
       path: null,
     },
     {

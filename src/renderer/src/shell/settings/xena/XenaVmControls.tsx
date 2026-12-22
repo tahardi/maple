@@ -91,7 +91,7 @@ export function XenaVmControls() {
           busyLabel="Updating; approve the password prompt…"
         />
         <XenaActionButton action="start" label="Start" busyLabel="Starting; touch your YubiKey…" />
-        <XenaActionButton action="stop" label="Stop" busyLabel="Stopping…" confirm={CONFIRM_STOP} />
+        <XenaActionButton action="stop" label="Stop…" busyLabel="Stopping…" confirm={CONFIRM_STOP} />
         <RestartSessionsButton />
       </div>
       {result !== null && result.error !== null && (

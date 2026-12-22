@@ -43,6 +43,17 @@ describe('ChannelMenu', () => {
     expect(screen.getByRole('menu')).toHaveTextContent(WARNING);
   });
 
+  test('describes Vibemode without saying beta', async () => {
+    // given
+    setup(RELEASE_CHANNEL);
+    // when
+    await userEvent.click(trigger());
+    // then
+    const row = screen.getByRole('menuitemradio', { name: /Vibemode/ });
+    expect(row).toHaveTextContent('Unreviewed changes from vibe sessions');
+    expect(row).not.toHaveTextContent(/beta/i);
+  });
+
   test('in the VM the beta warning says the code runs inside the VM, not with full access', async () => {
     // given
     setup({ ...RELEASE_CHANNEL, host: false });
@@ -88,7 +99,7 @@ describe('ChannelMenu', () => {
     // when
     await userEvent.click(screen.getByRole('menuitemradio', { name: /Vibemode/ }));
     // then
-    const dialog = screen.getByRole('dialog', { name: 'Switch to Vibemode' });
+    const dialog = screen.getByRole('dialog', { name: 'Switch to Vibemode?' });
     expect(dialog).toHaveTextContent(
       "Maple closes and reopens as Vibemode after building it. Sessions keep running in this machine's tmux " +
         'server and come back. Vibemode runs unreviewed code on this desktop with your full access.',
@@ -104,7 +115,7 @@ describe('ChannelMenu', () => {
     // when
     await userEvent.click(screen.getByRole('menuitemradio', { name: /Release/ }));
     // then
-    const dialog = screen.getByRole('dialog', { name: 'Switch to release' });
+    const dialog = screen.getByRole('dialog', { name: 'Switch to release?' });
     expect(within(dialog).getByRole('button', { name: 'Switch to release' })).toBeInTheDocument();
     expect(switchChannel).not.toHaveBeenCalled();
   });

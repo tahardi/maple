@@ -7,7 +7,7 @@ describe('ApproveButton', () => {
     // given
     const onClick = vi.fn();
     render(<ApproveButton count={1} blocker={null} busy={false} onClick={onClick} onReloadReview={vi.fn()} />);
-    const button = screen.getByRole('button', { name: 'Approve & merge' });
+    const button = screen.getByRole('button', { name: 'Approve & merge…' });
     // when
     await userEvent.click(button);
     // then
@@ -22,7 +22,7 @@ describe('ApproveButton', () => {
       <ApproveButton count={1} blocker="Checks are failing" busy={false} onClick={vi.fn()} onReloadReview={vi.fn()} />,
     );
     // then
-    const button = screen.getByRole('button', { name: 'Approve & merge' });
+    const button = screen.getByRole('button', { name: 'Approve & merge…' });
     expect(button).toBeDisabled();
     expect(screen.getByText('Checks are failing')).toBeVisible();
     expect(button).toHaveAccessibleDescription('Checks are failing');
@@ -32,7 +32,7 @@ describe('ApproveButton', () => {
     // when
     render(<ApproveButton count={2} blocker={null} busy={false} onClick={vi.fn()} onReloadReview={vi.fn()} />);
     // then
-    expect(screen.getByRole('button', { name: 'Approve & merge 2 PRs' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Approve & merge 2 PRs…' })).toBeEnabled();
   });
 
   test('reads Merging… and is disabled while busy', () => {

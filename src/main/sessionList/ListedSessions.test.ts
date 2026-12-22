@@ -42,7 +42,7 @@ function setup(dir: string, initial: SessionListFile = EMPTY_LIST, keepMs: numbe
   const list = new ListedSessions({
     kind: 'beta',
     file: 'beta.json',
-    label: 'Beta',
+    label: 'vibe',
     name: (text) => `Beta: ${text}`,
     ready,
     keepMs,
@@ -148,7 +148,7 @@ describe('ListedSessions', () => {
     // when
     const resume = list.resume('DIG', 'nope');
     // then
-    await expect(resume).rejects.toThrow('resuming Beta session: nope is not a Beta session');
+    await expect(resume).rejects.toThrow('resuming vibe session: nope is not a vibe session');
     expect(openListed).not.toHaveBeenCalled();
   });
 
@@ -173,7 +173,7 @@ describe('ListedSessions', () => {
     // then
     expect(tab?.id).toBe('tab-a');
     expect(logger.warn).toHaveBeenCalledWith('session', 'failed', {
-      operation: 'reopening Beta session',
+      operation: 'reopening vibe session',
       sessionId: 'b',
       error: 'starting session: spawn failed',
     });

@@ -13,6 +13,6 @@ export async function reopenBeta(
   try {
     await open(lastProject);
   } catch (err) {
-    throw new Error(`reopening the Beta tab: ${errorText(err)}`);
+    throw new Error(`reopening the Vibe tab: ${errorText(err)}`);
   }
 }

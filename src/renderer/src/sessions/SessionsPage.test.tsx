@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { SessionsPage } from './SessionsPage';
+import css from './SessionsPage.module.css?raw';
 
 vi.mock('@renderer/claude/ClaudePane', () => ({
   ClaudePane: ({ tabId, focusRequest }: { tabId: string; focusRequest?: number }) => (
@@ -65,9 +66,9 @@ describe('SessionsPage', () => {
     expect(names).toEqual(['third', 'second', 'first']);
     expect(current).toHaveAccessibleDescription(new Date(sessions[1].startedAt).toLocaleDateString());
     expect(within(nav).getByRole('button', { name: 'New vibe' })).toBeVisible();
-    expect(within(nav).getByRole('heading', { name: 'Running Vibes' })).toBeVisible();
-    expect(within(nav).getByRole('heading', { name: 'Closed Vibes' })).toBeVisible();
-    const warning = within(nav).getByText('Changes land on the beta branch right away. Nothing here is reviewed.');
+    expect(within(nav).getByRole('heading', { name: 'Running vibes' })).toBeVisible();
+    expect(within(nav).getByRole('heading', { name: 'Closed vibes' })).toBeVisible();
+    const warning = within(nav).getByText('Changes land in Vibemode right away. Nothing here is reviewed.');
     expect(warning).toBeVisible();
     expect(warning.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -79,8 +80,8 @@ describe('SessionsPage', () => {
     rerender(<SessionsPage kind="beta" active={null} tabs={[]} />);
     // then
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
-    expect(await within(nav).findByRole('heading', { name: 'Closed Vibes' })).toBeVisible();
-    expect(within(nav).queryByRole('heading', { name: 'Running Vibes' })).not.toBeInTheDocument();
+    expect(await within(nav).findByRole('heading', { name: 'Closed vibes' })).toBeVisible();
+    expect(within(nav).queryByRole('heading', { name: 'Running vibes' })).not.toBeInTheDocument();
   });
 
   test('picking an open session shows it without resuming anything', async () => {
@@ -193,13 +194,16 @@ describe('SessionsPage', () => {
     expect(panes.filter((p) => p.closest('[hidden]') === null).map((p) => p.textContent)).toEqual(['tab-2']);
   });
 
-  test('with no active session asks to pick or start one', () => {
+  test.each([
+    { kind: 'beta' as const, empty: 'Pick a vibe or start a new one' },
+    { kind: 'general' as const, empty: 'Pick a session or start a new one' },
+  ])('with no active $kind session asks to pick or start one', ({ kind, empty }) => {
     // given
-    const { rerender } = setup();
+    const { rerender } = setup({}, kind);
     // when
-    rerender(<SessionsPage kind="beta" active={null} tabs={[second, third]} />);
+    rerender(<SessionsPage kind={kind} active={null} tabs={[second, third]} />);
     // then
-    expect(screen.getByText('Pick a vibe or start a new one.')).toBeVisible();
+    expect(screen.getByText(empty)).toBeVisible();
     expect(screen.getAllByTestId('claude-pane').every((p) => p.closest('[hidden]') !== null)).toBe(true);
   });
 
@@ -237,17 +241,17 @@ describe('SessionsPage', () => {
     });
   });
 
-  test('the general page names sessions Session:, heads Running and Closed Sessions, and says what they are', async () => {
+  test('the general page names sessions Session:, heads Running and Closed sessions, and says what they are', async () => {
     // given
     setup({}, 'general');
     const nav = screen.getByRole('navigation', { name: 'General sessions' });
     // when
     await userEvent.click(within(nav).getByRole('button', { name: 'New session' }));
     // then
-    expect(await within(nav).findByRole('heading', { name: 'Running Sessions' })).toBeVisible();
-    expect(within(nav).getByRole('heading', { name: 'Closed Sessions' })).toBeVisible();
+    expect(await within(nav).findByRole('heading', { name: 'Running sessions' })).toBeVisible();
+    expect(within(nav).getByRole('heading', { name: 'Closed sessions' })).toBeVisible();
     expect(within(nav).getByText('Session:')).toBeVisible();
-    expect(within(nav).queryByText(/beta branch/)).not.toBeInTheDocument();
+    expect(within(nav).queryByText(/beta/i)).not.toBeInTheDocument();
     expect(within(nav).getByText('Claude sessions in your home folder, not tied to a card or repo.')).toBeVisible();
   });
 
@@ -262,7 +266,7 @@ describe('SessionsPage', () => {
     // then
     expect(sendPrompt).toHaveBeenCalledWith('tab-2', '/promote');
     expect(
-      within(nav).getByText('Groups beta work not yet on main by feature and files cards for the ones you pick.'),
+      within(nav).getByText('Groups Vibemode work not yet on main by feature and files cards for the ones you pick.'),
     ).toBeVisible();
   });
 
@@ -273,7 +277,7 @@ describe('SessionsPage', () => {
     rerender(<SessionsPage kind="beta" active={null} tabs={[second, third]} />);
     // then
     expect(screen.getByRole('button', { name: 'Promote' })).toBeDisabled();
-    expect(screen.getByText('Open a vibe to promote from it.')).toBeVisible();
+    expect(screen.getByText('Open a vibe to promote from it')).toBeVisible();
   });
 
   test('the general page has no Promote button', () => {
@@ -285,11 +289,11 @@ describe('SessionsPage', () => {
 
   test('a failed resume shows the error and leaves the rows enabled', async () => {
     // given
-    setup({ resumeListed: vi.fn(() => Promise.reject(new Error('resuming Beta session: no VM'))) });
+    setup({ resumeListed: vi.fn(() => Promise.reject(new Error('resuming vibe session: no VM'))) });
     // when
     await userEvent.click(await screen.findByRole('button', { name: /^first/ }));
     // then
-    expect(await screen.findByText('resuming Beta session: no VM')).toBeVisible();
+    expect(await screen.findByText('resuming vibe session: no VM')).toBeVisible();
     expect(screen.getByRole('button', { name: /^first/ })).toBeEnabled();
   });
 
@@ -333,7 +337,7 @@ describe('SessionsPage', () => {
     await within(nav).findByRole('button', { name: /^first/ });
     expect(within(nav).queryByRole('button', { name: /^Merge main/ })).not.toBeInTheDocument();
     // when
-    await userEvent.click(within(nav).getByRole('checkbox', { name: 'Show Merge main (1)' }));
+    await userEvent.click(within(nav).getByRole('checkbox', { name: 'Show merge main vibes (1)' }));
     // then
     expect(within(nav).getByRole('button', { name: /^Merge main abc1234/ })).toBeVisible();
   });
@@ -360,7 +364,7 @@ describe('SessionsPage', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search vibes' }), 'merge');
     // then
     expect(screen.getByRole('button', { name: /^Merge main abc1234/ })).toBeVisible();
-    expect(screen.queryByRole('checkbox', { name: /Show Merge main/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Show merge main vibes/ })).not.toBeInTheDocument();
   });
 
   test('Show Merge main stays while ticked, and unticking hides the merges again', async () => {
@@ -368,7 +372,7 @@ describe('SessionsPage', () => {
     setup({ sessionList: vi.fn(() => Promise.resolve({ current: 'b-2', sessions: [...sessions, merge] })) });
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     await within(nav).findByRole('button', { name: /^first/ });
-    const box = () => within(nav).getByRole('checkbox', { name: 'Show Merge main (1)' });
+    const box = () => within(nav).getByRole('checkbox', { name: 'Show merge main vibes (1)' });
     // when
     await userEvent.click(box());
     const shown = box();
@@ -392,7 +396,7 @@ describe('SessionsPage', () => {
     // then
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     expect(await within(nav).findByRole('button', { name: /^Merge main abc1234/ })).toBeVisible();
-    expect(within(nav).queryByRole('checkbox', { name: /Show Merge main/ })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('checkbox', { name: /Show merge main vibes/ })).not.toBeInTheDocument();
   });
 
   test('the general page shows its sessions without the Session: prefix', async () => {
@@ -419,5 +423,15 @@ describe('SessionsPage', () => {
     // then
     expect(screen.getByRole('button', { name: /^third/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^(first|second)/ })).not.toBeInTheDocument();
+  });
+
+  test('only the Vibemode page colors its start button', () => {
+    // given
+    const yellow = [...css.matchAll(/([^{}]+)\{[^}]*var\(--warning-bg\)[^}]*\}/g)].map((m) => m[1].trim());
+    // when
+    const unscoped = yellow.filter((selector) => !selector.includes("[data-kind='beta']"));
+    // then
+    expect(yellow.length).toBeGreaterThan(0);
+    expect(unscoped).toEqual([]);
   });
 });

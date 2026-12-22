@@ -675,6 +675,18 @@ describe('PlannerPane', () => {
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
+  test('while the planner suggests cards, the one add button adds only its suggestions', async () => {
+    // given
+    const { onAdd, onAccept } = setup({ adding: ['DIG-50', 'DIG-51'], toAccept: ['DIG-60'] });
+    await screen.findByTestId('claude-pane');
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 to sprint…' }));
+    // then
+    expect(screen.queryByRole('button', { name: 'Add 2 to sprint' })).not.toBeInTheDocument();
+    expect(onAccept).toHaveBeenCalledTimes(1);
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
   test('Add to sprint reads Adding… while it runs', async () => {
     // given
     setup({ adding: ['DIG-50'], busy: 'add' });
@@ -735,8 +747,8 @@ describe('PlannerPane', () => {
       'Select ready (1)',
       'Start 1 selected',
       'Clear',
-      'Accept 1',
-      'Accept 1 and start all',
+      'Add 1 to sprint…',
+      'Add 1 and start…',
     ]);
   });
 
@@ -755,8 +767,8 @@ describe('PlannerPane', () => {
       'Select ready (1)',
       'Start 1 selected',
       'Clear',
-      'Accept 1',
-      'Accept 1 and start all',
+      'Add 1 to sprint…',
+      'Add 1 and start…',
     ]);
   });
 
@@ -767,7 +779,7 @@ describe('PlannerPane', () => {
     await screen.findByTestId('claude-pane');
     // then
     const primary = screen.getAllByRole('button').filter((b) => b.dataset.variant === 'primary');
-    expect(primary.map((b) => b.textContent)).toEqual(['Start 1 selected', 'Accept 1 and start all']);
+    expect(primary.map((b) => b.textContent)).toEqual(['Start 1 selected', 'Add 1 and start…']);
     const others = screen.getAllByRole('button').filter((b) => !primary.includes(b));
     others.forEach((b) => {
       expect(b).not.toHaveAttribute('data-variant');
@@ -828,8 +840,8 @@ describe('PlannerPane', () => {
     const { onAccept, onAcceptAndStart } = setup({ toAccept: ['DIG-50', 'DIG-51'] });
     await screen.findByTestId('claude-pane');
     // when
-    await userEvent.click(screen.getByRole('button', { name: 'Accept 2' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Accept 2 and start all' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add 2 to sprint…' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add 2 and start…' }));
     // then
     expect(onAccept).toHaveBeenCalledTimes(1);
     expect(onAcceptAndStart).toHaveBeenCalledTimes(1);
@@ -841,7 +853,7 @@ describe('PlannerPane', () => {
     // when
     await screen.findByTestId('claude-pane');
     // then
-    expect(screen.queryByRole('button', { name: /^Accept/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Add \d+ (to sprint|and start)…$/ })).not.toBeInTheDocument();
   });
 
   test('backlog cards to accept hide Nothing to start', async () => {
@@ -932,8 +944,8 @@ describe('PlannerPane', () => {
 
   test.each([
     { busy: 'start' as const, label: 'Start 2 selected', busyLabel: 'Starting…' },
-    { busy: 'accept' as const, label: 'Accept 1', busyLabel: 'Moving…' },
-    { busy: 'acceptAndStart' as const, label: 'Accept 1 and start all', busyLabel: 'Starting…' },
+    { busy: 'accept' as const, label: 'Add 1 to sprint…', busyLabel: 'Adding…' },
+    { busy: 'acceptAndStart' as const, label: 'Add 1 and start…', busyLabel: 'Starting…' },
   ])('$label reads $busyLabel while $busy runs', async ({ busy, label, busyLabel }) => {
     // given
     const options = { selected: ['DIG-41', 'DIG-42'], toAccept: ['DIG-50'], readyCount: 2, busy };

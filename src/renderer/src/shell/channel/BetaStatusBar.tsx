@@ -19,7 +19,7 @@ export function BetaStatusBar() {
   return (
     <div className={styles.bar}>
       <span role="status">
-        {info.host ? 'Vibe mode: unreviewed code with your full access.' : 'Vibe mode: unreviewed code, inside the VM.'}
+        {info.host ? 'Vibemode: unreviewed code with your full access.' : 'Vibemode: unreviewed code, inside the VM.'}
       </span>
       <span className={styles.merge}>
         <Button
