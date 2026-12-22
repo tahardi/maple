@@ -106,14 +106,14 @@ describe('TabBar', () => {
   test('a failed Beta open shows the error', async () => {
     // given
     const activate = vi.fn();
-    const openList = vi.fn(() => Promise.reject(new Error('resuming Beta session: x is not a Beta session')));
+    const openList = vi.fn(() => Promise.reject(new Error('resuming vibe session: x is not a vibe session')));
     fakeMaple({ tabs: { openList } });
     useMaple.setState({ activate });
     render(<TabBar />);
     // when
     await userEvent.click(screen.getByRole('tab', { name: 'Vibes' }));
     // then
-    expect(await screen.findByRole('alert')).toHaveTextContent('resuming Beta session: x is not a Beta session');
+    expect(await screen.findByRole('alert')).toHaveTextContent('resuming vibe session: x is not a vibe session');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(activate).not.toHaveBeenCalled();
   });

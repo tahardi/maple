@@ -13,7 +13,7 @@ const STALE_REVIEW = new Set(['Review not loaded', 'PR has new commits']);
 export function ApproveButton({ count, blocker, busy, onClick, onReloadReview }: ApproveButtonProps) {
   return (
     <Button
-      label={count > 1 ? `Approve & merge ${String(count)} PRs` : 'Approve & merge'}
+      label={count > 1 ? `Approve & merge ${String(count)} PRs…` : 'Approve & merge…'}
       variant="primary"
       onClick={onClick}
       disabled={blocker !== null}

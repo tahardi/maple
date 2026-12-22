@@ -49,13 +49,13 @@ export async function switchChannel(to: Channel, deps: SwitchDeps): Promise<void
 
 async function betaReason(deps: InfoDeps): Promise<string | null> {
   if (!deps.desktop) {
-    return 'Beta runs only in Maple (H) in 1.0.';
+    return 'Vibemode runs only in Maple (H) in 1.0';
   }
   if (deps.worktreesDir === null) {
-    return 'Beta needs a loaded config to find its worktree.';
+    return 'Vibemode needs a loaded config to find its worktree';
   }
   const dir = betaWorktree(deps.worktreesDir, deps.home);
-  return (await deps.exists(dir)) ? null : `No beta worktree at ${dir}. Run make beta beta_dir=${dir} once.`;
+  return (await deps.exists(dir)) ? null : `No Vibemode worktree at ${dir}; run make beta beta_dir=${dir} once`;
 }
 
 async function releaseReason(deps: InfoDeps): Promise<string | null> {

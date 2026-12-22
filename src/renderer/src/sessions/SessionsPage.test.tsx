@@ -288,11 +288,11 @@ describe('SessionsPage', () => {
 
   test('a failed resume shows the error and leaves the rows enabled', async () => {
     // given
-    setup({ resumeListed: vi.fn(() => Promise.reject(new Error('resuming Beta session: no VM'))) });
+    setup({ resumeListed: vi.fn(() => Promise.reject(new Error('resuming vibe session: no VM'))) });
     // when
     await userEvent.click(await screen.findByRole('button', { name: /^first/ }));
     // then
-    expect(await screen.findByText('resuming Beta session: no VM')).toBeVisible();
+    expect(await screen.findByText('resuming vibe session: no VM')).toBeVisible();
     expect(screen.getByRole('button', { name: /^first/ })).toBeEnabled();
   });
 
