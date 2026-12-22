@@ -7,6 +7,7 @@ import type { SessionList } from '@shared/types/sessionList/sessionList';
 import type { Dot } from '@shared/types/tabs/dot';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { useEffect, useState } from 'react';
+import { useStoredFlag } from '@renderer/shell/stored/useStoredFlag';
 import { ClaudePane } from '@renderer/claude/ClaudePane';
 import { Button } from '@renderer/shell/blocks/Button';
 import { Notice } from '@renderer/shell/blocks/Notice';
@@ -33,7 +34,8 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const [asking, setAsking] = useState<{ tabId: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [showMerges, setShowMerges] = useState(false);
+  const [showMerges, setShowMerges] = useStoredFlag('maple.showMerges', false);
+  const [loaded, setLoaded] = useState(false);
   const [focus, setFocus] = useState<{ tabId: string | null; n: number }>({ tabId: null, n: 0 });
   const openTabs = tabs.map((t) => `${t.id}:${t.sessionId}`).join(',');
 
@@ -43,11 +45,13 @@ export function SessionsPage({ kind, active, tabs }: Props) {
       (next) => {
         if (live) {
           setList(next);
+          setLoaded(true);
         }
       },
       (err: unknown) => {
         if (live) {
           setError(errorText(err));
+          setLoaded(true);
         }
       },
     );
@@ -206,6 +210,11 @@ export function SessionsPage({ kind, active, tabs }: Props) {
             setQuery(e.target.value);
           }}
         />
+        {!loaded && (
+          <p role="status" className={styles.note}>
+            Loading sessions…
+          </p>
+        )}
         {open.length > 0 && <h3 className={styles.heading}>{page.running}</h3>}
         {open.map(row)}
         {allClosed.length > 0 && <h3 className={styles.heading}>{page.closed}</h3>}

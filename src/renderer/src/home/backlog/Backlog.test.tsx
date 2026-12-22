@@ -24,7 +24,7 @@ const GROUPS: BacklogGroup[] = [
 ];
 
 function FilteredBacklog(props: Omit<ComponentProps<typeof Backlog>, 'filter'>) {
-  const filter = useBacklogFilter([...(props.sprint?.cards ?? []), ...props.groups.flatMap((g) => g.cards)]);
+  const filter = useBacklogFilter('HALO', [...(props.sprint?.cards ?? []), ...props.groups.flatMap((g) => g.cards)]);
   return <Backlog {...props} filter={filter} />;
 }
 
@@ -36,6 +36,33 @@ const keysIn = (region: string) =>
 const epics = () => within(screen.getByRole('navigation', { name: 'Epics' }));
 
 describe('Backlog', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  test('remembers the picked epic and ticked statuses for the project', async () => {
+    // given
+    const { unmount } = render(<FilteredBacklog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    await userEvent.click(epics().getByRole('button', { name: /^Search/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Done' }));
+    unmount();
+    // when
+    render(<FilteredBacklog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    // then
+    expect(epics().getByRole('button', { pressed: true })).toHaveTextContent('Search');
+    expect(screen.getByRole('checkbox', { name: 'Done' })).toBeChecked();
+  });
+
+  test('a remembered epic with no cards shows every card', () => {
+    // given
+    localStorage.setItem('maple.backlogEpic.HALO', 'HALO-99');
+    // when
+    render(<FilteredBacklog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);
+    // then
+    expect(epics().getByRole('button', { pressed: true })).toHaveTextContent('All cards5');
+    expect(keysIn('Backlog')).toEqual(['HALO-19', 'HALO-11', 'HALO-13']);
+  });
+
   test('lists the sprint block, then the backlog block', () => {
     // given
     render(<FilteredBacklog sprint={SPRINT} groups={GROUPS} onSelect={vi.fn()} />);

@@ -2,7 +2,7 @@ import type { MapleApi } from '@shared/api/mapleApi';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import type { ListedSession } from '@shared/types/sessionList/listedSession';
 import type { TabState } from '@shared/types/tabs/tabState';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
@@ -51,6 +51,10 @@ function setup(tabs: Partial<MapleApi['tabs']> = {}, kind: ListKind = 'beta') {
 }
 
 describe('SessionsPage', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   test('lists open sessions first, then closed ones, with the shown one marked', async () => {
     // given
     setup();
@@ -396,6 +400,52 @@ describe('SessionsPage', () => {
     // then
     expect(screen.getByRole('button', { name: /^Merge main abc1234/ })).toBeVisible();
     expect(screen.queryByRole('checkbox', { name: /Show merge main vibes/ })).not.toBeInTheDocument();
+  });
+
+  test('says it is loading until the first list arrives', async () => {
+    // given
+    let resolve: (value: Awaited<ReturnType<MapleApi['tabs']['sessionList']>>) => void = () => undefined;
+    setup({
+      sessionList: vi.fn(
+        () =>
+          new Promise<Awaited<ReturnType<MapleApi['tabs']['sessionList']>>>((r) => {
+            resolve = r;
+          }),
+      ),
+    });
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
+    expect(within(nav).getByText('Loading sessions…')).toBeVisible();
+    // when
+    act(() => {
+      resolve({ current: 'b-2', sessions });
+    });
+    // then
+    expect(await within(nav).findByRole('button', { name: /^first/ })).toBeVisible();
+    expect(within(nav).queryByText('Loading sessions…')).not.toBeInTheDocument();
+  });
+
+  test('stops loading when the first list fails', async () => {
+    // given
+    setup({ sessionList: vi.fn(() => Promise.reject(new Error('listing sessions: timed out'))) });
+    const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
+    // when
+    await within(nav).findByText('listing sessions: timed out');
+    // then
+    expect(within(nav).queryByText('Loading sessions…')).not.toBeInTheDocument();
+  });
+
+  test('remembers Show merge main vibes the next time the page opens', async () => {
+    // given
+    const sessionList = vi.fn(() => Promise.resolve({ current: 'b-2', sessions: [...sessions, merge] }));
+    setup({ sessionList });
+    const nav = () => screen.getByRole('navigation', { name: 'Vibemode sessions' });
+    await userEvent.click(await within(nav()).findByRole('checkbox', { name: 'Show merge main vibes (1)' }));
+    cleanup();
+    // when
+    setup({ sessionList });
+    // then
+    expect(await within(nav()).findByRole('checkbox', { name: 'Show merge main vibes (1)' })).toBeChecked();
+    expect(within(nav()).getByRole('button', { name: /^Merge main abc1234/ })).toBeVisible();
   });
 
   test('Show Merge main stays while ticked, and unticking hides the merges again', async () => {

@@ -240,6 +240,50 @@ describe('HomeTab', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  test('the Backlog view shows Loading backlog… until the backlog arrives', async () => {
+    // given
+    let resolve: (value: Awaited<ReturnType<Window['maple']['jira']['backlog']>>) => void = () => undefined;
+    fakeMaple({
+      jira: {
+        sprint: () => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }),
+        backlog: () =>
+          new Promise((r) => {
+            resolve = r;
+          }),
+      },
+    });
+    render(<HomeTab projectKey="DIG" />);
+    await screen.findByRole('region', { name: 'To Do' });
+    await userEvent.click(within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name: 'Backlog' }));
+    // then
+    expect(screen.getByRole('status')).toHaveTextContent('Loading backlog…');
+    // when
+    act(() => {
+      resolve({ data: BACKLOG, error: null, fetchedAt: null });
+    });
+    // then
+    expect(await screen.findByRole('region', { name: 'Backlog' })).toBeInTheDocument();
+    expect(screen.queryByText('Loading backlog…')).not.toBeInTheDocument();
+  });
+
+  test('the Backlog view shows a backlog error', async () => {
+    // given
+    fakeMaple({
+      jira: {
+        sprint: () => Promise.resolve({ data: SPRINT, error: null, fetchedAt: null }),
+        backlog: () => Promise.resolve({ data: null, error: 'fetching backlog: timed out', fetchedAt: null }),
+      },
+    });
+    render(<HomeTab projectKey="DIG" />);
+    await screen.findByRole('region', { name: 'To Do' });
+    // when
+    await userEvent.click(within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name: 'Backlog' }));
+    // then
+    const notice = await screen.findByText('fetching backlog: timed out');
+    expect(notice).toHaveAttribute('data-tone', 'danger');
+    expect(screen.queryByText('Loading backlog…')).not.toBeInTheDocument();
+  });
+
   test('Board and Backlog swap the whole view', async () => {
     // given
     acceptSetup();
