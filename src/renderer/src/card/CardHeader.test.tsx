@@ -57,6 +57,15 @@ const base = {
 };
 
 describe('CardHeader', () => {
+  test('the PR link is a link button', () => {
+    // given
+    const props = { ...base, card, pr: fetched(pr), branch: 'mpl-20-file-tree' };
+    // when
+    render(<CardHeader {...props} />);
+    // then
+    expect(screen.getByTitle('Open PR description')).toHaveAttribute('data-variant', 'link');
+  });
+
   test('shows the card title, PR link, and branch', () => {
     // given
     const props = { ...base, card, pr: fetched(pr), branch: 'mpl-20-file-tree' };

@@ -42,16 +42,7 @@ button.title:hover {
 }
 
 .pr {
-  background: transparent;
-  border: none;
   padding: 0;
-  color: var(--link);
-  font: inherit;
-  cursor: pointer;
-}
-
-.pr:hover {
-  text-decoration: underline;
 }
 
 .branch {

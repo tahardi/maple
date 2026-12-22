@@ -125,6 +125,15 @@ describe('CiBadge', () => {
     expect(screen.queryByRole('list')).toBeNull();
   });
 
+  test('the CI badge button is a ghost button', () => {
+    // given
+    renderBadge();
+    // when
+    const badge = screen.getByTitle('Show CI checks');
+    // then
+    expect(badge).toHaveAttribute('data-variant', 'ghost');
+  });
+
   test('marks the badge expanded only while the popover is open', async () => {
     // given
     renderBadge();

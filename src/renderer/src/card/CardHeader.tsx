@@ -75,7 +75,7 @@ export function CardHeader({
       {review && <Badge tone="info">Review</Badge>}
       {info && (
         <>
-          <button className={styles.pr} title="Open PR description" onClick={onOpenPr}>
+          <button className={styles.pr} data-variant="link" title="Open PR description" onClick={onOpenPr}>
             {prLabel(info)}
           </button>
           <a href={info.url} target="_blank" rel="noreferrer" title="Open on GitHub">

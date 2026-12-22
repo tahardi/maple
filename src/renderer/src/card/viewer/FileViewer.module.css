@@ -39,18 +39,10 @@
 }
 
 .label {
-  background: transparent;
-  border: none;
-  color: inherit;
-  cursor: pointer;
   padding: var(--space-2) 0 var(--space-2) var(--space-3);
 }
 
 .close {
-  background: transparent;
-  border: none;
-  color: inherit;
-  cursor: pointer;
   padding: 0 2px;
 }
 

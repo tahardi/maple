@@ -8,7 +8,7 @@
   flex-direction: column;
   gap: var(--space-2);
   width: 380px;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--divider);
   box-shadow: -4px 0 12px var(--overlay);
   background: var(--bg-raised);
   padding: var(--space-3);
@@ -28,7 +28,6 @@
 }
 
 .close {
-  border: none;
   padding: 0 var(--space-1);
 }
 

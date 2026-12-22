@@ -46,6 +46,13 @@ const palette = [
   ['--warning-text', '#f7e27a'],
   ['--success', '#57ab5a'],
   ['--idle', '#8b949e'],
+  ['--info', '#4fa3e0'],
+  ['--vibe', '#d4b106'],
+  ['--vibe-bg', '#4d3f00'],
+  ['--vibe-text', '#f7e27a'],
+  ['--selected', 'color-mix(in srgb, var(--accent-strong) 22%, transparent)'],
+  ['--selected-soft', 'color-mix(in srgb, var(--accent-strong) 10%, transparent)'],
+  ['--highlight-ring', 'color-mix(in srgb, var(--accent-strong) 40%, transparent)'],
   ['--diff-add-bg', 'rgba(87, 171, 90, 0.15)'],
   ['--diff-chg-bg', 'rgba(79, 163, 224, 0.15)'],
   ['--diff-del', '#e5534b'],
@@ -352,14 +359,74 @@ describe('theme', () => {
     const paths = modules.filter(([, css]) => warning.test(css)).map(([path]) => path);
 
     // then
+    expect(paths).toEqual(['./shell/blocks/Badge.module.css', './shell/blocks/Notice.module.css']);
+  });
+
+  test('only Vibemode marks use the Vibemode colors', () => {
+    // given
+    const vibe = /var\(--vibe/;
+
+    // when
+    const paths = modules.filter(([, css]) => vibe.test(css)).map(([path]) => path);
+
+    // then
     expect(paths).toEqual([
       './App.module.css',
-      './sessions/SessionsPage.module.css',
-      './shell/blocks/Badge.module.css',
-      './shell/blocks/Notice.module.css',
       './shell/channel/BetaStatusBar.module.css',
       './shell/channel/ChannelMenu.module.css',
     ]);
+  });
+
+  test.each(['./shell/blocks/Badge.module.css', './shell/blocks/Notice.module.css'])(
+    '%s draws the info tone with --info',
+    (path) => {
+      // given
+      const css = styles[path] ?? '';
+
+      // when
+      const usesInfo = css.includes('var(--info)');
+
+      // then
+      expect(usesInfo).toBe(true);
+      expect(css).not.toContain('var(--link)');
+    },
+  );
+
+  test.each(modules)('%s takes the selected tint from --selected', (path, css) => {
+    // given
+    const handMixed = /color-mix\(in srgb, var\(--accent-strong\)/;
+
+    // when
+    const mixed = handMixed.test(css);
+
+    // then
+    expect(mixed, `${path} mixes its own accent tint`).toBe(false);
+  });
+
+  test.each(modules)('%s keeps pills for badges and dots', (path, css) => {
+    // given
+    const pills = [
+      './shell/blocks/Badge.module.css',
+      './shell/tabs/TabBar.module.css',
+      './home/startQueue/StartQueue.module.css',
+    ];
+
+    // when
+    const usesPill = css.includes('--radius-full');
+
+    // then
+    expect(!usesPill || pills.includes(path), `${path} uses --radius-full`).toBe(true);
+  });
+
+  test('the dialog uses the menu border', () => {
+    // given
+    const css = styles['./shell/blocks/Dialog.module.css'] ?? '';
+
+    // when
+    const border = /border:\s*1px solid var\(--border\)/.test(css);
+
+    // then
+    expect(border).toBe(true);
   });
 
   test('every variable a module uses is defined', () => {
@@ -425,6 +492,8 @@ describe('theme', () => {
       ":where(button[data-variant='primary'])",
       ":where(button[data-variant='danger'])",
       ":where(button[data-variant='link'])",
+      ":where(button[data-variant='ghost'], button[data-variant='link'])",
+      ":where(button[data-variant='ghost'])",
     ];
 
     // then

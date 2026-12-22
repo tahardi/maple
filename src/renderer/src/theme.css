@@ -24,6 +24,13 @@
   --warning-text: #f7e27a;
   --success: #57ab5a;
   --idle: #8b949e;
+  --info: #4fa3e0;
+  --vibe: #d4b106;
+  --vibe-bg: #4d3f00;
+  --vibe-text: #f7e27a;
+  --selected: color-mix(in srgb, var(--accent-strong) 22%, transparent);
+  --selected-soft: color-mix(in srgb, var(--accent-strong) 10%, transparent);
+  --highlight-ring: color-mix(in srgb, var(--accent-strong) 40%, transparent);
   --merged: #8957e5;
   --limited: #f0883e;
   --diff-add-bg: rgba(87, 171, 90, 0.15);
@@ -111,10 +118,25 @@ body {
   border-color: var(--danger);
 }
 
-:where(button[data-variant='link']) {
+:where(button[data-variant='ghost'], button[data-variant='link']) {
   background: transparent;
   border-color: transparent;
+}
+
+:where(button[data-variant='ghost']) {
+  color: inherit;
+}
+
+:where(button[data-variant='link']) {
   color: var(--link);
+}
+
+:where(button[data-variant='ghost']:hover:enabled, button[data-variant='link']:hover:enabled) {
+  background: transparent;
+}
+
+:where(button[data-variant='ghost']:hover:enabled) {
+  color: var(--text-strong);
 }
 
 :where(button[data-variant='link']:hover:enabled) {

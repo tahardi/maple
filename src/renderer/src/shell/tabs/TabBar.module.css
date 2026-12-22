@@ -22,14 +22,6 @@
   color: var(--text-muted);
 }
 
-.tab,
-.close {
-  background: transparent;
-  color: inherit;
-  border: none;
-  cursor: pointer;
-}
-
 .tab {
   padding: 0 var(--space-4);
 }
@@ -69,7 +61,7 @@
 }
 
 .dot[data-dot='working'] {
-  background: var(--idle);
+  background: var(--text);
 }
 
 .dot[data-dot='waiting'] {

@@ -6,7 +6,7 @@
 }
 
 .app[data-channel='beta'] {
-  border-top: 3px solid var(--warning);
+  border-top: 3px solid var(--vibe);
 }
 
 .slot {

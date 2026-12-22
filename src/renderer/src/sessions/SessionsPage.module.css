@@ -15,7 +15,7 @@
   min-height: 0;
   padding: var(--space-2);
   overflow-y: auto;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--divider);
 }
 
 .session {
@@ -41,7 +41,7 @@
 }
 
 .session > button[aria-current='true'] {
-  border-color: var(--accent-strong);
+  background: var(--selected);
 }
 
 .session[data-dot] > button {
@@ -72,12 +72,6 @@
 
 .start > button {
   text-align: center;
-}
-
-.tab[data-kind='beta'] .start > button:not([data-variant]) {
-  background: var(--warning-bg);
-  color: var(--warning-text);
-  border-color: var(--warning);
 }
 
 .promote {
@@ -114,18 +108,13 @@
 .close button {
   padding: var(--space-1);
   font-size: var(--font-xs);
-  background: transparent;
-  border: none;
   color: var(--text-muted);
-}
-
-.close button:hover:enabled {
-  background: var(--bg);
 }
 
 .heading {
   margin: var(--space-2) 0 0;
-  font-size: var(--font-xs);
+  font-size: var(--font-sm);
+  font-weight: 600;
   color: var(--text-muted);
 }
 

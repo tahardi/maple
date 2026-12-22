@@ -254,6 +254,16 @@ describe('TabBar', () => {
     expect(screen.queryByRole('button', { name: 'Close Vaults' })).not.toBeInTheDocument();
   });
 
+  test('tabs and their close buttons are ghost buttons', () => {
+    // given
+    render(<TabBar />);
+    // when
+    const buttons = [...screen.getAllByRole('tab'), ...screen.getAllByRole('button', { name: /^Close / })];
+    // then
+    expect(buttons.length).toBeGreaterThan(4);
+    expect(buttons.filter((b) => b.getAttribute('data-variant') !== 'ghost')).toEqual([]);
+  });
+
   test('pinned tabs sit before the divider and card tabs after it', () => {
     // given
     const pinned = ['Home', 'Vaults', 'Vibes', 'Sessions'];
@@ -404,7 +414,7 @@ describe('TabBar', () => {
   });
 
   test.each([
-    ['working', '--idle'],
+    ['working', '--text'],
     ['waiting', '--accent-strong'],
     ['ready', '--success'],
     ['merged', '--merged'],
