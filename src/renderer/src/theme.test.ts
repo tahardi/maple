@@ -422,15 +422,16 @@ describe('theme', () => {
     // given
     const css = theme;
 
-    // when
     const rule = (selector: string): string =>
       new RegExp(`${selector.replace(/[[\]().*+?^$|]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
 
+    // when
+    const both = rule(":where(button[data-variant='ghost']:hover:enabled, button[data-variant='link']:hover:enabled)");
+    const ghost = rule(":where(button[data-variant='ghost']:hover:enabled)");
+
     // then
-    expect(
-      rule(":where(button[data-variant='ghost']:hover:enabled, button[data-variant='link']:hover:enabled)"),
-    ).toMatch(/background:\s*transparent/);
-    expect(rule(":where(button[data-variant='ghost']:hover:enabled)")).toMatch(/color:\s*var\(--text-strong\)/);
+    expect(both).toMatch(/background:\s*transparent/);
+    expect(ghost).toMatch(/color:\s*var\(--text-strong\)/);
   });
 
   const rules = (css: string): { selectors: string[]; body: string }[] =>
@@ -467,6 +468,10 @@ describe('theme', () => {
   test.each([
     ['./shell/channel/ChannelMenu.module.css', ".row[aria-checked='true']:hover:not(:disabled)"],
     ['./shell/settings/SettingsDialog.module.css', ".nav button[aria-current='true']:hover:enabled"],
+    ['./sessions/SessionsPage.module.css', ".session > button[aria-current='true']:hover:enabled"],
+    ['./card/viewer/tree/FileTree.module.css', '.selected:hover'],
+    ['./vault/recent/RecentNotes.module.css', '.selected:hover'],
+    ['./vault/search/VaultSearch.module.css', '.selected:hover'],
   ])('%s keeps the selected tint while hovered', (path, hovered) => {
     // given
     const parsed = rules(styles[path] ?? '');

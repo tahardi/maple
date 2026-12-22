@@ -55,7 +55,8 @@
   background: var(--surface-hover);
 }
 
-.selected {
+.selected,
+.selected:hover {
   background: var(--selected);
 }
 

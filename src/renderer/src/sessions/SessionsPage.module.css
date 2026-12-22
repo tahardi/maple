@@ -40,7 +40,8 @@
   background: var(--surface-hover);
 }
 
-.session > button[aria-current='true'] {
+.session > button[aria-current='true'],
+.session > button[aria-current='true']:hover:enabled {
   background: var(--selected);
 }
 
