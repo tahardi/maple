@@ -50,7 +50,6 @@ export function SessionNameForm({ prefix, busy, onStart, onCancel }: Props) {
           busy={busy}
           busyLabel="Starting…"
           disabled={trimmed === ''}
-          reason={trimmed === '' ? 'Give it a name' : null}
         />
       </div>
     </form>

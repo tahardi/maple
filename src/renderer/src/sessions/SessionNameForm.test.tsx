@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SessionNameForm } from './SessionNameForm';
 import styles from './SessionNameForm.module.css';
+import css from './SessionNameForm.module.css?raw';
 
 function setup(busy = false, prefix: string | null = 'Vibe:') {
   const onStart = vi.fn();
@@ -33,18 +34,34 @@ describe('SessionNameForm', () => {
     expect(prefix).not.toBeInTheDocument();
   });
 
-  test('Start is disabled until a name is typed, and the box suggests typing one', async () => {
+  test('Start is greyed out with no text beside it, and the box says to type a name', () => {
+    // given
+    // when
+    setup();
+    // then
+    const start = screen.getByRole('button', { name: 'Start' });
+    expect(start).toBeDisabled();
+    expect(start).not.toHaveAccessibleDescription();
+    expect(screen.queryByText('Give it a name')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Session name' })).toHaveAttribute('placeholder', 'Type a name first');
+  });
+
+  test('typing a name turns Start on', async () => {
     // given
     setup();
-    const box = screen.getByRole('textbox', { name: 'Session name' });
-    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Start' })).toHaveAccessibleDescription('Give it a name');
-    expect(box).toHaveAttribute('placeholder', 'Type a name first');
     // when
-    await userEvent.type(box, 'x');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Session name' }), 'x');
     // then
     expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled();
-    expect(screen.queryByText('Give it a name')).not.toBeInTheDocument();
+  });
+
+  test('Cancel and Start are the same size', () => {
+    // given
+    const rule = /\.actions > button \{[^}]*\}/.exec(css)?.[0] ?? '';
+    // when
+    const grows = /flex: 1( 1 0)?;/.test(rule);
+    // then
+    expect(grows).toBe(true);
   });
 
   test('Cancel and Start sit in their own row below the name box, Cancel first', () => {
