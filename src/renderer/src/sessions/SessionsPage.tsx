@@ -231,7 +231,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
           </label>
         )}
         {closed.map(row)}
-        {kind === 'beta' && (
+        {kind === 'vibe' && (
           <div className={styles.promote}>
             <div className={styles.start}>
               <Button

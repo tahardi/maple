@@ -18,7 +18,7 @@ describe('sessionListFile', () => {
   test('loadSessionList of a missing file returns no sessions', async () => {
     // given
     // when
-    const file = await loadSessionList('beta.json', dir);
+    const file = await loadSessionList('vibe.json', dir);
     // then
     expect(file).toEqual(EMPTY_LIST);
   });
@@ -47,25 +47,25 @@ describe('sessionListFile', () => {
       tabId: 'shared-tab',
       current: 'b',
       sessions: [
-        { sessionId: 'b', name: 'Beta: b', startedAt: 2 },
-        { sessionId: 'a', name: 'Beta: a', startedAt: 1 },
+        { sessionId: 'b', name: 'Vibe: b', startedAt: 2 },
+        { sessionId: 'a', name: 'Vibe: a', startedAt: 1 },
       ],
     };
-    await writeFile(join(dir, 'beta.json'), JSON.stringify(old));
+    await writeFile(join(dir, 'vibe.json'), JSON.stringify(old));
     // when
-    const loaded = await loadSessionList('beta.json', dir);
+    const loaded = await loadSessionList('vibe.json', dir);
     // then
     expect(loaded.sessions).toEqual([
-      { sessionId: 'b', name: 'Beta: b', startedAt: 2, tabId: 'shared-tab', closedAt: null },
-      { sessionId: 'a', name: 'Beta: a', startedAt: 1, tabId: null, closedAt: null },
+      { sessionId: 'b', name: 'Vibe: b', startedAt: 2, tabId: 'shared-tab', closedAt: null },
+      { sessionId: 'a', name: 'Vibe: a', startedAt: 1, tabId: null, closedAt: null },
     ]);
   });
 
   test('loadSessionList of an invalid file throws reading sessions', async () => {
     // given
-    await writeFile(join(dir, 'beta.json'), '{"version": 1, "sessions": "nope"}');
+    await writeFile(join(dir, 'vibe.json'), '{"version": 1, "sessions": "nope"}');
     // when
-    const load = loadSessionList('beta.json', dir);
+    const load = loadSessionList('vibe.json', dir);
     // then
     await expect(load).rejects.toThrow(/^reading sessions: /);
   });

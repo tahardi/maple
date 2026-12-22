@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { betaTarget, betaWorktree, releaseTarget } from './channelTargets';
+import { vibeTarget, vibeWorktree, releaseTarget } from './channelTargets';
 
 describe('releaseTarget', () => {
   test('launches the installed app in the home dir', () => {
@@ -10,26 +10,26 @@ describe('releaseTarget', () => {
   });
 });
 
-describe('betaWorktree', () => {
+describe('vibeWorktree', () => {
   test.each([
-    { worktreesDir: '~/Documents/code/wts', want: '/h/Documents/code/wts/maple-beta' },
-    { worktreesDir: '/srv/wts', want: '/srv/wts/maple-beta' },
-  ])('puts maple-beta in $worktreesDir', ({ worktreesDir, want }) => {
+    { worktreesDir: '~/Documents/code/wts', want: '/h/Documents/code/wts/maple-vibe' },
+    { worktreesDir: '/srv/wts', want: '/srv/wts/maple-vibe' },
+  ])('puts maple-vibe in $worktreesDir', ({ worktreesDir, want }) => {
     // when
-    const got = betaWorktree(worktreesDir, '/h');
+    const got = vibeWorktree(worktreesDir, '/h');
     // then
     expect(got).toBe(want);
   });
 });
 
-describe('betaTarget', () => {
-  test('launches electron from the beta worktree', () => {
+describe('vibeTarget', () => {
+  test('launches electron from the vibe worktree', () => {
     // when
-    const got = betaTarget('~/Documents/code/wts', '/h');
+    const got = vibeTarget('~/Documents/code/wts', '/h');
     // then
     expect(got).toEqual({
-      execPath: '/h/Documents/code/wts/maple-beta/node_modules/electron/dist/electron',
-      args: ['/h/Documents/code/wts/maple-beta', '--ozone-platform=x11'],
+      execPath: '/h/Documents/code/wts/maple-vibe/node_modules/electron/dist/electron',
+      args: ['/h/Documents/code/wts/maple-vibe', '--ozone-platform=x11'],
     });
   });
 });

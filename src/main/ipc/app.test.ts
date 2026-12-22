@@ -15,7 +15,7 @@ import { fakeRunner } from '@main/testing/fakeRunner';
 import type { IpcDeps as ListsDeps } from './index';
 import type { Channel } from '@shared/types/app/channel';
 import type { ChannelInfo } from '@shared/types/app/channelInfo';
-import type { BetaMoves } from '@shared/types/app/betaMoves';
+import type { VibeMoves } from '@shared/types/app/vibeMoves';
 import type { IpcDeps } from './index';
 
 const CHANNEL: ChannelInfo = {
@@ -87,8 +87,8 @@ function setup(
   kept: KeptTab[] = [],
   xenaStatus: XenaStatus | null = null,
   switchChannel: (to: Channel) => Promise<void> = () => Promise.resolve(),
-  beta: Partial<
-    Pick<IpcDeps, 'betaMoves' | 'restartIntoBeta' | 'betaBehind' | 'mergeMain' | 'releaseBehind' | 'updateRelease'>
+  vibe: Partial<
+    Pick<IpcDeps, 'vibeMoves' | 'restartIntoVibe' | 'vibeBehind' | 'mergeMain' | 'releaseBehind' | 'updateRelease'>
   > = {},
 ) {
   const sendToWindow = vi.fn();
@@ -145,14 +145,14 @@ function setup(
     home: '/home/dev',
     channel: () => Promise.resolve(CHANNEL),
     switchChannel: switchSpy,
-    betaMoves: () => null,
-    restartIntoBeta: null,
-    betaBehind: () => null,
+    vibeMoves: () => null,
+    restartIntoVibe: null,
+    vibeBehind: () => null,
     mergeMain: null,
     releaseBehind: () => null,
     updateRelease: null,
     dictation: {} as never,
-    ...beta,
+    ...vibe,
   });
   const beforeQuit = appOn.mock.calls.find(([name]) => name === 'before-quit')?.[1];
   const confirmQuit = on.mock.calls.find(([name]) => name === 'app:confirmQuit')?.[1];
@@ -393,10 +393,10 @@ describe('registerApp', () => {
     const { switchSpy, requestQuit, sendToWindow } = setup({ t1: 'working' });
     const call = handle.mock.calls.find(([channel]) => channel === 'app:switchChannel');
     // when
-    await call?.[1]({} as IpcMainInvokeEvent, 'beta');
+    await call?.[1]({} as IpcMainInvokeEvent, 'vibe');
     const event = requestQuit();
     // then
-    expect(switchSpy).toHaveBeenCalledWith('beta');
+    expect(switchSpy).toHaveBeenCalledWith('vibe');
     expect(quit).toHaveBeenCalledOnce();
     expect(event.preventDefault).not.toHaveBeenCalled();
     expect(sendToWindow).not.toHaveBeenCalled();
@@ -415,35 +415,35 @@ describe('registerApp', () => {
 
   test('a failed switch does not quit', async () => {
     // given
-    const failing = () => Promise.reject(new Error('building beta: boom'));
+    const failing = () => Promise.reject(new Error('building vibe: boom'));
     const { requestQuit } = setup({ t1: 'working' }, [], 'MPL', {}, [], null, failing);
     const call = handle.mock.calls.find(([channel]) => channel === 'app:switchChannel');
     // when
-    const got = call?.[1]({} as IpcMainInvokeEvent, 'beta');
+    const got = call?.[1]({} as IpcMainInvokeEvent, 'vibe');
     // then
-    await expect(got).rejects.toThrow('building beta: boom');
+    await expect(got).rejects.toThrow('building vibe: boom');
     expect(quit).not.toHaveBeenCalled();
     expect(requestQuit().preventDefault).toHaveBeenCalledOnce();
   });
 
-  test('app:betaMoves returns the latest counts', async () => {
+  test('app:vibeMoves returns the latest counts', async () => {
     // given
-    const moves: BetaMoves = { maple: 3, dotclaude: 1 };
-    setup({}, [], 'MPL', {}, [], null, undefined, { betaMoves: () => moves });
-    const call = handle.mock.calls.find(([channel]) => channel === 'app:betaMoves');
+    const moves: VibeMoves = { maple: 3, dotclaude: 1 };
+    setup({}, [], 'MPL', {}, [], null, undefined, { vibeMoves: () => moves });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:vibeMoves');
     // when
     const got = await call?.[1]({} as IpcMainInvokeEvent);
     // then
     expect(got).toEqual(moves);
   });
 
-  test('app:restartIntoBeta restarts then quits without asking', async () => {
+  test('app:restartIntoVibe restarts then quits without asking', async () => {
     // given
     const restart = vi.fn(() => Promise.resolve());
     const { requestQuit, sendToWindow } = setup({ t1: 'working' }, [], 'MPL', {}, [], null, undefined, {
-      restartIntoBeta: restart,
+      restartIntoVibe: restart,
     });
-    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoVibe');
     // when
     await call?.[1]({} as IpcMainInvokeEvent);
     const event = requestQuit();
@@ -454,31 +454,31 @@ describe('registerApp', () => {
     expect(sendToWindow).not.toHaveBeenCalledWith('app:quitRequested', expect.anything());
   });
 
-  test('app:betaPhase starts idle', async () => {
+  test('app:vibePhase starts idle', async () => {
     // given
     setup();
-    const call = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:vibePhase');
     // when
     const got = await call?.[1]({} as IpcMainInvokeEvent);
     // then
     expect(got).toBe('idle');
   });
 
-  test('app:restartIntoBeta tells the window Maple is restarting', async () => {
+  test('app:restartIntoVibe tells the window Maple is restarting', async () => {
     // given
     const restart = () => new Promise<void>(() => undefined);
-    const { sendToWindow } = setup({}, [], 'MPL', {}, [], null, undefined, { restartIntoBeta: restart });
-    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
-    const phase = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    const { sendToWindow } = setup({}, [], 'MPL', {}, [], null, undefined, { restartIntoVibe: restart });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoVibe');
+    const phase = handle.mock.calls.find(([channel]) => channel === 'app:vibePhase');
     // when
     void call?.[1]({} as IpcMainInvokeEvent);
     await Promise.resolve();
     // then
-    expect(sendToWindow).toHaveBeenCalledWith('app:betaPhase', 'restarting');
+    expect(sendToWindow).toHaveBeenCalledWith('app:vibePhase', 'restarting');
     expect(await phase?.[1]({} as IpcMainInvokeEvent)).toBe('restarting');
   });
 
-  test('app:restartIntoBeta builds once when asked twice', async () => {
+  test('app:restartIntoVibe builds once when asked twice', async () => {
     // given
     let finish: () => void = () => undefined;
     const restart = vi.fn(
@@ -487,8 +487,8 @@ describe('registerApp', () => {
           finish = resolve;
         }),
     );
-    setup({}, [], 'MPL', {}, [], null, undefined, { restartIntoBeta: restart });
-    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    setup({}, [], 'MPL', {}, [], null, undefined, { restartIntoVibe: restart });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoVibe');
     const first = call?.[1]({} as IpcMainInvokeEvent);
     const second = call?.[1]({} as IpcMainInvokeEvent);
     // when
@@ -499,18 +499,18 @@ describe('registerApp', () => {
     expect(quit).toHaveBeenCalledOnce();
   });
 
-  test('app:restartIntoBeta goes back to idle when the restart fails', async () => {
+  test('app:restartIntoVibe goes back to idle when the restart fails', async () => {
     // given
-    const restart = vi.fn(() => Promise.reject(new Error('building beta: syntax error')));
-    const { sendToWindow } = setup({}, [], 'MPL', {}, [], null, undefined, { restartIntoBeta: restart });
-    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    const restart = vi.fn(() => Promise.reject(new Error('building vibe: syntax error')));
+    const { sendToWindow } = setup({}, [], 'MPL', {}, [], null, undefined, { restartIntoVibe: restart });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoVibe');
     // when
     const got = call?.[1]({} as IpcMainInvokeEvent);
     // then
-    await expect(got).rejects.toThrow('building beta: syntax error');
-    expect(sendToWindow).toHaveBeenCalledWith('app:betaPhase', 'idle');
-    expect(sendToWindow).toHaveBeenCalledWith('app:betaRestartFailed', 'building beta: syntax error');
-    await expect(call?.[1]({} as IpcMainInvokeEvent)).rejects.toThrow('building beta: syntax error');
+    await expect(got).rejects.toThrow('building vibe: syntax error');
+    expect(sendToWindow).toHaveBeenCalledWith('app:vibePhase', 'idle');
+    expect(sendToWindow).toHaveBeenCalledWith('app:vibeRestartFailed', 'building vibe: syntax error');
+    await expect(call?.[1]({} as IpcMainInvokeEvent)).rejects.toThrow('building vibe: syntax error');
     expect(restart).toHaveBeenCalledTimes(2);
   });
 
@@ -520,11 +520,11 @@ describe('registerApp', () => {
       mergeMain: () => Promise.resolve(),
     });
     const call = handle.mock.calls.find(([channel]) => channel === 'app:mergeMain');
-    const phase = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    const phase = handle.mock.calls.find(([channel]) => channel === 'app:vibePhase');
     // when
     await call?.[1]({} as IpcMainInvokeEvent);
     // then
-    expect(sendToWindow).toHaveBeenCalledWith('app:betaPhase', 'merging');
+    expect(sendToWindow).toHaveBeenCalledWith('app:vibePhase', 'merging');
     expect(await phase?.[1]({} as IpcMainInvokeEvent)).toBe('merging');
   });
 
@@ -537,13 +537,13 @@ describe('registerApp', () => {
     });
     const { sendToWindow } = setup({}, [], 'MPL', {}, [], null, undefined, { mergeMain });
     const call = handle.mock.calls.find(([channel]) => channel === 'app:mergeMain');
-    const phase = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    const phase = handle.mock.calls.find(([channel]) => channel === 'app:vibePhase');
     await call?.[1]({} as IpcMainInvokeEvent);
     // when
     unmerged();
     // then
     expect(await phase?.[1]({} as IpcMainInvokeEvent)).toBe('idle');
-    expect(sendToWindow).toHaveBeenCalledWith('app:betaPhase', 'idle');
+    expect(sendToWindow).toHaveBeenCalledWith('app:vibePhase', 'idle');
   });
 
   test('app:mergeMain keeps the restart going when the merge ends behind main during it', async () => {
@@ -555,11 +555,11 @@ describe('registerApp', () => {
     });
     setup({}, [], 'MPL', {}, [], null, undefined, {
       mergeMain,
-      restartIntoBeta: () => new Promise<void>(() => undefined),
+      restartIntoVibe: () => new Promise<void>(() => undefined),
     });
     const merge = handle.mock.calls.find(([channel]) => channel === 'app:mergeMain');
-    const restart = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
-    const phase = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    const restart = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoVibe');
+    const phase = handle.mock.calls.find(([channel]) => channel === 'app:vibePhase');
     await merge?.[1]({} as IpcMainInvokeEvent);
     void restart?.[1]({} as IpcMainInvokeEvent);
     // when
@@ -571,47 +571,47 @@ describe('registerApp', () => {
   test('app:mergeMain stays idle when the merge cannot start', async () => {
     // given
     setup({}, [], 'MPL', {}, [], null, undefined, {
-      mergeMain: () => Promise.reject(new Error('merging main into beta: no project is open')),
+      mergeMain: () => Promise.reject(new Error('merging main into vibe: no project is open')),
     });
     const call = handle.mock.calls.find(([channel]) => channel === 'app:mergeMain');
-    const phase = handle.mock.calls.find(([channel]) => channel === 'app:betaPhase');
+    const phase = handle.mock.calls.find(([channel]) => channel === 'app:vibePhase');
     // when
     const got = call?.[1]({} as IpcMainInvokeEvent);
     // then
-    await expect(got).rejects.toThrow('merging main into beta: no project is open');
+    await expect(got).rejects.toThrow('merging main into vibe: no project is open');
     expect(await phase?.[1]({} as IpcMainInvokeEvent)).toBe('idle');
   });
 
-  test('app:restartIntoBeta leaves Maple running when the restart fails', async () => {
+  test('app:restartIntoVibe leaves Maple running when the restart fails', async () => {
     // given
-    const restart = () => Promise.reject(new Error('building beta: syntax error'));
+    const restart = () => Promise.reject(new Error('building vibe: syntax error'));
     const { requestQuit } = setup({ t1: 'working' }, [], 'MPL', {}, [], null, undefined, {
-      restartIntoBeta: restart,
+      restartIntoVibe: restart,
     });
-    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoVibe');
     // when
     const got = call?.[1]({} as IpcMainInvokeEvent);
     // then
-    await expect(got).rejects.toThrow('building beta: syntax error');
+    await expect(got).rejects.toThrow('building vibe: syntax error');
     expect(quit).not.toHaveBeenCalled();
     expect(requestQuit().preventDefault).toHaveBeenCalledOnce();
   });
 
-  test('app:restartIntoBeta refuses outside beta', async () => {
+  test('app:restartIntoVibe refuses outside vibe', async () => {
     // given
     setup();
-    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoBeta');
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:restartIntoVibe');
     // when
     const got = Promise.resolve().then(() => call?.[1]({} as IpcMainInvokeEvent));
     // then
-    await expect(got).rejects.toThrow('restarting into beta: this Maple is not a beta build');
+    await expect(got).rejects.toThrow('restarting into vibe: this Maple is not a vibe build');
     expect(quit).not.toHaveBeenCalled();
   });
 
-  test('app:betaBehind returns the latest counts', async () => {
+  test('app:vibeBehind returns the latest counts', async () => {
     // given
-    setup({}, [], 'MPL', {}, [], null, undefined, { betaBehind: () => ({ maple: 2, dotclaude: 0 }) });
-    const call = handle.mock.calls.find(([channel]) => channel === 'app:betaBehind');
+    setup({}, [], 'MPL', {}, [], null, undefined, { vibeBehind: () => ({ maple: 2, dotclaude: 0 }) });
+    const call = handle.mock.calls.find(([channel]) => channel === 'app:vibeBehind');
     // when
     const got = await call?.[1]({} as IpcMainInvokeEvent);
     // then
@@ -628,7 +628,7 @@ describe('registerApp', () => {
     });
     const { requestQuit } = setup({ t1: 'working' }, [], 'MPL', {}, [], null, undefined, {
       mergeMain,
-      restartIntoBeta: restart,
+      restartIntoVibe: restart,
     });
     const call = handle.mock.calls.find(([channel]) => channel === 'app:mergeMain');
     await call?.[1]({} as IpcMainInvokeEvent);
@@ -641,14 +641,14 @@ describe('registerApp', () => {
     expect(requestQuit().preventDefault).not.toHaveBeenCalled();
   });
 
-  test('app:mergeMain refuses outside beta', async () => {
+  test('app:mergeMain refuses outside vibe', async () => {
     // given
     setup();
     const call = handle.mock.calls.find(([channel]) => channel === 'app:mergeMain');
     // when
     const got = Promise.resolve().then(() => call?.[1]({} as IpcMainInvokeEvent));
     // then
-    await expect(got).rejects.toThrow('merging main into beta: this Maple is not a beta build');
+    await expect(got).rejects.toThrow('merging main into vibe: this Maple is not a vibe build');
   });
 
   test('app:updateRelease updates, then quits without asking', async () => {

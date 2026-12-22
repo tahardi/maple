@@ -81,29 +81,29 @@ try-clean:
 	@rm -rf $(try_config_dir)
 	@echo 'make: nothing from make try is left'
 
-beta_dir := $(HOME)/Documents/code/wts/maple-beta
-beta_branch := beta
-beta_config_dir := $(HOME)/.config/maple
-beta_env := MAPLE_LOCAL_RUNNER=1
+vibe_dir := $(HOME)/Documents/code/wts/maple-vibe
+vibe_branch := vibe
+vibe_config_dir := $(HOME)/.config/maple
+vibe_env := MAPLE_LOCAL_RUNNER=1
 
 .PHONY: build
 build: node_modules/.package-lock.json
 	@npm run build
 
-.PHONY: beta-build
-beta-build:
-	@bash $(CURDIR)/scripts/beta/update.sh \
+.PHONY: vibe-build
+vibe-build:
+	@bash $(CURDIR)/scripts/vibe/update.sh \
 	    $(CURDIR) \
-	    $(beta_dir) \
-	    $(beta_branch)
-	@MAPLE_CHANNEL=beta $(MAKE) -C $(beta_dir) build
+	    $(vibe_dir) \
+	    $(vibe_branch)
+	@MAPLE_CHANNEL=vibe $(MAKE) -C $(vibe_dir) build
 
-.PHONY: beta
-beta: beta-build
-	@MAPLE_CONFIG_DIR=$(beta_config_dir) \
-	    $(beta_env) \
-	    $(beta_dir)/node_modules/electron/dist/electron \
-	    $(beta_dir) \
+.PHONY: vibe
+vibe: vibe-build
+	@MAPLE_CONFIG_DIR=$(vibe_config_dir) \
+	    $(vibe_env) \
+	    $(vibe_dir)/node_modules/electron/dist/electron \
+	    $(vibe_dir) \
 	    --ozone-platform=x11 \
 	    $(dev_stderr)
 

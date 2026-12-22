@@ -8,7 +8,7 @@ describe('relaunchInto', () => {
     const relaunch = vi.fn(() => {
       expect(env.ELECTRON_RENDERER_URL).toBeUndefined();
     });
-    const target = { execPath: '/wts/maple-beta/electron', args: ['/wts/maple-beta'] };
+    const target = { execPath: '/wts/maple-vibe/electron', args: ['/wts/maple-vibe'] };
     // when
     relaunchInto(target, relaunch, env);
     // then

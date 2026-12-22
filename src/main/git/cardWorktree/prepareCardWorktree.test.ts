@@ -108,7 +108,7 @@ describe('prepareCardWorktree', () => {
 
   test.each([
     { name: 'names no worktree', descriptionMd: 'No workflow.' },
-    { name: 'names a worktree from origin/beta', descriptionMd: workflow.replace('origin/main', 'origin/beta') },
+    { name: 'names a worktree from origin/vibe', descriptionMd: workflow.replace('origin/main', 'origin/vibe') },
     { name: 'names a worktree outside the worktrees folder', descriptionMd: workflow.replace('wts/', 'tmp/') },
     {
       name: 'names a worktree without the card key',

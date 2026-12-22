@@ -1,1 +1,1 @@
-export type Channel = 'release' | 'beta';
+export type Channel = 'release' | 'vibe';

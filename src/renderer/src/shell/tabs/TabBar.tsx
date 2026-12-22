@@ -102,7 +102,7 @@ export function TabBar() {
         openPinned(vaultTab, (key) => window.maple.tabs.openVault(key));
       },
     },
-    listItem('beta', 'Vibes'),
+    listItem('vibe', 'Vibes'),
     listItem('general', 'Sessions'),
   ];
   const cardItems = cardTabs.map((t) => ({

@@ -881,21 +881,21 @@ describe('SessionManager', () => {
     expect(ptys[1].options.cwd).toBe('/home/dev');
   });
 
-  test('startFresh on a beta tab throws and spawns nothing', async () => {
+  test('startFresh on a vibe tab throws and spawns nothing', async () => {
     // given
     const { manager, spawnFn } = setup();
-    await manager.openListed('DIG', 'beta-tab', 'beta', {
+    await manager.openListed('DIG', 'vibe-tab', 'vibe', {
       sessionId: 'b-1',
-      name: 'Beta: x',
+      name: 'Vibe: x',
       resume: false,
       prompt: null,
     });
     // when
-    const fresh = manager.startFresh('beta-tab');
+    const fresh = manager.startFresh('vibe-tab');
     // then
     await expect(fresh).rejects.toThrow('starting fresh: start a new session from New session instead');
     expect(spawnFn).toHaveBeenCalledTimes(1);
-    expect(manager.get('beta-tab')?.sessionId).toBe('b-1');
+    expect(manager.get('vibe-tab')?.sessionId).toBe('b-1');
   });
 
   test('close on a vault tab saves no closed session', async () => {
@@ -1406,42 +1406,42 @@ describe('SessionManager', () => {
     );
   });
 
-  test('openListed opens one beta tab with the given id, name, and prompt', async () => {
+  test('openListed opens one vibe tab with the given id, name, and prompt', async () => {
     // given
     const { manager, ptys, endTmux } = setup();
-    const next = { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: '/beta a b Beta: x' };
+    const next = { sessionId: 'b-1', name: 'Vibe: x', resume: false, prompt: '/vibe a b Vibe: x' };
     // when
-    const tab = await manager.openListed('DIG', 'beta-tab', 'beta', next);
+    const tab = await manager.openListed('DIG', 'vibe-tab', 'vibe', next);
     // then
     expect(tab).toEqual({
-      id: 'beta-tab',
+      id: 'vibe-tab',
       projectKey: 'DIG',
-      kind: 'beta',
+      kind: 'vibe',
       cardKey: null,
       sessionId: 'b-1',
-      name: 'Beta: x',
+      name: 'Vibe: x',
       worktreePath: null,
       worktreePaths: [],
     });
     expect(manager.list()).toEqual([tab]);
     expect(ptys).toHaveLength(1);
-    expect(ptys[0].args.slice(-5)).toEqual(['--name', 'Beta: x', '--session-id', 'b-1', '/beta a b Beta: x']);
+    expect(ptys[0].args.slice(-5)).toEqual(['--name', 'Vibe: x', '--session-id', 'b-1', '/vibe a b Vibe: x']);
     expect(endTmux).not.toHaveBeenCalled();
   });
 
   test('openListed of a second session runs it in its own tab and leaves the first running', async () => {
     // given
     const { manager, ptys, endTmux } = setup();
-    const first = await manager.openListed('DIG', 'tab-1', 'beta', {
+    const first = await manager.openListed('DIG', 'tab-1', 'vibe', {
       sessionId: 'b-1',
-      name: 'Beta: x',
+      name: 'Vibe: x',
       resume: false,
       prompt: null,
     });
     // when
-    const second = await manager.openListed('DIG', 'tab-2', 'beta', {
+    const second = await manager.openListed('DIG', 'tab-2', 'vibe', {
       sessionId: 'b-2',
-      name: 'Beta: y',
+      name: 'Vibe: y',
       resume: true,
       prompt: null,
     });
@@ -1470,38 +1470,38 @@ describe('SessionManager', () => {
   test('openListed to the live current session spawns nothing', async () => {
     // given
     const { manager, spawnFn } = setup();
-    const next = { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: null };
-    const first = await manager.openListed('DIG', 'beta-tab', 'beta', next);
+    const next = { sessionId: 'b-1', name: 'Vibe: x', resume: false, prompt: null };
+    const first = await manager.openListed('DIG', 'vibe-tab', 'vibe', next);
     // when
-    const again = await manager.openListed('DIG', 'beta-tab', 'beta', { ...next, resume: true });
+    const again = await manager.openListed('DIG', 'vibe-tab', 'vibe', { ...next, resume: true });
     // then
     expect(again).toEqual(first);
     expect(spawnFn).toHaveBeenCalledTimes(1);
   });
 
-  test('openListed finds the beta tab opened in another project', async () => {
+  test('openListed finds the vibe tab opened in another project', async () => {
     // given
     const { manager, spawnFn } = setup();
-    const next = { sessionId: 'b-1', name: 'Beta: x', resume: false, prompt: null };
-    const dig = await manager.openListed('DIG', 'beta-tab', 'beta', next);
+    const next = { sessionId: 'b-1', name: 'Vibe: x', resume: false, prompt: null };
+    const dig = await manager.openListed('DIG', 'vibe-tab', 'vibe', next);
     // when
-    const halo = await manager.openListed('HALO', 'beta-tab', 'beta', { ...next, resume: true });
+    const halo = await manager.openListed('HALO', 'vibe-tab', 'vibe', { ...next, resume: true });
     // then
     expect(halo).toEqual(dig);
     expect(manager.list()).toHaveLength(1);
     expect(spawnFn).toHaveBeenCalledTimes(1);
   });
 
-  test('openListed drops a new beta tab when its launch fails', async () => {
+  test('openListed drops a new vibe tab when its launch fails', async () => {
     // given
     const { manager, spawnFn } = setup();
     vi.mocked(spawnFn).mockImplementationOnce(() => {
       throw new Error('starting session: spawn failed');
     });
     // when
-    const run = manager.openListed('DIG', 'beta-tab', 'beta', {
+    const run = manager.openListed('DIG', 'vibe-tab', 'vibe', {
       sessionId: 'b-1',
-      name: 'Beta: x',
+      name: 'Vibe: x',
       resume: false,
       prompt: null,
     });

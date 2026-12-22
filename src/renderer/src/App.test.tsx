@@ -204,14 +204,14 @@ describe('App', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  test('marks the window with a beta stripe on a beta build', async () => {
+  test('marks the window with a vibe stripe on a vibe build', async () => {
     // given
-    fakeMaple({ app: { channel: () => Promise.resolve({ ...RELEASE_CHANNEL, channel: 'beta' }) } });
+    fakeMaple({ app: { channel: () => Promise.resolve({ ...RELEASE_CHANNEL, channel: 'vibe' }) } });
     // when
     const { container } = render(<App />);
     // then
     await waitFor(() => {
-      expect(container.firstElementChild).toHaveAttribute('data-channel', 'beta');
+      expect(container.firstElementChild).toHaveAttribute('data-channel', 'vibe');
     });
   });
 
@@ -403,7 +403,7 @@ describe('App', () => {
     expect(screen.getByTestId('home')).not.toBeVisible();
   });
 
-  test('shows the Beta tab when it is active', async () => {
+  test('shows the Vibe tab when it is active', async () => {
     // given
     fakeMaple({
       tabs: {
@@ -412,10 +412,10 @@ describe('App', () => {
             {
               id: 'b1',
               projectKey: 'DIG',
-              kind: 'beta',
+              kind: 'vibe',
               cardKey: null,
               sessionId: 's1',
-              name: 'Beta: x',
+              name: 'Vibe: x',
               worktreePath: null,
               worktreePaths: [],
             },
@@ -429,7 +429,7 @@ describe('App', () => {
       useMaple.getState().activate('b1');
     });
     // then
-    expect(await screen.findByTestId('beta-page')).toBeVisible();
+    expect(await screen.findByTestId('vibe-page')).toBeVisible();
     expect(screen.getByTestId('home')).not.toBeVisible();
   });
 
@@ -444,7 +444,7 @@ describe('App', () => {
     // then
     expect(await screen.findByTestId('general-page')).toBeVisible();
     expect(screen.getByTestId('home')).not.toBeVisible();
-    expect(screen.getByTestId('beta-page')).not.toBeVisible();
+    expect(screen.getByTestId('vibe-page')).not.toBeVisible();
   });
 
   test('keeps Home mounted while a vault tab is active', async () => {

@@ -15,8 +15,8 @@ import { ShortcutSheet } from './shell/shortcuts/ShortcutSheet';
 import { TabErrorBoundary } from './shell/TabErrorBoundary';
 import { TabBar } from '@renderer/shell/tabs/TabBar';
 import { KeptTabs } from '@renderer/shell/kept/KeptTabs';
-import { BetaStatusBar } from '@renderer/shell/channel/BetaStatusBar';
-import { VibemodeBar } from '@renderer/shell/beta/VibemodeBar';
+import { VibeStatusBar } from '@renderer/shell/channel/VibeStatusBar';
+import { VibemodeBar } from '@renderer/shell/vibe/VibemodeBar';
 import { ReleaseBehindBar } from '@renderer/shell/release/ReleaseBehindBar';
 import { XenaUpdateBar } from '@renderer/shell/xena/XenaUpdateBar';
 import { useMaple } from './store';
@@ -121,7 +121,7 @@ export function App() {
           </TabErrorBoundary>
         </div>
       ))}
-      <BetaStatusBar />
+      <VibeStatusBar />
       <QuitGuard />
       <ShortcutSheet />
       <ReportLauncher />

@@ -16,7 +16,7 @@ vi.mock('@renderer/claude/ClaudePane', () => ({
   ),
 }));
 
-function listedTab(id: string, sessionId: string, name: string, kind: ListKind = 'beta'): TabState {
+function listedTab(id: string, sessionId: string, name: string, kind: ListKind = 'vibe'): TabState {
   return { id, projectKey: 'BEAR', kind, cardKey: null, sessionId, name, worktreePath: null, worktreePaths: [] };
 }
 
@@ -37,7 +37,7 @@ const merge: ListedSession = {
   closedAt: 4,
 };
 
-function setup(tabs: Partial<MapleApi['tabs']> = {}, kind: ListKind = 'beta') {
+function setup(tabs: Partial<MapleApi['tabs']> = {}, kind: ListKind = 'vibe') {
   const sessionList = vi.fn(() => Promise.resolve({ current: 'b-2', sessions }));
   const startListed = vi.fn(() => Promise.resolve(listedTab('tab-4', 'b-4', 'Vibe: fourth')));
   const resumeListed = vi.fn(() => Promise.resolve(listedTab('tab-1', 'b-1', 'Vibe: first')));
@@ -81,7 +81,7 @@ describe('SessionsPage', () => {
     // given
     const { rerender } = setup();
     // when
-    rerender(<SessionsPage kind="beta" active={null} tabs={[]} />);
+    rerender(<SessionsPage kind="vibe" active={null} tabs={[]} />);
     // then
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     expect(await within(nav).findByRole('heading', { name: 'Closed vibes' })).toBeVisible();
@@ -117,7 +117,7 @@ describe('SessionsPage', () => {
     // when
     await userEvent.click(await screen.findByRole('button', { name: /^first/ }));
     const first = listedTab('tab-1', 'b-1', 'Vibe: first');
-    rerender(<SessionsPage kind="beta" active={first} tabs={[second, third, first]} />);
+    rerender(<SessionsPage kind="vibe" active={first} tabs={[second, third, first]} />);
     // then
     await waitFor(() => {
       expect(screen.getAllByTestId('claude-pane').map((p) => p.dataset.focus)).toEqual(['0', '0', '1']);
@@ -130,7 +130,7 @@ describe('SessionsPage', () => {
     // when
     await userEvent.click(await screen.findByRole('button', { name: /^first/ }));
     // then
-    expect(resumeListed).toHaveBeenCalledWith('beta', 'BEAR', 'b-1');
+    expect(resumeListed).toHaveBeenCalledWith('vibe', 'BEAR', 'b-1');
     await waitFor(() => {
       expect(activate).toHaveBeenCalledWith('tab-1');
     });
@@ -227,7 +227,7 @@ describe('SessionsPage', () => {
   });
 
   test.each([
-    { kind: 'beta' as const, empty: 'Pick a vibe or start a new one' },
+    { kind: 'vibe' as const, empty: 'Pick a vibe or start a new one' },
     { kind: 'general' as const, empty: 'Pick a session or start a new one' },
   ])('with no active $kind session asks to pick or start one', ({ kind, empty }) => {
     // given
@@ -283,7 +283,6 @@ describe('SessionsPage', () => {
     expect(await within(nav).findByRole('heading', { name: 'Running sessions' })).toBeVisible();
     expect(within(nav).getByRole('heading', { name: 'Closed sessions' })).toBeVisible();
     expect(within(nav).queryByText('Session:')).not.toBeInTheDocument();
-    expect(within(nav).queryByText(/beta/i)).not.toBeInTheDocument();
     const about = within(nav).getByText('Claude sessions in your home folder, not tied to a card or repo.');
     expect(about).toBeVisible();
     expect(about.closest('[data-tone]')).toBeNull();
@@ -309,7 +308,7 @@ describe('SessionsPage', () => {
     // given
     const { rerender } = setup();
     // when
-    rerender(<SessionsPage kind="beta" active={null} tabs={[second, third]} />);
+    rerender(<SessionsPage kind="vibe" active={null} tabs={[second, third]} />);
     // then
     expect(screen.getByRole('button', { name: 'Promote' })).toBeDisabled();
     expect(screen.getByText('Open a vibe to promote from it')).toBeVisible();
@@ -358,7 +357,7 @@ describe('SessionsPage', () => {
     const { sessionList, rerender } = setup();
     await screen.findByRole('button', { name: /^first/ });
     // when
-    rerender(<SessionsPage kind="beta" active={second} tabs={[second]} />);
+    rerender(<SessionsPage kind="vibe" active={second} tabs={[second]} />);
     // then
     await waitFor(() => {
       expect(sessionList).toHaveBeenCalledTimes(2);
@@ -378,7 +377,7 @@ describe('SessionsPage', () => {
   });
 
   test.each([
-    { kind: 'beta' as const, label: 'Search vibes' },
+    { kind: 'vibe' as const, label: 'Search vibes' },
     { kind: 'general' as const, label: 'Search sessions' },
   ])('$label keeps only the sessions whose name matches, in any case', async ({ kind, label }) => {
     // given
@@ -474,7 +473,7 @@ describe('SessionsPage', () => {
       sessionList: vi.fn(() => Promise.resolve({ current: 'b-2', sessions: [...sessions, running] })),
     });
     // when
-    rerender(<SessionsPage kind="beta" active={second} tabs={[second, third, tab]} />);
+    rerender(<SessionsPage kind="vibe" active={second} tabs={[second, third, tab]} />);
     // then
     const nav = screen.getByRole('navigation', { name: 'Vibemode sessions' });
     expect(await within(nav).findByRole('button', { name: /^Merge main abc1234/ })).toBeVisible();
@@ -508,7 +507,7 @@ describe('SessionsPage', () => {
   });
 
   test.each([
-    ['beta' as const, 'New vibe'],
+    ['vibe' as const, 'New vibe'],
     ['general' as const, 'New session'],
   ])('%s: %s is the main action and Close is a ghost button', async (kind, start) => {
     // given

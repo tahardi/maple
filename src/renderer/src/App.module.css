@@ -5,7 +5,7 @@
   box-sizing: border-box;
 }
 
-.app[data-channel='beta'] {
+.app[data-channel='vibe'] {
   border-top: 3px solid var(--vibe);
 }
 

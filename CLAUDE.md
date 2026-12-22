@@ -54,8 +54,7 @@ Personal agentic IDE for running Jira cards with Claude. Electron main process, 
 - A button that opens a dialog or asks for more input ends in `…`; a busy label repeats the button's verb as
   `Verb-ing…`. A confirm dialog's title is a question.
 - One word per idea: Delete is gone for good, Remove is gone from Maple only, Move to trash is the vault's delete;
-  Cancel backs out before an action, Close leaves after one. A Vibe is a session, Vibemode is the app channel - the UI
-  never says beta.
+  Cancel backs out before an action, Close leaves after one. A Vibe is a session, Vibemode is the app channel.
 - A confirm for an irreversible action uses `variant="danger"` on its confirm button.
 - One meaning per color: `--accent` is the main action and a pressed or selected button, `--accent-strong` is focus,
   links, and selection highlights, `--danger` is errors and destructive actions (and dictation listening), `--warning`

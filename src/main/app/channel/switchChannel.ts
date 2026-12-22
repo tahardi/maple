@@ -1,7 +1,7 @@
 import type { Channel } from '@shared/types/app/channel';
 import type { ChannelInfo } from '@shared/types/app/channelInfo';
 import type { BuildInfo } from '@main/app/buildInfo';
-import { betaTarget, betaWorktree, releaseTarget, type LaunchTarget } from './channelTargets';
+import { vibeTarget, vibeWorktree, releaseTarget, type LaunchTarget } from './channelTargets';
 
 type SwitchDeps = {
   current: Channel;
@@ -37,25 +37,25 @@ export async function switchChannel(to: Channel, deps: SwitchDeps): Promise<void
     return;
   }
   if (!deps.desktop) {
-    throw new Error('switching to beta: beta runs only in Maple (H) in 1.0');
+    throw new Error('switching to vibe: vibe runs only in Maple (H) in 1.0');
   }
   if (deps.worktreesDir === null) {
-    throw new Error('switching to beta: the config is not loaded');
+    throw new Error('switching to vibe: the config is not loaded');
   }
-  await deps.build(betaWorktree(deps.worktreesDir, deps.home));
-  await deps.save('beta');
-  deps.relaunch(betaTarget(deps.worktreesDir, deps.home));
+  await deps.build(vibeWorktree(deps.worktreesDir, deps.home));
+  await deps.save('vibe');
+  deps.relaunch(vibeTarget(deps.worktreesDir, deps.home));
 }
 
-async function betaReason(deps: InfoDeps): Promise<string | null> {
+async function vibeReason(deps: InfoDeps): Promise<string | null> {
   if (!deps.desktop) {
     return 'Vibemode runs only in Maple (H) in 1.0';
   }
   if (deps.worktreesDir === null) {
     return 'Vibemode needs a loaded config to find its worktree';
   }
-  const dir = betaWorktree(deps.worktreesDir, deps.home);
-  return (await deps.exists(dir)) ? null : `No Vibemode worktree at ${dir}; run make beta beta_dir=${dir} once`;
+  const dir = vibeWorktree(deps.worktreesDir, deps.home);
+  return (await deps.exists(dir)) ? null : `No Vibemode worktree at ${dir}; run make vibe vibe_dir=${dir} once`;
 }
 
 async function releaseReason(deps: InfoDeps): Promise<string | null> {
@@ -64,7 +64,7 @@ async function releaseReason(deps: InfoDeps): Promise<string | null> {
 
 export async function channelInfo(deps: InfoDeps): Promise<ChannelInfo> {
   const { build, version } = deps;
-  const reason = build.channel === 'beta' ? await releaseReason(deps) : await betaReason(deps);
+  const reason = build.channel === 'vibe' ? await releaseReason(deps) : await vibeReason(deps);
   return {
     channel: build.channel,
     version,
