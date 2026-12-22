@@ -269,7 +269,7 @@ describe('SessionsPage', () => {
     });
   });
 
-  test('the general page names sessions Session:, heads Running and Closed sessions, and says what they are', async () => {
+  test('the general page heads Running and Closed sessions, says what they are, and shows no Session: prefix', async () => {
     // given
     setup({}, 'general');
     const nav = screen.getByRole('navigation', { name: 'General sessions' });
@@ -278,7 +278,7 @@ describe('SessionsPage', () => {
     // then
     expect(await within(nav).findByRole('heading', { name: 'Running sessions' })).toBeVisible();
     expect(within(nav).getByRole('heading', { name: 'Closed sessions' })).toBeVisible();
-    expect(within(nav).getByText('Session:')).toBeVisible();
+    expect(within(nav).queryByText('Session:')).not.toBeInTheDocument();
     expect(within(nav).queryByText(/beta/i)).not.toBeInTheDocument();
     const about = within(nav).getByText('Claude sessions in your home folder, not tied to a card or repo.');
     expect(about).toBeVisible();

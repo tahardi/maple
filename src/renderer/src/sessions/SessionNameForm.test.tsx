@@ -4,34 +4,22 @@ import { SessionNameForm } from './SessionNameForm';
 import styles from './SessionNameForm.module.css';
 import css from './SessionNameForm.module.css?raw';
 
-function setup(busy = false, prefix: string | null = 'Vibe:') {
+function setup(busy = false) {
   const onStart = vi.fn();
   const onCancel = vi.fn();
-  render(<SessionNameForm prefix={prefix} busy={busy} onStart={onStart} onCancel={onCancel} />);
+  render(<SessionNameForm busy={busy} onStart={onStart} onCancel={onCancel} />);
   return { onStart, onCancel };
 }
 
 describe('SessionNameForm', () => {
-  test('shows the fixed Vibe: prefix before the name box', () => {
+  test('shows the name box under its heading with no prefix beside it', () => {
     // given
-    setup();
     // when
-    const prefix = screen.getByText('Vibe:');
+    setup();
     // then
     expect(screen.getByText('Name the new session')).toBeInTheDocument();
-    expect(prefix.compareDocumentPosition(screen.getByRole('textbox', { name: 'Session name' }))).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    expect(screen.queryByText(/^(Vibe|Session):$/)).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Session name' })).toHaveAttribute('maxLength', '60');
-  });
-
-  test('shows no prefix when the list has none', () => {
-    // given
-    setup(false, null);
-    // when
-    const prefix = screen.queryByText('Vibe:');
-    // then
-    expect(prefix).not.toBeInTheDocument();
   });
 
   test('Start is greyed out with no text beside it, and the box says to type a name', () => {

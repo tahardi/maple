@@ -175,7 +175,6 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         {page.about !== null && <p className={styles.note}>{page.about}</p>}
         {naming && (
           <SessionNameForm
-            prefix={page.prefix}
             busy={busy}
             onStart={(text) => {
               if (projectKey !== null) {
