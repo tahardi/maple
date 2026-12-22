@@ -1426,6 +1426,34 @@ describe('CardTab', () => {
     expect(closing).toHaveAttribute('aria-busy', 'true');
   });
 
+  test('a failed Close tab on the merged notice shows the error and can be tried again', async () => {
+    // given
+    const card: Card = {
+      key: 'MPL-20',
+      summary: 'File Tree',
+      status: 'Done',
+      points: 3,
+      labels: [],
+      blockedBy: [],
+      epic: null,
+      assignee: null,
+      descriptionMd: '',
+      url: 'https://example.atlassian.net/browse/MPL-20',
+    };
+    const sprint = { id: 1, name: 'S1', startDate: '', endDate: '', cards: [card] };
+    const close = vi.fn(() => Promise.reject(new Error('closing tab: tmux is gone')));
+    fakeMaple({
+      jira: { sprint: () => Promise.resolve({ data: sprint, error: null, fetchedAt: null }) },
+      tabs: { close },
+    });
+    render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    // when
+    await userEvent.click(await screen.findByRole('button', { name: 'Close tab' }));
+    // then
+    expect(await screen.findByText('closing tab: tmux is gone')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Close tab' })).toBeEnabled();
+  });
+
   test('a failed Approve shows its error until the next Approve', async () => {
     // given
     const approve = vi

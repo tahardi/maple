@@ -544,7 +544,9 @@ describe('TabBar', () => {
     const close = screen.getByRole('button', { name: 'Close BEAR-2' });
     expect(close).toBeDisabled();
     expect(close).toHaveAttribute('aria-busy', 'true');
+    // when
     fail(new Error('closing tab: boom'));
+    // then
     expect(await screen.findByText('closing tab: boom')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Close BEAR-2' })).toBeEnabled();
   });

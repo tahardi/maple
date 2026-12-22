@@ -1,6 +1,8 @@
 import type { QueueState } from '@shared/types/queue/queueState';
 import { useCallback, useRef, useState } from 'react';
 import { Button } from '@renderer/shell/blocks/Button';
+import { Notice } from '@renderer/shell/blocks/Notice';
+import { errorText } from '@shared/errors/errorText';
 import { useDismiss } from '@renderer/shell/menu/useDismiss';
 import styles from './StartQueue.module.css';
 import { waitText } from './waitText';
@@ -9,6 +11,7 @@ export function StartQueue({ queue, titles }: { queue: QueueState; titles: Reado
   const [open, setOpen] = useState(false);
   const [dragged, setDragged] = useState<string | null>(null);
   const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => {
     setOpen(false);
@@ -23,9 +26,14 @@ export function StartQueue({ queue, titles }: { queue: QueueState; titles: Reado
   }
   const wait = waitText(queue);
   const remove = (cardKey: string) => {
-    setRemoving((now) => new Set(now).add(cardKey));
-    void window.maple.tabs.unqueue(cardKey).finally(() => {
+    const done = () => {
       setRemoving((now) => new Set([...now].filter((k) => k !== cardKey)));
+    };
+    setRemoving((now) => new Set(now).add(cardKey));
+    setError(null);
+    window.maple.tabs.unqueue(cardKey).then(done, (err: unknown) => {
+      done();
+      setError(errorText(err));
     });
   };
   return (
@@ -79,6 +87,11 @@ export function StartQueue({ queue, titles }: { queue: QueueState; titles: Reado
               />
             </li>
           ))}
+          {error !== null && (
+            <li>
+              <Notice tone="danger">{error}</Notice>
+            </li>
+          )}
         </ul>
       )}
     </div>

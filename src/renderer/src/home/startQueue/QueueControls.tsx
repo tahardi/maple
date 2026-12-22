@@ -1,15 +1,25 @@
 import { useState } from 'react';
 import { Button } from '@renderer/shell/blocks/Button';
+import { Notice } from '@renderer/shell/blocks/Notice';
+import { errorText } from '@shared/errors/errorText';
 
 type Action = 'up' | 'down' | 'remove';
 
 export function QueueControls({ cardKey, index, count }: { cardKey: string; index: number; count: number }) {
   const [busy, setBusy] = useState<Action | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const run = (action: Action, call: () => Promise<void>) => {
     setBusy(action);
-    void call().finally(() => {
-      setBusy(null);
-    });
+    setError(null);
+    call().then(
+      () => {
+        setBusy(null);
+      },
+      (err: unknown) => {
+        setBusy(null);
+        setError(errorText(err));
+      },
+    );
   };
   return (
     <>
@@ -46,6 +56,7 @@ export function QueueControls({ cardKey, index, count }: { cardKey: string; inde
           run('remove', () => window.maple.tabs.unqueue(cardKey));
         }}
       />
+      {error !== null && <Notice tone="danger">{error}</Notice>}
     </>
   );
 }

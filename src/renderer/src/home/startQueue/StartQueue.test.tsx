@@ -89,6 +89,35 @@ describe('StartQueue', () => {
     expect(unqueue).toHaveBeenCalledWith('DIG-45');
   });
 
+  test('Remove works again after unqueue fails', async () => {
+    // given
+    const unqueue = vi.fn(() => Promise.reject(new Error('removing card: boom')));
+    fakeMaple({ tabs: { unqueue, moveQueued: vi.fn() } });
+    render(<StartQueue queue={queueOf('DIG-45')} titles={new Map()} />);
+    await userEvent.click(screen.getByRole('button', { name: /^1 queued/ }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Remove DIG-45 from the queue' }));
+    // then
+    const remove = screen.getByRole('button', { name: 'Remove DIG-45 from the queue' });
+    expect(remove).toBeEnabled();
+    expect(remove).toHaveTextContent('×');
+    expect(screen.getByRole('alert')).toHaveTextContent('removing card: boom');
+  });
+
+  test('a busy Remove leaves the other rows free', async () => {
+    // given
+    const unqueue = vi.fn(() => new Promise<void>(() => undefined));
+    fakeMaple({ tabs: { unqueue, moveQueued: vi.fn() } });
+    render(<StartQueue queue={queueOf('DIG-45', 'DIG-46')} titles={new Map()} />);
+    await userEvent.click(screen.getByRole('button', { name: /^2 queued/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove DIG-45 from the queue' }));
+    // when
+    await userEvent.click(screen.getByRole('button', { name: 'Remove DIG-46 from the queue' }));
+    // then
+    expect(unqueue.mock.calls).toEqual([['DIG-45'], ['DIG-46']]);
+    expect(screen.getByRole('button', { name: 'Remove DIG-46 from the queue' })).toHaveAttribute('aria-busy', 'true');
+  });
+
   test('Remove shows busy while unqueue runs', async () => {
     // given
     fakeMaple({ tabs: { unqueue: vi.fn(() => new Promise<void>(() => undefined)), moveQueued: vi.fn() } });

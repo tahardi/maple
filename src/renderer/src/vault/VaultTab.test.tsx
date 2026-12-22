@@ -401,6 +401,37 @@ describe('VaultTab', () => {
     expect(screen.queryByRole('textbox', { name: 'New folder name' })).not.toBeInTheDocument();
   });
 
+  test.each([
+    {
+      from: 'the menu',
+      open: async () => {
+        fireEvent.contextMenu(screen.getByText('Inbox.md', { selector: 'li span' }));
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Move to trash…' }));
+      },
+    },
+    {
+      from: 'the Delete key',
+      open: async () => {
+        await userEvent.keyboard('{Delete}');
+      },
+    },
+  ])('trashing from $from asks with a danger confirm that names the note', async ({ open }) => {
+    // given
+    const trash = vi.fn(() => Promise.resolve());
+    fakeVault({ trash });
+    render(<VaultTab tab={vaultTab} />);
+    await openVault();
+    await userEvent.click(await screen.findByText('Inbox.md'));
+    // when
+    await open();
+    // then
+    const dialog = screen.getByRole('dialog', { name: 'Move Inbox.md to trash?' });
+    expect(dialog).toHaveTextContent('The note goes to the system trash.');
+    expect(within(dialog).getByRole('button', { name: 'Move to trash' })).toHaveAttribute('data-variant', 'danger');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trash).not.toHaveBeenCalled();
+  });
+
   test('Move to trash trashes the note, closes its tab, and drops it from the tree', async () => {
     // given
     const { list } = fakeVault();
@@ -414,16 +445,10 @@ describe('VaultTab', () => {
     render(<VaultTab tab={vaultTab} />);
     await openVault();
     await userEvent.click(await screen.findByText('Inbox.md'));
-    expect(screen.getByRole('tab', { name: 'Inbox.md' })).toBeInTheDocument();
     fireEvent.contextMenu(screen.getByText('Inbox.md', { selector: 'li span' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Move to trash…' }));
-    const dialog = screen.getByRole('dialog', { name: 'Move Inbox.md to trash?' });
-    const confirm = within(dialog).getByRole('button', { name: 'Move to trash' });
-    expect(dialog).toHaveTextContent('The note goes to the system trash.');
-    expect(confirm).toHaveAttribute('data-variant', 'danger');
-    expect(trash).not.toHaveBeenCalled();
     // when
-    await userEvent.click(confirm);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to trash' }));
     // then
     expect(trash).toHaveBeenCalledWith('personal/Inbox.md');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -861,8 +886,6 @@ describe('VaultTab', () => {
     await openVault();
     await userEvent.click(await screen.findByText('Inbox.md'));
     await userEvent.keyboard('{Delete}');
-    expect(screen.getByRole('dialog', { name: 'Move Inbox.md to trash?' })).toBeInTheDocument();
-    expect(trash).not.toHaveBeenCalled();
     // when
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to trash' }));
     // then
@@ -1143,6 +1166,7 @@ describe('VaultTab', () => {
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent(notice);
     expect(screen.queryByRole('textbox', { name: 'New name for personal/Inbox.md' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trash).not.toHaveBeenCalled();
   });
 
@@ -1594,6 +1618,7 @@ describe('VaultTab', () => {
     // then
     expect(await screen.findByRole('alert')).toHaveTextContent(notice);
     expect(screen.queryByRole('textbox', { name: 'New name for personal/Inbox.md' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trash).not.toHaveBeenCalled();
   });
 

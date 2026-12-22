@@ -47,6 +47,31 @@ describe('QueueControls', () => {
   });
 
   test.each([
+    { name: 'Move DIG-46 up', outcome: 'succeeds' },
+    { name: 'Move DIG-46 down', outcome: 'fails' },
+    { name: 'Remove DIG-46 from the queue', outcome: 'fails' },
+  ])('every button works again after $name $outcome', async ({ name, outcome }) => {
+    // given
+    const settle = () => (outcome === 'succeeds' ? Promise.resolve() : Promise.reject(new Error('moving card: boom')));
+    fakeMaple({ tabs: { unqueue: vi.fn(settle), moveQueued: vi.fn(settle) } });
+    render(<QueueControls cardKey="DIG-46" index={1} count={3} />);
+    // when
+    await userEvent.click(screen.getByRole('button', { name }));
+    // then
+    expect(screen.getByRole('button', { name: 'Move DIG-46 up' })).toHaveTextContent('↑');
+    expect(screen.getByRole('button', { name: 'Move DIG-46 down' })).toHaveTextContent('↓');
+    expect(screen.getByRole('button', { name: 'Remove DIG-46 from the queue' })).toHaveTextContent('×');
+    for (const button of screen.getAllByRole('button')) {
+      expect(button).toBeEnabled();
+    }
+    if (outcome === 'fails') {
+      expect(screen.getByRole('alert')).toHaveTextContent('moving card: boom');
+    } else {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    }
+  });
+
+  test.each([
     { name: 'Move DIG-46 up', others: ['Move DIG-46 down', 'Remove DIG-46 from the queue'] },
     { name: 'Move DIG-46 down', others: ['Move DIG-46 up', 'Remove DIG-46 from the queue'] },
     { name: 'Remove DIG-46 from the queue', others: ['Move DIG-46 up', 'Move DIG-46 down'] },
