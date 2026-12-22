@@ -119,7 +119,7 @@ export function HomeTab({ projectKey }: Props) {
     projectKey,
     openCards.map((c) => c.key),
   );
-  const backlogFilter = useBacklogFilter([...(sprint?.data?.cards ?? []), ...backlogCards]);
+  const backlogFilter = useBacklogFilter(projectKey, [...(sprint?.data?.cards ?? []), ...backlogCards]);
   const adding = backlogCards
     .filter((c) => view === 'backlog' && backlogFilter.isShown(c) && backlogPicked.includes(c.key))
     .map((c) => c.key);
@@ -368,6 +368,12 @@ export function HomeTab({ projectKey }: Props) {
           </p>
         )}
         {sprint && sprint.error !== null && <Notice tone="warning">{staleMessage(sprint.fetchedAt)}</Notice>}
+        {view === 'backlog' && backlog === null && (
+          <p role="status" className={styles.empty}>
+            Loading backlog…
+          </p>
+        )}
+        {view === 'backlog' && backlog && backlog.error !== null && <Notice tone="danger">{backlog.error}</Notice>}
         {view === 'backlog' && backlog?.data && (
           <Backlog
             sprint={activeSprint}

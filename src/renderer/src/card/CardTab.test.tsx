@@ -1883,6 +1883,57 @@ describe('CardTab', () => {
     expect(screen.getByTestId('terminal-pane')).toHaveTextContent('t1');
   });
 
+  test('remembers that the terminal was shown for the card', async () => {
+    // given
+    fakeMaple();
+    const { unmount } = render(<CardTab tab={tab} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Terminal' }));
+    unmount();
+    // when
+    render(<CardTab tab={tab} />);
+    // then
+    expect(screen.getByTestId('terminal-pane')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Terminal' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a remembered terminal opens only for its own card', async () => {
+    // given
+    fakeMaple();
+    const { unmount } = render(<CardTab tab={tab} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Terminal' }));
+    unmount();
+    // when
+    render(<CardTab tab={{ ...tab, id: 't9', cardKey: 'DIG-99' }} />);
+    // then
+    expect(screen.queryByTestId('terminal-pane')).not.toBeInTheDocument();
+  });
+
+  test('a terminal hidden before quitting starts closed', async () => {
+    // given
+    fakeMaple();
+    const { unmount } = render(<CardTab tab={tab} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Terminal' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Terminal' }));
+    unmount();
+    // when
+    render(<CardTab tab={tab} />);
+    // then
+    expect(screen.queryByTestId('terminal-pane')).not.toBeInTheDocument();
+  });
+
+  test('remembers the vault files shown choice', async () => {
+    // given
+    fakeMaple();
+    const { unmount } = render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    await userEvent.click(await within(screen.getByTestId('tree-slot')).findByRole('button', { name: 'All files' }));
+    unmount();
+    // when
+    render(<CardTab tab={{ ...tab, worktreePath: null }} />);
+    // then
+    const allFiles = await within(screen.getByTestId('tree-slot')).findByRole('button', { name: 'All files' });
+    expect(allFiles).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('Ctrl+backtick hides the panel without closing anything', async () => {
     // given
     const close = vi.fn(() => Promise.resolve({ closed: true, needsConfirm: false }));

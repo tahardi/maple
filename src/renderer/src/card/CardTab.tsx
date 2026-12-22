@@ -1,6 +1,7 @@
 import type { ReviewComment } from '@shared/types/github/reviewComment';
 import type { TabState } from '@shared/types/tabs/tabState';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useStoredFlag } from '@renderer/shell/stored/useStoredFlag';
 import { ClaudePane } from '../claude/ClaudePane';
 import { ConfirmDialog } from '../shell/ConfirmDialog';
 import { useMaple } from '../store';
@@ -98,14 +99,16 @@ export function CardTab({ tab }: { tab: TabState }) {
   });
   const { activeFile, open: openFile, pin: pinFile } = openFiles;
   const [quickOpen, setQuickOpen] = useState<QuickOpenMode | null>(null);
-  const [terminal, setTerminal] = useState<'closed' | 'shown' | 'hidden'>('closed');
+  const cardKey = tab.cardKey ?? '';
+  const [terminalShown, setTerminalShown] = useStoredFlag(`maple.cardTerminal.${cardKey}`, false);
+  const [terminalOpened, setTerminalOpened] = useState(terminalShown);
+  const terminal = terminalShown ? 'shown' : terminalOpened ? 'hidden' : 'closed';
   const [tryRuns, setTryRuns] = useState(0);
   const [confirmingTry, setConfirmingTry] = useState(false);
   const [closing, setClosing] = useState(false);
   const [closeError, setCloseError] = useState<string | null>(null);
   const [viewOverride, setViewOverride] = useState<TreeView | null>(null);
-  const [vaultChangedOnly, setVaultChangedOnly] = useState(true);
-  const cardKey = tab.cardKey ?? '';
+  const [vaultChangedOnly, setVaultChangedOnly] = useStoredFlag('maple.vaultChangedOnly', true);
   const changedOnly = changedOverride ?? Boolean(pr?.data);
   const pinned = review?.data ?? null;
   const changed = pinned?.files ?? changes?.files ?? [];
@@ -165,11 +168,13 @@ export function CardTab({ tab }: { tab: TabState }) {
 
   const runTry = () => {
     setConfirmingTry(false);
-    setTerminal('shown');
+    setTerminalShown(true);
+    setTerminalOpened(true);
     setTryRuns((n) => n + 1);
   };
   const toggleTerminal = () => {
-    setTerminal((t) => (t === 'shown' ? 'hidden' : 'shown'));
+    setTerminalShown((shown) => !shown);
+    setTerminalOpened(true);
   };
 
   useEffect(() => {
@@ -179,14 +184,15 @@ export function CardTab({ tab }: { tab: TabState }) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === '`') {
         e.preventDefault();
-        toggleTerminal();
+        setTerminalShown((shown) => !shown);
+        setTerminalOpened(true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [active]);
+  }, [active, setTerminalShown]);
 
   return (
     <div className={styles.tab} data-testid="card-tab">

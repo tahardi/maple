@@ -5,7 +5,7 @@ import type { Sprint } from '@shared/types/jira/sprint';
 import { CardRow } from './CardRow';
 import { epicKey } from './epicKey';
 import { EpicPanel, type EpicCount } from './EpicPanel';
-import type { BacklogFilter } from './useBacklogFilter';
+import { STATUSES, type BacklogFilter } from './useBacklogFilter';
 import styles from './Backlog.module.css';
 
 type Props = {
@@ -18,8 +18,6 @@ type Props = {
   onSelect: (key: string) => void;
   onToggle?: (key: string) => void;
 };
-
-const STATUSES: readonly JiraStatus[] = ['To Do', 'In Progress', 'In Review', 'Done'];
 
 function epicCounts(
   cards: readonly Card[],
