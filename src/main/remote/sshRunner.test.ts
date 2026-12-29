@@ -515,6 +515,35 @@ describe('SshRunner link gate', () => {
     );
   });
 
+  test('onLink reports each change of the link once', async () => {
+    // given
+    const spawn = fakeSpawn(live(), live(), fakeChild('', 255), fakeChild('', 255), live(), live());
+    const ssh = runner(spawn);
+    const listener = vi.fn();
+    ssh.onLink(listener);
+    // when
+    await ssh.exec(['true']);
+    await expect(ssh.exec(['true'])).rejects.toThrow(LINK_DOWN);
+    await expect(ssh.exec(['true'])).rejects.toThrow(LINK_DOWN);
+    await ssh.exec(['true']);
+    // then
+    expect(listener.mock.calls).toEqual([[false], [true]]);
+  });
+
+  test('onLink reports a hung master check as down', async () => {
+    // given
+    vi.useFakeTimers();
+    const ssh = runner(fakeSpawn(openChild()));
+    const listener = vi.fn();
+    ssh.onLink(listener);
+    // when
+    const checked = expect(ssh.exec(['git', 'status'])).rejects.toThrow(LINK_DOWN);
+    await vi.advanceTimersByTimeAsync(LINK_CHECK_MS);
+    await checked;
+    // then
+    expect(listener.mock.calls).toEqual([[false]]);
+  });
+
   test('a successful reconnect opens the gate again', async () => {
     // given
     const spawnPty = vi.fn<typeof ptySpawn>(() => ({}) as IPty);
@@ -532,6 +561,18 @@ describe('SshRunner link gate', () => {
     expect(restarted).toBe(true);
     expect(h.touch).toHaveBeenCalledTimes(1);
     expect(spawnPty).toHaveBeenCalledTimes(1);
+  });
+
+  test('onLink reports up when a reconnect restarts the master', async () => {
+    // given
+    const ssh = runner(fakeSpawn(fakeChild('', 255), fakeChild('', 255), fakeChild('', 0)));
+    await expect(ssh.exec(['true'])).rejects.toThrow(LINK_DOWN);
+    const listener = vi.fn();
+    ssh.onLink(listener);
+    // when
+    await ssh.connect(hooks());
+    // then
+    expect(listener.mock.calls).toEqual([[true]]);
   });
 });
 
