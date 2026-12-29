@@ -574,6 +574,32 @@ describe('SshRunner link gate', () => {
     // then
     expect(listener.mock.calls).toEqual([[true]]);
   });
+
+  test('onLink stays down when a reconnect fails to start the master', async () => {
+    // given
+    const ssh = runner(fakeSpawn(fakeChild('', 255), fakeChild('', 255, 'no touch')));
+    const listener = vi.fn();
+    ssh.onLink(listener);
+    // when
+    const connecting = ssh.connect(hooks());
+    // then
+    await expect(connecting).rejects.toThrow('starting ssh master: no touch');
+    expect(listener.mock.calls).toEqual([[false]]);
+  });
+
+  test('onLink reports down once when a follow loses the link', async () => {
+    // given
+    vi.useFakeTimers();
+    const ssh = runner(fakeSpawn(fakeChild('', SSH_FAILED), fakeChild('', SSH_FAILED)));
+    const listener = vi.fn();
+    ssh.onLink(listener);
+    // when
+    const stop = ssh.follow('/home/dev/.xena/hooks.jsonl', () => undefined);
+    await vi.advanceTimersByTimeAsync(FOLLOW_RESTART_MS * 3);
+    stop();
+    // then
+    expect(listener.mock.calls).toEqual([[false]]);
+  });
 });
 
 function openChild(): FakeChild {

@@ -246,6 +246,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     }
   };
   let latestXena: XenaStatus | null = null;
+  const vmUnreachable = "Maple can't reach the VM: nothing answers on port 22";
   let vmLinkProblem: string | null = null;
   const xenaNow = (): XenaStatus | null => withVmLink(latestXena, vmLinkProblem, new Date().toISOString());
   const sendXena = (): void => {
@@ -260,6 +261,9 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     vmLinkProblem = problem;
     sendXena();
   };
+  const setVmLinkProblemUnlessUnreachable = (problem: string): void => {
+    setVmLinkProblem(vmLinkProblem === vmUnreachable ? vmUnreachable : problem);
+  };
   const vmHooks: ConnectHooks = {
     touch: () => {
       new Notification({ title: 'Maple', body: 'Touch your YubiKey to connect Maple to the VM' }).show();
@@ -267,7 +271,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     unreachable: () => {
       appLogger.warn('remote', 'failed', { operation: 'connect', error: 'VM unreachable' });
       new Notification({ title: 'Maple', body: 'VM unreachable; reconnecting when it is back' }).show();
-      setVmLinkProblem("Maple can't reach the VM: nothing answers on port 22");
+      setVmLinkProblem(vmUnreachable);
     },
   };
   const reconnect = async (): Promise<boolean> => {
@@ -287,8 +291,13 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   if (ssh) {
     ssh.onLink((up) => {
       if (up) {
+        appLogger.info('remote', 'connected', { operation: 'link' });
         setVmLinkProblem(null);
-      } else if (vmLinkProblem === null) {
+        return;
+      }
+
+      appLogger.warn('remote', 'failed', { operation: 'link', error: 'link down' });
+      if (vmLinkProblem === null) {
         setVmLinkProblem('Maple lost the VM link; reconnecting');
       }
     });
@@ -302,7 +311,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       appLogger.info('remote', 'connected', { operation: 'start', reused: !started });
     } catch (err) {
       warnings.push(`connecting to VM: ${errorText(err)}`);
-      setVmLinkProblem(`Maple can't reach the VM: ${errorText(err)}`);
+      setVmLinkProblemUnlessUnreachable(`Maple can't reach the VM: ${errorText(err)}`);
       appLogger.warn('remote', 'failed', { operation: 'start', error: errorText(err) });
     }
     stopKeepAlive = ssh.keepAlive({
