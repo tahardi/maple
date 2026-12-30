@@ -40,7 +40,7 @@ Only one Maple runs per config dir: opening a second one, from the launcher or `
 
 ## Trying a branch
 
-To test a card's branch, run `make try` in its worktree. It copies this machine's Maple config into `.maple-try/` in the worktree and keeps that copy's tabs, sessions, and settings there, so closing it never touches your main Maple's sessions. When it closes, `make try` stops the sessions it started; its tabs resume them the next time you run it. Like `make run`, it needs a display, so it does not run in the Claude sandbox.
+To test a card's branch, run `make try` in its worktree. It copies this machine's Maple config into `.maple-try/` in the worktree and keeps that copy's tabs, sessions, and settings there, so closing it never touches your main Maple's sessions. When it closes, `make try` stops the sessions it started; its tabs resume them the next time you run it. `make try` ends on its own, stopping its sessions, once the branch's PR merges or closes, once the worktree is removed, or after 24 hours (`try_max`, in seconds). Like `make run`, it needs a display, so it does not run in the Claude sandbox.
 
 When you are done with the branch, close the window and run `make try-clean`. It stops anything `make try` left running in this worktree and deletes `.maple-try/`.
 

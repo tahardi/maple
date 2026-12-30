@@ -41,6 +41,8 @@ audit:
 in_vm := $(wildcard /etc/xena/vm)
 try_config_dir := $(CURDIR)/.maple-try
 try_config_src := $(HOME)/.config/maple/config.json
+try_max := 86400
+try_poll := 60
 
 ifneq ($(in_vm),)
 vm_env := MAPLE_LOCAL_RUNNER=1 DISPLAY=$${DISPLAY:-:1}
@@ -68,7 +70,9 @@ try: node_modules/.package-lock.json
 	}
 	@mkdir -p $(try_config_dir)
 	@cp $(try_config_src) $(try_config_dir)/config.json
-	@trap 'bash $(CURDIR)/scripts/try/stop.sh $(try_config_dir)' EXIT; \
+	@bash $(CURDIR)/scripts/try/expire.sh $$$$ $(try_config_dir) $(try_max) $(try_poll) & \
+	watcher=$$!; \
+	trap 'kill $$watcher 2>/dev/null; bash $(CURDIR)/scripts/try/stop.sh $(try_config_dir)' EXIT; \
 	MAPLE_CONFIG_DIR=$(try_config_dir) \
 	    TMUX_TMPDIR=$(try_config_dir) \
 	    $(try_env) \

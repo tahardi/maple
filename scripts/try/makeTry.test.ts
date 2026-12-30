@@ -52,6 +52,8 @@ describe('make try', () => {
     writeFileSync(join(dir, '.config', 'maple', 'config.json'), CONFIG);
     fake('npm', `printf '%s\\n' "$MAPLE_CONFIG_DIR" "$MAPLE_LOCAL_RUNNER" > "${join(dir, 'npm.log')}"`);
     fake('tmux', `printf '%s\\n' "$*" >> "${join(dir, 'tmux.log')}"`);
+    fake('gh', 'echo OPEN');
+    writeFileSync(join(dir, '.git'), 'gitdir: /nowhere\n');
   });
 
   afterEach(() => {
@@ -101,6 +103,60 @@ describe('make try', () => {
     await vi.waitFor(() => {
       expect(read('tmux.log')).toBe(`-S ${socket} kill-server\n`);
     });
+  });
+
+  test.each([
+    { state: 'MERGED', reason: 'the PR is merged' },
+    { state: 'CLOSED', reason: 'the PR is closed' },
+  ])('ends Maple and its sessions once $reason', ({ state, reason }) => {
+    // given
+    fake('gh', `echo ${state}`);
+    fake('npm', 'sleep 10');
+    const start = Date.now();
+    // when
+    const result = make('try', 'try_poll=0.1');
+    // then
+    expect(Date.now() - start).toBeLessThan(5_000);
+    expect(result.stderr).toContain(`make: ending make try: ${reason}`);
+    expect(read('tmux.log')).toContain(`-S ${socket} kill-server`);
+  });
+
+  test('ends Maple and its sessions once the worktree is gone', () => {
+    // given
+    fake('npm', 'rm -f .git; sleep 10');
+    const start = Date.now();
+    // when
+    const result = make('try', 'try_poll=0.1');
+    // then
+    expect(Date.now() - start).toBeLessThan(5_000);
+    expect(result.stderr).toContain('make: ending make try: the worktree is gone');
+    expect(read('tmux.log')).toContain(`-S ${socket} kill-server`);
+  });
+
+  test('ends Maple and its sessions after try_max seconds', () => {
+    // given
+    fake('npm', 'sleep 10');
+    const start = Date.now();
+    // when
+    const result = make('try', 'try_poll=0.1', 'try_max=1');
+    // then
+    expect(Date.now() - start).toBeLessThan(5_000);
+    expect(result.stderr).toContain('make: ending make try: it hit the try_max limit of 1 seconds');
+    expect(read('tmux.log')).toContain(`-S ${socket} kill-server`);
+  });
+
+  test.each([
+    { name: 'open', gh: 'echo OPEN' },
+    { name: 'not found', gh: 'exit 1' },
+  ])('keeps Maple running while the PR is $name', ({ gh }) => {
+    // given
+    fake('gh', gh);
+    fake('npm', 'sleep 1');
+    // when
+    const result = make('try', 'try_poll=0.1');
+    // then
+    expect(result.status).toBe(0);
+    expect(result.stderr).not.toContain('ending make try');
   });
 
   test('try-clean stops a session that outlived its tmux server and removes the folder', async () => {
