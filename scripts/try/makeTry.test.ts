@@ -117,19 +117,25 @@ describe('make try', () => {
     const result = make('try', 'try_poll=0.1');
     // then
     expect(Date.now() - start).toBeLessThan(5_000);
+    expect(result.status).toBe(0);
     expect(result.stderr).toContain(`make: ending make try: ${reason}`);
     expect(read('tmux.log')).toContain(`-S ${socket} kill-server`);
   });
 
-  test('ends Maple and its sessions once the worktree is gone', () => {
+  test.each([
+    { name: 'its .git is gone', npm: 'rm -f .git; sleep 10' },
+    { name: 'its scripts are gone too', npm: 'sleep 0.5; rm -rf .git scripts; sleep 10' },
+  ])('ends Maple and its sessions once the worktree is gone and $name', ({ npm }) => {
     // given
-    fake('npm', 'rm -f .git; sleep 10');
+    fake('npm', npm);
     const start = Date.now();
     // when
     const result = make('try', 'try_poll=0.1');
     // then
     expect(Date.now() - start).toBeLessThan(5_000);
+    expect(result.status).toBe(0);
     expect(result.stderr).toContain('make: ending make try: the worktree is gone');
+    expect(result.stderr).not.toContain('No such file');
     expect(read('tmux.log')).toContain(`-S ${socket} kill-server`);
   });
 
@@ -141,6 +147,7 @@ describe('make try', () => {
     const result = make('try', 'try_poll=0.1', 'try_max=1');
     // then
     expect(Date.now() - start).toBeLessThan(5_000);
+    expect(result.status).toBe(0);
     expect(result.stderr).toContain('make: ending make try: it hit the try_max limit of 1 seconds');
     expect(read('tmux.log')).toContain(`-S ${socket} kill-server`);
   });
@@ -157,6 +164,28 @@ describe('make try', () => {
     // then
     expect(result.status).toBe(0);
     expect(result.stderr).not.toContain('ending make try');
+  });
+
+  test('the watcher quits without stopping anything once make try is gone', async () => {
+    // given
+    const shell = spawn('sleep', ['0.2']);
+    const gone = new Promise((resolve) => shell.once('exit', resolve));
+    if (shell.pid === undefined) {
+      throw new Error('starting sleep: no process id');
+    }
+    const pid = String(shell.pid);
+    await gone;
+    // when
+    const result = spawnSync('bash', ['scripts/try/expire.sh', pid, tryDir, '1', '0.1'], {
+      cwd: dir,
+      env: env(),
+      encoding: 'utf8',
+      timeout: 5_000,
+    });
+    // then
+    expect(result.status).toBe(0);
+    expect(result.stderr).not.toContain('ending make try');
+    expect(existsSync(join(dir, 'tmux.log'))).toBe(false);
   });
 
   test('try-clean stops a session that outlived its tmux server and removes the folder', async () => {

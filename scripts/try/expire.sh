@@ -15,7 +15,7 @@ reason() {
         echo 'the worktree is gone'
         return
     fi
-    case $(gh pr view --json state --jq .state 2>/dev/null) in
+    case $(timeout 30 gh pr view --json state --jq .state 2>/dev/null) in
         MERGED) echo 'the PR is merged'; return ;;
         CLOSED) echo 'the PR is closed'; return ;;
     esac
@@ -36,6 +36,7 @@ while :; do
     sleep "$poll" &
     nap=$!
     wait "$nap"
+    kill -0 "$pid" 2>/dev/null || exit 0
     why=$(reason)
     [[ -n $why ]] && break
 done
@@ -43,4 +44,5 @@ done
 trap - TERM
 echo "make: ending make try: $why" >&2
 bash -c "$stop" stop "$dir" || true
+: >"$dir/expired"
 tree "$pid" | grep -vx "$pid" | xargs -r kill -TERM 2>/dev/null

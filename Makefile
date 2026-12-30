@@ -70,14 +70,21 @@ try: node_modules/.package-lock.json
 	}
 	@mkdir -p $(try_config_dir)
 	@cp $(try_config_src) $(try_config_dir)/config.json
-	@bash $(CURDIR)/scripts/try/expire.sh $$$$ $(try_config_dir) $(try_max) $(try_poll) & \
+	@rm -f $(try_config_dir)/expired
+	@stop=$$(cat $(CURDIR)/scripts/try/stop.sh); \
+	bash $(CURDIR)/scripts/try/expire.sh \
+	    $$$$ \
+	    $(try_config_dir) \
+	    $(try_max) \
+	    $(try_poll) & \
 	watcher=$$!; \
-	trap 'kill $$watcher 2>/dev/null; bash $(CURDIR)/scripts/try/stop.sh $(try_config_dir)' EXIT; \
+	trap 'kill $$watcher 2>/dev/null || true; bash -c "$$stop" stop $(try_config_dir)' EXIT; \
 	MAPLE_CONFIG_DIR=$(try_config_dir) \
 	    TMUX_TMPDIR=$(try_config_dir) \
 	    $(try_env) \
 	    npm run dev -- -- --ozone-platform=x11 \
-	    $(dev_stderr)
+	    $(dev_stderr) \
+	    || test -f $(try_config_dir)/expired
 
 .PHONY: try-clean
 try-clean:
