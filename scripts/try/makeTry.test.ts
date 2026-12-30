@@ -125,6 +125,7 @@ describe('make try', () => {
   test.each([
     { name: 'its .git is gone', npm: 'rm -f .git; sleep 10' },
     { name: 'its scripts are gone too', npm: 'sleep 0.5; rm -rf .git scripts; sleep 10' },
+    { name: 'its try folder is gone too', npm: 'sleep 0.5; rm -rf .git scripts .maple-try; sleep 10' },
   ])('ends Maple and its sessions once the worktree is gone and $name', ({ npm }) => {
     // given
     fake('npm', npm);

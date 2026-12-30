@@ -43,6 +43,6 @@ done
 
 trap - TERM
 echo "make: ending make try: $why" >&2
+: 2>/dev/null >"$dir/expired"
 bash -c "$stop" stop "$dir" || true
-: >"$dir/expired"
 tree "$pid" | grep -vx "$pid" | xargs -r kill -TERM 2>/dev/null

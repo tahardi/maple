@@ -84,7 +84,8 @@ try: node_modules/.package-lock.json
 	    $(try_env) \
 	    npm run dev -- -- --ozone-platform=x11 \
 	    $(dev_stderr) \
-	    || test -f $(try_config_dir)/expired
+	    || test -f $(try_config_dir)/expired \
+	    || test ! -e $(CURDIR)/.git
 
 .PHONY: try-clean
 try-clean:
