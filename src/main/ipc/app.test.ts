@@ -93,7 +93,6 @@ function setup(
 ) {
   const sendToWindow = vi.fn();
   const discardKept = vi.fn();
-  const setNotifications = vi.fn(() => Promise.resolve());
   const setLastProject = vi.fn(() => Promise.resolve());
   const setSeen = vi.fn(() => Promise.resolve());
   const switchSpy = vi.fn(switchChannel);
@@ -117,8 +116,6 @@ function setup(
     terminals: {} as Terminals,
     status: { statuses: () => statuses } as unknown as StatusEngine,
     setActiveTab: () => undefined,
-    notificationsChoice: () => null,
-    setNotifications,
     setZoom: () => Promise.resolve(),
     warnings: () => warnings,
     xenaStatus: () => xenaStatus,
@@ -166,7 +163,6 @@ function setup(
   };
   return {
     sendToWindow,
-    setNotifications,
     setLastProject,
     setSeen,
     requestQuit,
@@ -179,16 +175,6 @@ function setup(
 describe('registerApp', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  test.each([true, false])('app:setNotifications passes %s to the setter', async (on) => {
-    // given
-    const { setNotifications } = setup();
-    const call = handle.mock.calls.find(([channel]) => channel === 'app:setNotifications');
-    // when
-    await call?.[1]({} as IpcMainInvokeEvent, on);
-    // then
-    expect(setNotifications).toHaveBeenCalledWith(on);
   });
 
   test('app:kept returns the kept tabs', async () => {

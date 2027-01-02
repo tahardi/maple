@@ -6,7 +6,6 @@ import { vibeReady } from './vibeReady';
 
 const config: MapleConfig = {
   worktreesDir: '/home/dev/Documents/code/wts',
-  notifications: true,
   backgroundWaitMinutes: 15,
   limitRetryMinutes: 15,
   limitGiveUpHours: 3,

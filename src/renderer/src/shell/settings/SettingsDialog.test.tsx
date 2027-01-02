@@ -12,7 +12,6 @@ import { SettingsDialog } from './SettingsDialog';
 const raw = {
   worktreesDir: '~/wts',
   maxWorking: 8,
-  notifications: true,
   projects: [{ name: 'Maple' }],
   transcribers: [{ name: 'tiny', kind: 'whisper-cli', command: 'whisper-cli', model: '/m/tiny.bin' }],
 };
@@ -107,6 +106,12 @@ async function clearRemote() {
 const maxWorking = () => screen.getByLabelText('Most cards working at once');
 const saveButton = () => screen.getByRole('button', { name: 'Save and reload' });
 
+async function changeMaxWorking(to: string) {
+  await goTo('Starting cards');
+  await userEvent.clear(maxWorking());
+  await userEvent.type(maxWorking(), to);
+}
+
 describe('SettingsDialog', () => {
   beforeEach(() => {
     useMaple.setState({ xenaStatus: null, xenaRunning: null, xenaResult: null });
@@ -119,14 +124,12 @@ describe('SettingsDialog', () => {
     // when
     await userEvent.clear(maxWorking());
     await userEvent.type(maxWorking(), '3');
-    await goTo('General');
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Desktop notifications' }));
     await userEvent.click(saveButton());
     // then
     await waitFor(() => {
       expect(onClose).toHaveBeenCalled();
     });
-    expect(save).toHaveBeenCalledWith({ ...raw, maxWorking: 3, notifications: false });
+    expect(save).toHaveBeenCalledWith({ ...raw, maxWorking: 3 });
   });
 
   test('drops a cleared number so the default applies', async () => {
@@ -146,9 +149,8 @@ describe('SettingsDialog', () => {
   test('closes without saving when nothing changed', async () => {
     // given
     const { save, onClose } = setup();
-    const notifications = await screen.findByRole('checkbox', { name: 'Desktop notifications' });
-    await userEvent.click(notifications);
-    await userEvent.click(notifications);
+    await changeMaxWorking('3');
+    await changeMaxWorking('8');
     // when
     await userEvent.click(saveButton());
     // then
@@ -173,7 +175,7 @@ describe('SettingsDialog', () => {
     // given
     const { save, onClose } = setup();
     save.mockReturnValue(new Promise<never>(() => undefined));
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Desktop notifications' }));
+    await changeMaxWorking('3');
     // when
     await userEvent.click(saveButton());
     await userEvent.click(screen.getByRole('button', { name: 'Saving…' }));
@@ -190,7 +192,7 @@ describe('SettingsDialog', () => {
     // given
     const { save, onClose } = setup();
     save.mockRejectedValue(new Error('saving config: window closed'));
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Desktop notifications' }));
+    await changeMaxWorking('3');
     // when
     await userEvent.click(saveButton());
     // then
@@ -462,7 +464,7 @@ describe('SettingsDialog', () => {
     // given
     const { save, saveAnchorhold, onClose } = setup();
     await screen.findByRole('button', { name: 'Anchorhold vaults' });
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Desktop notifications' }));
+    await changeMaxWorking('3');
     // when
     await userEvent.click(saveButton());
     // then
@@ -491,7 +493,7 @@ describe('SettingsDialog', () => {
     // given
     const refused = { error: 'authorizing settings change: not authorized', reindex: false };
     const { save, saveAnchorhold, onClose } = setup(null, raw, undefined, refused);
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Desktop notifications' }));
+    await changeMaxWorking('3');
     await changeSearchLimit('3');
     await userEvent.click(saveButton());
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -563,19 +565,19 @@ describe('SettingsDialog', () => {
     // given
     const { save } = setup();
     save.mockReturnValue(new Promise<never>(() => undefined));
-    const notifications = await screen.findByRole('checkbox', { name: 'Desktop notifications' });
-    await userEvent.click(notifications);
-    expect(notifications.closest('[inert]')).toBeNull();
+    await changeMaxWorking('3');
+    const field = maxWorking();
+    expect(field.closest('[inert]')).toBeNull();
     // when
     await userEvent.click(saveButton());
     // then
-    expect(notifications.closest('[inert]')).not.toBeNull();
+    expect(field.closest('[inert]')).not.toBeNull();
   });
 
   test('leaves Anchorhold alone when the Maple save is refused', async () => {
     // given
     const { saveAnchorhold, onClose } = setup('saving config: maxWorking: too small');
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Desktop notifications' }));
+    await changeMaxWorking('3');
     await changeSearchLimit('3');
     // when
     await userEvent.click(saveButton());

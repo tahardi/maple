@@ -23,8 +23,3 @@ export async function projects(): Promise<ProjectConfig[]> {
   const config = await cached;
   return config?.data?.projects ?? [];
 }
-
-export async function notificationsDefault(): Promise<boolean> {
-  const config = await cached;
-  return config?.data?.notifications ?? true;
-}

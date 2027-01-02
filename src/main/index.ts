@@ -33,7 +33,7 @@ import { PrPoller } from '@main/github/PrPoller';
 import { registerIpc } from '@main/ipc';
 import { Dictation } from '@main/dictation/Dictation';
 import { whisperCli } from '@main/dictation/whisperCli';
-import { notificationsDefault, projectByKey } from '@main/app/config/configCache';
+import { projectByKey } from '@main/app/config/configCache';
 import { closeNeedsConfirm } from '@main/sessions/closeNeedsConfirm';
 import { recordAction, recordActions } from '@main/ipc/recordActions';
 import { JiraClient } from '@main/jira/JiraClient';
@@ -85,8 +85,6 @@ import { prEvents } from '@main/events/PrEvents';
 import { pruneLimits } from '@main/events/pruneEvents';
 import { EventRecorder } from '@main/events/EventRecorder';
 import { uiActionRecorder } from '@main/events/uiActions';
-import { notifyTab } from '@main/app/notify/notify';
-import { notifyIfNeeded, type NotifyDeps } from '@main/app/notify/notifyIfNeeded';
 import { restoreTabs } from '@main/sessions/restore';
 import { reloadOnCrash } from '@main/app/window/reloadOnCrash';
 import { lockDown, webPreferences } from '@main/app/window/security';
@@ -642,18 +640,6 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   }
 
   let activeTabId: string | null = null;
-  const enabled = async () => store.current().notifications ?? (await notificationsDefault());
-  const notifyDeps: NotifyDeps = {
-    tab: (tabId) => sessions.get(tabId),
-    focused: () => mainWindow?.isFocused() ?? false,
-    activeTabId: () => activeTabId,
-    enabled,
-    project: projectByKey,
-    notify: (tab, projectName) => {
-      notifyTab(() => mainWindow, tab, projectName);
-    },
-  };
-  status.on('status', (s, prev) => void notifyIfNeeded(notifyDeps, s, prev));
 
   recordActions(
     uiActionRecorder({
@@ -839,8 +825,6 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       activeTabId = tabId;
       autoSync.activate(tabId);
     },
-    notificationsChoice: () => store.current().notifications,
-    setNotifications: (on) => store.patch({ notifications: on }),
     warnings: () => warnings,
     xenaStatus: xenaNow,
     configLoaded: async (next) => {

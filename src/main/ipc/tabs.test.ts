@@ -135,8 +135,6 @@ function setup() {
       terminals: terminals as unknown as Terminals,
       status: engine as unknown as StatusEngine,
       setActiveTab,
-      notificationsChoice: () => null,
-      setNotifications: () => Promise.resolve(),
       setZoom: () => Promise.resolve(),
       configLoaded: () => Promise.resolve(),
       setLastProject: () => Promise.resolve(),

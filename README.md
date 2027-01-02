@@ -157,7 +157,6 @@ File > Projects…, or Manage projects… at the end of the project menu, lists 
 {
   "version": 1,
   "worktreesDir": "~/Documents/code/wts",
-  "notifications": true,
   "backgroundWaitMinutes": 10,
   "limitRetryMinutes": 15,
   "limitGiveUpHours": 3,

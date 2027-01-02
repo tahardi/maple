@@ -4,7 +4,6 @@ import { cardActions } from './cardActions';
 
 const config: MapleConfig = {
   worktreesDir: '/tmp/wts',
-  notifications: false,
   backgroundWaitMinutes: 15,
   limitRetryMinutes: 15,
   limitGiveUpHours: 3,

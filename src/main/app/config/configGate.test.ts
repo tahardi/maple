@@ -4,7 +4,6 @@ import { createConfigGate } from './configGate';
 
 const config: MapleConfig = {
   worktreesDir: '/wts',
-  notifications: true,
   backgroundWaitMinutes: 10,
   limitRetryMinutes: 15,
   limitGiveUpHours: 3,

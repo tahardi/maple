@@ -5,7 +5,6 @@ import type { TranscriberConfig } from './transcriberConfig';
 
 export type MapleConfig = {
   worktreesDir: string;
-  notifications: boolean;
   backgroundWaitMinutes: number;
   limitRetryMinutes: number;
   limitGiveUpHours: number;

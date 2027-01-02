@@ -16,38 +16,15 @@ describe('shownConfig', () => {
   });
 
   test.each([
-    { name: 'the file as written', file: { notifications: true }, choice: null, want: { notifications: true } },
-    { name: 'no notifications key when none is set', file: { maxWorking: 3 }, choice: null, want: { maxWorking: 3 } },
-    { name: 'no key when the choice is the default', file: { maxWorking: 3 }, choice: true, want: { maxWorking: 3 } },
-    {
-      name: 'the file value of an invalid config',
-      file: { notifications: false, maxWorking: -1 },
-      choice: null,
-      want: { notifications: false, maxWorking: -1 },
-    },
-    { name: 'the menu choice', file: { notifications: true }, choice: false, want: { notifications: false } },
-  ])('shows $name', async ({ file, choice, want }) => {
+    { name: 'the file as written', file: { maxWorking: 3 } },
+    { name: 'the file value of an invalid config', file: { maxWorking: -1 } },
+  ])('shows $name', async ({ file }) => {
     // given
     await writeFile(join(dir, 'config.json'), JSON.stringify(file));
     // when
-    const result = await shownConfig(choice, dir);
+    const result = await shownConfig(dir);
     // then
-    expect(result).toEqual({ raw: want, error: null });
-  });
-
-  test('shows notifications off when only the base turns them off', async () => {
-    // given
-    const base = join(dir, 'base.json');
-    await writeFile(base, JSON.stringify({ notifications: false, maxWorking: 3 }));
-    await writeFile(join(dir, 'config.json'), JSON.stringify({ base }));
-    // when
-    const result = await shownConfig(null, dir);
-    // then
-    expect(result).toEqual({
-      raw: { base, notifications: false },
-      error: null,
-      inherited: { maxWorking: 3, notifications: false },
-    });
+    expect(result).toEqual({ raw: file, error: null });
   });
 
   test('hands over base values the file overrides', async () => {
@@ -56,7 +33,7 @@ describe('shownConfig', () => {
     await writeFile(base, JSON.stringify({ maxWorking: 3 }));
     await writeFile(join(dir, 'config.json'), JSON.stringify({ base, maxWorking: 5 }));
     // when
-    const result = await shownConfig(null, dir);
+    const result = await shownConfig(dir);
     // then
     expect(result).toEqual({ raw: { base, maxWorking: 5 }, error: null, inherited: { maxWorking: 3 } });
   });
@@ -66,7 +43,7 @@ describe('shownConfig', () => {
     const raw = { base: join(dir, 'gone.json'), maxWorking: 3 };
     await writeFile(join(dir, 'config.json'), JSON.stringify(raw));
     // when
-    const result = await shownConfig(null, dir);
+    const result = await shownConfig(dir);
     // then
     expect(result).toEqual({ raw, error: null });
   });
@@ -75,7 +52,7 @@ describe('shownConfig', () => {
     // given
     await writeFile(join(dir, 'config.json'), '[]');
     // when
-    const result = await shownConfig(false, dir);
+    const result = await shownConfig(dir);
     // then
     expect(result).toEqual({ raw: null, error: 'reading config: expected an object' });
   });

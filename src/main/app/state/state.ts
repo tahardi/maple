@@ -24,7 +24,6 @@ export type SavedState = {
   version: 2;
   tabs: TabState[];
   closedSessions: Record<string, string>;
-  notifications: boolean | null;
   zoom: number;
   lastProject: string | null;
   seen: Record<string, Dot>;
@@ -69,7 +68,6 @@ const stateSchema = z.object({
     ),
   ),
   closedSessions: z.record(z.string(), z.string()).default({}),
-  notifications: z.boolean().nullable(),
   zoom: z.number().default(0),
   lastProject: z.string().nullable().default(null),
   seen: z.record(z.string(), dotSchema).catch({}),
@@ -90,7 +88,6 @@ function emptyState(): SavedState {
     version: 2,
     tabs: [],
     closedSessions: {},
-    notifications: null,
     zoom: 0,
     lastProject: null,
     seen: {},

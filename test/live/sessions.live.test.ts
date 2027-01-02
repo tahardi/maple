@@ -74,7 +74,6 @@ describe('SessionManager with a real claude', () => {
     // given
     const config: MapleConfig = {
       worktreesDir: dir,
-      notifications: false,
       backgroundWaitMinutes: 15,
       limitRetryMinutes: 15,
       limitGiveUpHours: 3,

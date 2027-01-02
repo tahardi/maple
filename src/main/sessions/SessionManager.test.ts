@@ -18,7 +18,6 @@ vi.mock('@main/git/worktreePoller', () => ({ pollWorktrees: vi.fn() }));
 
 const config: MapleConfig = {
   worktreesDir: '/tmp/wts',
-  notifications: true,
   backgroundWaitMinutes: 15,
   limitRetryMinutes: 15,
   limitGiveUpHours: 3,

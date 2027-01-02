@@ -6,7 +6,6 @@ import { configDir, expandHome, loadConfig } from './config';
 
 const validConfig = {
   worktreesDir: '~/Documents/code/wts',
-  notifications: true,
   projects: [
     {
       name: 'Dig Days',
@@ -43,7 +42,6 @@ const vmRemote = {
 const silentLogger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
 const withoutActions = { ...validConfig, actions: undefined };
-const withoutNotifications = { ...validConfig, notifications: undefined };
 const duplicateKey = { ...validConfig, projects: [validConfig.projects[0], validConfig.projects[0]] };
 const stringBoardId = { ...validConfig, projects: [{ ...validConfig.projects[0], jiraBoardId: '2' }] };
 
@@ -187,7 +185,6 @@ describe('loadConfig', () => {
 
   test.each([
     { name: 'actions missing', config: withoutActions, check: { actions: validConfig.actions } },
-    { name: 'notifications missing', config: withoutNotifications, check: { notifications: true } },
     { name: 'backgroundWaitMinutes missing', config: validConfig, check: { backgroundWaitMinutes: 10 } },
     { name: 'limitRetryMinutes missing', config: validConfig, check: { limitRetryMinutes: 15 } },
     { name: 'limitGiveUpHours missing', config: validConfig, check: { limitGiveUpHours: 3 } },

@@ -24,7 +24,6 @@ export const RELEASE_CHANNEL: ChannelInfo = {
 export const FAKE_CONFIG: Fetched<MapleConfig> = {
   data: {
     worktreesDir: '/tmp/wts',
-    notifications: false,
     backgroundWaitMinutes: 15,
     limitRetryMinutes: 15,
     limitGiveUpHours: 3,
@@ -258,7 +257,6 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       ...overrides.dictation,
     },
     app: {
-      setNotifications: vi.fn(() => Promise.resolve()),
       warnings: vi.fn(() => Promise.resolve([])),
       xenaStatus: vi.fn(() => Promise.resolve(null)),
       onXenaStatus: vi.fn(unsubscribe),

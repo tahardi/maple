@@ -280,7 +280,7 @@ user switches away while it is still `queued`.
   `config.json.bak`. A risky change (`remote`, `transcribers`, `base`, a risky Anchorhold setting, or Xena's reminder
   script) needs the password and then a YubiKey touch, proved through `xena secrets verify touch-check`
   (`src/main/app/config/authorizeChange.ts`).
-- `state.json`: a format `version`, open tabs, closed sessions, the start queue, the notifications toggle, zoom,
+- `state.json`: a format `version`, open tabs, closed sessions, the start queue, zoom,
   the last chosen project, seen dots, and the chosen channel (`src/main/app/state/state.ts`).
 - `state.json.1` to `.N`: launch backups, newest first, `stateBackups` kept (`src/main/app/state/backupState.ts`).
 - `state.json.corrupt`: an unreadable `state.json`, moved aside at launch.

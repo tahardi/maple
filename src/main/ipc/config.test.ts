@@ -41,7 +41,7 @@ const {
   handle: vi.fn<(channel: string, handler: Handler) => void>(),
   loadConfig: vi.fn(),
   saveConfig: vi.fn<(raw: unknown, authorize: unknown) => Promise<string | null>>(),
-  shownConfig: vi.fn<(choice: boolean | null) => Promise<RawConfig>>(),
+  shownConfig: vi.fn<() => Promise<RawConfig>>(),
   setAppMenu: vi.fn<(actions: MenuActions) => void>(),
 }));
 
@@ -71,10 +71,9 @@ const halo: ProjectConfig = {
   repo: 'tahardi/halo',
   otherRepos: [],
 };
-const loaded = (projects: ProjectConfig[], notifications = true): Fetched<MapleConfig> => ({
+const loaded = (projects: ProjectConfig[]): Fetched<MapleConfig> => ({
   data: {
     worktreesDir: '/tmp/wts',
-    notifications,
     backgroundWaitMinutes: 15,
     limitRetryMinutes: 15,
     limitGiveUpHours: 3,
@@ -133,8 +132,6 @@ function deps(window: () => BrowserWindow | null = () => null, dictation = fakeD
     setActiveTab: vi.fn(),
     warnings: () => [],
     xenaStatus: () => null,
-    notificationsChoice: () => false,
-    setNotifications: vi.fn(() => Promise.resolve()),
     setZoom: vi.fn(() => Promise.resolve()),
     configLoaded: vi.fn(() => Promise.resolve()),
     setLastProject: vi.fn(() => Promise.resolve()),
@@ -353,20 +350,15 @@ describe('registerConfig save', () => {
     loadConfig.mockReset().mockResolvedValueOnce(first).mockResolvedValue(second);
   });
 
-  test.each([
-    { name: 'applies the saved notifications choice', raw: { notifications: false }, calls: [[false]] },
-    { name: 'leaves notifications alone when the config does not set them', raw: { maxWorking: 3 }, calls: [] },
-  ])('$name', async ({ raw, calls }) => {
+  test('config:save reloads the config and sends it to the window', async () => {
     // given
     saveConfig.mockResolvedValue(null);
     const { win, sendToWindow } = fakeWindow(false);
-    const given = deps(() => win);
-    registerConfig(given);
+    registerConfig(deps(() => win));
     // when
-    const error = await handler('config:save')(event, raw);
+    const error = await handler('config:save')(event, { maxWorking: 3 });
     // then
     expect(error).toBeNull();
-    expect(given.setNotifications.mock.calls).toEqual(calls);
     expect(sendToWindow).toHaveBeenCalledWith('config:changed', second);
   });
 
@@ -384,30 +376,28 @@ describe('registerConfig save', () => {
     // given
     saveConfig.mockResolvedValue('saving config: maxWorking: too small');
     const { win, sendToWindow } = fakeWindow(false);
-    const given = deps(() => win);
-    registerConfig(given);
+    registerConfig(deps(() => win));
     // when
-    const error = await handler('config:save')(event, { notifications: false });
+    const error = await handler('config:save')(event, { maxWorking: -1 });
     // then
     expect(error).toBe('saving config: maxWorking: too small');
-    expect(given.setNotifications).not.toHaveBeenCalled();
     expect(sendToWindow).not.toHaveBeenCalled();
   });
 });
 
 describe('registerConfig raw', () => {
-  test('returns the config to show with the stored notifications choice', async () => {
+  test('returns the config to show', async () => {
     // given
     vi.clearAllMocks();
     loadConfig.mockReset().mockResolvedValue(first);
-    const shown = { raw: { notifications: false }, error: null };
+    const shown = { raw: { maxWorking: 3 }, error: null };
     shownConfig.mockResolvedValue(shown);
     registerConfig(deps());
     // when
     const result = await handler('config:raw')(event);
     // then
     expect(result).toEqual(shown);
-    expect(shownConfig).toHaveBeenCalledExactlyOnceWith(false);
+    expect(shownConfig).toHaveBeenCalledOnce();
   });
 });
 

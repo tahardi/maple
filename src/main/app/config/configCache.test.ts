@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Fetched } from '@shared/types/app/fetched';
 import type { MapleConfig } from '@shared/types/config/mapleConfig';
 import type { ProjectConfig } from '@shared/types/config/projectConfig';
-import { currentConfig, notificationsDefault, projectByKey, projects, reloadConfig } from './configCache';
+import { currentConfig, projectByKey, projects, reloadConfig } from './configCache';
 
 const { loadConfig } = vi.hoisted(() => ({ loadConfig: vi.fn() }));
 
@@ -25,10 +25,9 @@ const dig: ProjectConfig = {
   repo: 'tahardi/dig-days',
   otherRepos: [],
 };
-const loaded = (projects: ProjectConfig[], notifications = true): Fetched<MapleConfig> => ({
+const loaded = (projects: ProjectConfig[]): Fetched<MapleConfig> => ({
   data: {
     worktreesDir: '/tmp/wts',
-    notifications,
     backgroundWaitMinutes: 15,
     limitRetryMinutes: 15,
     limitGiveUpHours: 3,
@@ -82,46 +81,6 @@ describe('projectByKey', () => {
     // then
     expect(got).toBeNull();
     expect(loadConfig).not.toHaveBeenCalled();
-  });
-});
-
-describe('notificationsDefault', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  test.each([
-    { name: 'a config with notifications on', loads: [loaded([halo], true)], reload: false, want: true },
-    { name: 'a config with notifications off', loads: [loaded([halo], false)], reload: false, want: false },
-    { name: 'a failed load', loads: [first], reload: false, want: true },
-    {
-      name: 'a reload that turns them off',
-      loads: [loaded([halo], true), loaded([halo], false)],
-      reload: true,
-      want: false,
-    },
-  ])('follows $name', async ({ loads, reload, want }) => {
-    // given
-    loadConfig.mockReset();
-    loads.forEach((result) => loadConfig.mockResolvedValueOnce(result));
-    await reloadConfig();
-    if (reload) {
-      await reloadConfig();
-    }
-    // when
-    const got = await notificationsDefault();
-    // then
-    expect(got).toBe(want);
-  });
-
-  test('defaults to on before the config loads', async () => {
-    // given
-    vi.resetModules();
-    const fresh = await import('./configCache');
-    // when
-    const got = await fresh.notificationsDefault();
-    // then
-    expect(got).toBe(true);
   });
 });
 

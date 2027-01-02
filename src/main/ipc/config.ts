@@ -66,7 +66,7 @@ export function registerConfig(deps: IpcDeps): void {
   };
   handle('config', 'get', z.tuple([]), () => currentConfig() ?? reloadConfig());
   handle('config', 'reload', z.tuple([]), reload);
-  handle('config', 'raw', z.tuple([]), () => shownConfig(deps.notificationsChoice()));
+  handle('config', 'raw', z.tuple([]), () => shownConfig());
   handle('config', 'pathChoices', z.tuple([z.string().max(4096)]), (text) => pathChoices(text));
   handle('config', 'pickPath', z.tuple([z.enum(['file', 'folder']), z.string().max(4096)]), (kind, start) =>
     pickPath(deps.window(), kind, start),
@@ -75,9 +75,6 @@ export function registerConfig(deps: IpcDeps): void {
     const error = await saveConfig(raw, authorizeChange);
     if (error !== null) {
       return error;
-    }
-    if (typeof raw.notifications === 'boolean') {
-      await deps.setNotifications(raw.notifications);
     }
     await reload();
     return null;

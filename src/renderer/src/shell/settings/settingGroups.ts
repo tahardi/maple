@@ -5,9 +5,8 @@ export type SettingGroup = { title: string; about: string; fields: readonly Fiel
 export const SETTING_GROUPS: readonly SettingGroup[] = [
   {
     title: 'General',
-    about: 'Where Maple keeps card worktrees, and whether it shows desktop notifications.',
+    about: 'Where Maple keeps card worktrees.',
     fields: [
-      { key: 'notifications', label: 'Desktop notifications', kind: 'boolean' },
       {
         key: 'worktreesDir',
         label: 'Worktrees folder',

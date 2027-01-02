@@ -127,8 +127,6 @@ function register(
       setActiveTab: () => undefined,
       warnings: () => [],
       xenaStatus: () => null,
-      notificationsChoice: () => null,
-      setNotifications: () => Promise.resolve(),
       setZoom: () => Promise.resolve(),
       configLoaded: () => Promise.resolve(),
       setLastProject: () => Promise.resolve(),

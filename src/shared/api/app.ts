@@ -10,7 +10,6 @@ import type { VibeBehind } from '../types/app/vibeBehind';
 import type { VibePhase } from '../types/app/vibePhase';
 
 export type AppApi = {
-  setNotifications(on: boolean): Promise<void>;
   warnings(): Promise<string[]>;
   xenaStatus(): Promise<XenaStatus | null>;
   onXenaStatus(cb: (s: XenaStatus) => void): Unsubscribe;
@@ -41,7 +40,6 @@ export type AppApi = {
 };
 
 export const APP_CHANNELS = {
-  setNotifications: 'invoke',
   warnings: 'invoke',
   xenaStatus: 'invoke',
   onXenaStatus: 'event',

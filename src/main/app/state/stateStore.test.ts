@@ -6,7 +6,6 @@ const initial: SavedState = {
   version: 2,
   tabs: [],
   closedSessions: {},
-  notifications: null,
   zoom: 0,
   lastProject: null,
   seen: {},

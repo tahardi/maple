@@ -69,7 +69,6 @@ const VM_PATH_MESSAGE = 'must be an absolute or ~/ VM path when remote is set';
 const configSchema = z
   .object({
     worktreesDir: z.string(),
-    notifications: z.boolean().default(true),
     backgroundWaitMinutes: z.number().positive().default(DEFAULT_WAIT_MINUTES),
     limitRetryMinutes: z.number().positive().default(DEFAULT_LIMIT_RETRY_MINUTES),
     limitGiveUpHours: z.number().positive().default(DEFAULT_LIMIT_GIVE_UP_HOURS),

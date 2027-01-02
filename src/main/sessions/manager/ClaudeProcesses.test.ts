@@ -12,7 +12,6 @@ import type { DesktopHooks } from '../hooks/desktopHooks';
 
 const config: MapleConfig = {
   worktreesDir: '/tmp/wts',
-  notifications: true,
   backgroundWaitMinutes: 15,
   limitRetryMinutes: 15,
   limitGiveUpHours: 3,

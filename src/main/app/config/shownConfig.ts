@@ -11,12 +11,10 @@ async function baseValues(raw: Record<string, unknown>): Promise<Record<string, 
   return isRecord(base) ? base : undefined;
 }
 
-export async function shownConfig(choice: boolean | null, dir: string = configDir()): Promise<RawConfig> {
+export async function shownConfig(dir: string = configDir()): Promise<RawConfig> {
   const { raw, error } = await readRawConfig(dir);
   if (raw === null) {
     return { raw, error };
   }
-  const inherited = await baseValues(raw);
-  const on = choice ?? { ...inherited, ...raw }.notifications ?? true;
-  return { raw: on === (raw.notifications ?? true) ? raw : { ...raw, notifications: on }, error, inherited };
+  return { raw, error, inherited: await baseValues(raw) };
 }

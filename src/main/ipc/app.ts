@@ -10,7 +10,6 @@ import { handle } from './handle';
 import { on } from './on';
 
 export function registerApp({
-  setNotifications,
   warnings,
   xenaStatus,
   setLastProject,
@@ -30,7 +29,6 @@ export function registerApp({
   updateRelease,
 }: IpcDeps): void {
   let confirmed = false;
-  handle('app', 'setNotifications', z.tuple([z.boolean()]), (on) => setNotifications(on));
   handle('app', 'warnings', z.tuple([]), () => warnings());
   handle('app', 'xenaStatus', z.tuple([]), () => xenaStatus());
   handle('app', 'setLastProject', z.tuple([projectKeyArg]), (key) => setLastProject(key));
