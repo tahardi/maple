@@ -33,6 +33,13 @@ const CONFIRM = {
   },
 } as const;
 
+const MERGE_BLOCKED = {
+  ready: null,
+  starting: 'A merge is starting.',
+  merging: 'A merge is already running.',
+  restarting: 'Maple is restarting.',
+};
+
 const VM_VIBE_BODY =
   "Maple puts Vibemode's instructions in the VM, builds Vibemode there, opens it in the VM viewer, then closes. " +
   'Touch your YubiKey when asked. Sessions keep running in the VM.';
@@ -40,6 +47,8 @@ const VM_VIBE_BODY =
 export function ChannelMenu() {
   const info = useMaple((s) => s.channel);
   const refreshChannel = useMaple((s) => s.refreshChannel);
+  const requestMergeMain = useMaple((s) => s.requestMergeMain);
+  const mergeBlocked = useMaple((s) => MERGE_BLOCKED[s.mergeMainStatus]);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<Channel | null>(null);
   const [switching, setSwitching] = useState<Channel | null>(null);
@@ -114,6 +123,27 @@ export function ChannelMenu() {
               </div>
             );
           })}
+          {info.channel === 'vibe' && (
+            <div>
+              <button
+                role="menuitem"
+                disabled={mergeBlocked !== null}
+                aria-describedby={mergeBlocked === null ? undefined : 'channel-reason-merge'}
+                className={styles.row}
+                onClick={() => {
+                  close();
+                  requestMergeMain();
+                }}
+              >
+                Merge main into Vibemode
+              </button>
+              {mergeBlocked !== null && (
+                <p id="channel-reason-merge" className={styles.reason}>
+                  {mergeBlocked}
+                </p>
+              )}
+            </div>
+          )}
           <Notice tone="warning">{info.host ? `${risk} Xena's walls don't cover it.` : risk}</Notice>
         </div>
       )}

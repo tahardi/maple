@@ -191,4 +191,40 @@ describe('ChannelMenu', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('building vibe: make: *** [build] Error 2');
     expect(trigger()).toHaveTextContent('Release 0.1.0');
   });
+
+  test('a release build has no merge item', async () => {
+    // given
+    setup(RELEASE_CHANNEL);
+    // when
+    await userEvent.click(trigger());
+    // then
+    expect(screen.queryByRole('menuitem', { name: 'Merge main into Vibemode' })).not.toBeInTheDocument();
+  });
+
+  test('the merge item asks to merge main into Vibemode and closes the menu', async () => {
+    // given
+    setup(VIBE);
+    await userEvent.click(trigger());
+    // when
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Merge main into Vibemode' }));
+    // then
+    expect(useMaple.getState().mergeMainRequests).toBe(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  test.each([
+    { status: 'starting' as const, reason: 'A merge is starting.' },
+    { status: 'merging' as const, reason: 'A merge is already running.' },
+    { status: 'restarting' as const, reason: 'Maple is restarting.' },
+  ])('the merge item says why it cannot merge while $status', async ({ status, reason }) => {
+    // given
+    setup(VIBE);
+    useMaple.setState({ mergeMainStatus: status });
+    // when
+    await userEvent.click(trigger());
+    // then
+    const item = screen.getByRole('menuitem', { name: 'Merge main into Vibemode' });
+    expect(item).toBeDisabled();
+    expect(item).toHaveAccessibleDescription(reason);
+  });
 });
