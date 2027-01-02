@@ -44,7 +44,7 @@ export async function sandbox({ jiraDown = false, vm = false }: { jiraDown?: boo
   const config = JSON.parse(
     readFileSync(join(fixtures, 'config/config.json'), 'utf8')
       .replace('__PLANNER_DIR__', plannerDir)
-      .replace('__WORKTREES_DIR__', worktreesDir),
+      .replace('__WORKTREES_DIR__', sshVm === null ? worktreesDir : '~/worktrees'),
   ) as Record<string, unknown>;
   const remote = sshVm && { ...sshVm.remote, knownHostsPath: '~/.config/xena/known_hosts' };
   writeFileSync(join(configDir, 'config.json'), JSON.stringify(remote === null ? config : { ...config, remote }));
