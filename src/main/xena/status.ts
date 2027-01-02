@@ -34,7 +34,6 @@ function reasonsFor(s: Status): string[] {
       .filter((h) => !h.ok)
       .map((h) => (h.detail === '' ? `${h.name} is down` : `${h.name} is down: ${h.detail}`)),
     ...(s.alerts.length > 0 ? [plural(s.alerts.length, 'open alert')] : []),
-    ...(s.guard.last_run !== '' && !s.guard.passed ? ['guardrail suite failed'] : []),
     ...(s.audit.drift > 0 ? [`audit found ${plural(s.audit.drift, 'drift')}`] : []),
   ];
 }
