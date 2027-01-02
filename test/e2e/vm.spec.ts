@@ -57,6 +57,13 @@ test.describe('vm', () => {
         const reattached = relaunched.locator('.xterm').filter({ hasText: `/card ${key}` });
         await expect(reattached).toContainText(line);
         await expect(reattached).not.toContainText('--resume');
+        for (const [other, otherLine] of Object.entries(lines)) {
+          if (other !== key) {
+            await expect(reattached).not.toContainText(otherLine);
+          }
+        }
+        await typeLine(relaunched, reattached, `typed in ${key} after the crash`);
+        await expect(reattached).toContainText(`typed in ${key} after the crash`);
       }
       expect(tmux('ls', '-F', '#{session_name}')).toBe(sessions);
     } finally {
@@ -123,6 +130,8 @@ test.describe('vm', () => {
       await expect(page.getByText(unreachable, { exact: true })).toHaveCount(0, { timeout: 45_000 });
       await page.getByRole('button', { name: 'Resume', exact: true }).filter({ visible: true }).click();
       await expect(terminal).toContainText('typed before the outage');
+      await typeLine(page, terminal, 'typed after the outage');
+      await expect(terminal).toContainText('typed after the outage');
     } finally {
       await cleanup(app);
     }

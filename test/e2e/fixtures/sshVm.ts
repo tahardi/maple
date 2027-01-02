@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
+import { errorText } from '../../../src/shared/errors/errorText';
 
 const HOST = '127.0.0.1';
 const PORT = 22;
@@ -88,10 +89,20 @@ export async function startSshVm(root: string, path: string): Promise<SshVm> {
   const vm: SshVm = {
     remote: { host: HOST, user, keyPath },
     async start() {
+      if (await answers()) {
+        throw new Error(
+          `starting the SSH stand-in: something already answers on ${HOST}:${String(PORT)}; stop it first`,
+        );
+      }
       const child = spawn('/usr/sbin/sshd', ['-D', '-f', config, '-E', log], { detached: true, stdio: 'ignore' });
       sshd = child;
+      const failed = new Promise<never>((_, reject) => {
+        child.once('error', (err) => {
+          reject(new Error(`starting the SSH stand-in: ${errorText(err)}`));
+        });
+      });
       try {
-        await waitForPort(log);
+        await Promise.race([waitForPort(log), failed]);
       } catch (err) {
         await vm.stop();
         throw err;

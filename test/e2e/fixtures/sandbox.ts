@@ -38,8 +38,13 @@ export async function sandbox({ jiraDown = false, vm = false }: { jiraDown?: boo
     mkdirSync(dir);
   }
   const bin = join(fixtures, 'bin');
+  const farPath = [bin, dirname(process.execPath), '/usr/local/bin', '/usr/bin', '/bin'].join(delimiter);
   const sshVm = vm
-    ? await startSshVm(root, [bin, dirname(process.execPath), '/usr/local/bin', '/usr/bin', '/bin'].join(delimiter))
+    ? await startSshVm(root, farPath).catch(async (err: unknown) => {
+        await jira.close();
+        rmSync(root, { recursive: true, force: true });
+        throw err;
+      })
     : null;
   const config = JSON.parse(
     readFileSync(join(fixtures, 'config/config.json'), 'utf8')
