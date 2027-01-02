@@ -103,8 +103,6 @@ export function CardTab({ tab }: { tab: TabState }) {
   const [terminalShown, setTerminalShown] = useStoredFlag(`maple.cardTerminal.${cardKey}`, false);
   const [terminalOpened, setTerminalOpened] = useState(terminalShown);
   const terminal = terminalShown ? 'shown' : terminalOpened ? 'hidden' : 'closed';
-  const [tryRuns, setTryRuns] = useState(0);
-  const [confirmingTry, setConfirmingTry] = useState(false);
   const [closing, setClosing] = useState(false);
   const [closeError, setCloseError] = useState<string | null>(null);
   const [viewOverride, setViewOverride] = useState<TreeView | null>(null);
@@ -166,12 +164,6 @@ export function CardTab({ tab }: { tab: TabState }) {
           },
         });
 
-  const runTry = () => {
-    setConfirmingTry(false);
-    setTerminalShown(true);
-    setTerminalOpened(true);
-    setTryRuns((n) => n + 1);
-  };
   const toggleTerminal = () => {
     setTerminalShown((shown) => !shown);
     setTerminalOpened(true);
@@ -302,20 +294,6 @@ export function CardTab({ tab }: { tab: TabState }) {
             )}
           </div>
           <div className={styles.terminalBar}>
-            {repo?.hasTry === true && (
-              <button
-                aria-label="Run make try"
-                onClick={() => {
-                  if (tab.review === true) {
-                    setConfirmingTry(true);
-                  } else {
-                    runTry();
-                  }
-                }}
-              >
-                Make try
-              </button>
-            )}
             <button
               aria-pressed={terminal === 'shown'}
               title="Show or hide the terminal (Ctrl+`)"
@@ -332,7 +310,7 @@ export function CardTab({ tab }: { tab: TabState }) {
               style={{ height: `${String(terminalDrag.size)}%` }}
               hidden={terminal === 'hidden'}
             >
-              <TerminalPane tabId={tab.id} worktreePath={tab.worktreePath} tryRuns={tryRuns} />
+              <TerminalPane tabId={tab.id} />
             </div>
           )}
         </div>
@@ -390,21 +368,6 @@ export function CardTab({ tab }: { tab: TabState }) {
           danger={approval.dialog.danger}
           onConfirm={approval.confirm}
           onCancel={approval.cancel}
-        />
-      )}
-      {confirmingTry && (
-        <ConfirmDialog
-          title="Run the collaborator's code?"
-          body={
-            "Make try runs the collaborator's code from their PR branch on the machine your sessions use. " +
-            'It can read the GitHub and Jira tokens there, so look through the changes first.'
-          }
-          confirmLabel="Run their code"
-          danger
-          onConfirm={runTry}
-          onCancel={() => {
-            setConfirmingTry(false);
-          }}
         />
       )}
       {quickOpen !== null && (

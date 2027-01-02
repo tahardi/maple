@@ -1,33 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
-import { Notice } from '@renderer/shell/blocks/Notice';
+import { useRef, useState } from 'react';
 import { ConfirmDialog } from '@renderer/shell/ConfirmDialog';
 import styles from './TerminalPane.module.css';
 import { TerminalView } from './TerminalView';
-import { errorText } from '@shared/errors/errorText';
 
-const MAKE_TRY = 'make try';
-
-export function TerminalPane({
-  tabId,
-  worktreePath,
-  tryRuns,
-}: {
-  tabId: string;
-  worktreePath: string | null;
-  tryRuns: number;
-}) {
+export function TerminalPane({ tabId }: { tabId: string }) {
   const [ids, setIds] = useState<readonly string[]>([tabId]);
   const [active, setActive] = useState(tabId);
   const [next, setNext] = useState(2);
   const [names, setNames] = useState<Readonly<Record<string, string>>>({});
   const [editing, setEditing] = useState<string | null>(null);
   const [closing, setClosing] = useState<string | null>(null);
-  const [tryError, setTryError] = useState<string | null>(null);
-  const [tryPaths, setTryPaths] = useState<Readonly<Record<string, string | null>>>({});
   const cancelled = useRef(false);
-  const handledRuns = useRef(0);
 
-  const label = (id: string) => names[id] ?? (id === tabId ? '1' : id.slice(tabId.length + 1));
+  const label = (id: string) => names[id] ?? `Terminal ${id === tabId ? '1' : id.slice(tabId.length + 1)}`;
 
   const without = (id: string) => Object.fromEntries(Object.entries(names).filter(([other]) => other !== id));
 
@@ -43,37 +28,7 @@ export function TerminalPane({
     setIds([...ids, id]);
     setActive(id);
     setNext(next + 1);
-    return id;
   };
-
-  const runTry = async (): Promise<void> => {
-    setTryError(null);
-    const running = ids.find((id) => names[id] === MAKE_TRY && tryPaths[id] === worktreePath);
-    if (running !== undefined) {
-      setActive(running);
-      return;
-    }
-    const id = add();
-    setNames({ ...names, [id]: MAKE_TRY });
-    setTryPaths({ ...tryPaths, [id]: worktreePath });
-    try {
-      await window.maple.terminal.open(tabId, id);
-    } catch (err) {
-      setIds((now) => now.filter((other) => other !== id));
-      setNames((now) => Object.fromEntries(Object.entries(now).filter(([other]) => other !== id)));
-      setActive((now) => (now === id ? tabId : now));
-      setTryError(errorText(err));
-      return;
-    }
-    window.maple.terminal.write(id, `${MAKE_TRY}\r`);
-  };
-
-  useEffect(() => {
-    if (tryRuns !== handledRuns.current) {
-      handledRuns.current = tryRuns;
-      void runTry();
-    }
-  });
 
   const close = (id: string) => {
     const index = ids.indexOf(id);
@@ -129,7 +84,7 @@ export function TerminalPane({
             )}
             {ids.length > 1 && (
               <button
-                aria-label={`Close terminal ${label(id)}`}
+                aria-label={`Close ${label(id)}`}
                 onClick={() => {
                   setClosing(id);
                 }}
@@ -142,16 +97,11 @@ export function TerminalPane({
         <button aria-label="New terminal" onClick={add}>
           +
         </button>
-        {tryError !== null && (
-          <Notice tone="danger">
-            {MAKE_TRY} did not start: {tryError}
-          </Notice>
-        )}
       </div>
       {closing !== null && (
         <ConfirmDialog
           title="Close terminal?"
-          body={`Terminal ${label(closing)} stops, and anything running in it and its output are lost.`}
+          body={`${label(closing)} stops, and anything running in it and its output are lost.`}
           confirmLabel="Close terminal"
           danger
           onConfirm={() => {

@@ -397,7 +397,7 @@ describe('CardTab', () => {
     fakeMaple({
       repo: {
         listFiles: () => Promise.resolve(['README.md']),
-        info: () => Promise.resolve({ name: 'maple', branch: 'mpl-20-renamed', hasTry: false }),
+        info: () => Promise.resolve({ name: 'maple', branch: 'mpl-20-renamed' }),
       },
     });
     // when
@@ -414,7 +414,7 @@ describe('CardTab', () => {
     fakeMaple({
       repo: {
         listFiles: () => Promise.resolve(['README.md']),
-        info: () => Promise.resolve({ name: 'maple', branch, hasTry: false }),
+        info: () => Promise.resolve({ name: 'maple', branch }),
         onChanged: (_tabId, callback) => {
           listeners.push(callback);
           return () => undefined;
@@ -996,7 +996,7 @@ describe('CardTab', () => {
     fakeMaple({
       repo: {
         listFiles: () => Promise.resolve(['README.md']),
-        info: () => Promise.resolve({ name: 'maple', branch: 'mpl-20-file-tree', hasTry: false }),
+        info: () => Promise.resolve({ name: 'maple', branch: 'mpl-20-file-tree' }),
       },
     });
     // when
@@ -1032,7 +1032,7 @@ describe('CardTab', () => {
     worktreePaths: ['/wts/halo-xena-62-config', '/wts/xena-xena-62-vm-net'],
   };
 
-  const xena = { name: 'xena', branch: 'xena-62-vm-net', hasTry: false };
+  const xena = { name: 'xena', branch: 'xena-62-vm-net' };
 
   test('shows a repo dropdown above the tree when the card has more than one worktree', async () => {
     // given
@@ -1967,67 +1967,6 @@ describe('CardTab', () => {
     expect(screen.getByTestId('terminal-pane')).toBeVisible();
     expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(mounts).toHaveBeenCalledOnce();
-  });
-
-  test.each([
-    { info: null, want: false },
-    { info: { name: 'maple', branch: 'mpl-1-x', hasTry: false }, want: false },
-    { info: { name: 'maple', branch: 'mpl-1-x', hasTry: true }, want: true },
-  ])('shows the make try button $want when repo info is $info', async ({ info, want }) => {
-    // given
-    const repoInfo = vi.fn(() => Promise.resolve(info));
-    fakeMaple({ repo: { info: repoInfo } });
-    // when
-    render(<CardTab tab={tab} />);
-    // then
-    await vi.waitFor(() => {
-      expect(repoInfo).toHaveBeenCalled();
-    });
-    await act(() => Promise.resolve());
-    expect(screen.queryByRole('button', { name: 'Run make try' }) !== null).toBe(want);
-    expect(screen.queryByTestId('terminal-pane')).not.toBeInTheDocument();
-  });
-
-  test('make try shows a hidden terminal panel and asks the pane for one more run each click', async () => {
-    // given
-    fakeMaple({ repo: { info: () => Promise.resolve({ name: 'maple', branch: 'mpl-1-x', hasTry: true }) } });
-    render(<CardTab tab={tab} />);
-    const terminal = screen.getByRole('button', { name: 'Terminal' });
-    await userEvent.click(terminal);
-    await userEvent.click(terminal);
-    const runTry = await screen.findByRole('button', { name: 'Run make try' });
-    // when
-    await userEvent.click(runTry);
-    // then
-    expect(runTry).toHaveTextContent(/^Make try$/);
-    expect(screen.getByTestId('terminal-pane')).toBeVisible();
-    expect(terminal).toHaveAttribute('aria-pressed', 'true');
-    expect(vi.mocked(TerminalPane).mock.lastCall?.[0]).toMatchObject({ tryRuns: 1, worktreePath: tab.worktreePath });
-    // when
-    await userEvent.click(runTry);
-    // then
-    expect(vi.mocked(TerminalPane).mock.lastCall?.[0]).toMatchObject({ tryRuns: 2 });
-  });
-
-  test.each([
-    { answer: 'Run their code', runs: 1 },
-    { answer: 'Cancel', runs: 0 },
-  ])('make try in a review tab asks first, and $answer leaves $runs runs', async ({ answer, runs }) => {
-    // given
-    vi.mocked(TerminalPane).mockClear();
-    fakeMaple({ repo: { info: () => Promise.resolve({ name: 'maple', branch: 'mpl-1-x', hasTry: true }) } });
-    render(<CardTab tab={{ ...tab, review: true }} />);
-    // when
-    await userEvent.click(await screen.findByRole('button', { name: 'Run make try' }));
-    // then
-    const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent("runs the collaborator's code");
-    expect(TerminalPane).not.toHaveBeenCalled();
-    // when
-    await userEvent.click(within(dialog).getByRole('button', { name: answer }));
-    // then
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(vi.mocked(TerminalPane).mock.lastCall?.[0].tryRuns ?? 0).toBe(runs);
   });
 
   test('a tab that stops being active stops toggling on Ctrl+backtick', async () => {

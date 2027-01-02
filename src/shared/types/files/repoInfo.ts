@@ -1,1 +1,1 @@
-export type RepoInfo = { name: string; branch: string; hasTry: boolean };
+export type RepoInfo = { name: string; branch: string };

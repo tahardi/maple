@@ -18,7 +18,6 @@ const {
   pollWorktree,
   changes,
   currentBranch,
-  hasTryTarget,
   listFiles,
   mergeBase,
   readFilePair,
@@ -33,7 +32,6 @@ const {
     pollWorktree: vi.fn(() => stop),
     changes: vi.fn(),
     currentBranch: vi.fn(),
-    hasTryTarget: vi.fn(),
     listFiles: vi.fn(),
     mergeBase: vi.fn(),
     readFilePair: vi.fn(),
@@ -44,7 +42,6 @@ const {
 });
 
 vi.mock('electron', () => ({ ipcMain: { handle } }));
-vi.mock('@main/git/makeTarget', () => ({ hasTryTarget }));
 vi.mock('@main/git/changes', () => ({ changes, mergeBase }));
 vi.mock('@main/git/repoIdentity', () => ({ currentBranch, repoName }));
 vi.mock('@main/git/worktreeFiles', () => ({ listFiles, readFilePair, searchFiles, writeWorktreeFile }));
@@ -118,7 +115,6 @@ describe('registerRepo', () => {
     mergeBase.mockResolvedValue('base');
     repoName.mockResolvedValue('maple');
     currentBranch.mockResolvedValue('mpl-155-repo-name');
-    hasTryTarget.mockResolvedValue(true);
   });
 
   test.each([
@@ -141,7 +137,6 @@ describe('registerRepo', () => {
     { channel: 'repo:changes', args: ['t1'], fail: changes },
     { channel: 'repo:info', args: ['t1'], fail: repoName },
     { channel: 'repo:info', args: ['t1'], fail: currentBranch },
-    { channel: 'repo:info', args: ['t1'], fail: hasTryTarget },
     { channel: 'repo:listFiles', args: ['t1'], fail: listFiles },
     { channel: 'repo:readFile', args: ['t1', 'a.ts'], fail: readFilePair },
     { channel: 'repo:search', args: ['t1', 'needle'], fail: searchFiles },
@@ -191,10 +186,9 @@ describe('registerRepo', () => {
     // when
     const got = await invoke('repo:info', 't1');
     // then
-    expect(got).toEqual({ name: 'maple', branch: 'mpl-155-repo-name', hasTry: true });
+    expect(got).toEqual({ name: 'maple', branch: 'mpl-155-repo-name' });
     expect(repoName).toHaveBeenCalledWith(runner, '/wt');
     expect(currentBranch).toHaveBeenCalledWith(runner, '/wt');
-    expect(hasTryTarget).toHaveBeenCalledWith(runner, '/wt');
   });
 
   test('repo:info returns null for a tab without a worktree', async () => {
@@ -205,7 +199,6 @@ describe('registerRepo', () => {
     // then
     expect(got).toBeNull();
     expect(repoName).not.toHaveBeenCalled();
-    expect(hasTryTarget).not.toHaveBeenCalled();
   });
 
   test('repo:writeFile writes the file in the tab worktree', async () => {

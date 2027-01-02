@@ -3,7 +3,6 @@ import { changes, mergeBase } from '@main/git/changes';
 import { currentBranch, repoName } from '@main/git/repoIdentity';
 import { listFiles, readFilePair, searchFiles, writeWorktreeFile } from '@main/git/worktreeFiles';
 import { appLogger, logFailure, type Logger } from '@main/app/log/log';
-import { hasTryTarget } from '@main/git/makeTarget';
 import { pollWorktree } from '@main/git/worktreePoller';
 import type { IpcDeps } from './index';
 import { emit } from './emit';
@@ -58,12 +57,8 @@ export function registerRepo(deps: IpcDeps, logger: Logger = appLogger): void {
       if (path === null) {
         return null;
       }
-      const [name, branch, hasTry] = await Promise.all([
-        repoName(deps.runner, path),
-        currentBranch(deps.runner, path),
-        hasTryTarget(deps.runner, path),
-      ]);
-      return { name, branch, hasTry };
+      const [name, branch] = await Promise.all([repoName(deps.runner, path), currentBranch(deps.runner, path)]);
+      return { name, branch };
     }),
   );
   handle('repo', 'readFile', z.tuple([tabIdArg, z.string().max(4096)]), (tabId, file) =>

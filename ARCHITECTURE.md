@@ -351,8 +351,7 @@ Terms are sorted A to Z. Dot states use the code's names, with the on-screen lab
   merges, and empties the drafts afterwards. Until then nothing has reached GitHub.
 - **Review tab**: a card tab on a checkout of someone else's PR branch, opened with Review. Its session runs
   `/card KEY review`, and Maple never auto-syncs or merges from it. Its header has Approve and
-  Request changes, which post the review drafts. It shows no action buttons from config, and Make try asks first,
-  because it runs the other person's code. A card tab that finds its card's review checkout becomes one too.
+  Request changes, which post the review drafts. It shows no action buttons from config. A card tab that finds its card's review checkout becomes one too.
 - **Session**: one Claude conversation. Its session id survives closing the tab, so reopening the card resumes it.
 - **Snapshot**: a copy of a vault note taken before a card session first changes it, so Maple can show the diff.
 - **Start queue**: cards waiting to start until the working, load, memory, and pace limits allow.
