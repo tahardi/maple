@@ -10,15 +10,15 @@ function setup() {
 }
 
 describe('Terminals', () => {
-  test('open runs a login shell in the VM in the cwd and sends no environment', () => {
+  test('open runs the login shell of the machine in the cwd and sends no environment', () => {
     // given
     const { terminals, ptys } = setup();
     // when
     terminals.open('t1', '/home/dev/Documents/code/wts/card');
     // then
     expect(ptys).toHaveLength(1);
-    expect(ptys[0].file).toBe('bash');
-    expect(ptys[0].args).toEqual(['-l']);
+    expect(ptys[0].file).toBe('sh');
+    expect(ptys[0].args).toEqual(['-c', 'exec "${SHELL:-bash}" -l']);
     expect(ptys[0].options.cwd).toBe('/home/dev/Documents/code/wts/card');
     expect(ptys[0].options.env).toEqual({});
   });

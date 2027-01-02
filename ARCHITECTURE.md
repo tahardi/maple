@@ -15,8 +15,8 @@ Maple is one Electron app that drives Claude sessions running in tmux on the Xen
   only way to reach the main process.
 - **tmux.** One tmux server in the VM, `tmux -L maple`, holds one tmux session `maple-<tabId>` per tab. Each runs
   `claude`. The main process attaches to it through the runner's `ssh -t` pty and streams the terminal to the renderer.
-- **Shell terminals.** A card tab can also open plain shells (`src/main/sessions/Terminals.ts`). They run `bash -l` in
-  the VM through the runner, outside tmux, with no environment from the desktop, back the `terminal` IPC area, and
+- **Shell terminals.** A card tab can also open plain shells (`src/main/sessions/Terminals.ts`). They run the machine's login
+  shell (`$SHELL`, else `bash`) through the runner, outside tmux, with no environment from the desktop, back the `terminal` IPC area, and
   close on quit.
 - **Hook events file.** Each Claude hook runs one `jq` command that turns the hook's stdin into one JSON line and appends it to the file `MAPLE_HOOKS_FILE` names. Maple follows that file through the runner.
 - **Outside tools.** `git` runs in the VM through the runner, and so do worktree file reads, metadata, path checks, and

@@ -25,7 +25,12 @@ export class Terminals extends EventEmitter<Events> {
     if (existing?.alive) {
       return;
     }
-    const pty = this.deps.runner.spawnPty(['bash', '-l'], { cwd, env: {}, cols: 120, rows: 40 });
+    const pty = this.deps.runner.spawnPty(['sh', '-c', 'exec "${SHELL:-bash}" -l'], {
+      cwd,
+      env: {},
+      cols: 120,
+      rows: 40,
+    });
     const shell: Shell = { pty, alive: true, backlog: existing?.backlog ?? '' };
     this.shells.set(terminalId, shell);
     pty.onData((data) => {
