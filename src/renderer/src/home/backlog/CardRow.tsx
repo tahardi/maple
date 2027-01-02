@@ -35,6 +35,9 @@ export function CardRow({ card, highlighted, queuedPlace, picked, onSelect, onTo
         <span className={styles.summary}>{card.summary}</span>
         <span className={styles.meta}>
           {queuedPlace !== null && <Badge tone="info">{`Queued #${String(queuedPlace)}`}</Badge>}
+          {card.labels.map((label) => (
+            <Badge key={label}>{label}</Badge>
+          ))}
           {card.epic && <EpicLozenge epic={card.epic} />}
           <Badge tone={card.status === 'Done' ? 'success' : card.status === 'To Do' ? 'neutral' : 'info'}>
             {card.status}

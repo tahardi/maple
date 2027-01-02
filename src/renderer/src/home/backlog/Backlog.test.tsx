@@ -151,16 +151,16 @@ describe('Backlog', () => {
     expect(keysIn('Backlog')).toEqual(['HALO-19', 'HALO-11', 'HALO-13']);
   });
 
-  test('each row shows its key, summary, epic, status, and points', () => {
+  test('each row shows its key, summary, labels, epic, status, and points', () => {
     // given
     render(<FilteredBacklog sprint={null} groups={GROUPS} onSelect={vi.fn()} />);
     // when
     const items = screen.getAllByRole('listitem');
     // then
     expect(items.map((i) => i.textContent)).toEqual([
-      'HALO-19Summary of HALO-19To Do',
-      'HALO-11Summary of HALO-11SearchTo Do3 pts',
-      'HALO-13Summary of HALO-13SearchTo Do3 pts',
+      'HALO-19Summary of HALO-19parallelizableTo Do',
+      'HALO-11Summary of HALO-11parallelizableSearchTo Do3 pts',
+      'HALO-13Summary of HALO-13parallelizableSearchTo Do3 pts',
     ]);
   });
 
