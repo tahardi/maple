@@ -39,8 +39,15 @@ export async function sandbox({ jiraDown = false, vm = false }: { jiraDown?: boo
   }
   const bin = join(fixtures, 'bin');
   const farPath = [bin, dirname(process.execPath), '/usr/local/bin', '/usr/bin', '/bin'].join(delimiter);
+  const keepSshdLog = () => {
+    const sshdLog = join(root, 'vm', 'sshd.log');
+    if (existsSync(sshdLog)) {
+      copyFileSync(sshdLog, test.info().outputPath('sshd.log'));
+    }
+  };
   const sshVm = vm
     ? await startSshVm(root, farPath).catch(async (err: unknown) => {
+        keepSshdLog();
         await jira.close();
         rmSync(root, { recursive: true, force: true });
         throw err;
@@ -132,10 +139,7 @@ export async function sandbox({ jiraDown = false, vm = false }: { jiraDown?: boo
     if (existsSync(log)) {
       copyFileSync(log, test.info().outputPath('main.log'));
     }
-    const sshdLog = join(root, 'vm', 'sshd.log');
-    if (existsSync(sshdLog)) {
-      copyFileSync(sshdLog, test.info().outputPath('sshd.log'));
-    }
+    keepSshdLog();
     writeFileSync(test.info().outputPath('jira-requests.log'), jira.requests.join('\n'));
     rmSync(root, { recursive: true, force: true });
   };
