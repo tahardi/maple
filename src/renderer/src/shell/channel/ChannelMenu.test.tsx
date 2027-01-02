@@ -73,8 +73,9 @@ describe('ChannelMenu', () => {
     // then
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent(
-      "Maple closes and reopens as Vibemode after building it. Sessions keep running in this machine's tmux " +
-        'server and come back. Vibemode runs unreviewed code inside the VM.',
+      "Maple puts Vibemode's instructions in the VM, builds Vibemode there, opens it in the VM viewer, then " +
+        'closes. Touch your YubiKey when asked. Sessions keep running in the VM. Vibemode runs unreviewed code ' +
+        'inside the VM.',
     );
     expect(dialog).not.toHaveTextContent('full access');
   });

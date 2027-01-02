@@ -54,7 +54,13 @@ import { buildVibe } from '@main/app/channel/buildVibe';
 import { relaunchInto } from '@main/app/channel/relaunchInto';
 import { rememberChannel } from '@main/app/channel/rememberChannel';
 import { vibeBehindMain } from '@main/app/channel/vibeBehindMain';
-import { vibeWorktree } from '@main/app/channel/channelTargets';
+import { vibeTarget, vibeWorktree } from '@main/app/channel/channelTargets';
+import { LocalRunner } from '@main/remote/localRunner';
+import { vibePaths } from '@main/vibe/vibePaths';
+import { vmInstructions } from '@main/vibe/vm/vmInstructions';
+import { startVmVibe } from '@main/vibe/vm/startVmVibe';
+import { openVmDisplay } from '@main/vibe/vm/openVmDisplay';
+import { switchToVmVibe } from '@main/vibe/vm/switchToVmVibe';
 import { hostInstructions } from '@main/vibe/hostInstructions';
 import { createCardWorktree } from '@main/git/cardWorktree/createCardWorktree';
 import { reopenVibe } from '@main/vibe/reopenVibe';
@@ -631,6 +637,25 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       return win === null ? [] : [win.webContents];
     },
   );
+  const vmVibe =
+    ssh === null
+      ? null
+      : (): Promise<void> =>
+          switchToVmVibe({
+            run: defaultRunner,
+            target: vmInstructions(ssh, new LocalRunner()),
+            build: () =>
+              buildVibe(
+                vibeWorktree(worktreesDir(), home),
+                async (cmd, args, timeout) => {
+                  const result = await ssh.exec([cmd, ...args], { timeout });
+                  return { code: result.code, stderr: result.stderr };
+                },
+                vibePaths(worktreesDir(), home).cwd,
+              ),
+            start: () => startVmVibe(ssh, vibeTarget(worktreesDir(), home), home),
+            openDisplay: () => openVmDisplay(join(homedir(), '.local/state/maple/vm-display.log')),
+          });
   const restartVibe = vibeDesktop
     ? async () => {
         appLogger.info('app', 'restarting into vibe', { sha: build.sha });
@@ -802,6 +827,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
         home: homedir(),
         worktreesDir: config()?.worktreesDir ?? null,
         desktop,
+        vm: ssh !== null,
         exists: (path) => Promise.resolve(existsSync(path)),
       }),
     switchChannel: async (to) => {
@@ -812,6 +838,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
           home: homedir(),
           worktreesDir: config()?.worktreesDir ?? null,
           desktop,
+          vmVibe,
           exists: (path) => Promise.resolve(existsSync(path)),
           build: (dir) => buildVibe(dir, runCommand),
           save: (channel) => store.patch({ channel }),

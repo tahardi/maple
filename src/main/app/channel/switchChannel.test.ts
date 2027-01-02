@@ -11,6 +11,7 @@ function deps(current: Channel, build: () => Promise<void> = () => Promise.resol
     home: '/h',
     worktreesDir: '~/Documents/code/wts' as string | null,
     desktop: true,
+    vmVibe: null as (() => Promise<void>) | null,
     exists: vi.fn(() => Promise.resolve(true)),
     build: vi.fn(async (dir: string) => {
       await build();
@@ -86,6 +87,28 @@ describe('switchChannel', () => {
     expect(d.relaunch).not.toHaveBeenCalled();
   });
 
+  test('switches to vibe in the VM without building here, saving the choice, or relaunching', async () => {
+    // given
+    const vmVibe = vi.fn(() => Promise.resolve());
+    const d = { ...deps('release'), desktop: false, vmVibe };
+    // when
+    await switchChannel('vibe', d);
+    // then
+    expect(vmVibe).toHaveBeenCalledOnce();
+    expect(d.order).toEqual([]);
+  });
+
+  test('passes a VM switch failure through', async () => {
+    // given
+    const d = { ...deps('release'), vmVibe: () => Promise.reject(new Error('opening the VM viewer: x')) };
+    // when
+    const got = switchChannel('vibe', d);
+    // then
+    await expect(got).rejects.toThrow('opening the VM viewer: x');
+    expect(d.save).not.toHaveBeenCalled();
+    expect(d.relaunch).not.toHaveBeenCalled();
+  });
+
   test('saves release and relaunches into the installed release without building', async () => {
     // given
     const d = deps('vibe');
@@ -143,6 +166,17 @@ describe('channelInfo', () => {
       path: null,
     },
     {
+      case: 'a release build drives the VM',
+      channel: 'release' as const,
+      desktop: false,
+      vm: true,
+      worktreesDir: '~/Documents/code/wts',
+      exists: false,
+      available: 'switchable',
+      reason: null,
+      path: null,
+    },
+    {
       case: 'a vibe build sees the installed release',
       channel: 'vibe' as const,
       desktop: true,
@@ -164,12 +198,20 @@ describe('channelInfo', () => {
     },
   ])(
     'reports the other channel as $available when $case',
-    async ({ channel, desktop, worktreesDir, exists, available, reason, path }) => {
+    async ({ channel, desktop, vm = false, worktreesDir, exists, available, reason, path }) => {
       // given
       const check = vi.fn(() => Promise.resolve(exists));
       const build = { sha: 'abc1234', date: '2026-12-19T10:00:00.000Z', channel };
       // when
-      const got = await channelInfo({ build, version: '0.1.0', home: '/h', worktreesDir, desktop, exists: check });
+      const got = await channelInfo({
+        build,
+        version: '0.1.0',
+        home: '/h',
+        worktreesDir,
+        desktop,
+        vm,
+        exists: check,
+      });
       // then
       expect(got).toEqual({
         channel,

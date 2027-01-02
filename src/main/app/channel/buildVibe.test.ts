@@ -15,6 +15,15 @@ describe('buildVibe', () => {
     );
   });
 
+  test('runs make from another folder when given one', async () => {
+    // given
+    const run = vi.fn(() => Promise.resolve({ code: 0, stderr: '' }));
+    // when
+    await buildVibe('/vm/wts/maple-vibe', run, '/vm/maple');
+    // then
+    expect(run).toHaveBeenCalledWith('make', ['-C', '/vm/maple', 'vibe-build', 'vibe_dir=/vm/wts/maple-vibe'], 600_000);
+  });
+
   test('throws the last stderr lines when the build fails', async () => {
     // given
     const lines = Array.from({ length: 25 }, (_, i) => `line ${String(i + 1)}`);

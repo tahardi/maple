@@ -8,6 +8,7 @@ type SwitchDeps = {
   home: string;
   worktreesDir: string | null;
   desktop: boolean;
+  vmVibe: (() => Promise<void>) | null;
   exists: (path: string) => Promise<boolean>;
   build: (dir: string) => Promise<void>;
   save: (channel: Channel) => Promise<void>;
@@ -20,6 +21,7 @@ type InfoDeps = {
   home: string;
   worktreesDir: string | null;
   desktop: boolean;
+  vm: boolean;
   exists: (path: string) => Promise<boolean>;
 };
 
@@ -36,6 +38,10 @@ export async function switchChannel(to: Channel, deps: SwitchDeps): Promise<void
     deps.relaunch(target);
     return;
   }
+  if (deps.vmVibe !== null) {
+    await deps.vmVibe();
+    return;
+  }
   if (!deps.desktop) {
     throw new Error('switching to vibe: vibe runs only in Maple (H) in 1.0');
   }
@@ -48,11 +54,14 @@ export async function switchChannel(to: Channel, deps: SwitchDeps): Promise<void
 }
 
 async function vibeReason(deps: InfoDeps): Promise<string | null> {
-  if (!deps.desktop) {
+  if (!deps.desktop && !deps.vm) {
     return 'Vibemode runs only in Maple (H) in 1.0';
   }
   if (deps.worktreesDir === null) {
     return 'Vibemode needs a loaded config to find its worktree';
+  }
+  if (deps.vm) {
+    return null;
   }
   const dir = vibeWorktree(deps.worktreesDir, deps.home);
   return (await deps.exists(dir)) ? null : `No Vibemode worktree at ${dir}; run make vibe vibe_dir=${dir} once`;

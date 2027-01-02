@@ -33,6 +33,10 @@ const CONFIRM = {
   },
 } as const;
 
+const VM_VIBE_BODY =
+  "Maple puts Vibemode's instructions in the VM, builds Vibemode there, opens it in the VM viewer, then closes. " +
+  'Touch your YubiKey when asked. Sessions keep running in the VM.';
+
 export function ChannelMenu() {
   const info = useMaple((s) => s.channel);
   const refreshChannel = useMaple((s) => s.refreshChannel);
@@ -128,7 +132,9 @@ export function ChannelMenu() {
       {confirming !== null && (
         <ConfirmDialog
           title={CONFIRM[confirming].title}
-          body={confirming === 'vibe' ? `${CONFIRM.vibe.body} ${risk}` : CONFIRM[confirming].body}
+          body={
+            confirming === 'vibe' ? `${info.host ? CONFIRM.vibe.body : VM_VIBE_BODY} ${risk}` : CONFIRM[confirming].body
+          }
           confirmLabel={CONFIRM[confirming].confirmLabel}
           onConfirm={() => {
             switchTo(confirming);
