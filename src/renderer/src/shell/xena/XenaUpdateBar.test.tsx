@@ -29,7 +29,7 @@ function setup(detail: string | null, release: XenaRelease = current, error: str
 }
 
 const updateButton = () => screen.getByRole('button', { name: 'Update VM' });
-const outOfDate = () => screen.queryByText(/Xena VM is out of date/);
+const outOfDate = () => screen.queryByText(/Xena VM needs an update/);
 
 describe('XenaUpdateBar', () => {
   beforeEach(() => {
@@ -52,7 +52,7 @@ describe('XenaUpdateBar', () => {
   test('updates an out-of-date VM in one click', async () => {
     // given
     const { run } = setup(UPDATE);
-    expect(outOfDate()).toHaveTextContent(`Xena VM is out of date: ${UPDATE}.`);
+    expect(outOfDate()).toHaveTextContent('The Xena VM needs an update for dotclaude.');
     // when
     await userEvent.click(updateButton());
     // then

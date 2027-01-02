@@ -6,7 +6,7 @@ import { errorText } from '@shared/errors/errorText';
 import { commitCounts } from '@renderer/shell/vibe/commitCounts';
 
 function sentence(b: VibeMoves): string {
-  return `Maple is ${commitCounts(b)} behind main.`;
+  return `Main has ${commitCounts(b)} that this Maple is missing.`;
 }
 
 export function ReleaseBehindBar() {

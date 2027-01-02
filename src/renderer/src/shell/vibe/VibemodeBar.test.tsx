@@ -91,12 +91,18 @@ describe('VibemodeBar', () => {
   });
 
   test.each<{ moves?: VibeMoves; behind?: VibeBehind; text: string }>([
-    { moves: { maple: 3, dotclaude: 0 }, text: 'Vibemode has 3 new Maple commits.' },
-    { moves: { maple: 1, dotclaude: 2 }, text: 'Vibemode has 1 new Maple commit and 2 new dotclaude commits.' },
-    { moves: { maple: 0, dotclaude: 1 }, text: 'Vibemode has 1 new dotclaude commit.' },
-    { behind: { maple: 3, dotclaude: 0 }, text: 'Vibemode is 3 Maple commits behind main.' },
-    { behind: { maple: 1, dotclaude: 2 }, text: 'Vibemode is 1 Maple commit and 2 dotclaude commits behind main.' },
-    { behind: { maple: 0, dotclaude: 1 }, text: 'Vibemode is 1 dotclaude commit behind main.' },
+    { moves: { maple: 3, dotclaude: 0 }, text: 'Vibe sessions pushed 3 new Maple commits. Restart to run them.' },
+    {
+      moves: { maple: 1, dotclaude: 2 },
+      text: 'Vibe sessions pushed 1 new Maple commit and 2 new dotclaude commits. Restart to run them.',
+    },
+    { moves: { maple: 0, dotclaude: 1 }, text: 'Vibe sessions pushed 1 new dotclaude commit. Restart to run them.' },
+    { behind: { maple: 3, dotclaude: 0 }, text: 'Main has 3 Maple commits that Vibemode is missing.' },
+    {
+      behind: { maple: 1, dotclaude: 2 },
+      text: 'Main has 1 Maple commit and 2 dotclaude commits that Vibemode is missing.',
+    },
+    { behind: { maple: 0, dotclaude: 1 }, text: 'Main has 1 dotclaude commit that Vibemode is missing.' },
   ])('names $text', async ({ moves, behind, text }) => {
     // when
     setup({ moves, behind });
@@ -107,7 +113,7 @@ describe('VibemodeBar', () => {
   test.each<{ phase: VibePhase; shown: string; restartButton: 'none' | 'busy' | 'ready' }>([
     { phase: 'merging', shown: MERGING, restartButton: 'none' },
     { phase: 'restarting', shown: 'Maple is restarting into Vibemode.', restartButton: 'busy' },
-    { phase: 'idle', shown: 'Vibemode has 1 new Maple commit.', restartButton: 'ready' },
+    { phase: 'idle', shown: 'Vibe sessions pushed 1 new Maple commit. Restart to run them.', restartButton: 'ready' },
   ])('shows only $shown while $phase with new commits and main ahead', async ({ phase, shown, restartButton }) => {
     // given
     setup({ phase, moves: { maple: 1, dotclaude: 0 }, behind: { maple: 2, dotclaude: 0 } });
@@ -170,7 +176,7 @@ describe('VibemodeBar', () => {
   test('shows the restart as busy when Maple restarts on its own', async () => {
     // given
     const { pushPhase, restartIntoVibe } = setup({ moves: { maple: 1, dotclaude: 0 } });
-    await screen.findByText('Vibemode has 1 new Maple commit.');
+    await screen.findByText('Vibe sessions pushed 1 new Maple commit. Restart to run them.');
     // when
     pushPhase('restarting');
     // then
@@ -234,7 +240,7 @@ describe('VibemodeBar', () => {
     // when
     pushBehind({ maple: 1, dotclaude: 0 });
     // then
-    expect(await screen.findByText('Vibemode is 1 Maple commit behind main.')).toBeInTheDocument();
+    expect(await screen.findByText('Main has 1 Maple commit that Vibemode is missing.')).toBeInTheDocument();
   });
 
   test('shows a dismissed bar again when main moves further ahead', async () => {
@@ -246,7 +252,7 @@ describe('VibemodeBar', () => {
     // when
     pushBehind({ maple: 3, dotclaude: 0 });
     // then
-    expect(await screen.findByText('Vibemode is 3 Maple commits behind main.')).toBeInTheDocument();
+    expect(await screen.findByText('Main has 3 Maple commits that Vibemode is missing.')).toBeInTheDocument();
   });
 
   test.each([

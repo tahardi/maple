@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Notice } from '@renderer/shell/blocks/Notice';
 import { useMaple } from '@renderer/store';
 import type { XenaRelease } from '@shared/types/xena/xenaRelease';
-import { recipeNeed } from './recipeNeed';
+import { IN_PLACE, recipeNeed } from './recipeNeed';
 import { XenaActionButton } from './XenaActionButton';
 import { RestartSessionsButton } from './RestartSessionsButton';
 
@@ -53,7 +53,7 @@ export function XenaUpdateBar() {
     <>
       {need === 'update' && !hidden && (
         <Notice tone="info" onDismiss={hide}>
-          Xena VM is out of date: {recipe?.detail}.{' '}
+          The Xena VM needs an update for {recipe?.detail.replace(IN_PLACE, '')}.{' '}
           <XenaActionButton
             action="update"
             label="Update VM"

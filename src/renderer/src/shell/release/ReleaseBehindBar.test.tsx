@@ -38,9 +38,12 @@ describe('ReleaseBehindBar', () => {
   );
 
   test.each([
-    { behind: { maple: 3, dotclaude: 0 }, text: 'Maple is 3 Maple commits behind main.' },
-    { behind: { maple: 1, dotclaude: 2 }, text: 'Maple is 1 Maple commit and 2 dotclaude commits behind main.' },
-    { behind: { maple: 0, dotclaude: 1 }, text: 'Maple is 1 dotclaude commit behind main.' },
+    { behind: { maple: 3, dotclaude: 0 }, text: 'Main has 3 Maple commits that this Maple is missing.' },
+    {
+      behind: { maple: 1, dotclaude: 2 },
+      text: 'Main has 1 Maple commit and 2 dotclaude commits that this Maple is missing.',
+    },
+    { behind: { maple: 0, dotclaude: 1 }, text: 'Main has 1 dotclaude commit that this Maple is missing.' },
   ])('names $text', async ({ behind, text }) => {
     // when
     setup(behind);
@@ -55,7 +58,7 @@ describe('ReleaseBehindBar', () => {
     // when
     push({ maple: 0, dotclaude: 2 });
     // then
-    expect(await screen.findByText('Maple is 2 dotclaude commits behind main.')).toBeInTheDocument();
+    expect(await screen.findByText('Main has 2 dotclaude commits that this Maple is missing.')).toBeInTheDocument();
   });
 
   test('Update and restart asks Maple to update', async () => {
@@ -75,7 +78,7 @@ describe('ReleaseBehindBar', () => {
     // when
     push({ maple: 3, dotclaude: 0 });
     // then
-    expect(await screen.findByText('Maple is 3 Maple commits behind main.')).toBeInTheDocument();
+    expect(await screen.findByText('Main has 3 Maple commits that this Maple is missing.')).toBeInTheDocument();
   });
 
   test('shows why the update failed', async () => {

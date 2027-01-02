@@ -141,7 +141,7 @@ export function VibemodeBar() {
   } else if (moves !== null && total(moves) > 0) {
     banner = (
       <Notice tone="info">
-        Vibemode has {commitCounts(moves, 'new')}. {restartButton(false)}
+        Vibe sessions pushed {commitCounts(moves, 'new')}. Restart to run them. {restartButton(false)}
       </Notice>
     );
   } else if (behind !== null && behindTotal > 0 && (dismissedAt === null || behindTotal > dismissedAt)) {
@@ -152,7 +152,7 @@ export function VibemodeBar() {
           setDismissedAt(behindTotal);
         }}
       >
-        Vibemode is {commitCounts(behind)} behind main.{' '}
+        Main has {commitCounts(behind)} that Vibemode is missing.{' '}
         <Button label="Merge main" variant="primary" busy={starting} busyLabel="Starting merge…" onClick={startMerge} />
       </Notice>
     );
