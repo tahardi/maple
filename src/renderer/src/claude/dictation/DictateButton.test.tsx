@@ -42,14 +42,14 @@ describe('DictateButton', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
 
-  test('idle shows the hotkey and starts on click', () => {
+  test('idle is a round mic button that starts on click', () => {
     // given
     const dictation = dictationIn('idle');
     render(<DictateButton dictation={dictation} settings={READY} ended={false} />);
     // when
     fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
     // then
-    expect(screen.getByText('or double-tap Ctrl')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dictate' })).toHaveAttribute('data-shape', 'round');
     expect(dictation.toggle).toHaveBeenCalledTimes(1);
   });
 

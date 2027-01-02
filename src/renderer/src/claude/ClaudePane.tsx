@@ -76,28 +76,6 @@ export function ClaudePane({ tabId, actions, approve, bar, focusRequest = 0, dic
       <ActionBar actions={actions}>
         {bar}
         {approve}
-        {settings !== null && dictateInto === null && (
-          <DictateButton
-            dictation={{ ...dictation, toggle: thenFocus(dictation.toggle), cancel: thenFocus(dictation.cancel) }}
-            settings={settings}
-            ended={ended}
-          />
-        )}
-        {settings !== null && dictateInto !== null && (
-          <span
-            className={styles.dictate}
-            onMouseDown={(e) => {
-              e.preventDefault();
-            }}
-          >
-            <DictateButton
-              dictation={dictation}
-              settings={{ ...settings, autoSend: false }}
-              ended={false}
-              cancelLabel="Cancel dictation"
-            />
-          </span>
-        )}
         <ScrollSpeed value={wheelLines} onChange={setWheelLines} onClose={focusTerminal} />
       </ActionBar>
       {dictation.notice !== null && (
@@ -107,6 +85,31 @@ export function ClaudePane({ tabId, actions, approve, bar, focusRequest = 0, dic
       )}
       <div className={styles.body}>
         <div ref={host} className={styles.terminal} />
+        {settings !== null && (
+          <div
+            className={styles.dictate}
+            onMouseDown={(e) => {
+              if (dictateInto !== null) {
+                e.preventDefault();
+              }
+            }}
+          >
+            {dictateInto === null ? (
+              <DictateButton
+                dictation={{ ...dictation, toggle: thenFocus(dictation.toggle), cancel: thenFocus(dictation.cancel) }}
+                settings={settings}
+                ended={ended}
+              />
+            ) : (
+              <DictateButton
+                dictation={dictation}
+                settings={{ ...settings, autoSend: false }}
+                ended={false}
+                cancelLabel="Cancel dictation"
+              />
+            )}
+          </div>
+        )}
         {ended && <SessionEnded tabId={tabId} exitCode={status.exitCode} resumeFailed={status.resumeFailed} />}
       </div>
     </div>

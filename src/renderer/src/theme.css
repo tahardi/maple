@@ -158,6 +158,15 @@ body {
   cursor: progress;
 }
 
+:where(button[data-shape='round']) {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+}
+
 :where([data-variant='segmented']) {
   display: flex;
 }

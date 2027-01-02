@@ -1,9 +1,10 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import styles from './Button.module.css';
 
 type ButtonProps = {
   label: string;
   ariaLabel?: string;
+  icon?: ReactNode;
   onClick?: () => void;
   type?: 'button' | 'submit';
   variant?: 'primary' | 'danger' | 'ghost' | 'link';
@@ -24,6 +25,7 @@ export function Button(props: ButtonProps) {
   const {
     label,
     ariaLabel,
+    icon,
     onClick,
     type = 'button',
     variant,
@@ -42,6 +44,8 @@ export function Button(props: ButtonProps) {
   const id = useId();
   const labelId = useId();
   const detailId = useId();
+  const shown = busy === true ? (busyLabel ?? label) : label;
+  const name = ariaLabel ?? (icon == null ? undefined : shown);
   const note = reason ?? hint ?? null;
   const describedBy = [note === null ? null : id, detail == null ? null : detailId].filter((x) => x !== null).join(' ');
   return (
@@ -50,8 +54,8 @@ export function Button(props: ButtonProps) {
         type={type}
         onClick={onClick}
         disabled={disabled === true || busy === true}
-        aria-label={ariaLabel}
-        aria-labelledby={detail == null || ariaLabel !== undefined ? undefined : labelId}
+        aria-label={name}
+        aria-labelledby={detail == null || name !== undefined ? undefined : labelId}
         aria-busy={busy === true ? true : undefined}
         aria-pressed={pressed}
         aria-current={current === true ? 'true' : undefined}
@@ -59,8 +63,9 @@ export function Button(props: ButtonProps) {
         aria-expanded={expanded}
         aria-describedby={describedBy === '' ? undefined : describedBy}
         data-variant={variant}
+        data-shape={icon == null ? undefined : 'round'}
       >
-        <span id={labelId}>{busy === true ? (busyLabel ?? label) : label}</span>
+        {icon ?? <span id={labelId}>{shown}</span>}
         {detail != null && (
           <span id={detailId} className={styles.detail}>
             {detail}
