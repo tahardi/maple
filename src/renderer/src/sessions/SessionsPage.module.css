@@ -108,16 +108,7 @@
 
 .close button {
   padding: 0 var(--space-2);
-  font-size: var(--font-xs);
   color: var(--text-muted);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-.close button:hover:enabled {
-  color: var(--text-strong);
-  background: var(--surface-hover);
 }
 
 .heading {

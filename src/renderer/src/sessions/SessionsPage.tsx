@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@renderer/shell/ConfirmDialog';
 import tabStyles from '@renderer/shell/tabs/TabBar.module.css';
 import { useMaple } from '@renderer/store';
 import { LIST_PAGES } from './listPages';
+import { SessionMenu } from './SessionMenu';
 import { SessionNameForm } from './SessionNameForm';
 import styles from './SessionsPage.module.css';
 
@@ -24,6 +25,9 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const page = LIST_PAGES[kind];
   const projectKey = useMaple((s) => s.projectKey);
   const statuses = useMaple((s) => s.statuses);
+  const seen = useMaple((s) => s.seen);
+  const markSeen = useMaple((s) => s.markSeen);
+  const markUnread = useMaple((s) => s.markUnread);
   const activate = useMaple((s) => s.activate);
   const closeTab = useMaple((s) => s.closeTab);
   const [list, setList] = useState<SessionList>({ current: null, sessions: [] });
@@ -33,6 +37,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
   const [closing, setClosing] = useState<string | null>(null);
   const [asking, setAsking] = useState<{ tabId: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ tabId: string; x: number; y: number } | null>(null);
   const [query, setQuery] = useState('');
   const [showMerges, setShowMerges] = useStoredFlag('maple.showMerges', false);
   const [loaded, setLoaded] = useState(false);
@@ -112,6 +117,8 @@ export function SessionsPage({ kind, active, tabs }: Props) {
     const tab = tabOf(session);
     return tab === undefined || !Object.hasOwn(statuses, tab.id) ? null : statuses[tab.id].dot;
   };
+  const readOf = (tabId: string): boolean =>
+    Object.hasOwn(statuses, tabId) && Object.hasOwn(seen, tabId) && seen[tabId] === statuses[tabId].dot;
   const nameOf = (session: ListedSession): string =>
     page.prefix !== null && session.name.startsWith(`${page.prefix} `)
       ? session.name.slice(page.prefix.length + 1)
@@ -128,7 +135,18 @@ export function SessionsPage({ kind, active, tabs }: Props) {
     const name = nameOf(session);
     const dot = dotOf(session);
     return (
-      <div key={session.sessionId} className={styles.session} data-open={tab !== undefined} data-dot={dot ?? undefined}>
+      <div
+        key={session.sessionId}
+        className={styles.session}
+        data-open={tab !== undefined}
+        data-dot={dot ?? undefined}
+        onContextMenu={(e) => {
+          if (tab !== undefined && (dot === 'waiting' || dot === 'ready')) {
+            e.preventDefault();
+            setMenu({ tabId: tab.id, x: e.clientX, y: e.clientY });
+          }
+        }}
+      >
         {dot !== null && (
           <span className={styles.dot}>
             <span role="img" className={tabStyles.dot} data-dot={dot} aria-label={DOT_LABELS[dot]} />
@@ -148,8 +166,9 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         {tab !== undefined && (
           <span className={styles.close}>
             <Button
-              label="Close"
+              label="×"
               ariaLabel={`Close ${name}`}
+              variant="ghost"
               busy={closing === tab.id}
               busyLabel="Closing…"
               onClick={() => {
@@ -251,6 +270,24 @@ export function SessionsPage({ kind, active, tabs }: Props) {
           </div>
         )}
       </nav>
+      {menu !== null && (
+        <SessionMenu
+          x={menu.x}
+          y={menu.y}
+          unread={!readOf(menu.tabId)}
+          onToggleRead={() => {
+            if (readOf(menu.tabId)) {
+              markUnread(menu.tabId);
+            } else {
+              markSeen([menu.tabId]);
+            }
+            setMenu(null);
+          }}
+          onDismiss={() => {
+            setMenu(null);
+          }}
+        />
+      )}
       {asking !== null && (
         <ConfirmDialog
           title={`Close ${asking.name}?`}

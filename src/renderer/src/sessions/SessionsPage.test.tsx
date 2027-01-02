@@ -2,6 +2,8 @@ import type { MapleApi } from '@shared/api/mapleApi';
 import type { ListKind } from '@shared/types/sessionList/listKind';
 import type { ListedSession } from '@shared/types/sessionList/listedSession';
 import type { TabState } from '@shared/types/tabs/tabState';
+import type { Dot } from '@shared/types/tabs/dot';
+import type { TabStatus } from '@shared/types/tabs/tabStatus';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMaple } from '@renderer/store';
@@ -19,6 +21,15 @@ vi.mock('@renderer/claude/ClaudePane', () => ({
 function listedTab(id: string, sessionId: string, name: string, kind: ListKind = 'vibe'): TabState {
   return { id, projectKey: 'BEAR', kind, cardKey: null, sessionId, name, worktreePath: null, worktreePaths: [] };
 }
+
+const status = (tabId: string, dot: TabStatus['dot']): TabStatus => ({
+  tabId,
+  dot,
+  sessionAlive: true,
+  exitCode: null,
+  resumeFailed: false,
+  sync: null,
+});
 
 const second = listedTab('tab-2', 'b-2', 'Vibe: second');
 const third = listedTab('tab-3', 'b-3', 'Vibe: third');
@@ -145,7 +156,7 @@ describe('SessionsPage', () => {
     const dialog = screen.getByRole('dialog', { name: 'Close third?' });
     expect(dialog).toHaveTextContent('The session ends. You can resume it later from the closed list.');
     expect(within(dialog).getByRole('button', { name: 'Close session' })).toHaveAttribute('data-variant', 'danger');
-    expect(screen.getByRole('button', { name: 'Close third' })).toHaveTextContent(/^Close$/);
+    expect(screen.getByRole('button', { name: 'Close third' })).toHaveTextContent(/^×$/);
     expect(closeTab).not.toHaveBeenCalled();
   });
 
@@ -509,7 +520,7 @@ describe('SessionsPage', () => {
   test.each([
     ['vibe' as const, 'New vibe'],
     ['general' as const, 'New session'],
-  ])('%s: %s is the main action and Close is a plain button', async (kind, start) => {
+  ])('%s: %s is the main action and Close is a ghost button', async (kind, start) => {
     // given
     setup({}, kind);
     // when
@@ -517,6 +528,43 @@ describe('SessionsPage', () => {
     // then
     expect(screen.getByRole('button', { name: start })).toHaveAttribute('data-variant', 'primary');
     expect(closes.length).toBeGreaterThan(0);
-    expect(closes.filter((b) => b.hasAttribute('data-variant'))).toEqual([]);
+    expect(closes.filter((b) => b.getAttribute('data-variant') !== 'ghost')).toEqual([]);
+  });
+
+  test.each<{ name: string; seen: Record<string, Dot>; item: string; want: Record<string, Dot> }>([
+    {
+      name: 'a read waiting vibe offers Mark as unread',
+      seen: { 'tab-3': 'waiting' as const },
+      item: 'Mark as unread',
+      want: {},
+    },
+    {
+      name: 'an unread waiting vibe offers Mark as read',
+      seen: {},
+      item: 'Mark as read',
+      want: { 'tab-3': 'waiting' },
+    },
+  ])('right-click on $name', async ({ seen, item, want }) => {
+    // given
+    setup();
+    useMaple.setState({ statuses: { 'tab-3': status('tab-3', 'waiting') }, seen });
+    const row = await screen.findByRole('button', { name: 'third' });
+    // when
+    await userEvent.pointer({ keys: '[MouseRight]', target: row });
+    await userEvent.click(screen.getByRole('menuitem', { name: item }));
+    // then
+    expect(useMaple.getState().seen).toEqual(want);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  test('right-click on a working vibe opens no menu', async () => {
+    // given
+    setup();
+    useMaple.setState({ statuses: { 'tab-3': status('tab-3', 'working') } });
+    const row = await screen.findByRole('button', { name: 'third' });
+    // when
+    await userEvent.pointer({ keys: '[MouseRight]', target: row });
+    // then
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });

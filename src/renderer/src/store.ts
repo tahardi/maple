@@ -45,6 +45,7 @@ type MapleState = {
   activate: (tabId: string | null) => void;
   openPage: (kind: ListKind) => void;
   markSeen: (tabIds: readonly string[]) => void;
+  markUnread: (tabId: string) => void;
   setTabs: (tabs: TabState[]) => void;
   setStatus: (s: TabStatus) => void;
   closeTab: (tabId: string, force: boolean) => Promise<void>;
@@ -223,6 +224,16 @@ export const useMaple = create<MapleState>()((set, get) => ({
       return;
     }
     const next = { ...seen, ...Object.fromEntries(fresh.map((id) => [id, statuses[id].dot])) };
+    set({ seen: next });
+    saveSeen(next);
+  },
+
+  markUnread(tabId) {
+    const { seen } = get();
+    if (!Object.hasOwn(seen, tabId)) {
+      return;
+    }
+    const next = Object.fromEntries(Object.entries(seen).filter(([id]) => id !== tabId));
     set({ seen: next });
     saveSeen(next);
   },

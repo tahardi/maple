@@ -669,6 +669,30 @@ describe('useMaple', () => {
     expect(setSeen).not.toHaveBeenCalled();
   });
 
+  test('markUnread forgets the seen dot of a tab and saves it', async () => {
+    // given
+    const setSeen = vi.fn(() => Promise.resolve());
+    setup(undefined, { setSeen });
+    await useMaple.getState().init();
+    useMaple.setState({ seen: { 'bear-1': 'waiting', 'dig-1': 'ready' } });
+    // when
+    useMaple.getState().markUnread('bear-1');
+    // then
+    expect(useMaple.getState().seen).toEqual({ 'dig-1': 'ready' });
+    expect(setSeen).toHaveBeenCalledWith({ 'dig-1': 'ready' });
+  });
+
+  test('markUnread saves nothing for a tab that is already unread', async () => {
+    // given
+    const setSeen = vi.fn(() => Promise.resolve());
+    setup(undefined, { setSeen });
+    await useMaple.getState().init();
+    // when
+    useMaple.getState().markUnread('bear-1');
+    // then
+    expect(setSeen).not.toHaveBeenCalled();
+  });
+
   test('opening an idle tab keeps its saved dot', async () => {
     // given
     const { events } = setup(undefined, { seen: () => Promise.resolve({ 'dig-1': 'waiting' }) });
