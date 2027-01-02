@@ -161,6 +161,18 @@ export class StatusEngine extends EventEmitter<Events> {
     }
   }
 
+  markRead(tabId: string): void {
+    const tracked = this.tabs.get(tabId);
+    const kind = this.deps.sessions.get(tabId)?.kind;
+    if (tracked === undefined || kind === undefined || kind === 'card') {
+      return;
+    }
+    tracked.keepOnLeave = false;
+    if (tracked.status.dot === 'waiting') {
+      this.setDot(tracked, 'idle', { input: 'read' });
+    }
+  }
+
   markUnread(tabId: string, shown: boolean): void {
     const tracked = this.tabs.get(tabId);
     const kind = this.deps.sessions.get(tabId)?.kind;

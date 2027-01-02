@@ -1349,6 +1349,40 @@ describe('StatusEngine', () => {
     expect(engine.statuses()[0]?.dot).toBe(to);
   });
 
+  test.each([
+    { kind: 'vibe', from: 'waiting', to: 'idle' },
+    { kind: 'vibe', from: 'working', to: 'working' },
+    { kind: 'card', from: 'waiting', to: 'waiting' },
+  ] as const)('markRead turns a $from $kind tab $to', ({ kind, from, to }) => {
+    // given
+    const tab: TabState =
+      kind === 'card' ? cardTab : { ...cardTab, kind, cardKey: null, worktreePath: null, worktreePaths: [] };
+    const saved: Dot = kind === 'card' ? 'idle' : from;
+    const { sessions, engine } = setup({ tab, savedDots: { t1: saved } });
+    sessions.emit('spawn', 't1', from === 'working', true);
+    if (kind === 'card') {
+      engine.hook({ tabId: 't1', event: 'Notification', notificationType: 'permission_prompt' });
+    }
+    // when
+    engine.markRead('t1');
+    // then
+    expect(engine.statuses()[0]?.dot).toBe(to);
+  });
+
+  test('markRead after markUnread lets the next leave go idle', () => {
+    // given
+    const tab: TabState = { ...cardTab, kind: 'vibe', cardKey: null, worktreePath: null, worktreePaths: [] };
+    const { sessions, engine } = setup({ tab });
+    sessions.emit('spawn', 't1', false, true);
+    engine.markUnread('t1', true);
+    engine.markRead('t1');
+    engine.markUnread('t1', false);
+    // when
+    engine.left('t1');
+    // then
+    expect(engine.statuses()[0]?.dot).toBe('idle');
+  });
+
   test('markUnread keeps a shown vibe waiting for one leave only', () => {
     // given
     const tab: TabState = { ...cardTab, kind: 'vibe', cardKey: null, worktreePath: null, worktreePaths: [] };

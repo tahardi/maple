@@ -166,6 +166,7 @@ export function fakeMaple(overrides: FakeOverrides = {}): MapleApi {
       selectWorktree: vi.fn(() => Promise.resolve()),
       setActive: vi.fn(),
       markUnread: vi.fn(),
+      markRead: vi.fn(),
       statuses: vi.fn(() => Promise.resolve([])),
       cost: vi.fn<(tabId: string) => Promise<SessionCost | null>>(() => Promise.resolve(null)),
       onStatus: vi.fn(unsubscribe),

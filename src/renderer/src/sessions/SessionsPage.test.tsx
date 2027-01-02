@@ -583,6 +583,19 @@ describe('SessionsPage', () => {
     expect(screen.getByRole('menu')).toBeVisible();
   });
 
+  test('Mark as read turns the vibe idle', async () => {
+    // given
+    const markRead = vi.fn();
+    setup({ markRead });
+    useMaple.setState({ statuses: { 'tab-3': status('tab-3', 'waiting') }, seen: {} });
+    const row = await screen.findByRole('button', { name: 'third' });
+    // when
+    await userEvent.pointer({ keys: '[MouseRight]', target: row });
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Mark as read' }));
+    // then
+    expect(markRead).toHaveBeenCalledWith('tab-3');
+  });
+
   test('right-click on a working vibe opens no menu', async () => {
     // given
     setup();

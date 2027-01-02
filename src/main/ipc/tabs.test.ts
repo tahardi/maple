@@ -120,7 +120,11 @@ function setup() {
   const startQueue = fakeQueue();
   const vibe = fakeVibe();
   const general = fakeVibe();
-  const engine = Object.assign(new EventEmitter(), { statuses: vi.fn(() => [status]), markUnread: vi.fn() });
+  const engine = Object.assign(new EventEmitter(), {
+    statuses: vi.fn(() => [status]),
+    markUnread: vi.fn(),
+    markRead: vi.fn(),
+  });
   const terminals = { closeTab: vi.fn() };
   const startReview = vi.fn<(projectKey: string, cardKey: string) => Promise<TabState>>(() => Promise.resolve(tab));
   const setActiveTab = vi.fn();
@@ -458,6 +462,16 @@ describe('registerTabs', () => {
     listener?.({}, tabId);
     // then
     expect(setActiveTab).toHaveBeenCalledWith(tabId);
+  });
+
+  test('tabs:markRead asks the status engine to mark the tab read', () => {
+    // given
+    const { engine } = setup();
+    const listener = on.mock.calls.find(([name]) => name === 'tabs:markRead')?.[1];
+    // when
+    listener?.({}, 't1');
+    // then
+    expect(engine.markRead).toHaveBeenCalledWith('t1');
   });
 
   test('tabs:markUnread asks the status engine to mark the tab unread', () => {

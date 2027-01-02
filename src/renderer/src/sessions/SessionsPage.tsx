@@ -281,6 +281,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
               markUnread(menu.tabId);
             } else {
               markSeen([menu.tabId]);
+              window.maple.tabs.markRead(menu.tabId);
             }
             setMenu(null);
           }}

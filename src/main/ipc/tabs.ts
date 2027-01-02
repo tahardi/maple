@@ -94,6 +94,9 @@ export function registerTabs(
       sessions.selectWorktree(tabId, path);
     });
   });
+  on('tabs', 'markRead', z.tuple([tabIdArg]), (tabId) => {
+    status.markRead(tabId);
+  });
   on('tabs', 'markUnread', z.tuple([tabIdArg, z.boolean()]), (tabId, shown) => {
     status.markUnread(tabId, shown);
   });
