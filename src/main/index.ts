@@ -25,6 +25,7 @@ import { inVm } from '@main/app/inVm';
 import { hookSetup } from '@main/sessions/hooks/hookSetup';
 import { defaultRunner } from '@main/app/preflight';
 import { watchXenaStatus } from '@main/xena/status';
+import { withVmLink } from '@main/xena/withVmLink';
 import type { XenaStatus } from '@shared/types/app/xenaStatus';
 import { findWorktrees } from '@main/git/findWorktrees';
 import { currentBranch, headSha, originRepo } from '@main/git/repoIdentity';
@@ -250,6 +251,25 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       return `preparing VM: ${errorText(err)}`;
     }
   };
+  let latestXena: XenaStatus | null = null;
+  const vmUnreachable = "Maple can't reach the VM: nothing answers on port 22";
+  let vmLinkProblem: string | null = null;
+  const xenaNow = (): XenaStatus | null => withVmLink(latestXena, vmLinkProblem, new Date().toISOString());
+  const sendXena = (): void => {
+    emit(
+      mainWindow,
+      'app',
+      'onXenaStatus',
+      xenaNow() ?? { red: false, reasons: [], checkedAt: new Date().toISOString() },
+    );
+  };
+  const setVmLinkProblem = (problem: string | null): void => {
+    vmLinkProblem = problem;
+    sendXena();
+  };
+  const setVmLinkProblemUnlessUnreachable = (problem: string): void => {
+    setVmLinkProblem(vmLinkProblem === vmUnreachable ? vmUnreachable : problem);
+  };
   const vmHooks: ConnectHooks = {
     touch: () => {
       new Notification({ title: 'Maple', body: 'Touch your YubiKey to connect Maple to the VM' }).show();
@@ -257,6 +277,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     unreachable: () => {
       appLogger.warn('remote', 'failed', { operation: 'connect', error: 'VM unreachable' });
       new Notification({ title: 'Maple', body: 'VM unreachable; reconnecting when it is back' }).show();
+      setVmLinkProblem(vmUnreachable);
     },
   };
   const reconnect = async (): Promise<boolean> => {
@@ -274,6 +295,18 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
   let stopKeepAlive: () => void = () => undefined;
   let connected = ssh === null && loaded.data !== null;
   if (ssh) {
+    ssh.onLink((up) => {
+      if (up) {
+        appLogger.info('remote', 'connected', { operation: 'link' });
+        setVmLinkProblem(null);
+        return;
+      }
+
+      appLogger.warn('remote', 'failed', { operation: 'link', error: 'link down' });
+      if (vmLinkProblem === null) {
+        setVmLinkProblem('Maple lost the VM link; reconnecting');
+      }
+    });
     try {
       const started = await ssh.connect(vmHooks);
       if (!started && !(await ssh.check())) {
@@ -284,24 +317,26 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
       appLogger.info('remote', 'connected', { operation: 'start', reused: !started });
     } catch (err) {
       warnings.push(`connecting to VM: ${errorText(err)}`);
+      setVmLinkProblemUnlessUnreachable(`Maple can't reach the VM: ${errorText(err)}`);
       appLogger.warn('remote', 'failed', { operation: 'start', error: errorText(err) });
     }
     stopKeepAlive = ssh.keepAlive({
       ...vmHooks,
       restarted: () => {
         appLogger.info('remote', 'connected', { operation: 'keepAlive', reused: false });
+        setVmLinkProblem(null);
         void prepareVm();
       },
       failed: (err) => {
         appLogger.warn('remote', 'failed', { operation: 'keepAlive', error: errorText(err) });
+        setVmLinkProblem(`Maple can't reach the VM: ${errorText(err)}`);
       },
     });
   }
-  let latestXena: XenaStatus | null = null;
   const stopXena = remote
     ? watchXenaStatus(defaultRunner, (s) => {
         latestXena = s;
-        emit(mainWindow, 'app', 'onXenaStatus', s);
+        sendXena();
       })
     : () => undefined;
   const vmLoad = new VmLoad({ runner });
@@ -807,7 +842,7 @@ async function start({ build, loaded, saved }: Boot): Promise<Zoom> {
     notificationsChoice: () => store.current().notifications,
     setNotifications: (on) => store.patch({ notifications: on }),
     warnings: () => warnings,
-    xenaStatus: () => latestXena,
+    xenaStatus: xenaNow,
     configLoaded: async (next) => {
       await gate.loaded(next);
       prPoller.refresh();

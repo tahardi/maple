@@ -44,6 +44,7 @@ export class SshRunner implements Runner {
   private failures = 0;
   private nextAttempt = 0;
   private reported = false;
+  private linkListener: ((up: boolean) => void) | null = null;
 
   constructor(
     private readonly remote: RemoteConfig,
@@ -169,16 +170,28 @@ export class SshRunner implements Runner {
     return this.connecting;
   }
 
+  onLink(cb: (up: boolean) => void): void {
+    this.linkListener = cb;
+  }
+
+  private setLinked(up: boolean): void {
+    const changed = this.linked !== up;
+    this.linked = up;
+    if (changed) {
+      this.linkListener?.(up);
+    }
+  }
+
   // ponytail: one extra ssh -O check per runner call, deduped; add a short result cache if the spawn churn shows
   private linkState(): Promise<boolean> {
     this.checking ??= this.check(LINK_CHECK_MS)
       .then(
         (up) => {
-          this.linked = up;
+          this.setLinked(up);
           return up;
         },
         (err: unknown) => {
-          this.linked = false;
+          this.setLinked(false);
           throw err;
         },
       )
@@ -211,7 +224,7 @@ export class SshRunner implements Runner {
     hooks.touch();
     try {
       await this.start();
-      this.linked = true;
+      this.setLinked(true);
     } catch (err) {
       this.failures += 1;
       this.nextAttempt = Date.now() + backoffMs(this.failures);
