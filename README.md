@@ -136,7 +136,7 @@ Vibe and the release share `state.json`, a known risk for now. If vibe adds a st
 ## Tests
 
 - **Unit** (`make test-unit`): Vitest tests next to the code in `src/`. They mock the outside world: recorded Jira and GitHub JSON in `test/fixtures/`, a fake `node-pty`, and git repos built in a temp dir. Fast and free; `make pre-pr` runs them.
-- **E2E** (`test/e2e/`, `make test-e2e`): builds Maple and drives the real Electron window with Playwright. Everything outside Maple is fake: a local Jira server serving the recorded JSON, a stub `claude` that echoes its arguments, and a temp config dir. They check that the main process, IPC, and renderer work together. They need a display and tmux.
+- **E2E** (`test/e2e/`, `make test-e2e`): builds Maple and drives the real Electron window with Playwright. Everything outside Maple is fake: a local Jira server serving the recorded JSON, a stub `claude` that echoes its arguments, and a temp config dir. They check that the main process, IPC, and renderer work together. They need a display and tmux. The VM tests (`test/e2e/vm.spec.ts`) run Maple's real SSH runner against an `sshd` the test starts on 127.0.0.1:22. They run only when `MAPLE_E2E_VM=1`, which CI sets, because the far side is the user's real home and Maple writes there.
 - **Live** (`test/live/`, `make test-live`): call Maple's Jira, GitHub, preflight, and session code against the real Jira, `gh`, and `claude`, using your credentials. They check that the outside world still matches the fixtures and fakes the other tests rely on. They cost money and can break when real data changes.
 
 CI runs unit and e2e on every PR. Live tests run only by hand. The Claude sandbox can run only `make pre-pr`.
@@ -197,7 +197,7 @@ Maple has no vault setting of its own. It reads the vaults from `anchorhold stat
 
 Maple saves open tabs in `state.json` in `MAPLE_CONFIG_DIR`. At each launch, if `state.json` changed since the last backup, Maple copies it to `state.json.1` and moves older copies up, keeping `stateBackups` copies (default 3) with the newest in `state.json.1`. A `state.json` Maple cannot read moves to `state.json.corrupt`, and the banner names the newest backup. To restore, quit Maple, copy a backup over `state.json`, and start Maple again.
 
-`remote` is required, because Maple runs Claude sessions and terminal tabs only in the VM; a config without it refuses to load. Setting `MAPLE_LOCAL_RUNNER=1` lets Maple load a config without `remote` and run sessions on the machine it runs on, which the unit and end-to-end tests use, as does Maple when it runs inside the VM itself. Maple connects to the Xena VM over one SSH master connection when it starts, and asks you to touch your YubiKey once:
+`remote` is required, because Maple runs Claude sessions and terminal tabs only in the VM; a config without it refuses to load. Setting `MAPLE_LOCAL_RUNNER=1` lets Maple load a config without `remote` and run sessions on the machine it runs on, which the unit tests and most end-to-end tests use, as does Maple when it runs inside the VM itself. Maple connects to the Xena VM over one SSH master connection when it starts, and asks you to touch your YubiKey once:
 
 ```json
 {
