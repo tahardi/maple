@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { CopyBlock } from './CopyBlock';
+import { RunCommand } from './runCommand';
 
 describe('CopyBlock', () => {
   const writeText = vi.fn<(text: string) => Promise<void>>();
@@ -108,5 +109,27 @@ describe('CopyBlock', () => {
     unmount();
     // then
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test('has no Run button outside a card tab', () => {
+    // when
+    render(<CopyBlock text="make test">make test</CopyBlock>);
+    // then
+    expect(screen.queryByRole('button', { name: 'Run in terminal' })).not.toBeInTheDocument();
+  });
+
+  test('Run hands the block text to the card terminal', () => {
+    // given
+    const run = vi.fn();
+    render(
+      <RunCommand.Provider value={run}>
+        <CopyBlock text="make test">shown text</CopyBlock>
+      </RunCommand.Provider>,
+    );
+    // when
+    fireEvent.click(screen.getByRole('button', { name: 'Run in terminal' }));
+    // then
+    expect(run).toHaveBeenCalledExactlyOnceWith('make test');
+    expect(writeText).not.toHaveBeenCalled();
   });
 });

@@ -790,6 +790,29 @@ describe('CardTab', () => {
     expect(tabLabels()).toEqual(['Two.md', 'Three.md']);
   });
 
+  test.each([
+    { name: 'a card tab shows Run and it runs in a shown terminal', review: false, shown: true },
+    { name: 'a review tab has no Run', review: true, shown: false },
+  ])('$name', async ({ review, shown }) => {
+    // given
+    fakeMaple({
+      pr: {
+        get: () => Promise.resolve({ data: { ...pr, body: '```\nmake try\n```' }, error: null, fetchedAt: null }),
+      },
+    });
+    render(<CardTab tab={{ ...tab, review }} />);
+    await screen.findByRole('tab', { name: 'PR description', selected: true });
+    // when
+    const run = screen.queryByRole('button', { name: 'Run in terminal' });
+    // then
+    expect(run !== null).toBe(shown);
+    if (run !== null) {
+      await userEvent.click(run);
+      expect(screen.getByTestId('terminal-pane')).toBeVisible();
+      expect(vi.mocked(TerminalPane).mock.lastCall?.[0]).toMatchObject({ run: { n: 1, command: 'make try' } });
+    }
+  });
+
   test('opens the PR description on first load when the card has a PR', async () => {
     // given
     fakeMaple({

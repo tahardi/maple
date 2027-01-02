@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeMaple } from '@renderer/testing/fakeMaple';
 import { TerminalPane } from './TerminalPane';
@@ -271,5 +271,36 @@ describe('TerminalPane', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Terminal 1' }));
     // then
     expect(strip().map((b) => b.name)).toEqual(['Terminal 1', 'logs']);
+  });
+
+  test('a run request opens the shown terminal, then types the command and Enter', async () => {
+    // given
+    const open = vi.fn(() => Promise.resolve());
+    const write = vi.fn();
+    fakeMaple({ terminal: { open, write } });
+    const { rerender } = render(<TerminalPane tabId="tab-1" run={null} />);
+    await userEvent.click(screen.getByRole('button', { name: 'New terminal' }));
+    // when
+    rerender(<TerminalPane tabId="tab-1" run={{ n: 1, command: 'make a\nmake b' }} />);
+    // then
+    await waitFor(() => {
+      expect(write).toHaveBeenCalledWith('tab-1:2', 'make a\rmake b\r');
+    });
+    expect(open).toHaveBeenCalledWith('tab-1', 'tab-1:2');
+  });
+
+  test('a rerender with the same run request types nothing again', async () => {
+    // given
+    const write = vi.fn();
+    fakeMaple({ terminal: { open: vi.fn(() => Promise.resolve()), write } });
+    const { rerender } = render(<TerminalPane tabId="tab-1" run={{ n: 1, command: 'ls' }} />);
+    await waitFor(() => {
+      expect(write).toHaveBeenCalledOnce();
+    });
+    // when
+    rerender(<TerminalPane tabId="tab-1" run={{ n: 1, command: 'ls' }} />);
+    await Promise.resolve();
+    // then
+    expect(write).toHaveBeenCalledOnce();
   });
 });

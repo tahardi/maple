@@ -104,6 +104,7 @@ export function CardTab({ tab }: { tab: TabState }) {
   const [terminalOpened, setTerminalOpened] = useState(terminalShown);
   const terminal = terminalShown ? 'shown' : terminalOpened ? 'hidden' : 'closed';
   const [closing, setClosing] = useState(false);
+  const [run, setRun] = useState<{ n: number; command: string } | null>(null);
   const [closeError, setCloseError] = useState<string | null>(null);
   const [viewOverride, setViewOverride] = useState<TreeView | null>(null);
   const [vaultChangedOnly, setVaultChangedOnly] = useStoredFlag('maple.vaultChangedOnly', true);
@@ -164,6 +165,14 @@ export function CardTab({ tab }: { tab: TabState }) {
           },
         });
 
+  const runCommand =
+    tab.review === true || !worktreeExists
+      ? null
+      : (command: string) => {
+          setTerminalShown(true);
+          setTerminalOpened(true);
+          setRun((now) => ({ n: (now?.n ?? 0) + 1, command }));
+        };
   const toggleTerminal = () => {
     setTerminalShown((shown) => !shown);
     setTerminalOpened(true);
@@ -290,6 +299,7 @@ export function CardTab({ tab }: { tab: TabState }) {
                 onReloadReview={reloadPinnedReview}
                 reviewDrafts={reviewDrafts}
                 noteChanges
+                onRun={runCommand}
               />
             )}
           </div>
@@ -310,7 +320,7 @@ export function CardTab({ tab }: { tab: TabState }) {
               style={{ height: `${String(terminalDrag.size)}%` }}
               hidden={terminal === 'hidden'}
             >
-              <TerminalPane tabId={tab.id} />
+              <TerminalPane tabId={tab.id} run={run} />
             </div>
           )}
         </div>

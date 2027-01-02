@@ -1,6 +1,7 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Button } from '../blocks/Button';
 import styles from './CopyBlock.module.css';
+import { RunCommand } from './runCommand';
 
 type CopyState = 'idle' | 'copied' | 'failed';
 
@@ -9,6 +10,7 @@ const LABELS: Record<CopyState, string> = { idle: 'Copy', copied: 'Copied', fail
 export function CopyBlock({ text, children }: { text: string; children?: ReactNode }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [state, setState] = useState<CopyState>('idle');
+  const run = useContext(RunCommand);
 
   useEffect(
     () => () => {
@@ -43,7 +45,18 @@ export function CopyBlock({ text, children }: { text: string; children?: ReactNo
   return (
     <div className={styles.block}>
       <pre>{children}</pre>
-      <Button label={LABELS[state]} ariaLabel="Copy code" onClick={copy} />
+      <div className={styles.buttons}>
+        <Button label={LABELS[state]} ariaLabel="Copy code" onClick={copy} />
+        {run !== null && (
+          <Button
+            label="Run"
+            ariaLabel="Run in terminal"
+            onClick={() => {
+              run(text);
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }

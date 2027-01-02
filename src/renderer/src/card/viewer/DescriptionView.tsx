@@ -1,10 +1,15 @@
 import { MarkdownText } from '@renderer/shell/markdown/MarkdownText';
+import { RunCommand } from '@renderer/shell/markdown/runCommand';
 import styles from './FileViewer.module.css';
 
-export function DescriptionView({ text }: { text: string }) {
+type Props = { text: string; onRun?: ((command: string) => void) | null };
+
+export function DescriptionView({ text, onRun = null }: Props) {
   return (
     <div className={styles.description}>
-      <MarkdownText text={text} />
+      <RunCommand.Provider value={onRun}>
+        <MarkdownText text={text} />
+      </RunCommand.Provider>
     </div>
   );
 }

@@ -38,6 +38,7 @@ type Props = {
   onReloadReview?: () => void;
   reviewDrafts?: Fetched<ReviewDrafts> | null;
   editFile?: string | null;
+  onRun?: ((command: string) => void) | null;
 };
 
 const NO_DRAFTS: Record<string, Draft> = {};
@@ -65,6 +66,7 @@ export function FileViewer({
   onReloadReview,
   reviewDrafts = null,
   editFile = null,
+  onRun = null,
 }: Props) {
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState<{ path: string; x: number; y: number } | null>(null);
@@ -89,10 +91,10 @@ export function FileViewer({
       return null;
     }
     if (activeFile === PR_DESCRIPTION) {
-      return <DescriptionView text={prBody ?? ''} />;
+      return <DescriptionView text={prBody ?? ''} onRun={onRun} />;
     }
     if (activeFile === CARD_DESCRIPTION) {
-      return <DescriptionView text={cardBody ?? ''} />;
+      return <DescriptionView text={cardBody ?? ''} onRun={onRun} />;
     }
     if (activeFile.startsWith(VAULT_PREFIX)) {
       return (

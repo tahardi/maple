@@ -2,8 +2,10 @@
   position: relative;
 }
 
-.block > button {
+.buttons {
   position: absolute;
   top: var(--space-1);
   right: var(--space-1);
+  display: flex;
+  gap: var(--space-1);
 }

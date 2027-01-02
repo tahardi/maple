@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@renderer/shell/ConfirmDialog';
 import styles from './TerminalPane.module.css';
 import { TerminalView } from './TerminalView';
 
-export function TerminalPane({ tabId }: { tabId: string }) {
+type Props = { tabId: string; run?: { n: number; command: string } | null };
+
+export function TerminalPane({ tabId, run = null }: Props) {
   const [ids, setIds] = useState<readonly string[]>([tabId]);
   const [active, setActive] = useState(tabId);
   const [next, setNext] = useState(2);
@@ -11,6 +13,21 @@ export function TerminalPane({ tabId }: { tabId: string }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [closing, setClosing] = useState<string | null>(null);
   const cancelled = useRef(false);
+  const ran = useRef(0);
+
+  useEffect(() => {
+    if (run === null || run.n === ran.current) {
+      return;
+    }
+    ran.current = run.n;
+    const { terminal } = window.maple;
+    terminal.open(tabId, active).then(
+      () => {
+        terminal.write(active, `${run.command.replace(/\n/g, '\r')}\r`);
+      },
+      () => undefined,
+    );
+  }, [run, tabId, active]);
 
   const label = (id: string) => names[id] ?? `Terminal ${id === tabId ? '1' : id.slice(tabId.length + 1)}`;
 
