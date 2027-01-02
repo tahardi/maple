@@ -148,9 +148,8 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         {tab !== undefined && (
           <span className={styles.close}>
             <Button
-              label="Close…"
+              label="Close"
               ariaLabel={`Close ${name}`}
-              variant="ghost"
               busy={closing === tab.id}
               busyLabel="Closing…"
               onClick={() => {

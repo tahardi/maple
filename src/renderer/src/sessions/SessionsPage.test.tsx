@@ -145,7 +145,7 @@ describe('SessionsPage', () => {
     const dialog = screen.getByRole('dialog', { name: 'Close third?' });
     expect(dialog).toHaveTextContent('The session ends. You can resume it later from the closed list.');
     expect(within(dialog).getByRole('button', { name: 'Close session' })).toHaveAttribute('data-variant', 'danger');
-    expect(screen.getByRole('button', { name: 'Close third' })).toHaveTextContent('Close…');
+    expect(screen.getByRole('button', { name: 'Close third' })).toHaveTextContent(/^Close$/);
     expect(closeTab).not.toHaveBeenCalled();
   });
 
@@ -509,7 +509,7 @@ describe('SessionsPage', () => {
   test.each([
     ['vibe' as const, 'New vibe'],
     ['general' as const, 'New session'],
-  ])('%s: %s is the main action and Close is a ghost button', async (kind, start) => {
+  ])('%s: %s is the main action and Close is a plain button', async (kind, start) => {
     // given
     setup({}, kind);
     // when
@@ -517,6 +517,6 @@ describe('SessionsPage', () => {
     // then
     expect(screen.getByRole('button', { name: start })).toHaveAttribute('data-variant', 'primary');
     expect(closes.length).toBeGreaterThan(0);
-    expect(closes.filter((b) => b.getAttribute('data-variant') !== 'ghost')).toEqual([]);
+    expect(closes.filter((b) => b.hasAttribute('data-variant'))).toEqual([]);
   });
 });
