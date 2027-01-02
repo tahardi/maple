@@ -184,20 +184,20 @@ export function PlannerPane({
         {box === null && (
           <>
             <Button
-              label="Plan"
-              onClick={() => {
-                setBox('plan');
-              }}
-              disabled={tabId === null || planBlocked !== null}
-              reason={opening ?? planBlocked}
-            />
-            <Button
               label="New card"
               onClick={() => {
                 setBox('card');
               }}
               disabled={tabId === null}
               reason={opening}
+            />
+            <Button
+              label="Plan"
+              onClick={() => {
+                setBox('plan');
+              }}
+              disabled={tabId === null || planBlocked !== null}
+              reason={opening ?? planBlocked}
             />
           </>
         )}
@@ -222,7 +222,7 @@ export function PlannerPane({
           label={`Select ready (${String(readyCount)})`}
           onClick={onSelectReady}
           disabled={readyCount === 0 || running}
-          reason={readyCount === 0 ? 'No cards are ready' : running ? WAIT : null}
+          reason={readyCount > 0 && running ? WAIT : null}
         />
         {selected.length > 0 && (
           <Button

@@ -647,7 +647,7 @@ describe('PlannerPane', () => {
     await screen.findByTestId('claude-pane');
     // then
     expect(screen.getByRole('button', { name: 'Select ready (0)' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Select ready (0)' })).toHaveAccessibleDescription('No cards are ready');
+    expect(screen.queryByText('No cards are ready')).not.toBeInTheDocument();
   });
 
   test('while an action runs, Select ready and Clear say to wait', async () => {
@@ -754,8 +754,8 @@ describe('PlannerPane', () => {
     await screen.findByTestId('claude-pane');
     // then
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Plan',
       'New card',
+      'Plan',
       'Refine',
       'Select ready (1)',
       'Start 1 selected',
@@ -775,7 +775,7 @@ describe('PlannerPane', () => {
       within(screen.getByRole('group', { name }))
         .getAllByRole('button')
         .map((b) => b.textContent);
-    expect(buttonsIn('Plan')).toEqual(['Plan', 'New card', 'Refine']);
+    expect(buttonsIn('Plan')).toEqual(['New card', 'Plan', 'Refine']);
     expect(buttonsIn('Batch')).toEqual([
       'Select ready (1)',
       'Start 1 selected',
