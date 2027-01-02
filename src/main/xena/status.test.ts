@@ -68,9 +68,14 @@ describe('xenaStatus', () => {
     { name: 'one alert is open', body: { ...fine, alerts: [alert] }, reasons: ['1 open alert'] },
     { name: 'two alerts are open', body: { ...fine, alerts: [alert, alert] }, reasons: ['2 open alerts'] },
     {
-      name: 'the guard failed',
+      name: 'Xena reports the guard as failed',
+      body: { ...fine, health: [{ name: 'guard', ok: false, detail: 'last run failed' }] },
+      reasons: ['guard is down: last run failed'],
+    },
+    {
+      name: 'a failed guard without a guard health entry',
       body: { ...fine, guard: { last_run: '2026-11-20T02:00:00Z', passed: false } },
-      reasons: ['guardrail suite failed'],
+      reasons: [],
     },
     {
       name: 'the guard never ran',
@@ -97,13 +102,7 @@ describe('xenaStatus', () => {
         guard: { last_run: '2026-11-20T02:00:00Z', passed: false },
         audit: { last_run: '2026-11-20T03:00:00Z', drift: 3 },
       },
-      reasons: [
-        'VM network is cut',
-        'xena-proxy is down: inactive',
-        '2 open alerts',
-        'guardrail suite failed',
-        'audit found 3 drifts',
-      ],
+      reasons: ['VM network is cut', 'xena-proxy is down: inactive', '2 open alerts', 'audit found 3 drifts'],
     },
   ])('is red when $name', async ({ body, reasons }) => {
     // given
