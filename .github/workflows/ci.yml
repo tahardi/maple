@@ -117,8 +117,17 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'npm'
 
+      - name: Set Up SSH Stand-in VM
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends openssh-server
+          sudo systemctl disable --now ssh.socket ssh.service || true
+          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=22
+
       - name: Run Check
         run: xvfb-run -a make test-e2e
+        env:
+          MAPLE_E2E_VM: '1'
 
       - name: Upload Test Results
         if: always()
