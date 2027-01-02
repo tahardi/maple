@@ -1314,6 +1314,54 @@ describe('StatusEngine', () => {
     expect(engine.statuses()[0]?.dot).toBe(to);
   });
 
+  test.each([
+    { name: 'an idle vibe turns waiting', kind: 'vibe', from: 'idle', shown: false, leave: false, to: 'waiting' },
+    {
+      name: 'a shown vibe stays waiting when left',
+      kind: 'vibe',
+      from: 'idle',
+      shown: true,
+      leave: true,
+      to: 'waiting',
+    },
+    {
+      name: 'a vibe not shown turns idle when left',
+      kind: 'vibe',
+      from: 'idle',
+      shown: false,
+      leave: true,
+      to: 'idle',
+    },
+    { name: 'a working vibe stays working', kind: 'vibe', from: 'working', shown: false, leave: false, to: 'working' },
+    { name: 'an idle card tab stays idle', kind: 'card', from: 'idle', shown: false, leave: false, to: 'idle' },
+  ] as const)('markUnread: $name', ({ kind, from, shown, leave, to }) => {
+    // given
+    const tab: TabState =
+      kind === 'card' ? cardTab : { ...cardTab, kind, cardKey: null, worktreePath: null, worktreePaths: [] };
+    const { sessions, engine } = setup({ tab, getCard: () => new Promise<Card>(() => undefined) });
+    sessions.emit('spawn', 't1', from === 'working', true);
+    // when
+    engine.markUnread('t1', shown);
+    if (leave) {
+      engine.left('t1');
+    }
+    // then
+    expect(engine.statuses()[0]?.dot).toBe(to);
+  });
+
+  test('markUnread keeps a shown vibe waiting for one leave only', () => {
+    // given
+    const tab: TabState = { ...cardTab, kind: 'vibe', cardKey: null, worktreePath: null, worktreePaths: [] };
+    const { sessions, engine } = setup({ tab });
+    sessions.emit('spawn', 't1', false, true);
+    engine.markUnread('t1', true);
+    engine.left('t1');
+    // when
+    engine.left('t1');
+    // then
+    expect(engine.statuses()[0]?.dot).toBe('idle');
+  });
+
   test('a resumed card tab ignores its saved dot', () => {
     // given
     const { sessions, engine } = setup({

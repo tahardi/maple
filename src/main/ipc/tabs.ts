@@ -94,6 +94,9 @@ export function registerTabs(
       sessions.selectWorktree(tabId, path);
     });
   });
+  on('tabs', 'markUnread', z.tuple([tabIdArg, z.boolean()]), (tabId, shown) => {
+    status.markUnread(tabId, shown);
+  });
   on('tabs', 'setActive', z.tuple([tabIdArg.nullable()]), (tabId) => {
     setActiveTab(tabId);
 

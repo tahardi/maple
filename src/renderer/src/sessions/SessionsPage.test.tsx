@@ -557,6 +557,32 @@ describe('SessionsPage', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
+  test('right-click on an idle vibe marks it unread', async () => {
+    // given
+    const markUnread = vi.fn();
+    setup({ markUnread });
+    useMaple.setState({ statuses: { 'tab-3': status('tab-3', 'idle') } });
+    const row = await screen.findByRole('button', { name: 'third' });
+    // when
+    await userEvent.pointer({ keys: '[MouseRight]', target: row });
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Mark as unread' }));
+    // then
+    expect(markUnread).toHaveBeenCalledWith('tab-3', false);
+  });
+
+  test('right-click works again after the menu is used', async () => {
+    // given
+    setup();
+    useMaple.setState({ statuses: { 'tab-3': status('tab-3', 'idle') } });
+    const row = await screen.findByRole('button', { name: 'third' });
+    await userEvent.pointer({ keys: '[MouseRight]', target: row });
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Mark as unread' }));
+    // when
+    await userEvent.pointer({ keys: '[MouseRight]', target: row });
+    // then
+    expect(screen.getByRole('menu')).toBeVisible();
+  });
+
   test('right-click on a working vibe opens no menu', async () => {
     // given
     setup();

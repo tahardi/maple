@@ -118,7 +118,8 @@ export function SessionsPage({ kind, active, tabs }: Props) {
     return tab === undefined || !Object.hasOwn(statuses, tab.id) ? null : statuses[tab.id].dot;
   };
   const readOf = (tabId: string): boolean =>
-    Object.hasOwn(statuses, tabId) && Object.hasOwn(seen, tabId) && seen[tabId] === statuses[tabId].dot;
+    Object.hasOwn(statuses, tabId) &&
+    (statuses[tabId].dot === 'idle' || (Object.hasOwn(seen, tabId) && seen[tabId] === statuses[tabId].dot));
   const nameOf = (session: ListedSession): string =>
     page.prefix !== null && session.name.startsWith(`${page.prefix} `)
       ? session.name.slice(page.prefix.length + 1)
@@ -141,7 +142,7 @@ export function SessionsPage({ kind, active, tabs }: Props) {
         data-open={tab !== undefined}
         data-dot={dot ?? undefined}
         onContextMenu={(e) => {
-          if (tab !== undefined && (dot === 'waiting' || dot === 'ready')) {
+          if (tab !== undefined && (dot === 'waiting' || dot === 'ready' || dot === 'idle')) {
             e.preventDefault();
             setMenu({ tabId: tab.id, x: e.clientX, y: e.clientY });
           }

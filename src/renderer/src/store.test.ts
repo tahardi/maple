@@ -687,10 +687,29 @@ describe('useMaple', () => {
     const setSeen = vi.fn(() => Promise.resolve());
     setup(undefined, { setSeen });
     await useMaple.getState().init();
+    const markUnread = vi.fn();
+    window.maple.tabs.markUnread = markUnread;
     // when
     useMaple.getState().markUnread('bear-1');
     // then
     expect(setSeen).not.toHaveBeenCalled();
+    expect(markUnread).toHaveBeenCalledWith('bear-1', false);
+  });
+
+  test('markUnread keeps the tab in view unread when its dot turns waiting', async () => {
+    // given
+    const { events } = setup();
+    await useMaple.getState().init();
+    useMaple.getState().activate('bear-1');
+    events.status(status('bear-1', 'idle'));
+    const markUnread = vi.fn();
+    window.maple.tabs.markUnread = markUnread;
+    // when
+    useMaple.getState().markUnread('bear-1');
+    events.status(status('bear-1', 'waiting'));
+    // then
+    expect(markUnread).toHaveBeenCalledWith('bear-1', true);
+    expect(useMaple.getState().seen).toEqual({});
   });
 
   test('opening an idle tab keeps its saved dot', async () => {

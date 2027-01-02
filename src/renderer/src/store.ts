@@ -30,6 +30,7 @@ type MapleState = {
   statuses: Record<string, TabStatus>;
   since: Record<string, number>;
   seen: Record<string, Dot>;
+  keptUnread: readonly string[];
   activeTabId: string | null;
   page: ListKind | null;
   pageTabs: Partial<Record<ListKind, string>>;
@@ -97,6 +98,7 @@ export const useMaple = create<MapleState>()((set, get) => ({
   statuses: {},
   since: {},
   seen: {},
+  keptUnread: [],
   activeTabId: null,
   page: null,
   pageTabs: {},
@@ -216,7 +218,10 @@ export const useMaple = create<MapleState>()((set, get) => ({
   },
 
   markSeen(tabIds) {
-    const { statuses, seen } = get();
+    const { statuses, seen, keptUnread } = get();
+    if (keptUnread.some((id) => tabIds.includes(id))) {
+      set({ keptUnread: keptUnread.filter((id) => !tabIds.includes(id)) });
+    }
     const fresh = tabIds.filter(
       (id) => Object.hasOwn(statuses, id) && statuses[id].dot !== 'idle' && seen[id] !== statuses[id].dot,
     );
@@ -229,7 +234,12 @@ export const useMaple = create<MapleState>()((set, get) => ({
   },
 
   markUnread(tabId) {
-    const { seen } = get();
+    const { seen, activeTabId, keptUnread } = get();
+    const shown = tabId === activeTabId;
+    window.maple.tabs.markUnread(tabId, shown);
+    if (shown && !keptUnread.includes(tabId)) {
+      set({ keptUnread: [...keptUnread, tabId] });
+    }
     if (!Object.hasOwn(seen, tabId)) {
       return;
     }
@@ -249,12 +259,15 @@ export const useMaple = create<MapleState>()((set, get) => ({
   },
 
   setStatus(s) {
-    const { statuses, since, seen, tabs, projectKey, activeTabId, page } = get();
+    const { statuses, since, seen, tabs, projectKey, activeTabId, page, keptUnread } = get();
     const changed = !Object.hasOwn(statuses, s.tabId) || statuses[s.tabId].dot !== s.dot;
     const now = Date.now();
     const viewed = tabs.some((t) => t.id === s.tabId && inView(t, projectKey, activeTabId, page));
+    const kept = keptUnread.includes(s.tabId);
     let nextSeen = seen;
-    if (changed && viewed && s.dot !== 'idle') {
+    if (kept && changed) {
+      set({ keptUnread: keptUnread.filter((id) => id !== s.tabId) });
+    } else if (changed && viewed && s.dot !== 'idle') {
       nextSeen = { ...seen, [s.tabId]: s.dot };
     } else if (changed && s.dot === 'working' && Object.hasOwn(seen, s.tabId)) {
       nextSeen = Object.fromEntries(Object.entries(seen).filter(([id]) => id !== s.tabId));

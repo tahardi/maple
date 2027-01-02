@@ -120,7 +120,7 @@ function setup() {
   const startQueue = fakeQueue();
   const vibe = fakeVibe();
   const general = fakeVibe();
-  const engine = Object.assign(new EventEmitter(), { statuses: vi.fn(() => [status]) });
+  const engine = Object.assign(new EventEmitter(), { statuses: vi.fn(() => [status]), markUnread: vi.fn() });
   const terminals = { closeTab: vi.fn() };
   const startReview = vi.fn<(projectKey: string, cardKey: string) => Promise<TabState>>(() => Promise.resolve(tab));
   const setActiveTab = vi.fn();
@@ -460,6 +460,16 @@ describe('registerTabs', () => {
     listener?.({}, tabId);
     // then
     expect(setActiveTab).toHaveBeenCalledWith(tabId);
+  });
+
+  test('tabs:markUnread asks the status engine to mark the tab unread', () => {
+    // given
+    const { engine } = setup();
+    const listener = on.mock.calls.find(([name]) => name === 'tabs:markUnread')?.[1];
+    // when
+    listener?.({}, 't1', true);
+    // then
+    expect(engine.markUnread).toHaveBeenCalledWith('t1', true);
   });
 
   test('tabs:setActive points the vault gateway at that tab session', async () => {

@@ -24,6 +24,7 @@ export type TabsApi = {
   startFresh(tabId: string): Promise<void>;
   selectWorktree(tabId: string, path: string): Promise<void>;
   setActive(tabId: string | null): void;
+  markUnread(tabId: string, shown: boolean): void;
   statuses(): Promise<TabStatus[]>;
   cost(tabId: string): Promise<SessionCost | null>;
   onStatus(cb: (s: TabStatus) => void): Unsubscribe;
@@ -51,6 +52,7 @@ export const TABS_CHANNELS = {
   startFresh: 'invoke',
   selectWorktree: 'invoke',
   setActive: 'send',
+  markUnread: 'send',
   statuses: 'invoke',
   cost: 'invoke',
   onStatus: 'event',
